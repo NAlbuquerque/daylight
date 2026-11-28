@@ -1,0 +1,21 @@
+[Unit]
+Description=Daylight local dashboard
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+DynamicUser=yes
+StateDirectory=daylight
+StateDirectoryMode=0700
+WorkingDirectory=/opt/daylight/app
+Environment=HOMECALENDAR_DATA_DIR=/var/lib/daylight
+Environment=HOMECALENDAR_HOST=127.0.0.1
+Environment=HOMECALENDAR_PORT=4173
+EnvironmentFile=-/etc/daylight/daylight.env
+ExecStart=/opt/daylight/node/bin/node /opt/daylight/app/server/start.ts
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

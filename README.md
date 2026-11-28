@@ -17,6 +17,8 @@ Open **Module lab** or add `?view=modules` to the dev URL to compare a module at
 
 ## Run on the Pi and edit from your phone
 
+For a new SD card and a wall display that starts automatically, follow the [Raspberry Pi kiosk setup](deploy/raspberry-pi.md).
+
 Requires Node.js 22.13 or newer. Use the unpacked release or run `npm run build` in a source checkout. The released server uses Node's built-in SQLite and needs no package install.
 
 1. Copy `.env.example` to `.env`. Set `HOMECALENDAR_HOST=0.0.0.0` and choose a dedicated edit PIN of at least six digits in `HOMECALENDAR_PIN`.
