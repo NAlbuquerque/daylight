@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { defaultConfiguration, moveModuleTo, nextModuleSize, readDashboardConfiguration, sizeFromPull } from './dashboard';
+
+describe('dashboard layout', () => {
+  it('moves a module to the target module position', () => {
+    const reordered = moveModuleTo(defaultConfiguration.modules, 'countdown', { target: 'agenda', side: 'before' });
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home']);
+  });
+
+  it('inserts after a target and keeps hidden slots in place', () => {
+    const modules = defaultConfiguration.modules.map((module) =>
+      module.id === 'agenda' ? { ...module, enabled: false } : module,
+    );
+    const reordered = moveModuleTo(modules, 'weather', { target: 'home', side: 'after' });
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'home', 'agenda', 'weather', 'countdown']);
+    expect(reordered[2]).toBe(modules[2]);
+    expect(moveModuleTo(reordered, 'weather', { target: 'home', side: 'after' })).toBe(reordered);
+  });
+
+  it('adds Clock ahead of legacy modules while preserving their order and settings', () => {
+    const modules = defaultConfiguration.modules.filter((module) => module.id !== 'clock').reverse();
+    const legacy = { ...defaultConfiguration, modules };
+    expect(readDashboardConfiguration(legacy)?.modules).toEqual([
+      { id: 'clock', enabled: true, size: 'wide' },
+      ...modules,
+    ]);
+    expect(readDashboardConfiguration({ ...legacy, modules: modules.slice(1) })).toBeNull();
+    const hiddenClock = {
+      ...legacy,
+      modules: [...modules, { id: 'clock', enabled: false, size: 'small' }],
+    };
+    expect(readDashboardConfiguration(hiddenClock)).toBe(hiddenClock);
+  });
+
+  it('cycles through the supported module sizes', () => {
+    expect(nextModuleSize('medium')).toBe('tall');
+    expect(nextModuleSize('wide')).toBe('small');
+  });
+
+  it('ignores jitter and snaps pulls to the matching direction', () => {
+    expect(sizeFromPull('medium', 10, 9)).toBe('medium');
+    expect(sizeFromPull('medium', 40, 10)).toBe('wide');
+    expect(sizeFromPull('wide', -35, 5)).toBe('medium');
+    expect(sizeFromPull('small', 5, 35)).toBe('medium');
+    expect(sizeFromPull('small', 5, 70)).toBe('tall');
+    expect(sizeFromPull('medium', 5, 35)).toBe('tall');
+    expect(sizeFromPull('tall', 5, -35)).toBe('medium');
+    expect(sizeFromPull('medium', 5, -35)).toBe('small');
+  });
+});

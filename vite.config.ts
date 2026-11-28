@@ -1,0 +1,31 @@
+import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite';
+import react from '@vitejs/plugin-react';
+import { openLayout } from './server/layout.ts';
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'HOMECALENDAR_');
+  return {
+    plugins: [
+      react(),
+      {
+        name: 'home-calendar-layout',
+        configureServer(server) {
+          const layout = openLayout(env.HOMECALENDAR_DATA_DIR || '.homecalendar', env.HOMECALENDAR_PIN);
+          server.middlewares.use((request, response, next) => {
+            if (request.url === '/api/layout') layout.handle(request, response);
+            else next();
+          });
+          server.httpServer?.once('close', layout.close);
+        },
+      },
+    ],
+    server: {
+      host: '127.0.0.1',
+      port: 5173,
+      fs: {
+        allow: [searchForWorkspaceRoot(process.cwd())],
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.homecalendar/**', '**/*.sqlite*'],
+      },
+    },
+  };
+});

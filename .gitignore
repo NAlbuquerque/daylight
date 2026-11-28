@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.local
+.homecalendar/
+.DS_Store
+*.tsbuildinfo

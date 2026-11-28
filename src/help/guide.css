@@ -1,0 +1,25 @@
+.help-guide {
+  width: min(620px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+}
+
+.help-guide::backdrop { background: var(--scrim); }
+
+.help-guide-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-subtle);
+  background: var(--surface);
+}
+.help-guide-header h2 { margin: 0; font-size: clamp(18px, 4vw, 24px); }
+.help-guide-topics { list-style: none; margin: 0; padding: 2px 16px; line-height: 1.4; }
+.help-guide-topics li { padding: 10px 0; }
+.help-guide-topics li + li { border-top: 1px solid var(--line-subtle); }
+.help-guide-topics h3 { margin: 0; font-size: 16px; }
+.help-guide-topics p { margin: 3px 0 0; color: var(--text-muted); font-size: 14px; }

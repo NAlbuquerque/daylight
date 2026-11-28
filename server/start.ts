@@ -1,0 +1,40 @@
+import { createServer } from 'node:http';
+import { createReadStream, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { openLayout } from './layout.ts';
+
+const host = process.env.HOMECALENDAR_HOST || '127.0.0.1';
+const port = Number(process.env.HOMECALENDAR_PORT || '4173');
+const pin = process.env.HOMECALENDAR_PIN;
+if (!['127.0.0.1', '::1', 'localhost'].includes(host) && !pin) {
+  throw new Error('Set HOMECALENDAR_PIN before listening on the home network.');
+}
+const dist = join(import.meta.dirname, '../dist');
+if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
+  throw new Error('Build Daylight before starting the server.');
+}
+const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
+const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css)$/;
+const server = createServer((request, response) => {
+  const path = request.url?.split('?')[0] ?? '/';
+  if (path === '/api/layout') return layout.handle(request, response);
+  if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {
+    response.writeHead(404).end();
+    return;
+  }
+  const filename = join(dist, path === '/' ? 'index.html' : path);
+  const file = statSync(filename, { throwIfNoEntry: false });
+  if (!file?.isFile()) {
+    response.writeHead(404).end();
+    return;
+  }
+  response.writeHead(200, {
+    'Content-Type': path === '/' ? 'text/html; charset=utf-8' : path.endsWith('.css') ? 'text/css' : 'text/javascript',
+    'Content-Length': file.size,
+    'X-Content-Type-Options': 'nosniff',
+  });
+  if (request.method === 'HEAD') response.end();
+  else createReadStream(filename).on('error', () => response.destroy()).pipe(response);
+});
+server.once('close', layout.close);
+server.listen(port, host, () => console.log(`Daylight is listening on ${host}:${port}`));

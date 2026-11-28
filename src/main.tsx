@@ -1,0 +1,16 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+import { applyAppearance, readAppearance } from './ui/appearance';
+import './ui/theme.css';
+import './styles.css';
+
+applyAppearance(readAppearance());
+const root = createRoot(document.getElementById('root')!);
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('view') === 'modules') {
+  void import('./dev/ModuleLab').then(({ ModuleLab }) => {
+    root.render(<StrictMode><ModuleLab /></StrictMode>);
+  });
+} else {
+  root.render(<StrictMode><App /></StrictMode>);
+}

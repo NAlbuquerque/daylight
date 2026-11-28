@@ -1,0 +1,64 @@
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { openLayout } from './layout.ts';
+import { defaultConfiguration } from '../src/domain/dashboard.ts';
+
+async function startTestServer(directory: string) {
+  const layout = openLayout(directory, '123456');
+  const server = createServer(layout.handle);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Expected a TCP port.');
+  const origin = `http://127.0.0.1:${address.port}`;
+  return {
+    read: () => fetch(`${origin}/api/layout`),
+    write: (data: object, requestOrigin = origin) => fetch(`${origin}/api/layout`, {
+      method: 'PUT',
+      headers: { Origin: requestOrigin, 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+    async close() {
+      await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+      layout.close();
+    },
+  };
+}
+
+it('shares applied changes, rejects stale writes, and restores the layout after restart', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'homecalendar-test-'));
+  let client = await startTestServer(directory);
+  try {
+    expect(await (await client.read()).json()).toMatchObject({ revision: 0, requiresPin: true });
+    const configuration = {
+      ...defaultConfiguration,
+      modules: defaultConfiguration.modules.map((module) => {
+        if (module.id === 'weather') return { ...module, enabled: false };
+        if (module.id === 'home') return { ...module, size: 'tall' };
+        return module;
+      }),
+    };
+    const draft = { revision: 0, configuration, pin: '123456' };
+    expect((await client.write(draft, 'https://example.test')).status).toBe(403);
+    expect((await client.write({ ...draft, pin: '111111' })).status).toBe(401);
+    expect((await client.write({ ...draft, configuration: { schemaVersion: 1 } })).status).toBe(400);
+    const applied = await client.write(draft);
+    expect(applied.status).toBe(200);
+    const saved = { revision: 1, configuration, requiresPin: true };
+    expect(await applied.json()).toEqual(saved);
+    expect(await (await client.read()).json()).toEqual(saved);
+    const stale = await client.write(draft);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ latest: saved });
+    await client.close();
+    client = await startTestServer(directory);
+    expect(await (await client.read()).json()).toEqual(saved);
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
