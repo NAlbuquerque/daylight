@@ -100,7 +100,7 @@
   display: flex;
   flex-direction: column;
   max-width: none;
-  min-height: calc(100dvh - 2 * clamp(10px, 2vw, 24px));
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -133,13 +133,8 @@
 .clock-date { margin: 0; font-size: clamp(13px, 4cqi, 23px); }
 .wall-view .demo { margin-top: 0; }
 .editor-utilities { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.wall-menu { margin-top: 14px; padding: 6px 10px; border-radius: 16px; }
-.wall-view .wall-menu { margin-top: auto; position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 4px 16px var(--shadow); }
-.wall-menu-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.wall-menu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.wall-menu .appearance-control { margin-inline-start: auto; }
-.wall-menu-actions .ui-button { display: inline-flex; align-items: center; gap: 7px; }
-.wall-menu .layout-sync { position: static; margin: 0; padding: 4px 0 8px; background: transparent; border: 0; border-bottom: 1px solid var(--line-subtle); }
+.dashboard-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; margin: 4px 0 10px; }
+.dashboard-actions .ui-button { display: inline-flex; align-items: center; gap: 7px; }
 
 .agenda-travel { margin-top: 7px; border-top: 1px solid var(--line-subtle); padding-top: 6px; overflow-wrap: anywhere; }
 .agenda .agenda-travel b { font-size: 14px; }

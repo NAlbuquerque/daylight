@@ -2,7 +2,7 @@
 
 Local-first family hub for a portrait Raspberry Pi touchscreen.
 
-Use **Appearance** to choose Light, Dark, or System on each device. The wall keeps Appearance, Arrange, and Help in its bottom menu.
+On the wall, tap **Dashboard** or **Letter Board** in the dock, or swipe sideways between them. Swipe down on the dock to hide it, or let it hide after 10 seconds of inactivity. Swipe up from the bottom edge or tap the lip to reopen it. Open **Settings** for **Appearance** and **Help**. Use **Arrange** within Dashboard to edit the cards.
 
 ## Run the demo
 

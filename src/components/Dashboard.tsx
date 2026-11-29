@@ -1,8 +1,7 @@
-import { AppearanceControl } from '../ui/AppearanceControl';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
-import { CircleHelp, EyeOff, RectangleHorizontal, RectangleVertical, SlidersHorizontal, Square } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { EyeOff, RectangleHorizontal, RectangleVertical, SlidersHorizontal, Square } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import {
   moduleCatalog,
   moveModuleTo,
@@ -24,10 +23,7 @@ interface Props {
   calendar?: CalendarSnapshot;
   travel?: TravelEstimate | null;
   onChange: (configuration: DashboardConfiguration) => void;
-  onHelp?: () => void;
-  onLetterBoard?: () => void;
   onTodaySettings?: () => void;
-  layoutStatus?: ReactNode;
   layoutLocked: boolean;
 }
 
@@ -58,7 +54,7 @@ type ResizePreview = {
   gripY: number;
 };
 
-export function Dashboard({ configuration, calendar, travel, onChange, onHelp, onLetterBoard, onTodaySettings, layoutStatus, layoutLocked }: Props) {
+export function Dashboard({ configuration, calendar, travel, onChange, onTodaySettings, layoutLocked }: Props) {
   const [isArranging, setIsArranging] = useState(false);
   const [drag, setDrag] = useState<{ source: ModuleId; drop: DropPreview | null; x: number; y: number } | null>(null);
   const [resize, setResize] = useState<ResizePreview | null>(null);
@@ -317,24 +313,16 @@ export function Dashboard({ configuration, calendar, travel, onChange, onHelp, o
           {drag.drop ? <small>{drag.drop.side === 'before' ? 'Before' : 'After'} {moduleCatalog[drag.drop.target].label}</small> : null}
         </div>
       ) : null}
-      <Panel surface="overlay" className="wall-menu">
-        {layoutStatus}
-        <nav className="wall-menu-controls" aria-label="Dashboard menu">
-          <div className="wall-menu-actions">
-            <Button variant={isArranging ? 'soft' : 'quiet'} disabled={layoutLocked}
-              onClick={() => { clearGesture(); setIsArranging(!isArranging); }}>
-              <SlidersHorizontal aria-hidden="true" size={17} />
-              {isArranging ? 'Done' : 'Arrange'}
-            </Button>
-            {isArranging && onTodaySettings ? (
-              <Button variant="quiet" disabled={layoutLocked} onClick={onTodaySettings}>Today settings</Button>
-            ) : null}
-            {onHelp ? <Button variant="quiet" onClick={onHelp}><CircleHelp aria-hidden="true" size={17} />Help</Button> : null}
-            {onLetterBoard ? <Button variant="quiet" onClick={onLetterBoard}>Letter board</Button> : null}
-          </div>
-          {onHelp ? <AppearanceControl /> : null}
-        </nav>
-      </Panel>
+      <div className="dashboard-actions" role="group" aria-label="Dashboard actions">
+        <Button variant={isArranging ? 'soft' : 'quiet'} disabled={layoutLocked}
+          onClick={() => { clearGesture(); setIsArranging(!isArranging); }}>
+          <SlidersHorizontal aria-hidden="true" size={17} />
+          {isArranging ? 'Done' : 'Arrange'}
+        </Button>
+        {isArranging && onTodaySettings ? (
+          <Button variant="quiet" disabled={layoutLocked} onClick={onTodaySettings}>Today settings</Button>
+        ) : null}
+      </div>
     </Panel>
   );
 }

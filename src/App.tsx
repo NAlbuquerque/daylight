@@ -1,10 +1,11 @@
-import { AppearanceControl } from './ui/AppearanceControl';
+import { Settings } from 'lucide-react';
+import { WallApps, type WallApp } from './components/WallApps';
+import { SystemSettings } from './components/SystemSettings';
 import { Button, Input } from './ui/Controls';
 import { useEffect, useRef, useState } from 'react';
 import { Dashboard } from './components/Dashboard';
 import { DashboardEditor } from './components/DashboardEditor';
 import { defaultConfiguration, readLayoutSnapshot, type DashboardConfiguration, type LayoutSnapshot } from './domain/dashboard';
-import { HelpGuide } from './help/HelpGuide';
 import { visibleTodayEvents } from './modules/today/events';
 import { nextTravelEvent } from './modules/today/travel';
 import { useTravelEstimate } from './modules/today/useTravelEstimate';
@@ -17,7 +18,7 @@ const initialView = new URLSearchParams(window.location.search).get('view');
 const wallView = initialView === 'wall' || initialView === 'board';
 
 export function App() {
-  const guideDialog = useRef<HTMLDialogElement>(null);
+  const settingsDialog = useRef<HTMLDialogElement>(null);
   const todayDialog = useRef<HTMLDialogElement>(null);
   const [cached] = useState(loadConfiguration);
   const [saved, setSaved] = useState<LayoutSnapshot | null>(null);
@@ -26,6 +27,7 @@ export function App() {
   const [saving, setSaving] = useState(false);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(initialView === 'board');
 
   const configuration = draft?.configuration ?? saved?.configuration ?? cached;
@@ -42,8 +44,16 @@ export function App() {
   const layoutLocked = saving || !saved;
   const conflict = draft !== null && saved !== null && draft.revision !== saved.revision;
 
-  function openGuide() {
-    guideDialog.current?.showModal();
+  function openSettings() {
+    settingsDialog.current?.showModal();
+    setSettingsOpen(true);
+  }
+
+  function switchWallApp(app: WallApp) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', app === 'letter-board' ? 'board' : 'wall');
+    window.history.replaceState(null, '', url);
+    setBoardOpen(app === 'letter-board');
   }
 
   function openTodaySettings() {
@@ -129,7 +139,6 @@ export function App() {
             : error || (!connected ? 'Connecting to the shared layout…'
               : draft ? 'Previewing changes on this screen.' : 'Shared layout synced.')}
         </div>
-        {wallView || boardOpen ? null : <div className="editor-utilities"><Button onClick={openGuide}>Help</Button><AppearanceControl /></div>}
         {draft ? (
           <form onSubmit={(event) => { event.preventDefault(); void apply(); }}>
             {saved?.requiresPin && !conflict ? (
@@ -142,56 +151,50 @@ export function App() {
       </div>
   );
 
-  if (boardOpen) {
-    return (
-      <LetterBoard
-        message={configuration.moduleSettings.letterBoard.message}
-        canEdit={!layoutLocked}
-        onChange={(message) => edit({
-          ...configuration,
-          moduleSettings: { ...configuration.moduleSettings, letterBoard: { message } },
-        })}
-        onClose={() => {
-          if (initialView === 'board') window.history.replaceState(null, '', '?view=wall');
-          setBoardOpen(false);
-        }}
-        status={!connected || draft || error ? layoutStatus : undefined}
-      />
-    );
-  }
+  const showStatus = !connected || !!draft || !!error;
+  const letterBoard = (
+    <LetterBoard
+      as={wallView ? 'section' : 'main'}
+      message={configuration.moduleSettings.letterBoard.message}
+      canEdit={!layoutLocked}
+      onChange={(message) => edit({
+        ...configuration,
+        moduleSettings: { ...configuration.moduleSettings, letterBoard: { message } },
+      })}
+      onClose={wallView ? undefined : () => setBoardOpen(false)}
+      status={!wallView && showStatus ? layoutStatus : undefined}
+    />
+  );
+  const dashboard = (
+    <Dashboard configuration={configuration} calendar={calendar} travel={travel}
+      onChange={edit} onTodaySettings={wallView ? openTodaySettings : undefined} layoutLocked={layoutLocked} />
+  );
 
   return (
-    <main className={wallView ? 'app wall-view' : 'app'}>
-      {wallView ? null : (
-        <>
+    <>
+      <SystemSettings dialogRef={settingsDialog} onClose={() => setSettingsOpen(false)} />
+      <TodaySettingsDialog calendars={calendar?.calendars} dialogRef={todayDialog} value={configuration.moduleSettings.agenda}
+        onChange={(agenda) => edit({ ...configuration, moduleSettings: { ...configuration.moduleSettings, agenda } })} />
+      {wallView ? (
+        <WallApps active={boardOpen ? 'letter-board' : 'dashboard'} onSwitch={switchWallApp}
+          onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
+          status={showStatus ? layoutStatus : undefined} keepDockOpen={!!draft || saving || settingsOpen} />
+      ) : boardOpen ? letterBoard : (
+        <main className="app">
           <header className="product">
             <i />Daylight <a href="?view=wall">Open wall view</a>
-            <Button variant="quiet" onClick={() => setBoardOpen(true)}>Letter board</Button>
+            <Button variant="quiet" onClick={() => setBoardOpen(true)}>Letter Board</Button>
+            <Button variant="quiet" onClick={openSettings}><Settings size={17} aria-hidden="true" /> Settings</Button>
             {import.meta.env.DEV ? <a href="?view=modules">Module lab</a> : null}
           </header>
           {layoutStatus}
-        </>
+          <div className="demo" inert={layoutLocked}>
+            {dashboard}
+            <DashboardEditor configuration={configuration} onChange={edit} onReset={() => edit(defaultConfiguration)}
+              onTodaySettings={openTodaySettings} />
+          </div>
+        </main>
       )}
-      <HelpGuide dialogRef={guideDialog} />
-      <TodaySettingsDialog calendars={calendar?.calendars} dialogRef={todayDialog} value={configuration.moduleSettings.agenda}
-        onChange={(agenda) => edit({ ...configuration, moduleSettings: { ...configuration.moduleSettings, agenda } })} />
-      <div className="demo" inert={!wallView && layoutLocked}>
-        <Dashboard
-          configuration={configuration}
-          calendar={calendar}
-          travel={travel}
-          onChange={edit}
-          onHelp={wallView ? openGuide : undefined}
-          onLetterBoard={wallView ? () => setBoardOpen(true) : undefined}
-          onTodaySettings={wallView ? openTodaySettings : undefined}
-          layoutStatus={wallView && (!connected || draft || error) ? layoutStatus : undefined}
-          layoutLocked={layoutLocked}
-        />
-        {wallView ? null : (
-          <DashboardEditor configuration={configuration} onChange={edit} onReset={() => edit(defaultConfiguration)}
-            onTodaySettings={openTodaySettings} />
-        )}
-      </div>
-    </main>
+    </>
   );
 }

@@ -6,9 +6,14 @@ interface GuideTopic {
 
 export const guideTopics: readonly GuideTopic[] = [
   {
+    id: 'wall-dock',
+    title: 'Switch apps',
+    summary: 'Tap Dashboard or Letter Board in the dock, or swipe sideways on the wall. Swipe down on the dock to hide it. Swipe up from the bottom edge or tap the lip to reopen it.',
+  },
+  {
     id: 'letter-board',
-    title: 'Letter board',
-    summary: 'Open Letter board to write a message. Use the keyboard or letter tray, then tap Done and Apply.',
+    title: 'Letter Board',
+    summary: 'Open Letter Board to write a message. Use the keyboard or letter tray, then tap Done and Apply.',
   },
   {
     id: 'today-settings',
@@ -23,7 +28,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'appearance',
     title: 'Appearance',
-    summary: 'Choose Light, Dark, or System for this device.',
+    summary: 'Open Settings to choose Light, Dark, or System for this device.',
   },
   {
     id: 'clock',

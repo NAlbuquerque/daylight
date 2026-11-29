@@ -1,0 +1,175 @@
+.app.wall-view.wall-app-shell {
+  padding-bottom: max(clamp(10px, 2vw, 24px), env(safe-area-inset-bottom));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: clip;
+}
+
+.wall-app-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.wall-app-viewport :is(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.wall-app-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  padding-bottom: 90px;
+  scroll-padding-bottom: 90px;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  visibility: hidden;
+  transform: translateX(calc(var(--app-position) + var(--app-swipe, 0px)));
+  transition: transform 280ms cubic-bezier(.22, .73, .27, 1), visibility 0s 280ms;
+}
+
+.wall-app-page[data-position="left"] { --app-position: -100%; }
+.wall-app-page[data-position="right"] { --app-position: 100%; }
+.wall-app-page[data-position="active"] {
+  --app-position: 0%;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.wall-app-viewport[data-swiping] > .wall-app-page {
+  visibility: visible;
+  transform: translateX(calc(var(--app-position) + var(--app-swipe, 0px)));
+  transition: none;
+}
+
+.wall-dock-layer {
+  --dock-inset: max(12px, env(safe-area-inset-bottom));
+  position: absolute;
+  z-index: 5;
+  inset-inline: 0;
+  bottom: var(--dock-inset);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.wall-dock-layer input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.wall-dock-controls:has(.layout-sync) { width: min(620px, calc(100% - 20px)); }
+.wall-app-shell:has(.wall-dock-layer[data-expanded="true"] .layout-sync) .wall-app-page {
+  padding-bottom: 160px;
+  scroll-padding-bottom: 160px;
+}
+
+.wall-dock-controls {
+  width: min(290px, calc(100% - 20px));
+  margin-inline: auto;
+  pointer-events: auto;
+  touch-action: pan-x pinch-zoom;
+  transform: translateY(var(--dock-swipe, 0px));
+  transition: opacity 180ms ease, transform 220ms ease, visibility 0s;
+}
+
+.wall-dock-controls[data-dragging] { transition: none; }
+
+.wall-dock-layer[data-expanded="false"] .wall-dock-controls {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(32px) scale(.96);
+  transition-delay: 0s, 0s, 220ms;
+}
+
+.wall-dock.ui-panel[data-surface="overlay"] {
+  padding: 6px;
+  border-radius: 19px;
+  border-color: light-dark(#fff9, #75839b66);
+  background: light-dark(#f9fbffd9, #222b37dc);
+  backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 5px 20px var(--shadow);
+}
+
+.wall-dock-lip.ui-button {
+  position: absolute;
+  bottom: calc(0px - var(--dock-inset));
+  inset-inline: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  touch-action: pan-x pinch-zoom;
+  min-height: 44px;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 140ms ease, visibility 0s 140ms;
+}
+
+.wall-dock-lip.ui-button[data-variant="quiet"]:hover:not(:disabled) { background: transparent; }
+.wall-dock-lip.ui-button:focus-visible { outline: none; box-shadow: none; }
+.wall-dock-lip.ui-button:focus-visible span { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.wall-dock-layer[data-expanded="false"] .wall-dock-lip {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.wall-dock-lip span {
+  width: 36px;
+  height: 6px;
+  transform: translateY(var(--dock-swipe, 0px));
+  border-radius: 999px;
+  background: var(--text-muted);
+  box-shadow: 0 1px 4px var(--shadow);
+}
+
+.wall-dock-items, .wall-dock-apps {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.wall-dock-items { justify-content: space-between; }
+.wall-dock-items .ui-button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  min-height: 54px;
+  padding: 4px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.wall-dock-apps {
+  padding-inline-end: 6px;
+  border-inline-end: 1px solid var(--line-subtle);
+}
+
+.wall-dock .layout-sync {
+  position: static;
+  margin: 0 0 4px;
+  padding: 4px 4px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line-subtle);
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall-app-page, .wall-dock-controls, .wall-dock-lip.ui-button { transition: none; }
+  .wall-dock-controls[data-dragging], .wall-dock-lip span { transform: none; }
+  .wall-app-viewport[data-swiping] > .wall-app-page[data-position="active"] { transform: none; }
+  .wall-app-viewport[data-swiping] > .wall-app-page:not([data-position="active"]) { visibility: hidden; }
+}
