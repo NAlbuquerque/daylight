@@ -73,6 +73,20 @@ a { color: var(--accent); }
   font: inherit;
 }
 .ui-field[type="checkbox"] { min-height: 0; accent-color: var(--accent-fill); }
+.ui-select { position: relative; display: inline-grid; min-width: 0; }
+.ui-select select { appearance: none; width: 100%; padding-inline-end: 34px; }
+.ui-select-icon {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .ui-select select { appearance: auto; padding-inline-end: 9px; }
+  .ui-select-icon { display: none; }
+}
 
 .ui-panel {
   border: 1px solid var(--line);

@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
 type ButtonVariant = 'secondary' | 'primary' | 'quiet' | 'soft';
@@ -9,9 +10,18 @@ export function Button({ variant = 'secondary', className = '', type = 'button',
 }
 
 export function Select({ className = '', ...props }: ComponentProps<'select'>) {
-  return <select {...props} className={`ui-field ${className}`} />;
+  return (
+    <span className="ui-select">
+      <select {...props} className={`ui-field ${className}`} />
+      <ChevronDown className="ui-select-icon" size={16} aria-hidden="true" />
+    </span>
+  );
 }
 
 export function Input({ className = '', ...props }: ComponentProps<'input'>) {
   return <input {...props} className={`ui-field ${className}`} />;
+}
+
+export function Textarea({ className = '', ...props }: ComponentProps<'textarea'>) {
+  return <textarea {...props} className={`ui-field ${className}`} />;
 }

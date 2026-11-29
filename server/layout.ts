@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   defaultConfiguration,
+  isDashboardConfiguration,
   readDashboardConfiguration,
 } from '../src/domain/dashboard.ts';
 
@@ -85,9 +86,9 @@ export function openLayout(dataDirectory: string, pin?: string) {
       failures.delete(address);
     }
     const { revision } = payload;
-    const configuration = readDashboardConfiguration(payload.configuration);
+    const { configuration } = payload;
     if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
-      || !configuration) {
+      || !isDashboardConfiguration(configuration)) {
       return send(400, { error: 'The layout has invalid settings.' });
     }
     if (!update.run(JSON.stringify(configuration), revision).changes) {
@@ -97,6 +98,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
   }
 
   return {
+    snapshot,
     handle(request: IncomingMessage, response: ServerResponse) {
       void handle(request, response).catch((error: unknown) => {
         console.error('Layout request failed', error);

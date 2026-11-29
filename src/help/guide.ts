@@ -6,6 +6,21 @@ interface GuideTopic {
 
 export const guideTopics: readonly GuideTopic[] = [
   {
+    id: 'letter-board',
+    title: 'Letter board',
+    summary: 'Open Letter board to write a message. Use the keyboard or letter tray, then tap Done and Apply.',
+  },
+  {
+    id: 'today-settings',
+    title: 'Today settings',
+    summary: 'Turn calendars on or off, set each color, or change the event limit. Tap Done and Apply.',
+  },
+  {
+    id: 'today-travel',
+    title: 'Travel estimates',
+    summary: 'With Google Maps configured, Today shows when to leave. Use Show travel estimates in Today settings to turn it on or off, then tap Done and Apply.',
+  },
+  {
     id: 'appearance',
     title: 'Appearance',
     summary: 'Choose Light, Dark, or System for this device.',
@@ -38,6 +53,6 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'demo-modules',
     title: 'Demo modules',
-    summary: 'Weather, Today, Home controls, and Countdown use sample data.',
+    summary: 'Weather, Home controls, and Countdown use sample data. Today shows samples until iCloud is configured.',
   },
 ];

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { openLayout } from './layout.ts';
 import { defaultConfiguration } from '../src/domain/dashboard.ts';
@@ -33,7 +34,20 @@ it('shares applied changes, rejects stale writes, and restores the layout after 
   const directory = mkdtempSync(join(tmpdir(), 'homecalendar-test-'));
   let client = await startTestServer(directory);
   try {
-    expect(await (await client.read()).json()).toMatchObject({ revision: 0, requiresPin: true });
+    const legacy = {
+      schemaVersion: 1,
+      modules: defaultConfiguration.modules,
+      regionalPreferences: defaultConfiguration.regionalPreferences,
+    };
+    const seed = new DatabaseSync(join(directory, 'layout.sqlite'));
+    try {
+      seed.prepare('UPDATE layout SET configuration = ? WHERE id = 1').run(JSON.stringify(legacy));
+    } finally {
+      seed.close();
+    }
+    expect(await (await client.read()).json()).toMatchObject({
+      revision: 0, requiresPin: true, configuration: defaultConfiguration,
+    });
     const configuration = {
       ...defaultConfiguration,
       modules: defaultConfiguration.modules.map((module) => {
@@ -41,11 +55,15 @@ it('shares applied changes, rejects stale writes, and restores the layout after 
         if (module.id === 'home') return { ...module, size: 'tall' };
         return module;
       }),
+      moduleSettings: {
+        agenda: { calendars: ['sports'], eventLimit: 1, showLocations: false },
+        letterBoard: { message: 'GOOD\nMORNING!' },
+      },
     };
     const draft = { revision: 0, configuration, pin: '123456' };
     expect((await client.write(draft, 'https://example.test')).status).toBe(403);
     expect((await client.write({ ...draft, pin: '111111' })).status).toBe(401);
-    expect((await client.write({ ...draft, configuration: { schemaVersion: 1 } })).status).toBe(400);
+    expect((await client.write({ ...draft, configuration: legacy })).status).toBe(400);
     const applied = await client.write(draft);
     expect(applied.status).toBe(200);
     const saved = { revision: 1, configuration, requiresPin: true };

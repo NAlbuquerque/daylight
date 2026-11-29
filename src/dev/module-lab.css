@@ -23,4 +23,6 @@
 }
 .module-lab-previews[data-preview-width="380"] { --preview-width: 380px; }
 .module-lab-previews h2 { margin: 0 0 8px; font-size: 15px; }
-.module-lab .module-lab-stage { max-width: var(--preview-width); margin: 0; min-height: 0; box-shadow: none; }
+.module-lab .module-lab-stage { max-width: var(--preview-width); margin: 0; min-height: 0; padding: 0; box-shadow: none; }
+.module-lab-board { display: block; max-width: var(--preview-width); }
+.module-lab-settings { max-width: 420px; margin-bottom: 20px; padding: 12px; }

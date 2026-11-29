@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { openCalendarRoute } from './calendar/route.ts';
 import { openLayout } from './layout.ts';
 
 const host = process.env.HOMECALENDAR_HOST || '127.0.0.1';
@@ -14,9 +15,11 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
   throw new Error('Build Daylight before starting the server.');
 }
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
+const calendar = openCalendarRoute(process.env, layout.snapshot);
 const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css)$/;
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
+  if (path === '/api/calendars' || path === '/api/calendar-travel') return void calendar(request, response);
   if (path === '/api/layout') return layout.handle(request, response);
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {
     response.writeHead(404).end();
@@ -37,4 +40,7 @@ const server = createServer((request, response) => {
   else createReadStream(filename).on('error', () => response.destroy()).pipe(response);
 });
 server.once('close', layout.close);
-server.listen(port, host, () => console.log(`Daylight is listening on ${host}:${port}`));
+server.listen(port, host, () => {
+  const address = server.address();
+  console.log(`Daylight is listening on ${host}:${typeof address === 'object' && address ? address.port : port}`);
+});

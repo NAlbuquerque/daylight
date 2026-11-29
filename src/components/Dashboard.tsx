@@ -4,7 +4,7 @@ import { Panel } from '../ui/Panel';
 import { CircleHelp, EyeOff, RectangleHorizontal, RectangleVertical, SlidersHorizontal, Square } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import {
-  moduleLabels,
+  moduleCatalog,
   moveModuleTo,
   nextModuleSize,
   sizeFromPull,
@@ -14,13 +14,19 @@ import {
   type ModuleDrop,
   type ModuleSize,
 } from '../domain/dashboard';
+import type { TravelEstimate } from '../modules/today/travel';
+import type { CalendarSnapshot } from '../modules/today/events';
 import { DashboardModuleView } from './DashboardModuleView';
 import { ModuleGrid, ModuleSlot } from './ModuleLayout';
 
 interface Props {
   configuration: DashboardConfiguration;
+  calendar?: CalendarSnapshot;
+  travel?: TravelEstimate | null;
   onChange: (configuration: DashboardConfiguration) => void;
   onHelp?: () => void;
+  onLetterBoard?: () => void;
+  onTodaySettings?: () => void;
   layoutStatus?: ReactNode;
   layoutLocked: boolean;
 }
@@ -52,7 +58,7 @@ type ResizePreview = {
   gripY: number;
 };
 
-export function Dashboard({ configuration, onChange, onHelp, layoutStatus, layoutLocked }: Props) {
+export function Dashboard({ configuration, calendar, travel, onChange, onHelp, onLetterBoard, onTodaySettings, layoutStatus, layoutLocked }: Props) {
   const [isArranging, setIsArranging] = useState(false);
   const [drag, setDrag] = useState<{ source: ModuleId; drop: DropPreview | null; x: number; y: number } | null>(null);
   const [resize, setResize] = useState<ResizePreview | null>(null);
@@ -219,7 +225,7 @@ export function Dashboard({ configuration, onChange, onHelp, layoutStatus, layou
                       event.currentTarget.closest('details')?.querySelector('summary')?.focus();
                       rememberPositions();
                       updateModule(module.id, { enabled: true });
-                    }}>Add {moduleLabels[module.id]}</Button>
+                    }}>Add {moduleCatalog[module.id].label}</Button>
                   </li>
                 ))}
               </ul>
@@ -243,11 +249,16 @@ export function Dashboard({ configuration, onChange, onHelp, layoutStatus, layou
               }
             }}>
               <div inert={isArranging}>
-                <DashboardModuleView id={module.id} preferences={configuration.regionalPreferences} />
+                <DashboardModuleView
+                  id={module.id}
+                  data={module.id === 'agenda' && calendar ? { agenda: calendar.data, calendars: calendar.calendars, travel } : undefined}
+                  preferences={configuration.regionalPreferences}
+                  moduleSettings={configuration.moduleSettings}
+                />
               </div>
               {isArranging ? (
                 <Panel surface="overlay" className="module-actions">
-                  <div className="module-size-group" role="group" aria-label={`${moduleLabels[module.id]} size`}>
+                  <div className="module-size-group" role="group" aria-label={`${moduleCatalog[module.id].label} size`}>
                     {arrangeSizes.map(({ size, label, Icon }) => (
                       <Button key={size} variant="quiet"
                         aria-label={label}
@@ -266,8 +277,8 @@ export function Dashboard({ configuration, onChange, onHelp, layoutStatus, layou
                     <Button
                       variant="quiet"
                       className="hide-module"
-                      aria-label={`Hide ${moduleLabels[module.id]}`}
-                      title={`Hide ${moduleLabels[module.id]}`}
+                      aria-label={`Hide ${moduleCatalog[module.id].label}`}
+                      title={`Hide ${moduleCatalog[module.id].label}`}
                       onClick={() => {
                         modulePicker.current?.focus();
                         rememberPositions();
@@ -277,7 +288,7 @@ export function Dashboard({ configuration, onChange, onHelp, layoutStatus, layou
                     <Button
                       variant="quiet"
                       className="resize-handle"
-                      aria-label={`Resize ${moduleLabels[module.id]}, currently ${module.size}`}
+                      aria-label={`Resize ${moduleCatalog[module.id].label}, currently ${module.size}`}
                       onPointerDown={(event) => startGesture(event, module, 'resize')}
                       onClick={(event) => {
                         if (event.detail !== 0) return;
@@ -302,8 +313,8 @@ export function Dashboard({ configuration, onChange, onHelp, layoutStatus, layou
       ) : null}
       {drag ? (
         <div className="drag-preview" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
-          {moduleLabels[drag.source]}
-          {drag.drop ? <small>{drag.drop.side === 'before' ? 'Before' : 'After'} {moduleLabels[drag.drop.target]}</small> : null}
+          {moduleCatalog[drag.source].label}
+          {drag.drop ? <small>{drag.drop.side === 'before' ? 'Before' : 'After'} {moduleCatalog[drag.drop.target].label}</small> : null}
         </div>
       ) : null}
       <Panel surface="overlay" className="wall-menu">
@@ -315,7 +326,11 @@ export function Dashboard({ configuration, onChange, onHelp, layoutStatus, layou
               <SlidersHorizontal aria-hidden="true" size={17} />
               {isArranging ? 'Done' : 'Arrange'}
             </Button>
+            {isArranging && onTodaySettings ? (
+              <Button variant="quiet" disabled={layoutLocked} onClick={onTodaySettings}>Today settings</Button>
+            ) : null}
             {onHelp ? <Button variant="quiet" onClick={onHelp}><CircleHelp aria-hidden="true" size={17} />Help</Button> : null}
+            {onLetterBoard ? <Button variant="quiet" onClick={onLetterBoard}>Letter board</Button> : null}
           </div>
           {onHelp ? <AppearanceControl /> : null}
         </nav>

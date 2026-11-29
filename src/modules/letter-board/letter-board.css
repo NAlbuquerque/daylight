@@ -1,0 +1,87 @@
+.letter-board-view {
+  --board-width: min(100%, 66dvh);
+  width: min(100% - 24px, 680px);
+  margin: 0 auto;
+  padding: 14px 0 24px;
+}
+
+.letter-board-frame {
+  --board-wood-pale: #f2d7a5;
+  --board-wood-mid: #dcb884;
+  --board-wood-edge: #9a724d;
+  --board-letter: #fff9eb;
+  --board-frame-depth: clamp(11px, 4vw, 26px);
+  --board-rail: calc(var(--board-frame-depth) + 1px);
+  position: relative;
+  isolation: isolate;
+  width: var(--board-width);
+  aspect-ratio: 3 / 4;
+  margin: 0 auto 14px;
+  padding: var(--board-frame-depth);
+  display: grid;
+  background: var(--board-wood-mid);
+  border-radius: 7px;
+  overflow: hidden;
+  box-shadow: 0 10px 22px var(--shadow);
+}
+.letter-board-view[data-editing="true"] .letter-board-frame { width: min(100%, 40dvh); }
+
+.letter-board-rail {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.letter-board-rail.rail-top, .letter-board-rail.rail-bottom {
+  background:
+    repeating-linear-gradient(1deg, transparent 0 3px, #815a3723 4px, transparent 5px 9px),
+    linear-gradient(180deg, var(--board-wood-edge), var(--board-wood-pale) 4%, var(--board-wood-mid) 7%, var(--board-wood-pale) 95%, var(--board-wood-edge));
+}
+.letter-board-rail.rail-left, .letter-board-rail.rail-right {
+  background:
+    repeating-linear-gradient(89deg, transparent 0 3px, #815a3723 4px, transparent 5px 9px),
+    linear-gradient(90deg, var(--board-wood-edge), var(--board-wood-pale) 4%, var(--board-wood-mid) 8%, var(--board-wood-pale) 96%, var(--board-wood-edge));
+}
+.rail-top { clip-path: polygon(0 0, 100% 0, calc(100% - var(--board-rail)) var(--board-rail), var(--board-rail) var(--board-rail)); }
+.rail-right { clip-path: polygon(100% 0, 100% 100%, calc(100% - var(--board-rail)) calc(100% - var(--board-rail)), calc(100% - var(--board-rail)) var(--board-rail)); }
+.rail-bottom { clip-path: polygon(0 100%, var(--board-rail) calc(100% - var(--board-rail)), calc(100% - var(--board-rail)) calc(100% - var(--board-rail)), 100% 100%); }
+.rail-left { clip-path: polygon(0 0, var(--board-rail) var(--board-rail), var(--board-rail) calc(100% - var(--board-rail)), 0 100%); }
+
+.letter-board-felt {
+  container-type: inline-size;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  gap: clamp(8px, 3.2dvh, 28px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 40% 36%, #ffffff0b, transparent 74%),
+    repeating-linear-gradient(to bottom, #242321 0, #161615 4px, #1c1b1a 11px, #080807 13px, #0b0b0a 15px);
+  box-shadow: inset 0 0 13px #000c;
+  padding: 7% 2%;
+  text-align: center;
+  color: var(--board-letter);
+}
+.letter-board-line {
+  font-family: ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+  font-size: clamp(9px, min(13cqi, calc(104cqi / var(--board-columns))), 82px);
+  font-weight: 680;
+  letter-spacing: .12em;
+  line-height: 1.15;
+  text-indent: .12em;
+  text-transform: uppercase;
+  white-space: pre;
+  text-shadow: 0 1px #a69f90, 0 2px 1px #000, 1px 3px 4px #000c;
+}
+
+.letter-board-editor { display: grid; gap: 8px; }
+.letter-board-editor textarea { padding: 10px; resize: vertical; }
+.letter-board-editor small { color: var(--text-muted); }
+.letter-board-tray summary { min-height: 44px; padding: 12px 0; cursor: pointer; }
+.letter-board-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px; margin-bottom: 8px; }
+.letter-board-keys .ui-button { padding: 0; }
+.letter-board-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.letter-board-view > .letter-board-actions { width: var(--board-width); margin: 0 auto; }
+@media (max-width: 450px) {
+  .letter-board-view { --board-width: min(100%, 64dvh); }
+}

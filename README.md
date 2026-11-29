@@ -7,19 +7,20 @@ Use **Appearance** to choose Light, Dark, or System on each device. The wall kee
 ## Run the demo
 
 ```sh
-npm install
+nvm use
+npm ci
 npm run dev
 ```
 
 Open Vite's local URL. Open the same URL with `?view=wall` in a second tab for the wall display. Edit a module, then select **Apply**. The second tab updates automatically. **Discard** restores the shared layout in the current view.
 
-Open **Module lab** or add `?view=modules` to the dev URL to compare a module at all four sizes. The lab reuses the dashboard grid and module components, supports wall and compact preview widths, and offers sample states such as an empty, offline, or long-title agenda. Lab previews use fixtures and do not read or update the shared layout. The lab is excluded from the Pi build.
+Open **Module lab** or add `?view=modules` to compare modules at all four sizes or edit a sample letter board in portrait. The lab reuses the dashboard grid and module components at standard and compact widths. Lab edits stay in the preview. The lab is excluded from the Pi build.
 
 ## Run on the Pi and edit from your phone
 
 For a new SD card and a wall display that starts automatically, follow the [Raspberry Pi kiosk setup](deploy/raspberry-pi.md).
 
-Requires Node.js 22.13 or newer. Use the unpacked release or run `npm run build` in a source checkout. The released server uses Node's built-in SQLite and needs no package install.
+Requires Node.js 24 LTS (24.12 or newer). Use the unpacked release or run `npm run build` in a source checkout. The released server uses Node's built-in SQLite and bundles its server dependencies.
 
 1. Copy `.env.example` to `.env`. Set `HOMECALENDAR_HOST=0.0.0.0` and choose a dedicated edit PIN of at least six digits in `HOMECALENDAR_PIN`.
 2. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/?view=wall` in Chromium kiosk mode.
@@ -29,18 +30,50 @@ The server stores the shared layout in `.homecalendar/layout.sqlite` by default.
 
 The service starts with the default shared layout. Saved layouts from the earlier browser-only demo serve as an offline fallback until the shared service first responds.
 
+## Connect Apple Family Calendar
+
+1. Sign in to iCloud Calendar and check the exact name of the shared calendar. Start with the Apple Account that can already see **Family**.
+2. Create a Daylight [app-specific password](https://support.apple.com/en-us/102654) from that Apple Account. Apple requires two-factor authentication for this.
+3. In a local checkout, put the values below in the ignored `.env` file. On the Pi with the kiosk service, use `/etc/daylight/daylight.env` and keep it readable only by root. Restart Daylight after editing the file.
+
+```dotenv
+HOMECALENDAR_ICLOUD_ACCOUNT=your-apple-account@example.com
+HOMECALENDAR_ICLOUD_APP_PASSWORD=your-app-specific-password
+HOMECALENDAR_ICLOUD_CALENDARS=Family
+```
+
+To show more than one iCloud calendar, list the exact names separated by commas. If two calendars share the same name, give the one you want a unique name. Daylight reads events directly from iCloud and keeps event details on the Pi's local dashboard. The phone editor can see the configured calendar names and change which calendars the wall shows.
+
+Open **Arrange → Today settings** on the wall, or **Today settings** in the phone editor. Toggle each calendar or choose its color, then tap **Done** and **Apply**. If Today shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
+
+## Add Google Maps travel estimates
+
+Enable [Routes API](https://developers.google.com/maps/documentation/routes/get-api-key) for your Google Cloud project and restrict the API key to Routes API. Put these settings in the ignored `.env` file for local development or `/etc/daylight/daylight.env` on the Pi. Restart Daylight after editing.
+
+```dotenv
+HOMECALENDAR_GOOGLE_MAPS_KEY=your-routes-key
+HOMECALENDAR_TRAVEL_ORIGIN="10 Example Lane, Example Town, NY 10001"
+HOMECALENDAR_TRAVEL_CALENDARS=Family
+HOMECALENDAR_TRAVEL_BUFFER_MINUTES=10
+```
+
+List the exact names of the calendars you want to use for travel estimates, separated by commas. On the wall, Today checks the next visible timed event with an address in the two hours before it starts. Daylight shows a suggested departure time, drive time with traffic, and estimated arrival if you leave now. It checks about every 10 minutes while eligible. Use **Show travel estimates** in **Today settings**, then tap **Done** and **Apply** to turn the estimates on or off. When an address matches only partially or Google cannot provide a traffic estimate, Today still shows the event.
+
+Enabling travel sends the configured starting address and eligible event destination to Google Maps. Daylight keeps the API key on the server and displays the estimate on the local wall. Google's [Terms of Service](https://maps.google.com/help/terms_maps/) and [Privacy Policy](https://policies.google.com/privacy) apply. See the [Routes API policies](https://developers.google.com/maps/documentation/routes/policies) before making this integration available outside your household.
+
 ## Checks
 
 ```sh
 npm run check
+npm run check:release
 ```
 
-The command runs linting, unit tests, TypeScript checks, and a production build.
+The first command runs linting, tests, and the production build. The second boots an extracted release and checks the wall, its browser bundle, and the layout and calendar APIs.
 
 ## Release flow
 
 - Pull requests and pushes to `main` verify the app.
-- Pushing a `v*` tag packages the display and local layout server and creates a GitHub Release.
+- Pushing a `v*` tag packages and tests the display and local layout server before creating a GitHub Release.
 - Pi deployment remains manual until rollback and device-update behavior are designed.
 
 Provider credentials belong in the local service. Home Assistant can supply device state and automations through an adapter. Dashboard settings and layouts belong in the local SQLite store.

@@ -1,6 +1,8 @@
-export type ModuleId = 'clock' | 'weather' | 'agenda' | 'home' | 'countdown';
-export const moduleSizes = ['small', 'medium', 'tall', 'wide'] as const;
-export type ModuleSize = (typeof moduleSizes)[number];
+import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
+import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
+import { defaultBoardMessage, isBoardMessage } from '../modules/letter-board/message.ts';
+
+export { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize };
 
 export interface DashboardModule {
   id: ModuleId;
@@ -16,9 +18,10 @@ export interface RegionalPreferences {
 }
 
 export interface DashboardConfiguration {
-  schemaVersion: 1;
+  schemaVersion: 3;
   modules: DashboardModule[];
   regionalPreferences: RegionalPreferences;
+  moduleSettings: { agenda: TodaySettings; letterBoard: { message: string } };
 }
 
 export interface LayoutSnapshot {
@@ -27,31 +30,16 @@ export interface LayoutSnapshot {
   requiresPin: boolean;
 }
 
-const defaultClock: DashboardModule = { id: 'clock', enabled: true, size: 'wide' };
-
 export const defaultConfiguration: DashboardConfiguration = {
-  schemaVersion: 1,
-  modules: [
-    defaultClock,
-    { id: 'weather', enabled: true, size: 'wide' },
-    { id: 'agenda', enabled: true, size: 'wide' },
-    { id: 'home', enabled: true, size: 'medium' },
-    { id: 'countdown', enabled: true, size: 'medium' },
-  ],
+  schemaVersion: 3,
+  modules: moduleIds.map((id) => ({ id, enabled: true, size: moduleCatalog[id].defaultSize })),
   regionalPreferences: {
     locale: 'en-US',
     temperatureUnit: 'F',
     timeFormat: '12h',
     timeZone: 'America/New_York',
   },
-};
-
-export const moduleLabels: Record<ModuleId, string> = {
-  clock: 'Clock',
-  weather: 'Weather',
-  agenda: 'Today',
-  home: 'Home controls',
-  countdown: 'Countdown',
+  moduleSettings: { agenda: defaultTodaySettings, letterBoard: { message: defaultBoardMessage } },
 };
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -59,10 +47,11 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 export function isDashboardConfiguration(value: unknown): value is DashboardConfiguration {
-  if (!record(value) || value.schemaVersion !== 1 || !Array.isArray(value.modules)) return false;
-  const ids = Object.keys(moduleLabels);
-  if (value.modules.length !== ids.length) return false;
-  const remaining = new Set(ids);
+  if (!record(value) || value.schemaVersion !== 3 || !Array.isArray(value.modules)
+    || !record(value.moduleSettings) || !isTodaySettings(value.moduleSettings.agenda)
+    || !record(value.moduleSettings.letterBoard) || !isBoardMessage(value.moduleSettings.letterBoard.message)) return false;
+  if (value.modules.length !== moduleIds.length) return false;
+  const remaining = new Set<string>(moduleIds);
   for (const module of value.modules) {
     if (!record(module) || typeof module.id !== 'string' || !remaining.delete(module.id)
       || typeof module.enabled !== 'boolean'
@@ -82,10 +71,28 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
 
 export function readDashboardConfiguration(value: unknown): DashboardConfiguration | null {
   if (isDashboardConfiguration(value)) return value;
-  if (!record(value) || !Array.isArray(value.modules)
-    || value.modules.length !== Object.keys(moduleLabels).length - 1) return null;
-  const upgraded = { ...value, modules: [defaultClock, ...value.modules] };
+  if (!record(value) || !Array.isArray(value.modules)) return null;
+  let upgraded: unknown;
+  if (value.schemaVersion === 1) {
+    const modules = value.modules.length === moduleIds.length - 1
+      ? [{ id: 'clock', enabled: true, size: moduleCatalog.clock.defaultSize }, ...value.modules]
+      : value.modules;
+    upgraded = { ...value, schemaVersion: 3, modules, moduleSettings: defaultConfiguration.moduleSettings };
+  } else if (value.schemaVersion === 2 && record(value.moduleSettings)) {
+    upgraded = {
+      ...value,
+      schemaVersion: 3,
+      moduleSettings: { ...value.moduleSettings, letterBoard: defaultConfiguration.moduleSettings.letterBoard },
+    };
+  }
   return isDashboardConfiguration(upgraded) ? upgraded : null;
+}
+
+export function readLayoutSnapshot(value: unknown): LayoutSnapshot | null {
+  if (!record(value) || typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision)
+    || value.revision < 0 || typeof value.requiresPin !== 'boolean') return null;
+  const configuration = readDashboardConfiguration(value.configuration);
+  return configuration ? { revision: value.revision, configuration, requiresPin: value.requiresPin } : null;
 }
 
 export function reorderModules(

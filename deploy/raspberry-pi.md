@@ -28,7 +28,7 @@ Use a tagged `daylight.tar.gz` release when available, or build the same bundle 
 ```sh
 npm ci
 npm run build
-tar -czf /tmp/daylight.tar.gz dist server src/domain/dashboard.ts package.json deploy
+npm run package:pi -- /tmp/daylight.tar.gz
 scp /tmp/daylight.tar.gz kiosk@daylight.local:/tmp/
 ```
 
@@ -79,6 +79,14 @@ sudo reboot
 ```
 
 After reboot, Chromium opens the wall view as soon as Daylight responds. The service keeps the SQLite layout under `/var/lib/daylight` across restarts and app updates. See the [official Raspberry Pi kiosk guide](https://www.raspberrypi.com/tutorials/how-to-use-a-raspberry-pi-in-kiosk-mode/).
+
+### Optional Apple Family Calendar
+
+Follow [Connect Apple Family Calendar](../README.md#connect-apple-family-calendar). Add the three iCloud settings to `/etc/daylight/daylight.env`, then run `sudo chmod 600 /etc/daylight/daylight.env` and `sudo systemctl restart daylight`. Calendar events appear on the Pi's local dashboard.
+
+### Optional Google Maps travel estimates
+
+Follow [Add Google Maps travel estimates](../README.md#add-google-maps-travel-estimates), using the same root-only environment file as the Apple Calendar setup. Restart the service to pick up the changes.
 
 ### Optional phone editing
 

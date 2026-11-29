@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
+import { openCalendarRoute } from './server/calendar/route.ts';
 import { openLayout } from './server/layout.ts';
 
 export default defineConfig(({ mode }) => {
@@ -11,8 +12,11 @@ export default defineConfig(({ mode }) => {
         name: 'home-calendar-layout',
         configureServer(server) {
           const layout = openLayout(env.HOMECALENDAR_DATA_DIR || '.homecalendar', env.HOMECALENDAR_PIN);
+          const calendar = openCalendarRoute(env, layout.snapshot);
           server.middlewares.use((request, response, next) => {
-            if (request.url === '/api/layout') layout.handle(request, response);
+            const path = request.url?.split('?')[0];
+            if (path === '/api/calendars' || path === '/api/calendar-travel') void calendar(request, response);
+            else if (request.url === '/api/layout') layout.handle(request, response);
             else next();
           });
           server.httpServer?.once('close', layout.close);

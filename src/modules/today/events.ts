@@ -1,0 +1,46 @@
+import { todayCalendarIds, todayCalendars, type CalendarPreference, type TodaySettings } from './settings.ts';
+
+export interface CalendarInfo {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export interface TodayEvent {
+  id: string;
+  calendar: string;
+  startsAt: string;
+  title: string;
+  allDay?: boolean;
+  location?: string;
+  detail?: string;
+}
+
+export type TodayData =
+  | { status: 'ready'; events: readonly TodayEvent[]; unavailable?: readonly string[] }
+  | { status: 'offline' | 'loading' | 'wall-only' | 'demo' };
+
+export interface CalendarSnapshot {
+  calendars: CalendarInfo[];
+  travelCalendars?: string[];
+  data: TodayData;
+}
+
+const sampleColors = { school: '#226dc9', sports: '#cf6718', family: '#c73976' };
+export const sampleCalendars: readonly CalendarInfo[] = todayCalendarIds.map((id) => ({
+  id, label: todayCalendars[id], color: sampleColors[id],
+}));
+
+export function calendarPreference(calendar: CalendarInfo, settings: TodaySettings): CalendarPreference {
+  const stored = settings.calendarPreferences;
+  if (stored && Object.hasOwn(stored, calendar.id)) return stored[calendar.id];
+  return {
+    enabled: calendar.id.startsWith('source-') || settings.calendars.some((id) => id === calendar.id),
+    color: calendar.color,
+  };
+}
+
+export function visibleTodayEvents(events: readonly TodayEvent[], settings: TodaySettings, calendars = sampleCalendars) {
+  const enabled = new Set(calendars.filter((calendar) => calendarPreference(calendar, settings).enabled).map(({ id }) => id));
+  return events.filter((event) => enabled.has(event.calendar)).slice(0, settings.eventLimit);
+}

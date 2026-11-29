@@ -2,7 +2,8 @@
   "compilerOptions": {
     "target": "ES2022", "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "strict": true, "skipLibCheck": true, "module": "ESNext",
-    "moduleResolution": "Bundler", "noEmit": true, "jsx": "react-jsx", "types": ["vite/client"]
+    "moduleResolution": "Bundler", "noEmit": true, "allowImportingTsExtensions": true,
+    "jsx": "react-jsx", "types": ["vite/client"]
   },
   "include": ["src"]
 }
