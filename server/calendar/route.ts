@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { LayoutSnapshot } from '../../src/domain/dashboard.ts';
 import { classifyCountdownEvent } from '../../src/modules/countdown/eventTypes.ts';
 import { nextTravelEvent } from '../../src/modules/today/travel.ts';
-import { calendarPreference, upcomingDays, upcomingEventLimit, visibleTodayEvents, type CalendarSnapshot, type TodayData, type UpcomingData } from '../../src/modules/today/events.ts';
+import { calendarPreference, upcomingDays, upcomingEventLimit, visibleTodayEvents, type CalendarSnapshot, type TodayData, type UpcomingData, type WeekAhead } from '../../src/modules/today/events.ts';
 import { iCloudCalendar, type ICloudEnvironment } from './icloud.ts';
 import type { ModuleActivity } from '../activity.ts';
 import { estimateDrive } from './google-routes.ts';
@@ -35,6 +35,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   let nextRouteRequest = 0;
   let cached: { key: string; until: number; result: Promise<TodayData> } | undefined;
 
+  let weekCache: { key: string; until: number; result: Promise<WeekAhead | undefined> } | undefined;
   let upcomingCache: { key: string; until: number; result: Promise<UpcomingData> } | undefined;
 
   async function load(day: ReturnType<typeof calendarDay>): Promise<TodayData> {
@@ -83,6 +84,18 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       cached = { key: dayKey, until: Date.now() + 60_000, result: load(day).then(recordCalendarHealth) };
     }
     return cached.result;
+  }
+
+  function readWeek(day: ReturnType<typeof calendarDay>, now: Date) {
+    const cacheKey = `${day.timeZone}/${day.date}`;
+    if (weekCache?.key === cacheKey && weekCache.until > Date.now()) return weekCache.result;
+
+    const window = calendarDay(day.timeZone, now, 1, 7);
+    const result = load(window).then((data) => data.status === 'ready'
+      ? { fromDate: window.date, events: data.events, unavailable: data.unavailable }
+      : undefined).catch(() => undefined);
+    weekCache = { key: cacheKey, until: Date.now() + 60_000, result };
+    return result;
   }
 
   function readUpcoming(day: ReturnType<typeof calendarDay>, now: Date) {
@@ -166,8 +179,8 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       }
     }
 
-    function send(data: TodayData, eligible?: string[], upcoming?: UpcomingData) {
-      response.end(JSON.stringify({ calendars, data, travelCalendars: eligible, upcoming } satisfies CalendarSnapshot));
+    function send(data: TodayData, eligible?: string[], upcoming?: UpcomingData, week?: WeekAhead) {
+      response.end(JSON.stringify({ calendars, data, travelCalendars: eligible, upcoming, week } satisfies CalendarSnapshot));
     }
 
     if (sources.length === 0) return send({ status: 'demo' });
@@ -183,10 +196,11 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       return;
     }
 
-    const [data, upcoming] = await Promise.all([
+    const [data, upcoming, week] = await Promise.all([
       readDay(day),
       query.get('upcoming') === '1' ? readUpcoming(day, now) : undefined,
+      query.get('week') === '1' ? readWeek(day, now) : undefined,
     ]);
-    send(data, travelCalendars.length ? travelCalendars : undefined, upcoming);
+    send(data, travelCalendars.length ? travelCalendars : undefined, upcoming, week);
   };
 }

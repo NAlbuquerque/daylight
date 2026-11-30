@@ -1,4 +1,4 @@
-import { CloudSun, LayoutDashboard, Settings, Type } from 'lucide-react';
+import { CloudSun, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
@@ -8,6 +8,7 @@ const apps = [
   { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { id: 'letter-board', label: 'Letter Board', Icon: Type },
   { id: 'weather', label: 'Weather', Icon: CloudSun },
+  { id: 'sonos', label: 'Sonos', Icon: Music2 },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
 
@@ -20,13 +21,14 @@ type Swipe = {
   furthest: number;
 };
 
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, status, keepDockOpen }: {
+export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, sonos, status, keepDockOpen }: {
   active: WallApp;
   onSwitch: (app: WallApp) => void;
   onSettings: () => void;
   dashboard: ReactNode;
   letterBoard: ReactNode;
   weather?: ReactNode;
+  sonos?: ReactNode;
   status?: ReactNode;
   keepDockOpen: boolean;
 }) {
@@ -103,9 +105,9 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     },
   };
 
-  const available = weather ? apps : apps.slice(0, 2);
+  const available = apps.filter(({ id }) => id === 'weather' ? !!weather : id === 'sonos' ? !!sonos : true);
   const activeIndex = available.findIndex(({ id }) => id === active);
-  const pages = { dashboard, 'letter-board': letterBoard, weather };
+  const pages = { dashboard, 'letter-board': letterBoard, weather, sonos };
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0 || gesture.current) return;
@@ -183,7 +185,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
           </div>
         ))}
       </div>
-      <div className="wall-dock-layer" data-expanded={expanded} data-weather={!!weather}>
+      <div className="wall-dock-layer" data-expanded={expanded} data-weather={!!weather} data-sonos={!!sonos}>
         <div ref={dock} className="wall-dock-controls" inert={!expanded}
           {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, 1)}
           onKeyDown={resetDockTimeout}

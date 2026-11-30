@@ -4,7 +4,7 @@ import { defaultConfiguration, moveModuleTo, nextModuleSize, readDashboardConfig
 describe('dashboard layout', () => {
   it('moves a module to the target module position', () => {
     const reordered = moveModuleTo(defaultConfiguration.modules, 'countdown', { target: 'agenda', side: 'before' });
-    expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home']);
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home', 'sonos']);
   });
 
   it('inserts after a target and keeps hidden slots in place', () => {
@@ -12,22 +12,23 @@ describe('dashboard layout', () => {
       module.id === 'agenda' ? { ...module, enabled: false } : module,
     );
     const reordered = moveModuleTo(modules, 'weather', { target: 'home', side: 'after' });
-    expect(reordered.map((module) => module.id)).toEqual(['clock', 'home', 'agenda', 'weather', 'countdown']);
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'home', 'agenda', 'weather', 'countdown', 'sonos']);
     expect(reordered[2]).toBe(modules[2]);
     expect(moveModuleTo(reordered, 'weather', { target: 'home', side: 'after' })).toBe(reordered);
   });
 
   it('adds Clock ahead of legacy modules while preserving their order and settings', () => {
-    const modules = defaultConfiguration.modules.filter((module) => module.id !== 'clock').reverse();
+    const modules = defaultConfiguration.modules.filter((module) => module.id !== 'clock' && module.id !== 'sonos').reverse();
     const legacy = { ...defaultConfiguration, schemaVersion: 1, modules };
     expect(readDashboardConfiguration(legacy)?.modules).toEqual([
       { id: 'clock', enabled: true, size: 'wide' },
       ...modules,
+      { id: 'sonos', enabled: false, size: 'medium' },
     ]);
     expect(readDashboardConfiguration({ ...legacy, modules: modules.slice(1) })).toBeNull();
     const hiddenClock = {
       ...defaultConfiguration,
-      modules: [...modules, { id: 'clock', enabled: false, size: 'small' }],
+      modules: [...modules, { id: 'clock', enabled: false, size: 'small' }, { id: 'sonos', enabled: false, size: 'medium' }],
     };
     expect(readDashboardConfiguration(hiddenClock)).toBe(hiddenClock);
   });
@@ -55,6 +56,13 @@ describe('dashboard layout', () => {
     });
     expect(migrated?.moduleSettings.agenda).toEqual(agenda);
     expect(migrated?.moduleSettings.letterBoard).toEqual(defaultConfiguration.moduleSettings.letterBoard);
+  });
+
+  it('adds Sonos hidden to saved layouts while preserving the existing order', () => {
+    const modules = defaultConfiguration.modules.filter(({ id }) => id !== 'sonos').reverse();
+    expect(readDashboardConfiguration({ ...defaultConfiguration, modules })?.modules).toEqual([
+      ...modules, { id: 'sonos', enabled: false, size: 'medium' },
+    ]);
   });
 
   it('cycles through the supported module sizes', () => {

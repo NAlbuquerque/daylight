@@ -32,7 +32,7 @@ export interface LayoutSnapshot {
 
 export const defaultConfiguration: DashboardConfiguration = {
   schemaVersion: 3,
-  modules: moduleIds.map((id) => ({ id, enabled: true, size: moduleCatalog[id].defaultSize })),
+  modules: moduleIds.map((id) => ({ id, enabled: id !== 'sonos', size: moduleCatalog[id].defaultSize })),
   regionalPreferences: {
     locale: 'en-US',
     temperatureUnit: 'F',
@@ -72,18 +72,25 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
 export function readDashboardConfiguration(value: unknown): DashboardConfiguration | null {
   if (isDashboardConfiguration(value)) return value;
   if (!record(value) || !Array.isArray(value.modules)) return null;
+  let modules = value.modules;
+  if (!modules.some((module: unknown) => record(module) && module.id === 'sonos')) {
+    modules = [...modules, { id: 'sonos', enabled: false, size: moduleCatalog.sonos.defaultSize }];
+  }
   let upgraded: unknown;
   if (value.schemaVersion === 1) {
-    const modules = value.modules.length === moduleIds.length - 1
-      ? [{ id: 'clock', enabled: true, size: moduleCatalog.clock.defaultSize }, ...value.modules]
-      : value.modules;
+    if (!modules.some((module: unknown) => record(module) && module.id === 'clock')) {
+      modules = [{ id: 'clock', enabled: true, size: moduleCatalog.clock.defaultSize }, ...modules];
+    }
     upgraded = { ...value, schemaVersion: 3, modules, moduleSettings: defaultConfiguration.moduleSettings };
   } else if (value.schemaVersion === 2 && record(value.moduleSettings)) {
     upgraded = {
       ...value,
       schemaVersion: 3,
+      modules,
       moduleSettings: { ...value.moduleSettings, letterBoard: defaultConfiguration.moduleSettings.letterBoard },
     };
+  } else if (value.schemaVersion === 3) {
+    upgraded = { ...value, modules };
   }
   return isDashboardConfiguration(upgraded) ? upgraded : null;
 }

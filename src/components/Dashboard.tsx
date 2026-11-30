@@ -1,3 +1,4 @@
+import type { SonosState } from '../modules/sonos/types';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
 import { EyeOff, RectangleHorizontal, RectangleVertical, SlidersHorizontal, Square } from 'lucide-react';
@@ -24,6 +25,9 @@ interface Props {
   travel?: TravelEstimate | null;
   onChange: (configuration: DashboardConfiguration) => void;
   onOpenWeather?: () => void;
+  onOpenSonos?: () => void;
+  sonos?: SonosState;
+  hideSonos?: boolean;
   layoutLocked: boolean;
 }
 
@@ -54,7 +58,7 @@ type ResizePreview = {
   gripY: number;
 };
 
-export function Dashboard({ configuration, calendar, travel, onChange, onOpenWeather, layoutLocked }: Props) {
+export function Dashboard({ configuration, calendar, travel, onChange, onOpenWeather, onOpenSonos, sonos, hideSonos, layoutLocked }: Props) {
   const [isArranging, setIsArranging] = useState(false);
   const [drag, setDrag] = useState<{ source: ModuleId; drop: DropPreview | null; x: number; y: number } | null>(null);
   const [resize, setResize] = useState<ResizePreview | null>(null);
@@ -230,7 +234,8 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
         </>
       ) : null}
       <ModuleGrid ref={grid} inert={layoutLocked} onPointerMove={moveGesture} onPointerUp={finishGesture} onLostPointerCapture={clearGesture}>
-        {configuration.modules.filter((module) => module.enabled).map((module) => (
+        {configuration.modules.filter((module) => module.enabled
+          && (module.id !== 'sonos' || !hideSonos || isArranging)).map((module) => (
           <ModuleSlot
             size={module.size}
             data-module-id={module.id}
@@ -248,8 +253,9 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
                 <DashboardModuleView
                   id={module.id}
                   onOpenWeather={onOpenWeather}
-                  data={(module.id === 'agenda' || module.id === 'countdown') && calendar
-                    ? { agenda: calendar.data, calendars: calendar.calendars, travel, upcoming: calendar.upcoming } : undefined}
+                  onOpenSonos={onOpenSonos}
+                  data={module.id === 'sonos' ? { sonos } : (module.id === 'agenda' || module.id === 'countdown') && calendar
+                    ? { agenda: calendar.data, calendars: calendar.calendars, travel, upcoming: calendar.upcoming, week: calendar.week } : undefined}
                   preferences={configuration.regionalPreferences}
                   moduleSettings={configuration.moduleSettings}
                 />

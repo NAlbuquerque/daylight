@@ -89,3 +89,11 @@ The first command runs linting, tests, and the production build. The second boot
 - Pi deployment remains manual until rollback and device-update behavior are designed.
 
 Provider credentials belong in the local service. Home Assistant can supply device state and automations through an adapter. Dashboard settings and layouts belong in the local SQLite store.
+
+## Control Sonos from the wall
+
+1. Find the local IPv4 address of a Sonos speaker in your usual group. A DHCP reservation keeps the address stable.
+2. Set `HOMECALENDAR_SONOS_IP` in `.env`, or in `/etc/daylight/daylight.env` on the kiosk, and restart Daylight.
+3. Open the wall through `http://127.0.0.1:4173/?view=wall` on the Pi and tap **Sonos** in the dock. In development, use Vite's loopback URL.
+
+Daylight shows the rooms grouped with that speaker and controls the group's current playback. Start music and change room grouping from the Sonos app. The Daylight controls are available on the kiosk's loopback address.

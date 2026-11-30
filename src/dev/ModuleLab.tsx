@@ -33,19 +33,41 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
     rain: { label: 'Rain', data: { weather: { status: 'ready', condition: 'rain', current: 11, high: 14 } } },
     snow: { label: 'Snow', data: { weather: { status: 'ready', condition: 'snow', current: -4, high: -1 } } },
     storm: { label: 'Thunderstorms', data: { weather: { status: 'ready', condition: 'storm', current: 21, high: 25 } } },
-    handoffStart: { label: '6:00 PM • Tomorrow peeks in', data: { clock: new Date('2026-12-06T18:00:00-05:00') } },
-    handoffMid: { label: '7:30 PM • Mid-transition', data: { clock: new Date('2026-12-06T19:30:00-05:00') } },
-    handoffEnd: { label: '10:00 PM • Tomorrow', data: { clock: new Date('2026-12-06T22:00:00-05:00') } },
+    beforeHandoff: { label: '6:15 PM • 25% revealed', data: { clock: new Date('2026-12-06T18:15:00-05:00') } },
+    halfwayHandoff: { label: '7:30 PM • 50% revealed', data: { clock: new Date('2026-12-06T19:30:00-05:00') } },
+    afterHandoff: { label: '7:31 PM • Tomorrow', data: { clock: new Date('2026-12-06T19:31:00-05:00') } },
     offline: { label: 'Offline', data: { weather: { status: 'offline' } } },
   },
-  agenda: Object.fromEntries(Object.entries(todayFixtures).map(([key, fixture]) => {
+  agenda: { ...Object.fromEntries(Object.entries(todayFixtures).map(([key, fixture]) => {
     const travel = 'travel' in fixture ? fixture.travel : undefined;
     return [key, {
       label: fixture.label,
       data: { agenda: fixture.data, travel: travel?.estimate, clock: travel?.clock },
     }];
   })),
+    evening: { label: 'Evening · Tomorrow preview', data: {
+      agenda: todayFixtures.typical.data,
+      clock: new Date('2026-12-06T18:10:00-05:00'),
+      week: { fromDate: '2026-12-07', events: [
+        { id: 'tomorrow-school', calendar: 'school', startsAt: '2026-12-07T08:00:00-05:00', title: 'School' },
+        { id: 'tomorrow-dinner', calendar: 'family', startsAt: '2026-12-07T18:00:00-05:00', title: 'Dinner with family' },
+        { id: 'later-practice', calendar: 'sports', startsAt: '2026-12-10T16:00:00-05:00', title: 'Practice' },
+      ] },
+    } },
+  },
   home: { typical },
+  sonos: {
+    typical: { label: 'Playing', data: { sonos: {
+      status: 'ready', rooms: ['Kitchen'], transport: 'PLAYING', title: 'Sunday Morning', artist: 'Sample artist',
+    } } },
+    advertisement: { label: 'Advertisements', data: { sonos: {
+      status: 'ready', rooms: ['Kitchen'], transport: 'PLAYING', title: 'Advertisements', artist: '',
+    } } },
+    untitled: { label: 'Playing without track details', data: { sonos: {
+      status: 'ready', rooms: ['Kitchen'], transport: 'PLAYING', title: '', artist: '',
+    } } },
+    offline: { label: 'Unavailable', data: { sonos: { status: 'unavailable' } } },
+  },
   countdown: { typical: { label: 'Birthday and Christmas', data: {
     agenda: { status: 'ready', events: [] },
     calendars: sampleCalendars,

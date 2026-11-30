@@ -1,3 +1,4 @@
+import { openSonosRoute } from './sonos.ts';
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,9 +17,11 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
 }
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
 const calendar = openCalendarRoute(process.env, layout.snapshot, layout.activity);
+const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP);
 const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css)$/;
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
+  if (path === '/api/sonos') return void sonos(request, response);
   if (path === '/api/calendars' || path === '/api/calendar-travel') return void calendar(request, response);
   if (path === '/api/layout' || path === '/api/activity') return layout.handle(request, response);
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {

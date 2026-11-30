@@ -10,6 +10,7 @@ const sources: Record<ActivitySource, string> = {
   agenda: moduleCatalog.agenda.label,
   home: moduleCatalog.home.label,
   countdown: 'Next up',
+  sonos: moduleCatalog.sonos.label,
   'letter-board': 'Letter Board',
   system: 'System',
 };

@@ -21,6 +21,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Open Settings → Modules → Today to choose calendars, colors, and the event limit. Tap Done and Apply.',
   },
   {
+    id: 'today-look-ahead',
+    title: 'Look ahead',
+    summary: 'Today counts events over the next 7 days. At 6 PM it shows tomorrow’s schedule and any events still ahead tonight.',
+  },
+  {
     id: 'next-up',
     title: 'Next up',
     summary: 'Birthday and holiday titles count down automatically. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
@@ -43,7 +48,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'weather-app',
     title: 'Weather',
-    summary: 'Drag up to peek at tomorrow or down to peek at today. Let go to return to the forecast for the time of day. Tap the card to open Weather.',
+    summary: 'Drag up to peek at tomorrow or down for today. On a wide card, drag left for tomorrow or right for today. Tap to open Weather.',
+  },
+  {
+    id: 'sonos',
+    title: 'Sonos',
+    summary: 'When Sonos is configured, open it from the wall dock to see artwork and control playback. Use Arrange → Add modules → Sonos for a Now Playing card that hides after three minutes stopped.',
   },
   {
     id: 'clock',

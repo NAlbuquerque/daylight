@@ -67,6 +67,8 @@
 }
 
 .wall-dock-layer[data-weather="true"] .wall-dock-controls { width: min(372px, calc(100% - 20px)); }
+.wall-dock-layer[data-sonos="true"] .wall-dock-controls { width: min(430px, calc(100% - 12px)); }
+.wall-dock-layer[data-sonos="true"] .wall-dock-items .ui-button { padding-inline: clamp(2px, 1.2vw, 9px); }
 .wall-dock-layer[data-weather="true"] .wall-dock-controls:has(.layout-sync) { width: min(620px, calc(100% - 20px)); }
 
 .wall-dock-controls:has(.layout-sync) { width: min(620px, calc(100% - 20px)); }

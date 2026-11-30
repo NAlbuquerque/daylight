@@ -1,3 +1,5 @@
+import { useSonos } from './modules/sonos/useSonos';
+import { Sonos } from './modules/sonos/Sonos';
 import { Settings } from 'lucide-react';
 import { WallApps, type WallApp } from './components/WallApps';
 import { SystemSettings } from './components/SystemSettings';
@@ -15,7 +17,7 @@ import { LetterBoard } from './modules/letter-board/LetterBoard';
 import { loadConfiguration, saveConfiguration } from './lib/storage';
 
 const initialView = new URLSearchParams(window.location.search).get('view');
-const wallView = initialView === 'wall' || initialView === 'board' || initialView === 'weather';
+const wallView = initialView === 'wall' || initialView === 'board' || initialView === 'weather' || initialView === 'sonos';
 
 export function App() {
   const settingsDialog = useRef<HTMLDialogElement>(null);
@@ -30,9 +32,28 @@ export function App() {
   const [boardOpen, setBoardOpen] = useState(false);
   const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'weather' ? 'weather' : 'dashboard');
 
+  const [sonosEnabled, setSonosEnabled] = useState(false);
+
+  useEffect(() => {
+    if (!wallView) return;
+    const controller = new AbortController();
+    void fetch('/api/sonos?config', { signal: controller.signal })
+      .then(async (response) => response.ok && (await response.json()).enabled === true)
+      .then((enabled) => {
+        if (controller.signal.aborted) return;
+        setSonosEnabled(enabled);
+        if (enabled && initialView === 'sonos') setWallApp('sonos');
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   const configuration = draft?.configuration ?? saved?.configuration ?? cached;
+  const sonos = useSonos(sonosEnabled && (wallApp === 'sonos' || (wallApp === 'dashboard'
+    && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled))));
   const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone, (settingsOpen || (!boardOpen && (!wallView || wallApp === 'dashboard'))),
-    configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled));
+    configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled),
+    wallView && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled));
   const calendar = calendarSnapshot?.data.status === 'demo' ? undefined
     : calendarSnapshot ?? { calendars: [], data: { status: 'loading' as const } };
   const travelEvent = wallView && wallApp === 'dashboard' && !draft && saved && calendar?.data.status === 'ready'
@@ -52,7 +73,7 @@ export function App() {
 
   function switchWallApp(app: WallApp) {
     const url = new URL(window.location.href);
-    url.searchParams.set('view', app === 'letter-board' ? 'board' : app === 'weather' ? 'weather' : 'wall');
+    url.searchParams.set('view', app === 'letter-board' ? 'board' : app === 'dashboard' ? 'wall' : app);
     window.history.replaceState(null, '', url);
     setWallApp(app);
   }
@@ -163,7 +184,9 @@ export function App() {
     />
   );
   const dashboard = (
-    <Dashboard configuration={configuration} calendar={calendar} travel={travel}
+    <Dashboard hideSonos={sonos.hideCard} sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
+      onOpenSonos={sonosEnabled ? () => switchWallApp('sonos') : undefined}
+      configuration={configuration} calendar={calendar} travel={travel}
       onChange={edit}
       onOpenWeather={() => { if (wallView) switchWallApp('weather'); else window.location.assign('?view=weather'); }}
       layoutLocked={layoutLocked} />
@@ -179,6 +202,7 @@ export function App() {
         <WallApps active={wallApp} onSwitch={switchWallApp}
           onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
           weather={<WeatherApp preferences={configuration.regionalPreferences} />}
+          sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
           status={showStatus ? layoutStatus : undefined} keepDockOpen={!!draft || saving || settingsOpen} />
       ) : boardOpen ? letterBoard : (
         <main className="app">

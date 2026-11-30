@@ -28,10 +28,17 @@ export type UpcomingData =
   | { status: 'ready'; events: { id: string; calendar: string; title: string; days: number; startsAt: string; dedicated?: boolean; eventType?: CountdownEventType }[] }
   | { status: 'offline' };
 
+export interface WeekAhead {
+  fromDate: string;
+  events: readonly TodayEvent[];
+  unavailable?: readonly string[];
+}
+
 export interface CalendarSnapshot {
   calendars: CalendarInfo[];
   travelCalendars?: string[];
   upcoming?: UpcomingData;
+  week?: WeekAhead;
   data: TodayData;
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CalendarSnapshot } from './events';
 
-export function useCalendar(timeZone: string, active: boolean, includeUpcoming: boolean): CalendarSnapshot | undefined {
+export function useCalendar(timeZone: string, active: boolean, includeUpcoming: boolean, includeWeek: boolean): CalendarSnapshot | undefined {
   const [snapshot, setSnapshot] = useState<{ timeZone: string; value: CalendarSnapshot }>();
   useEffect(() => {
     if (!active) return;
@@ -10,6 +10,7 @@ export function useCalendar(timeZone: string, active: boolean, includeUpcoming: 
     async function refresh() {
       try {
         const query = new URLSearchParams({ timeZone });
+        if (includeWeek) query.set('week', '1');
         if (includeUpcoming) query.set('upcoming', '1');
         const response = await fetch(`/api/calendars?${query}`, {
           headers: { 'X-Daylight-Calendar': '1' },
@@ -31,7 +32,7 @@ export function useCalendar(timeZone: string, active: boolean, includeUpcoming: 
     }
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [timeZone, active, includeUpcoming]);
+  }, [timeZone, active, includeUpcoming, includeWeek]);
 
   if (snapshot?.timeZone === timeZone) return snapshot.value;
   return snapshot && { calendars: snapshot.value.calendars, data: { status: 'loading' } };
