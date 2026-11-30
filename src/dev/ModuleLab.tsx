@@ -1,3 +1,5 @@
+import { Sonos } from '../modules/sonos/Sonos';
+import type { SonosControls } from '../modules/sonos/types';
 import { AppearanceControl } from '../ui/AppearanceControl';
 import { Select } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
@@ -17,8 +19,9 @@ import './module-lab.css';
 type Fixture = { label: string; data?: DashboardModuleData };
 type Preview = ModuleId | 'letter-board';
 const typical = { label: 'Typical day' };
-function countdownFixture(eventType: CountdownEventType, title: string, startsAt: string): Fixture {
-  return { label: eventType, data: {
+function countdownFixture(eventType: CountdownEventType, title: string, startsAt: string, clock?: Date, label = String(eventType)): Fixture {
+  return { label, data: {
+    clock,
     agenda: { status: 'ready', events: [] },
     calendars: sampleCalendars,
     upcoming: { status: 'ready', events: [{ id: eventType, calendar: 'family', eventType, title, startsAt, days: 7 }] },
@@ -58,7 +61,8 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
   home: { typical },
   sonos: {
     typical: { label: 'Playing', data: { sonos: {
-      status: 'ready', rooms: ['Kitchen'], transport: 'PLAYING', title: 'Sunday Morning', artist: 'Sample artist',
+      status: 'ready', rooms: ['Kitchen', 'Living Room'], transport: 'PLAYING', title: 'Sunday Morning', artist: 'Sample artist',
+      progress: { elapsed: 45, duration: 255 },
     } } },
     advertisement: { label: 'Advertisements', data: { sonos: {
       status: 'ready', rooms: ['Kitchen'], transport: 'PLAYING', title: 'Advertisements', artist: '',
@@ -69,6 +73,7 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
     offline: { label: 'Unavailable', data: { sonos: { status: 'unavailable' } } },
   },
   countdown: { typical: { label: 'Birthday and Christmas', data: {
+    clock: new Date('2026-12-06T15:00:00-05:00'),
     agenda: { status: 'ready', events: [] },
     calendars: sampleCalendars,
     upcoming: { status: 'ready', events: [
@@ -76,6 +81,8 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
       { id: 'christmas', calendar: 'family', title: 'Christmas', eventType: 'Christmas', days: 13, startsAt: '2026-12-25' },
     ] },
   } },
+    sleepy: countdownFixture('Birthday', 'Alex’s birthday', '2026-12-19', new Date('2026-12-06T21:15:00-05:00'), '9:15 PM • Sleepy pet'),
+    asleep: countdownFixture('Birthday', 'Alex’s birthday', '2026-12-19', new Date('2026-12-06T22:15:00-05:00'), '10:15 PM • Sleeping pet'),
     christmas: countdownFixture('Christmas', 'Christmas', '2026-12-25'),
     newYear: countdownFixture('New Year’s', 'New Year’s Eve', '2026-12-31'),
     halloween: countdownFixture('Halloween', 'Halloween', '2026-10-31'),
@@ -91,8 +98,24 @@ export function ModuleLab() {
   const [previewWidth, setPreviewWidth] = useState('620');
   const [todaySettings, setTodaySettings] = useState(defaultTodaySettings);
   const [boardMessage, setBoardMessage] = useState(defaultBoardMessage);
+  const [sonosVolume, setSonosVolume] = useState(65);
+  const [sonosPlaying, setSonosPlaying] = useState(true);
   const moduleId = preview === 'letter-board' ? null : preview;
   const neighbors = moduleIds.filter((id) => id !== moduleId).slice(0, 2);
+
+  const data = moduleId ? fixtures[moduleId][scenario].data : undefined;
+  const sonos = data?.sonos;
+  const previewSonos = sonos?.status === 'ready'
+    ? { ...sonos, volume: sonosVolume, transport: sonosPlaying ? 'PLAYING' : 'PAUSED_PLAYBACK' }
+    : sonos;
+  const sonosControls: SonosControls = {
+    pending: false,
+    error: '',
+    async send(command) {
+      if (typeof command === 'object') setSonosVolume(command.volume);
+      if (command === 'Play' || command === 'Pause') setSonosPlaying(command === 'Play');
+    },
+  };
 
   return (
     <main className="module-lab">
@@ -129,6 +152,10 @@ export function ModuleLab() {
           <TodaySettingsFields value={todaySettings} onChange={setTodaySettings} />
         </Panel>
       ) : null}
+      {moduleId === 'sonos' && <section aria-labelledby="lab-sonos-app">
+        <h2 id="lab-sonos-app">Full Sonos player</h2>
+        <Sonos state={previewSonos} {...sonosControls} />
+      </section>}
       {moduleId ? (
       <div className="module-lab-previews" data-preview-width={previewWidth}>
         {moduleSizes.map((size) => (
@@ -139,7 +166,8 @@ export function ModuleLab() {
                 <ModuleSlot size={size}>
                   <div className="module-content"><div>
                     <DashboardModuleView id={moduleId} preferences={regionalPreferences}
-                      data={fixtures[moduleId][scenario].data} moduleSettings={{ agenda: todaySettings }} />
+                      data={moduleId === 'sonos' ? { sonos: previewSonos } : data} moduleSettings={{ agenda: todaySettings }}
+                      sonosControls={moduleId === 'sonos' ? sonosControls : undefined} />
                   </div></div>
                 </ModuleSlot>
                 {size === 'tall' ? neighbors.map((id) => (

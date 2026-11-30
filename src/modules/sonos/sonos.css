@@ -7,20 +7,39 @@
 .sonos-player {
   width: min(100%, 560px);
   display: grid;
-  justify-items: center;
-  gap: 12px;
-  padding: clamp(20px, 6vw, 64px);
-  text-align: center;
+  gap: clamp(16px, 4vw, 28px);
+  padding: clamp(18px, 5vw, 40px);
   overflow-wrap: anywhere;
 }
-.sonos-player :is(h1, h2, p) { margin: 0; }
-.sonos-art { width: clamp(64px, 15vw, 140px); height: auto; margin-block: 16px; }
-.sonos-rooms { color: var(--text-muted); }
-.sonos-controls { display: flex; gap: 8px; margin-top: 12px; }
-.sonos-controls .ui-button { min-width: 52px; min-height: 52px; }
 
-.sonos-art { aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
-.sonos-player img.sonos-art { width: clamp(120px, 35vw, 280px); }
+.sonos-player :is(h1, h2, p) { margin: 0; }
+.sonos-player > :is(h1, .sonos-art, .sonos-rooms) { justify-self: center; }
+.sonos-art { aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 12px; }
+.sonos-player .sonos-art { width: clamp(72px, 36vmin, 300px); max-width: 100%; }
+.sonos-track { display: grid; gap: 4px; }
+.sonos-track h2 { font-size: 1.55em; line-height: 1.15; }
+.sonos-track p, .sonos-progress-times { color: var(--text-muted); }
+.sonos-rooms {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--accent-subtle);
+  color: var(--text-muted);
+}
+.sonos-rooms svg { flex: none; }
+
+.sonos-playback { display: grid; gap: 12px; }
+.sonos-controls { display: flex; justify-content: center; align-items: center; gap: clamp(10px, 5vw, 36px); }
+.sonos-controls .ui-button { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; }
+.sonos-controls .ui-button.sonos-play-toggle { width: 72px; height: 72px; border-radius: 50%; }
+.sonos-controls svg { width: 24px; height: 24px; }
+.sonos-controls .sonos-play-toggle svg { width: 30px; height: 30px; }
+.sonos-progress { display: grid; gap: 4px; }
+.sonos-progress progress { width: 100%; height: 8px; accent-color: var(--accent-fill); }
+.sonos-progress-times { display: flex; justify-content: space-between; font-size: .85em; font-variant-numeric: tabular-nums; }
+
 .sonos-card {
   position: relative;
   display: flex;
@@ -41,7 +60,7 @@
   white-space: nowrap;
 }
 .sonos-card-copy h2, .sonos-card-copy small { color: var(--text-muted); }
-.sonos-card-copy h2 { font-size: 0.875rem; }
+
 .sonos-card-copy p { font-weight: 650; }
 .size-tall .sonos-card { flex-direction: column; justify-content: center; text-align: center; }
 .size-tall .sonos-card-copy { max-width: 100%; }
@@ -82,21 +101,47 @@
 .sonos-card:has(> img) .sonos-card-copy :is(h2, p, small) { color: white; }
 .sonos-card:has(> img) .sonos-card-open:focus-visible { outline-offset: -4px; }
 
-.sonos-volume { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.sonos-volume .ui-button { min-width: 44px; display: grid; place-items: center; padding: 0; }
-.sonos-volume output { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
-.sonos-playback { display: grid; gap: 5px; }
-.sonos-card[data-expanded="true"] { flex-direction: column; align-items: stretch; justify-content: end; }
+.sonos-volume { display: grid; grid-template-columns: auto minmax(0, 1fr) 4ch; align-items: center; gap: 8px; }
+.sonos-volume input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--accent-fill);
+  touch-action: none;
+}
+.sonos-volume input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sonos-volume-level { text-align: end; font-size: .85em; font-variant-numeric: tabular-nums; }
+.sonos-card[data-expanded="true"] { flex-direction: column; align-items: stretch; justify-content: end; gap: 4px; }
 .sonos-card[data-expanded="true"] > svg.sonos-art { display: none; }
-.sonos-card[data-expanded="true"] .sonos-card-copy { padding-inline-end: 44px; text-align: start; }
+.sonos-card[data-expanded="true"] .sonos-card-copy { text-align: start; }
 .sonos-card[data-expanded="true"] .sonos-card-copy small { display: none; }
+.sonos-card:has(> img)[data-expanded="true"]::before {
+  background: linear-gradient(to top, rgb(0 0 0 / 94%), rgb(0 0 0 / 72%));
+}
 .sonos-card-open { z-index: 1; }
-.sonos-card-controls { position: static; pointer-events: none; }
-.sonos-card-controls :is(button, output, [role="alert"]) { position: relative; z-index: 2; pointer-events: auto; }
-.sonos-card-controls .sonos-playback { justify-items: stretch; gap: 4px; }
-.sonos-card-controls .sonos-controls { justify-content: center; gap: 4px; margin: 0; }
-.sonos-card-controls .sonos-controls .ui-button { min-height: 44px; min-width: 44px; padding: 0 5px; }
-.sonos-card-controls .sonos-controls .ui-button svg { width: 18px; vertical-align: middle; }
+.sonos-card-controls { pointer-events: none; }
+.sonos-card-controls :is(button, input, [role="alert"]) { position: relative; z-index: 2; pointer-events: auto; }
+.sonos-card-controls .sonos-playback { gap: 0; }
+.sonos-card-controls .sonos-controls { gap: clamp(2px, 3cqw, 12px); }
+.sonos-card-controls .sonos-controls .ui-button { min-height: 44px; width: 44px; height: 44px; }
+.sonos-card-controls .sonos-controls .sonos-play-toggle.ui-button { width: 52px; height: 52px; }
+.sonos-card-controls .sonos-controls svg { width: 20px; height: 20px; }
 .sonos-card-controls .sonos-volume { gap: 4px; }
-.sonos-card:has(> img) .sonos-card-controls :is(output, [role="alert"]) { color: white; }
+.sonos-card:has(> img) .sonos-card-controls { color: white; color-scheme: dark; }
+.sonos-card:has(> img) .sonos-controls .ui-button[data-variant="quiet"] { color: white; }
+.sonos-card:has(> img) .sonos-controls .ui-button[data-variant="quiet"]:hover:not(:disabled) { background: rgb(255 255 255 / 18%); }
 .sonos-card-controls .sonos-card-full { position: absolute; inset: 4px 4px auto auto; min-width: 44px; padding: 0; background: var(--surface); }
+
+.sonos-wordmark {
+  display: block;
+  width: 3rem;
+  max-width: 100%;
+  aspect-ratio: 4;
+  background: currentColor;
+  mask: url('./sonos.svg') center / contain no-repeat;
+}
+.sonos-player .sonos-wordmark { width: 7rem; }
+@media (forced-colors: active) {
+  .sonos-wordmark { forced-color-adjust: none; background: CanvasText; }
+}

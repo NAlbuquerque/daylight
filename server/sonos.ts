@@ -44,6 +44,13 @@ function artworkUrl(path: string | undefined, ip: string) {
   }
 }
 
+function trackSeconds(value: string | undefined) {
+  const parts = value?.trim().match(/^(\d+):([0-5]\d):([0-5]\d)$/);
+  if (!parts) return undefined;
+  const seconds = Number(parts[1]) * 3600 + Number(parts[2]) * 60 + Number(parts[3]);
+  return Number.isSafeInteger(seconds) ? seconds : undefined;
+}
+
 export function createSonos(seed: string, request = fetch) {
   async function soap(ip: string, service: keyof typeof services, action: string, args = '') {
     const urn = `urn:schemas-upnp-org:service:${service}:1`;
@@ -94,7 +101,12 @@ export function createSonos(seed: string, request = fetch) {
       const track = metadata?.trim().startsWith('<') ? readXml(metadata.trim()) : [];
       const streamContent = track.find(({ name }) => name === 'streamContent')?.text.trim();
       const advertisement = /^advertisements?$/i.test(streamContent ?? '');
+      const duration = trackSeconds(position.find(({ name }) => name === 'TrackDuration')?.text);
+      const elapsed = trackSeconds(position.find(({ name }) => name === 'RelTime')?.text);
+      const progress = !advertisement && duration && elapsed !== undefined
+        ? { elapsed: Math.min(elapsed, duration), duration } : undefined;
       return {
+        ...(progress && { progress }),
         status: 'ready', rooms, volume,
         transport: transport.find(({ name }) => name === 'CurrentTransportState')?.text ?? '',
         title: advertisement ? 'Advertisements' : track.find(({ name }) => name === 'title')?.text ?? '',

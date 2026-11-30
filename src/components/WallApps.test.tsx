@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultConfiguration } from '../domain/dashboard';
+import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
 import { Dashboard } from './Dashboard';
 import { WallApps, type WallApp } from './WallApps';
@@ -306,6 +307,37 @@ it('previews a dashboard reorder during the drag and saves only when dropped', (
     expect(onChange).not.toHaveBeenCalled();
     touch(grid, 'pointerup', 165, 50, 640);
     expect(onChange.mock.calls[0][0].modules.slice(0, 2).map(({ id }: { id: string }) => id)).toEqual(['weather', 'clock']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([
+  [-96, ['11', '10', '9', '8', '7']],
+  [72, ['4', '5', '6', '7']],
+] as const)('flips the countdown back through each number after release (%s px)', (distance, values) => {
+  vi.useFakeTimers();
+  try {
+    act(() => root.render(<CountdownCounter days={7} format={new Intl.NumberFormat('en-US')} onTap={() => {}} />));
+    const board = container.querySelector('.countdown-flip-gesture')!;
+    Object.defineProperty(board, 'setPointerCapture', { value: vi.fn() });
+    touch(board, 'pointerdown', 50, 150, 0);
+    touch(board, 'pointermove', 50, 150 + distance, 40);
+    touch(board, 'pointerup', 50, 150 + distance, 50);
+    expect(board.textContent).toBe(values[0]);
+    act(() => { vi.advanceTimersByTime(999); });
+    expect(board.textContent).toBe(values[0]);
+    const intervals = [];
+    for (const [index, value] of values.slice(1).entries()) {
+      const before = Date.now();
+      act(() => { vi.advanceTimersToNextTimer(); });
+      if (index > 0) intervals.push(Date.now() - before);
+      expect(board.textContent).toBe(value);
+    }
+    if (intervals.length === 3) {
+      expect(intervals[0]).toBeGreaterThan(intervals[1]);
+      expect(intervals[2]).toBeGreaterThan(intervals[1]);
+    }
   } finally {
     vi.useRealTimers();
   }

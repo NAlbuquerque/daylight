@@ -2,7 +2,7 @@
 
 Local-first family hub for a portrait Raspberry Pi touchscreen.
 
-On the wall, tap **Dashboard**, **Letter Board**, **Weather**, or **Calendar** in the App Tray, or swipe sideways between them. Tap or swipe the App Canvas, or swipe down on the App Tray, to hide the tray. It also hides after 10 seconds of inactivity. Swipe up from the bottom edge or tap the pull tab to reopen it. Open **Settings** for **Appearance** and **Help**. Press and hold a Dashboard module to arrange the cards. Drag an icon from the **Module Tray** to place it. Tap **Done** to exit without edits. After making changes, use **Apply** or **Discard** in the Module Tray.
+On the wall, tap **Dashboard**, **Letter Board**, **Weather**, or **Calendar** in the App Tray, or swipe sideways between them. Tap or swipe the App Canvas, or swipe down on the App Tray, to hide the tray. It also hides after 10 seconds of inactivity. Swipe up from the bottom edge or tap the pull tab to reopen it. Open **Settings** to change **Appearance** or **Text size** for this display, or to find **Help**. Press and hold a Dashboard module to arrange the cards. Drag an icon from the **Module Tray** to place it. Tap **Done** to exit without edits. After making changes, use **Apply** or **Discard** in the Module Tray.
 
 The Dashboard hold delay defaults to 650 ms. Set `HOMECALENDAR_ARRANGE_HOLD_MS` in `.env` or `/etc/daylight/daylight.env` on the kiosk and restart Daylight to change it.
 

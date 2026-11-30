@@ -10,4 +10,4 @@ export interface SonosControls {
 
 export type SonosState =
   | { status: 'disabled' | 'unavailable' }
-  | { status: 'ready'; rooms: string[]; transport: string; title: string; artist: string; artwork?: string; volume?: number };
+  | { status: 'ready'; rooms: string[]; transport: string; title: string; artist: string; artwork?: string; volume?: number; progress?: { elapsed: number; duration: number } };

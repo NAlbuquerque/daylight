@@ -1,5 +1,7 @@
 :root {
   color-scheme: light dark;
+  --text-scale: 1;
+  font-size: calc(100% * var(--text-scale));
   --canvas: light-dark(#f5f5f7, #121417);
   --surface: light-dark(#fff, #1c2027);
   --wall: light-dark(#f7f7f9, #151920);
@@ -35,6 +37,9 @@
   color: var(--text);
   background: var(--canvas);
 }
+
+:root[data-text-size="large"] { --text-scale: 1.15; }
+:root[data-text-size="extra-large"] { --text-scale: 1.3; }
 
 :root[data-appearance="light"] { color-scheme: light; }
 :root[data-appearance="dark"] { color-scheme: dark; }
@@ -109,7 +114,7 @@ a { color: var(--accent); }
   align-items: center;
   gap: 7px 12px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
 }
 .appearance-options {
   display: inline-grid;
@@ -149,3 +154,5 @@ a { color: var(--accent); }
   background: transparent;
   outline-offset: -4px;
 }
+
+.text-size-options .ui-button { min-width: 44px; min-height: 44px; }

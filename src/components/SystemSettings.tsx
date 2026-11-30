@@ -6,6 +6,7 @@ import type { CalendarInfo } from '../modules/today/events';
 import type { TodaySettings } from '../modules/today/settings';
 import { TodaySettingsFields } from '../modules/today/TodaySettingsFields';
 import { HelpGuide } from '../help/HelpGuide';
+import { TextSizeControl } from '../ui/TextSizeControl';
 import { AppearanceControl } from '../ui/AppearanceControl';
 import { Button, DialogCloseButton } from '../ui/Controls';
 import { DialogPanel } from '../ui/Panel';
@@ -68,6 +69,7 @@ export function SystemSettings({ dialogRef, onClose, preferences, calendars, tod
       {!page ? (
         <div className="system-settings-rows" ref={menu}>
           <AppearanceControl />
+          <TextSizeControl />
           {groups.map(({ label, items }) => (
             <section className="system-settings-group" key={label} aria-label={label}>
               <h3>{label}</h3>

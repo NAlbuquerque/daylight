@@ -62,3 +62,65 @@
   position: absolute; top: 0; left: 19px; width: 21px; height: 23px;
   color: #e44982; transform: rotate(-11deg); filter: drop-shadow(0 2px 0 #fbb7cf);
 }
+
+.countdown-pet-button.ui-button {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 58px;
+  width: 58px;
+  height: 52px;
+  padding: 0;
+  overflow: visible;
+  touch-action: manipulation;
+}
+.countdown-pet-button.ui-button[data-variant="quiet"]:hover:not(:disabled) { background: transparent; }
+.countdown-pet {
+  display: block;
+  width: 100%;
+  transform-origin: center bottom;
+}
+.countdown-pet[data-mood="sleepy"] .countdown-pet-body::before,
+.countdown-pet[data-mood="sleepy"] .countdown-pet-body::after { scale: 1 .55; }
+.countdown-pet[data-blinking="true"] .countdown-pet-body::before,
+.countdown-pet[data-blinking="true"] .countdown-pet-body::after { scale: 1 .12; }
+.countdown-pet[data-mood="sleeping"] .countdown-pet-body::before,
+.countdown-pet[data-mood="sleeping"] .countdown-pet-body::after {
+  top: 17px;
+  height: 4px;
+  scale: 1;
+  background: none;
+  border-bottom: 2px solid #36235b;
+  border-radius: 0 0 50% 50%;
+}
+.countdown-pet:is([data-mood="sleepy"], [data-mood="sleeping"]) .countdown-pet-smile {
+  top: 22px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 5px;
+  border: 1px solid #5d3784;
+  border-radius: 50%;
+}
+.countdown-pet-zzz {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: -4px;
+  display: flex;
+  align-items: start;
+  gap: 1px;
+  height: 25px;
+  color: var(--accent);
+  font: 700 11px/1 system-ui, sans-serif;
+}
+.countdown-pet-zzz span:first-child { margin-top: 12px; }
+.countdown-pet-zzz span:nth-child(2) { margin-top: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .countdown-pet-zzz span { animation: countdown-pet-float 2.6s ease-out infinite backwards; }
+  .countdown-pet-zzz span:nth-child(2) { animation-delay: .3s; }
+  .countdown-pet-zzz span:nth-child(3) { animation-delay: .6s; }
+  @keyframes countdown-pet-float {
+    0%, 100% { opacity: 0; translate: -3px 4px; }
+    22%, 68% { opacity: 1; }
+    92% { opacity: 0; translate: 3px -6px; }
+  }
+}

@@ -38,7 +38,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'next-up',
     title: 'Next up',
-    summary: 'Birthday and holiday titles count down automatically. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
+    summary: 'The nearest event gets the large countdown. Tap the tile to see dates. Drag a counter up or down to flip through numbers. It flips back to the real count after you let go. Tap the pet to make it jump. It gets sleepy at 9 PM and falls asleep at 10 PM. Birthday and holiday titles count down automatically. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
   },
   {
     id: 'today-travel',
@@ -53,7 +53,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'appearance',
     title: 'Appearance',
-    summary: 'Open Settings to choose Light, Dark, or System for this device.',
+    summary: 'Open Settings to choose Light, Dark, or System and adjust text size for this device.',
   },
   {
     id: 'weather-app',
@@ -63,7 +63,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'sonos',
     title: 'Sonos',
-    summary: 'When Sonos is configured, open it from the App Tray to see artwork and control playback. Press and hold a dashboard module to enter Arrange and add Sonos from the Module Tray, then tap the tile to reveal playback and group volume controls. The tile hides after three minutes stopped.',
+    summary: 'When Sonos is configured, open it from the App Tray to see artwork and track progress when available, skip tracks, and adjust group volume. Press and hold a dashboard module to enter Arrange and add Sonos from the Module Tray, then tap the tile to reveal playback and group volume controls. The tile hides after three minutes stopped.',
   },
   {
     id: 'clock',

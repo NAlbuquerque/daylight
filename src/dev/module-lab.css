@@ -13,7 +13,7 @@
 .module-lab-header h1 { margin: 0; }
 .module-lab-header p { color: var(--text-muted); margin: 4px 0 0; }
 .module-lab-controls { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
-.module-lab-controls label { display: grid; gap: 4px; font-size: 14px; }
+.module-lab-controls label { display: grid; gap: 4px; font-size: calc(14px * var(--text-scale)); }
 .module-lab-previews {
   --preview-width: 620px;
   display: grid;
@@ -22,7 +22,7 @@
   max-width: calc(2 * var(--preview-width) + 20px);
 }
 .module-lab-previews[data-preview-width="380"] { --preview-width: 380px; }
-.module-lab-previews h2 { margin: 0 0 8px; font-size: 15px; }
+.module-lab-previews h2 { margin: 0 0 8px; font-size: calc(15px * var(--text-scale)); }
 .module-lab .module-lab-stage { max-width: var(--preview-width); margin: 0; min-height: 0; padding: 0; box-shadow: none; }
 .module-lab-board { display: block; max-width: var(--preview-width); }
 .module-lab-settings { max-width: 420px; margin-bottom: 20px; padding: 12px; }

@@ -1,5 +1,5 @@
-import { ArrowUpRight, Minus, Music2, Pause, Play, Plus, SkipBack, SkipForward } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ArrowUpRight, Music2, Pause, Play, SkipBack, SkipForward, Speaker, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import type { SonosControls, SonosState } from './types';
@@ -26,28 +26,73 @@ function playbackTitle(state: Extract<SonosState, { status: 'ready' }>) {
 
 type ReadySonos = Extract<SonosState, { status: 'ready' }>;
 
-function PlaybackControls({ state, pending, send }: Pick<SonosControls, 'pending' | 'send'> & { state: ReadySonos }) {
+function GroupVolume({ volume, pending, send }: Pick<SonosControls, 'pending' | 'send'> & { volume: number }) {
+  const slider = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState<number>();
+  const level = draft ?? volume;
+
+  useEffect(() => {
+    const input = slider.current;
+    if (!input) return;
+    // Native change fires when a range drag is committed, and on keyboard adjustments.
+    function commit(event: Event) {
+      const next = (event.currentTarget as HTMLInputElement).valueAsNumber;
+      if (next === volume) {
+        setDraft(undefined);
+        return;
+      }
+      void send({ volume: next }).finally(() => setDraft(undefined));
+    }
+    input.addEventListener('change', commit);
+    return () => input.removeEventListener('change', commit);
+  }, [send, volume]);
+
+  return (
+    <div className="sonos-volume">
+      {level === 0 ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+      <input ref={slider} type="range" min={0} max={100} value={level} disabled={pending}
+        aria-label="Group volume" aria-valuetext={`${level}%`}
+        onInput={(event) => setDraft(event.currentTarget.valueAsNumber)}
+        onPointerCancel={() => setDraft(undefined)} />
+      <span className="sonos-volume-level" aria-hidden="true">{level}%</span>
+    </div>
+  );
+}
+
+function clockTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function TrackProgress({ elapsed, duration }: NonNullable<ReadySonos['progress']>) {
+  return (
+    <div className="sonos-progress">
+      <progress aria-label="Track progress" value={elapsed} max={duration} />
+      <div className="sonos-progress-times" aria-hidden="true">
+        <span>{clockTime(elapsed)}</span>
+        <span>−{clockTime(duration - elapsed)}</span>
+      </div>
+    </div>
+  );
+}
+
+function PlaybackControls({ state, pending, send, showProgress }: Pick<SonosControls, 'pending' | 'send'> & {
+  state: ReadySonos;
+  showProgress?: boolean;
+}) {
   const playing = state.transport === 'PLAYING';
-  const volume = state.volume;
   return (
     <div className="sonos-playback">
+      {showProgress && state.progress && <TrackProgress {...state.progress} />}
       <div className="sonos-controls" role="group" aria-label="Sonos playback">
-        <Button aria-label="Previous track" disabled={pending} onClick={() => void send('Previous')}><SkipBack aria-hidden="true" /></Button>
-        <Button aria-label={playing ? 'Pause' : 'Play'} variant="primary" disabled={pending || state.transport === 'TRANSITIONING'}
+        <Button variant="quiet" aria-label="Previous track" disabled={pending} onClick={() => void send('Previous')}><SkipBack aria-hidden="true" /></Button>
+        <Button className="sonos-play-toggle" aria-label={playing ? 'Pause' : 'Play'} variant="primary" disabled={pending || state.transport === 'TRANSITIONING'}
           onClick={() => void send(playing ? 'Pause' : 'Play')}>
           {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
         </Button>
-        <Button aria-label="Next track" disabled={pending} onClick={() => void send('Next')}><SkipForward aria-hidden="true" /></Button>
+        <Button variant="quiet" aria-label="Next track" disabled={pending} onClick={() => void send('Next')}><SkipForward aria-hidden="true" /></Button>
       </div>
-      {volume !== undefined && (
-        <div className="sonos-volume" role="group" aria-label="Group volume">
-          <Button aria-label="Lower volume" disabled={pending || volume === 0}
-            onClick={() => void send({ volume: Math.max(0, volume - 5) })}><Minus size={18} aria-hidden="true" /></Button>
-          <output aria-label="Volume level">{volume}%</output>
-          <Button aria-label="Raise volume" disabled={pending || volume === 100}
-            onClick={() => void send({ volume: Math.min(100, volume + 5) })}><Plus size={18} aria-hidden="true" /></Button>
-        </div>
-      )}
+      {state.volume !== undefined && <GroupVolume volume={state.volume} pending={pending} send={send} />}
     </div>
   );
 }
@@ -62,7 +107,7 @@ export function SonosCard({ state, onOpen, controls }: { state?: SonosState; onO
     <Panel as="article" className="module sonos-card" data-expanded={expanded && !!controls}>
       <Artwork key={ready?.artwork} url={ready?.artwork} />
       <div className="sonos-card-copy">
-        <h2>Sonos</h2>
+        <h2><span className="sonos-wordmark" role="img" aria-label="Sonos" /></h2>
         <p>{title}</p>
         {ready?.artist && <small>{ready.artist}</small>}
       </div>
@@ -85,14 +130,16 @@ export function Sonos({ state, pending, error, send }: SonosControls & { state?:
   return (
     <section className="sonos-app" aria-labelledby="sonos-heading">
       <Panel className="sonos-player">
-        <h1 id="sonos-heading">Sonos</h1>
+        <h1 id="sonos-heading"><span className="sonos-wordmark" role="img" aria-label="Sonos" /></h1>
         <Artwork key={ready?.artwork} url={ready?.artwork} />
         {ready ? (
           <>
-            <p className="sonos-rooms">{ready.rooms.join(' · ')}</p>
-            <h2>{playbackTitle(ready)}</h2>
-            {ready.artist && <p>{ready.artist}</p>}
-            <PlaybackControls state={ready} pending={pending} send={send} />
+            <div className="sonos-track">
+              <h2>{playbackTitle(ready)}</h2>
+              {ready.artist && <p>{ready.artist}</p>}
+            </div>
+            <PlaybackControls state={ready} pending={pending} send={send} showProgress />
+            {ready.rooms.length > 0 && <p className="sonos-rooms"><Speaker size={18} aria-hidden="true" />{ready.rooms.join(' · ')}</p>}
           </>
         ) : <p role="status">{!state ? 'Connecting to Sonos…' : 'Sonos is unavailable. Check that the speaker is on your home network.'}</p>}
         {error && <p role="alert">{error}</p>}

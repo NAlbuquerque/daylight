@@ -41,8 +41,8 @@
 .calendar-status { color: var(--text-muted); }
 .calendar-week { display: grid; gap: 9px; }
 .calendar-week-day { display: grid; grid-template-columns: clamp(74px, 19%, 130px) minmax(0, 1fr); gap: clamp(8px, 2vw, 20px); }
-.calendar-week-day h2 { display: flex; flex-direction: column; gap: 3px; font-size: clamp(12px, 2vw, 16px); }
-.calendar-week-day h2 strong { font-size: clamp(18px, 3.6vw, 30px); line-height: 1.1; }
+.calendar-week-day h2 { display: flex; flex-direction: column; gap: 3px; font-size: calc(clamp(12px, 2vw, 16px) * var(--text-scale)); }
+.calendar-week-day h2 strong { font-size: calc(clamp(18px, 3.6vw, 30px) * var(--text-scale)); line-height: 1.1; }
 .calendar-week-day h2[aria-current="date"] { color: var(--accent); }
 .calendar-week-day ol, .calendar-week-day p { margin: 0; }
 .calendar-week-day li { background: var(--surface-strong); border-radius: 7px; }

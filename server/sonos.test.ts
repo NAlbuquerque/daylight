@@ -32,7 +32,7 @@ it.each([
     expect(url).toBe('http://192.168.1.10:1400/MediaRenderer/AVTransport/Control');
     if (action?.includes('#GetTransportInfo')) return soap('<CurrentTransportState>PLAYING</CurrentTransportState>');
     if (action?.includes('#GetPositionInfo')) {
-      return soap(`<TrackMetaData>&lt;DIDL-Lite&gt;&lt;dc:title&gt;Test &amp;amp; Track&lt;/dc:title&gt;&lt;dc:creator&gt;Test Artist&lt;/dc:creator&gt;&lt;upnp:albumArtURI&gt;${art}&lt;/upnp:albumArtURI&gt;${streamContent ? `&lt;r:streamContent&gt;${streamContent}&lt;/r:streamContent&gt;` : ''}&lt;/DIDL-Lite&gt;</TrackMetaData>`);
+      return soap(`<TrackDuration>0:04:15</TrackDuration><RelTime>0:00:45</RelTime><TrackMetaData>&lt;DIDL-Lite&gt;&lt;dc:title&gt;Test &amp;amp; Track&lt;/dc:title&gt;&lt;dc:creator&gt;Test Artist&lt;/dc:creator&gt;&lt;upnp:albumArtURI&gt;${art}&lt;/upnp:albumArtURI&gt;${streamContent ? `&lt;r:streamContent&gt;${streamContent}&lt;/r:streamContent&gt;` : ''}&lt;/DIDL-Lite&gt;</TrackMetaData>`);
     }
     expect(action).toContain('#Pause');
     expect(options?.body).toContain('<InstanceID>0</InstanceID>');
@@ -41,6 +41,7 @@ it.each([
   const sonos = createSonos('192.168.1.11', request);
   await expect(sonos.state()).resolves.toEqual({
     status: 'ready', rooms: ['Living Room', 'Kitchen & Dining'], transport: 'PLAYING', volume: 25,
+    ...(!streamContent && { progress: { elapsed: 45, duration: 255 } }),
     title: streamContent ?? 'Test & Track', artist: streamContent ? '' : 'Test Artist', artwork,
   });
   await sonos.command('Pause');

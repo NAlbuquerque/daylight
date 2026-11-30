@@ -160,7 +160,7 @@
   gap: 3px;
   min-height: 54px;
   padding: 4px 9px;
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale));
   white-space: nowrap;
 }
 
@@ -186,7 +186,7 @@
 }
 @media (max-width: 370px) {
   .wall-dock-layer[data-calendar="true"] .wall-dock-items { gap: 2px; }
-  .wall-dock-layer[data-calendar="true"] .wall-dock-items .ui-button { font-size: 10px; }
+  .wall-dock-layer[data-calendar="true"] .wall-dock-items .ui-button { font-size: calc(10px * var(--text-scale)); }
 }
 
 .app-tray-slot { display: flex; position: relative; }
@@ -202,3 +202,6 @@
 @media (prefers-reduced-motion: reduce) {
   .app-tray-slot[data-lifted="true"] .ui-button { scale: 1; }
 }
+
+:root:not([data-text-size="standard"]) .wall-dock-apps { min-width: 0; }
+:root:not([data-text-size="standard"]) .wall-dock-items .ui-button { min-width: 0; white-space: normal; }
