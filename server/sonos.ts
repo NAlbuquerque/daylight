@@ -5,6 +5,7 @@ import { sonosActions, type SonosAction, type SonosState } from '../src/modules/
 
 const services = {
   ZoneGroupTopology: '/ZoneGroupTopology/Control',
+  GroupRenderingControl: '/MediaRenderer/GroupRenderingControl/Control',
   AVTransport: '/MediaRenderer/AVTransport/Control',
 };
 
@@ -81,21 +82,30 @@ export function createSonos(seed: string, request = fetch) {
   return {
     async state(): Promise<SonosState> {
       const { ip, rooms } = await group();
-      const [transport, position] = await Promise.all([
+      const [transport, position, volumeInfo] = await Promise.all([
         soap(ip, 'AVTransport', 'GetTransportInfo', instance),
         soap(ip, 'AVTransport', 'GetPositionInfo', instance),
+        soap(ip, 'GroupRenderingControl', 'GetGroupVolume', instance).catch(() => []),
       ]);
+      const rawVolume = volumeInfo.find(({ name }) => name === 'CurrentVolume')?.text.trim();
+      const volume = rawVolume && /^\d{1,3}$/.test(rawVolume) && Number(rawVolume) <= 100
+        ? Number(rawVolume) : undefined;
       const metadata = position.find(({ name }) => name === 'TrackMetaData')?.text;
       const track = metadata?.trim().startsWith('<') ? readXml(metadata.trim()) : [];
       const streamContent = track.find(({ name }) => name === 'streamContent')?.text.trim();
       const advertisement = /^advertisements?$/i.test(streamContent ?? '');
       return {
-        status: 'ready', rooms,
+        status: 'ready', rooms, volume,
         transport: transport.find(({ name }) => name === 'CurrentTransportState')?.text ?? '',
         title: advertisement ? 'Advertisements' : track.find(({ name }) => name === 'title')?.text ?? '',
         artist: advertisement ? '' : track.find(({ name }) => name === 'creator')?.text ?? '',
         artwork: advertisement ? undefined : artworkUrl(track.find(({ name }) => name === 'albumArtURI')?.text, ip),
       };
+    },
+    async setVolume(volume: number) {
+      const { ip } = await group();
+      await soap(ip, 'GroupRenderingControl', 'SnapshotGroupVolume', instance);
+      await soap(ip, 'GroupRenderingControl', 'SetGroupVolume', instance + `<DesiredVolume>${volume}</DesiredVolume>`);
     },
     async command(action: SonosAction) {
       const { ip } = await group();
@@ -125,9 +135,16 @@ export function openSonosRoute(address?: string) {
       if (!['http', 'https'].some((scheme) => request.headers.origin === `${scheme}://${request.headers.host}`)) {
         return send(403, { error: 'Open Daylight on the kiosk to control Sonos.' });
       }
-      const action = new URL(request.url ?? '/', 'http://localhost').searchParams.get('action') as SonosAction;
-      if (!sonosActions.includes(action)) return send(400, { error: 'Invalid playback command.' });
-      await sonos.command(action);
+      const query = new URL(request.url ?? '/', 'http://localhost').searchParams;
+      const volume = query.get('volume');
+      if (volume !== null) {
+        if (!/^\d{1,3}$/.test(volume) || Number(volume) > 100) return send(400, { error: 'Invalid group volume.' });
+        await sonos.setVolume(Number(volume));
+      } else {
+        const action = query.get('action') as SonosAction;
+        if (!sonosActions.includes(action)) return send(400, { error: 'Invalid playback command.' });
+        await sonos.command(action);
+      }
       response.writeHead(204).end();
     } catch {
       send(503, request.method === 'GET' ? { status: 'unavailable' } : { error: 'Sonos could not complete that command.' });

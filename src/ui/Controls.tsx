@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
 type ButtonVariant = 'secondary' | 'primary' | 'quiet' | 'soft';
@@ -7,6 +7,14 @@ export function Button({ variant = 'secondary', className = '', type = 'button',
   variant?: ButtonVariant;
 }) {
   return <button {...props} type={type} data-variant={variant} className={`ui-button ${className}`} />;
+}
+
+export function DialogCloseButton() {
+  return (
+    <Button type="submit" className="ui-dialog-close" aria-label="Close" title="Close">
+      <X size={20} aria-hidden="true" />
+    </Button>
+  );
 }
 
 export function Select({ className = '', ...props }: ComponentProps<'select'>) {

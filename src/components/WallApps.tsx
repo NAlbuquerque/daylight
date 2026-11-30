@@ -1,16 +1,19 @@
-import { CloudSun, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
+import { CalendarDays, CloudSun, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
+import { useAppTrayOrder } from './useAppTrayOrder';
 import './wall-apps.css';
 
 const apps = [
   { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { id: 'letter-board', label: 'Letter Board', Icon: Type },
   { id: 'weather', label: 'Weather', Icon: CloudSun },
+  { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
   { id: 'sonos', label: 'Sonos', Icon: Music2 },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
+const defaultOrder = apps.map(({ id }) => id);
 
 type Swipe = {
   pointer: number;
@@ -21,13 +24,14 @@ type Swipe = {
   furthest: number;
 };
 
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, sonos, status, keepDockOpen }: {
+export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, status, keepDockOpen }: {
   active: WallApp;
   onSwitch: (app: WallApp) => void;
   onSettings: () => void;
   dashboard: ReactNode;
   letterBoard: ReactNode;
   weather?: ReactNode;
+  calendar?: ReactNode;
   sonos?: ReactNode;
   status?: ReactNode;
   keepDockOpen: boolean;
@@ -39,19 +43,20 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   const gesture = useRef<Swipe | null>(null);
   const dockSwipe = useRef<{ pointer: number; x: number; y: number; direction: 1 | -1; dragging: boolean } | null>(null);
   const ignoreLipClick = useRef(false);
+  const tray = useAppTrayOrder(defaultOrder);
   const expanded = dockOpen || keepDockOpen;
 
-  const hideDock = useCallback(() => {
-    const focused = dock.current?.contains(document.activeElement);
+  const hideDock = useCallback((restoreFocus = true) => {
+    const focused = restoreFocus && dock.current?.contains(document.activeElement);
     setDockOpen(false);
     if (focused) requestAnimationFrame(() => lip.current?.focus({ preventScroll: true }));
   }, []);
 
   useEffect(() => {
-    if (!expanded || keepDockOpen) return;
+    if (!expanded || keepDockOpen || tray.dragging) return;
     const timeout = window.setTimeout(hideDock, 10_000);
     return () => window.clearTimeout(timeout);
-  }, [dockActivity, expanded, hideDock, keepDockOpen]);
+  }, [dockActivity, expanded, hideDock, keepDockOpen, tray.dragging]);
 
   function resetDockTimeout() {
     setDockOpen(true);
@@ -66,6 +71,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   }
 
   function moveDockSwipe(event: PointerEvent<HTMLElement>) {
+    if (tray.move(event)) return;
     const swipe = dockSwipe.current;
     if (!swipe || swipe.pointer !== event.pointerId) return;
     const distance = (event.clientY - swipe.y) * swipe.direction;
@@ -95,21 +101,32 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
 
   const dockSwipeHandlers = {
     onPointerMove: moveDockSwipe,
-    onPointerUp: (event: PointerEvent<HTMLElement>) => finishDockSwipe(event),
-    onPointerCancel: (event: PointerEvent<HTMLElement>) => finishDockSwipe(event, true),
+    onPointerUp: (event: PointerEvent<HTMLElement>) => {
+      if (tray.finish(event.pointerId)) resetDockTimeout();
+      finishDockSwipe(event);
+    },
+    onPointerCancel: (event: PointerEvent<HTMLElement>) => {
+      tray.finish(event.pointerId, true);
+      finishDockSwipe(event, true);
+    },
     onPointerLeave: (event: PointerEvent<HTMLElement>) => {
+      if (!tray.dragging) tray.finish(event.pointerId, true);
       if (!dockSwipe.current?.dragging) finishDockSwipe(event, true);
     },
     onLostPointerCapture: (event: PointerEvent<HTMLElement>) => {
+      if (event.target === tray.row.current) tray.finish(event.pointerId, true);
       if (event.target === event.currentTarget) finishDockSwipe(event, true);
     },
   };
 
-  const available = apps.filter(({ id }) => id === 'weather' ? !!weather : id === 'sonos' ? !!sonos : true);
+  const pages = { dashboard, 'letter-board': letterBoard, weather, calendar, sonos };
+  const available = tray.order.flatMap((id) => {
+    const app = apps.find((entry) => entry.id === id);
+    return app && pages[id] != null ? [app] : [];
+  });
   const activeIndex = available.findIndex(({ id }) => id === active);
-  const pages = { dashboard, 'letter-board': letterBoard, weather, sonos };
 
-  function start(event: PointerEvent<HTMLDivElement>) {
+  function start(event: PointerEvent<HTMLElement>) {
     if (!event.isPrimary || event.button !== 0 || gesture.current) return;
     const target = event.target as Element;
     if (target.closest('button, a, input, select, textarea, label, summary, [contenteditable]')
@@ -120,7 +137,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     };
   }
 
-  function move(event: PointerEvent<HTMLDivElement>) {
+  function move(event: PointerEvent<HTMLElement>) {
     const swipe = gesture.current;
     if (!swipe || swipe.pointer !== event.pointerId) return;
     const horizontal = event.clientX - swipe.x;
@@ -146,7 +163,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     viewport.style.setProperty('--app-swipe', `${distance}px`);
   }
 
-  function finish(event: PointerEvent<HTMLDivElement>, canceled = false) {
+  function finish(event: PointerEvent<HTMLElement>, canceled = false) {
     const swipe = gesture.current;
     if (!swipe || swipe.pointer !== event.pointerId) return;
     gesture.current = null;
@@ -169,7 +186,11 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
 
   return (
     <main className="app wall-view wall-app-shell">
-      <div className="wall-app-viewport" onPointerDown={start} onPointerMove={move}
+      <section className="wall-app-viewport" aria-label="App Canvas"
+        onPointerDownCapture={(event) => {
+          if (event.isPrimary && event.button === 0 && expanded && !keepDockOpen && !tray.dragging) hideDock(false);
+        }}
+        onPointerDown={start} onPointerMove={move}
         onPointerUp={(event) => finish(event)}
         onPointerLeave={(event) => { if (!gesture.current?.direction) finish(event, true); }}
         onPointerCancel={(event) => finish(event, true)}
@@ -184,22 +205,39 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
             {pages[id]}
           </div>
         ))}
-      </div>
-      <div className="wall-dock-layer" data-expanded={expanded} data-weather={!!weather} data-sonos={!!sonos}>
+      </section>
+      {status && <div className="wall-edit-overlay wall-layout-status">{status}</div>}
+      <div className="wall-dock-layer" data-expanded={expanded} data-sonos={!!sonos} data-calendar={!!calendar}>
         <div ref={dock} className="wall-dock-controls" inert={!expanded}
           {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, 1)}
           onKeyDown={resetDockTimeout}
           onFocus={(event) => { if ((event.target as Element).matches(':focus-visible')) resetDockTimeout(); }}>
           <Panel surface="overlay" className="wall-dock">
-            {status}
-            <nav id="wall-dock-apps" className="wall-dock-items" aria-label="Daylight apps">
-              <div className="wall-dock-apps">
+            <nav id="wall-dock-apps" className="wall-dock-items" aria-label="App Tray">
+              <div className="wall-dock-apps" ref={tray.row}>
                 {available.map(({ id, label, Icon }) => (
-                  <Button key={id} variant={active === id ? 'soft' : 'quiet'} aria-current={active === id ? 'page' : undefined}
-                    onClick={() => onSwitch(id)}>
-                    <Icon size={23} aria-hidden="true" />
-                    <span>{label}</span>
-                  </Button>
+                  <div key={id} className="app-tray-slot" data-tray-app={id} data-lifted={tray.dragging === id}>
+                    <Button variant={active === id ? 'soft' : 'quiet'} aria-current={active === id ? 'page' : undefined}
+                      aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+                      onPointerDown={(event) => tray.start(event, id)}
+                      onContextMenu={(event) => event.preventDefault()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && tray.finish(undefined, true)) return;
+                        if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+                        event.preventDefault();
+                        tray.moveByKey(id, event.key === 'ArrowLeft' ? -1 : 1, available.map((app) => app.id));
+                      }}
+                      onClick={(event) => {
+                        if (event.detail && tray.suppressClick.current) {
+                          tray.suppressClick.current = false;
+                          return;
+                        }
+                        onSwitch(id);
+                      }}>
+                      <Icon size={23} aria-hidden="true" />
+                      <span>{label}</span>
+                    </Button>
+                  </div>
                 ))}
               </div>
               <Button variant="quiet" onClick={onSettings}>
@@ -210,7 +248,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
           </Panel>
         </div>
         <Button className="wall-dock-lip" variant="quiet" ref={lip} inert={expanded}
-          aria-label="Show dock" aria-expanded={expanded} aria-controls="wall-dock-apps"
+          aria-label="Show App Tray" aria-expanded={expanded} aria-controls="wall-dock-apps"
           {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, -1)}
           onClick={(event) => {
             if (event.detail > 0 && ignoreLipClick.current) return;

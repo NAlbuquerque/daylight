@@ -21,6 +21,14 @@ it.each([
       expect(url).toBe('http://192.168.1.11:1400/ZoneGroupTopology/Control');
       return soap(`<ZoneGroupState><![CDATA[${topology}]]></ZoneGroupState>`);
     }
+    if (action?.includes('GroupRenderingControl')) {
+      expect(url).toBe('http://192.168.1.10:1400/MediaRenderer/GroupRenderingControl/Control');
+      if (action.includes('#GetGroupVolume')) return soap('<CurrentVolume>25</CurrentVolume>');
+      if (action.includes('#SnapshotGroupVolume')) return soap('<SnapshotGroupVolumeResponse/>');
+      expect(action).toContain('#SetGroupVolume');
+      expect(options?.body).toContain('<DesiredVolume>30</DesiredVolume>');
+      return soap('<SetGroupVolumeResponse/>');
+    }
     expect(url).toBe('http://192.168.1.10:1400/MediaRenderer/AVTransport/Control');
     if (action?.includes('#GetTransportInfo')) return soap('<CurrentTransportState>PLAYING</CurrentTransportState>');
     if (action?.includes('#GetPositionInfo')) {
@@ -32,9 +40,10 @@ it.each([
   });
   const sonos = createSonos('192.168.1.11', request);
   await expect(sonos.state()).resolves.toEqual({
-    status: 'ready', rooms: ['Living Room', 'Kitchen & Dining'], transport: 'PLAYING',
+    status: 'ready', rooms: ['Living Room', 'Kitchen & Dining'], transport: 'PLAYING', volume: 25,
     title: streamContent ?? 'Test & Track', artist: streamContent ? '' : 'Test Artist', artwork,
   });
   await sonos.command('Pause');
-  expect(request).toHaveBeenCalledTimes(5);
+  await sonos.setVolume(30);
+  expect(request).toHaveBeenCalledTimes(9);
 });

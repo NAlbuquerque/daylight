@@ -13,7 +13,8 @@ Daylight is a local-first family hub for a 24.5-inch portrait Raspberry Pi 5 kio
 
 - Use strict TypeScript, Vite + React, and Node 24 LTS. Keep module rendering separate from provider data and credentials.
 - The Pi owns shared layouts and settings in SQLite. Edits use the existing Apply and conflict flow. Preserve saved settings through schema migrations. Device appearance stays local to the browser.
-- Calendar providers own their events and Home Assistant owns device state. Normalize each calendar source in a server adapter so Today can display iCloud, Google, and file-based calendars. Keep credentials on the server and require appropriate access controls before exposing private data. Core display and editing should degrade gracefully when providers are offline.
+- Calendar providers own their events and Home Assistant owns device state. Normalize each calendar source in a server adapter so Calendar can display iCloud, Google, and file-based calendars. Keep credentials on the server and require appropriate access controls before exposing private data. Core display and editing should degrade gracefully when providers are offline.
+- A dashboard module can use its surface as a tap target to reveal more controls or open its full app. Provide a named keyboard control and a visible focus indicator.
 - Use shared UI and theme tokens. Keep portrait touch targets large, support all four display sizes, and honor reduced motion. Use US English and locale-aware time, date, and temperature formatting.
 - Keep changes focused. Update the in-app guide when a feature ships or changes. Keep setup in the README or Pi guide and roadmap detail in the PRD.
 

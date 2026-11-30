@@ -28,12 +28,12 @@ export function readICalendar(input: string, calendar: string, day: CalendarDay)
       if (instance.event.status?.toUpperCase() === 'CANCELLED'
         || (instance.start < from && instance.end <= from)) continue;
       const start = instance.start;
-      const startsAt = instance.isFullDay
-        ? start < dayStart ? day.date : `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`
-        : start.toISOString();
+      const dateOnly = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      const startsAt = instance.isFullDay ? start < dayStart ? day.date : dateOnly(start) : start.toISOString();
+      const endsAt = instance.isFullDay ? dateOnly(instance.end) : instance.end.toISOString();
       const id = createHash('sha256').update(JSON.stringify([calendar, item.uid, instance.start])).digest('hex');
       events.push({
-        id, calendar, startsAt,
+        id, calendar, startsAt, endsAt,
         allDay: instance.isFullDay,
         title: calendarText(instance.summary)?.slice(0, 300) || 'Untitled event',
         location: calendarText(instance.event.location)?.slice(0, 300) || undefined,

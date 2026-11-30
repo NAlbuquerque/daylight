@@ -1,4 +1,4 @@
-import { ArrowUpRight, Cloud, CloudLightning, CloudRain, CloudSnow } from 'lucide-react';
+import { Cloud, CloudLightning, CloudRain, CloudSnow } from 'lucide-react';
 import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import type { RegionalPreferences } from '../../domain/dashboard';
 import { formatGreeting, formatTemperature, weatherHandoff } from '../../lib/format';
@@ -127,7 +127,7 @@ export function Weather({ preferences, data = sampleWeather, sampleTime, onOpen 
   if (data.status === 'offline') {
     return <Panel as="article" className="module weather" data-condition="offline" onClick={onOpen}>
       <h2>Weather</h2><p>Forecast unavailable.</p>
-      {onOpen ? <Button className="weather-open" variant="quiet" aria-label="Open Weather"><ArrowUpRight size={18} /></Button> : null}
+      {onOpen ? <Button className="ui-module-trigger weather-open" variant="quiet" aria-label="Open Weather" /> : null}
     </Panel>;
   }
   const progress = peek ?? automatic;
@@ -145,7 +145,7 @@ export function Weather({ preferences, data = sampleWeather, sampleTime, onOpen 
         current={data.current} hidden={!!tomorrow} sliding />
       {data.tomorrow ? <WeatherFace forecast={data.tomorrow} preferences={preferences} label="Tomorrow"
         tomorrow hidden={!tomorrow} sliding /> : null}
-      {onOpen ? <Button className="weather-open" variant="quiet" aria-label="Open Weather"><ArrowUpRight size={18} /></Button> : null}
+      {onOpen ? <Button className="ui-module-trigger weather-open" variant="quiet" aria-label="Open Weather" /> : null}
     </Panel>
   );
 }

@@ -1,5 +1,5 @@
 .app.wall-view.wall-app-shell {
-  padding-bottom: max(clamp(10px, 2vw, 24px), env(safe-area-inset-bottom));
+  padding-bottom: 0;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -9,6 +9,7 @@
 
 .wall-app-viewport {
   position: relative;
+  isolation: isolate;
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -33,6 +34,15 @@
   visibility: hidden;
   transform: translateX(calc(var(--app-position) + var(--app-swipe, 0px)));
   transition: transform 280ms cubic-bezier(.22, .73, .27, 1), visibility 0s 280ms;
+}
+
+.wall-app-page:has(.dashboard-edit-overlay) {
+  padding-bottom: 150px;
+  scroll-padding-bottom: 150px;
+}
+.wall-app-page:has(.dashboard-edit-overlay .layout-sync) {
+  padding-bottom: 220px;
+  scroll-padding-bottom: 220px;
 }
 
 .wall-app-page[data-position="left"] { --app-position: -100%; }
@@ -66,19 +76,11 @@
   user-select: text;
 }
 
-.wall-dock-layer[data-weather="true"] .wall-dock-controls { width: min(372px, calc(100% - 20px)); }
-.wall-dock-layer[data-sonos="true"] .wall-dock-controls { width: min(430px, calc(100% - 12px)); }
 .wall-dock-layer[data-sonos="true"] .wall-dock-items .ui-button { padding-inline: clamp(2px, 1.2vw, 9px); }
-.wall-dock-layer[data-weather="true"] .wall-dock-controls:has(.layout-sync) { width: min(620px, calc(100% - 20px)); }
-
-.wall-dock-controls:has(.layout-sync) { width: min(620px, calc(100% - 20px)); }
-.wall-app-shell:has(.wall-dock-layer[data-expanded="true"] .layout-sync) .wall-app-page {
-  padding-bottom: 160px;
-  scroll-padding-bottom: 160px;
-}
 
 .wall-dock-controls {
-  width: min(290px, calc(100% - 20px));
+  width: fit-content;
+  max-width: calc(100% - 12px);
   margin-inline: auto;
   pointer-events: auto;
   touch-action: pan-x pinch-zoom;
@@ -100,9 +102,13 @@
   padding: 6px;
   border-radius: 19px;
   border-color: light-dark(#fff9, #75839b66);
-  background: light-dark(#f9fbffd9, #222b37dc);
-  backdrop-filter: blur(18px) saturate(1.3);
+  background: light-dark(rgb(249 251 255 / 67%), rgb(34 43 55 / 72%));
+  backdrop-filter: blur(12px) saturate(1.25);
   box-shadow: 0 5px 20px var(--shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .wall-dock.ui-panel[data-surface="overlay"] { background: var(--surface); }
 }
 
 .wall-dock-lip.ui-button {
@@ -131,12 +137,13 @@
 }
 
 .wall-dock-lip span {
-  width: 36px;
-  height: 6px;
+  width: 44px;
+  height: 8px;
   transform: translateY(var(--dock-swipe, 0px));
+  border: 1px solid #fff;
   border-radius: 999px;
-  background: var(--text-muted);
-  box-shadow: 0 1px 4px var(--shadow);
+  background: #202632;
+  box-shadow: 0 0 0 1px #202632, 0 2px 5px #0005;
 }
 
 .wall-dock-items, .wall-dock-apps {
@@ -145,7 +152,6 @@
   gap: 4px;
 }
 
-.wall-dock-items { justify-content: space-between; }
 .wall-dock-items .ui-button {
   display: flex;
   flex-direction: column;
@@ -163,15 +169,6 @@
   border-inline-end: 1px solid var(--line-subtle);
 }
 
-.wall-dock .layout-sync {
-  position: static;
-  margin: 0 0 4px;
-  padding: 4px 4px 8px;
-  border: 0;
-  border-bottom: 1px solid var(--line-subtle);
-  background: transparent;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .wall-app-page, .wall-dock-controls, .wall-dock-lip.ui-button { transition: none; }
   .wall-dock-controls[data-dragging], .wall-dock-lip span { transform: none; }
@@ -182,4 +179,26 @@
 
 @media (max-width: 360px) {
   .wall-dock-items .ui-button { padding-inline: 5px; }
+}
+
+.wall-dock-layer[data-calendar="true"] .wall-dock-items .ui-button {
+  padding-inline: clamp(2px, 1.2vw, 9px);
+}
+@media (max-width: 370px) {
+  .wall-dock-layer[data-calendar="true"] .wall-dock-items { gap: 2px; }
+  .wall-dock-layer[data-calendar="true"] .wall-dock-items .ui-button { font-size: 10px; }
+}
+
+.app-tray-slot { display: flex; position: relative; }
+.app-tray-slot .ui-button { touch-action: none; -webkit-touch-callout: none; }
+.app-tray-slot[data-lifted="true"] { z-index: 1; }
+.app-tray-slot[data-lifted="true"] .ui-button {
+  translate: var(--tray-drag-x, 0px) -5px;
+  scale: 1.07;
+  background: var(--surface-strong);
+  box-shadow: 0 4px 12px var(--shadow);
+  cursor: grabbing;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-tray-slot[data-lifted="true"] .ui-button { scale: 1; }
 }

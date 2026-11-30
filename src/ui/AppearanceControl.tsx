@@ -1,8 +1,13 @@
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Select } from './Controls';
+import { Button } from './Controls';
 import { appearanceKey, appearances, applyAppearance, readAppearance, saveAppearance, type Appearance } from './appearance';
 
-const labels: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+const options = {
+  system: { label: 'System', Icon: Monitor },
+  light: { label: 'Light', Icon: Sun },
+  dark: { label: 'Dark', Icon: Moon },
+} satisfies Record<Appearance, { label: string; Icon: typeof Monitor }>;
 
 export function AppearanceControl() {
   const [appearance, setAppearance] = useState(readAppearance);
@@ -19,15 +24,22 @@ export function AppearanceControl() {
   }, []);
 
   return (
-    <label className="appearance-control">
-      <span>Appearance</span>
-      <Select value={appearance} onChange={(event) => {
-        const next = event.target.value as Appearance;
-        saveAppearance(next);
-        setAppearance(next);
-      }}>
-        {appearances.map((mode) => <option value={mode} key={mode}>{labels[mode]}</option>)}
-      </Select>
-    </label>
+    <div className="appearance-control">
+      <span aria-hidden="true">Appearance</span>
+      <div className="appearance-options" role="group" aria-label="Appearance">
+        {appearances.map((mode) => {
+          const { label, Icon } = options[mode];
+          return (
+            <Button key={mode} variant="quiet" aria-label={label} title={label}
+              aria-pressed={appearance === mode} onClick={() => {
+                saveAppearance(mode);
+                setAppearance(mode);
+              }}>
+              <Icon size={19} aria-hidden="true" />
+            </Button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

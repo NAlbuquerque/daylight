@@ -8,7 +8,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'wall-dock',
     title: 'Switch apps',
-    summary: 'Tap Dashboard, Letter Board, or Weather in the dock, or swipe sideways on the wall. Swipe down on the dock to hide it. Swipe up from the bottom edge or tap the lip to reopen it.',
+    summary: 'Tap an app in the App Tray or swipe sideways on the App Canvas. Tap or swipe the App Canvas to hide the tray. Swipe up from the bottom edge or tap the pull tab to reopen it.',
+  },
+  {
+    id: 'app-tray-order',
+    title: 'Reorder the App Tray',
+    summary: 'Press and hold an app icon, then drag it left or right. With a keyboard, focus an icon and use Alt and the arrow keys.',
   },
   {
     id: 'letter-board',
@@ -16,14 +21,19 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Open Letter Board to write a message. Use the keyboard or letter tray, then tap Done and Apply.',
   },
   {
+    id: 'calendar-app',
+    title: 'Browse the calendar',
+    summary: 'Open Calendar for the next seven days. Tap a calendar name to filter or open Month to jump to a date. Tap Today to jump back.',
+  },
+  {
     id: 'today-settings',
-    title: 'Today settings',
-    summary: 'Open Settings → Modules → Today to choose calendars, colors, and the event limit. Tap Done and Apply.',
+    title: 'Calendar settings',
+    summary: 'Open Settings and tap Calendar under Modules to choose calendars, colors, and the event limit. Tap the X to close settings, then tap Apply.',
   },
   {
     id: 'today-look-ahead',
     title: 'Look ahead',
-    summary: 'Today counts events over the next 7 days. At 6 PM it shows tomorrow’s schedule and any events still ahead tonight.',
+    summary: 'The Calendar tile counts events over the next 7 days. At 6 PM it shows tomorrow’s schedule and any events still ahead tonight.',
   },
   {
     id: 'next-up',
@@ -33,7 +43,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-travel',
     title: 'Travel estimates',
-    summary: 'With Google Maps configured, Today shows when to leave. Use Show travel estimates in Today settings to turn it on or off, then tap Done and Apply.',
+    summary: 'With Google Maps configured, the Calendar tile shows when to leave. Use Show travel estimates in Calendar settings to turn it on or off, then tap the X and Apply.',
   },
   {
     id: 'activity',
@@ -48,12 +58,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'weather-app',
     title: 'Weather',
-    summary: 'Drag up to peek at tomorrow or down for today. On a wide card, drag left for tomorrow or right for today. Tap to open Weather.',
+    summary: 'Drag up to peek at tomorrow or down for today. On a wide card, drag left for tomorrow or right for today. Tap the tile to open the Weather app.',
   },
   {
     id: 'sonos',
     title: 'Sonos',
-    summary: 'When Sonos is configured, open it from the wall dock to see artwork and control playback. Use Arrange → Add modules → Sonos for a Now Playing card that hides after three minutes stopped.',
+    summary: 'When Sonos is configured, open it from the App Tray to see artwork and control playback. Press and hold a dashboard module to enter Arrange and add Sonos from the Module Tray, then tap the tile to reveal playback and group volume controls. The tile hides after three minutes stopped.',
   },
   {
     id: 'clock',
@@ -63,7 +73,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'arrange',
     title: 'Arrange and resize',
-    summary: 'Drag cards to reorder. Tap Narrow, Wide, or Tall. Tall spans two rows.',
+    summary: 'Press and hold any module to enter Arrange. Drag cards to reorder or drag an icon from the Module Tray to add it. Tap Done if there are no edits, or use Apply or Discard to finish. With a keyboard, focus a module and press F2.',
   },
   {
     id: 'hidden-modules',
@@ -83,6 +93,6 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'demo-modules',
     title: 'Demo modules',
-    summary: 'Weather and Home controls use sample data. Today shows samples until iCloud is configured.',
+    summary: 'Weather and Home controls use sample data. The Calendar tile shows samples until iCloud is configured.',
   },
 ];

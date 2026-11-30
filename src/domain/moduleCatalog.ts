@@ -4,7 +4,7 @@ export type ModuleSize = (typeof moduleSizes)[number];
 export const moduleCatalog = {
   clock: { label: 'Clock', defaultSize: 'wide' },
   weather: { label: 'Weather', defaultSize: 'wide' },
-  agenda: { label: 'Today', defaultSize: 'wide' },
+  agenda: { label: 'Calendar', defaultSize: 'wide' },
   home: { label: 'Home controls', defaultSize: 'medium' },
   countdown: { label: 'Countdown', defaultSize: 'medium' },
   sonos: { label: 'Sonos', defaultSize: 'medium' },

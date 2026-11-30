@@ -81,3 +81,22 @@
 
 .sonos-card:has(> img) .sonos-card-copy :is(h2, p, small) { color: white; }
 .sonos-card:has(> img) .sonos-card-open:focus-visible { outline-offset: -4px; }
+
+.sonos-volume { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.sonos-volume .ui-button { min-width: 44px; display: grid; place-items: center; padding: 0; }
+.sonos-volume output { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
+.sonos-playback { display: grid; gap: 5px; }
+.sonos-card[data-expanded="true"] { flex-direction: column; align-items: stretch; justify-content: end; }
+.sonos-card[data-expanded="true"] > svg.sonos-art { display: none; }
+.sonos-card[data-expanded="true"] .sonos-card-copy { padding-inline-end: 44px; text-align: start; }
+.sonos-card[data-expanded="true"] .sonos-card-copy small { display: none; }
+.sonos-card-open { z-index: 1; }
+.sonos-card-controls { position: static; pointer-events: none; }
+.sonos-card-controls :is(button, output, [role="alert"]) { position: relative; z-index: 2; pointer-events: auto; }
+.sonos-card-controls .sonos-playback { justify-items: stretch; gap: 4px; }
+.sonos-card-controls .sonos-controls { justify-content: center; gap: 4px; margin: 0; }
+.sonos-card-controls .sonos-controls .ui-button { min-height: 44px; min-width: 44px; padding: 0 5px; }
+.sonos-card-controls .sonos-controls .ui-button svg { width: 18px; vertical-align: middle; }
+.sonos-card-controls .sonos-volume { gap: 4px; }
+.sonos-card:has(> img) .sonos-card-controls :is(output, [role="alert"]) { color: white; }
+.sonos-card-controls .sonos-card-full { position: absolute; inset: 4px 4px auto auto; min-width: 44px; padding: 0; background: var(--surface); }

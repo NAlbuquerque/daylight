@@ -2,7 +2,9 @@
 
 Local-first family hub for a portrait Raspberry Pi touchscreen.
 
-On the wall, tap **Dashboard**, **Letter Board**, or **Weather** in the dock, or swipe sideways between them. Swipe down on the dock to hide it, or let it hide after 10 seconds of inactivity. Swipe up from the bottom edge or tap the lip to reopen it. Open **Settings** for **Appearance** and **Help**. Use **Arrange** within Dashboard to edit the cards.
+On the wall, tap **Dashboard**, **Letter Board**, **Weather**, or **Calendar** in the App Tray, or swipe sideways between them. Tap or swipe the App Canvas, or swipe down on the App Tray, to hide the tray. It also hides after 10 seconds of inactivity. Swipe up from the bottom edge or tap the pull tab to reopen it. Open **Settings** for **Appearance** and **Help**. Press and hold a Dashboard module to arrange the cards. Drag an icon from the **Module Tray** to place it. Tap **Done** to exit without edits. After making changes, use **Apply** or **Discard** in the Module Tray.
+
+The Dashboard hold delay defaults to 650 ms. Set `HOMECALENDAR_ARRANGE_HOLD_MS` in `.env` or `/etc/daylight/daylight.env` on the kiosk and restart Daylight to change it.
 
 ## Run the demo
 
@@ -44,13 +46,17 @@ HOMECALENDAR_ICLOUD_CALENDARS=Family
 
 To show more than one iCloud calendar, list the exact names separated by commas. If two calendars share the same name, give the one you want a unique name. Daylight reads events directly from iCloud and keeps event details on the Pi's local dashboard. The phone editor can see the configured calendar names and change which calendars the wall shows.
 
-Open **Settings → Modules → Today** on the wall or in the phone editor. Toggle each calendar or choose its color, then tap **Done** and **Apply**. If Today shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
+Open **Settings** and tap **Calendar** under **Modules** on the wall or in the phone editor. Toggle each calendar or choose its color, then tap **X** and **Apply**. If the Calendar tile shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
+
+## Browse the calendar
+
+Open **Calendar** in the App Tray for a seven-day agenda starting today. Use the arrows to browse or tap **Today** to jump back. Switch to **Month** to see calendar-colored markers and select a date. Calendar filters are local to this view. The Calendar tile keeps its saved calendar settings.
 
 ## Choose countdown events
 
 **Next up** shows up to three countdown events after today, ordered by date and up to 30 days ahead. To mark an individual event, put `[Countdown]` at the beginning or end of its title, for example `Family trip [countdown]`. Next up displays the title without the marker.
 
-To count down to all events on a dedicated iCloud calendar, add its exact name to `HOMECALENDAR_ICLOUD_CALENDARS`, then set `HOMECALENDAR_COUNTDOWN_CALENDAR` to the same name and restart Daylight. You can turn off that calendar in Today settings and keep its events in Next up. Individually marked events follow Today’s calendar selection. Titles containing Birthday, Christmas, New Year, Halloween, or Valentine also qualify and are labeled by type. Matching ignores capitalization.
+To count down to all events on a dedicated iCloud calendar, add its exact name to `HOMECALENDAR_ICLOUD_CALENDARS`, then set `HOMECALENDAR_COUNTDOWN_CALENDAR` to the same name and restart Daylight. You can turn off that calendar in Calendar settings and keep its events in Next up. Individually marked events follow the Calendar tile’s calendar selection. Titles containing Birthday, Christmas, New Year, Halloween, or Valentine also qualify and are labeled by type. Matching ignores capitalization.
 
 ## Add Google Maps travel estimates
 
@@ -63,7 +69,7 @@ HOMECALENDAR_TRAVEL_CALENDARS=Family
 HOMECALENDAR_TRAVEL_BUFFER_MINUTES=10
 ```
 
-List the exact names of the calendars you want to use for travel estimates, separated by commas. On the wall, Today checks the next visible timed event with an address in the two hours before it starts. Daylight shows a suggested departure time, drive time with traffic, and estimated arrival if you leave now. It checks about every 10 minutes while eligible. Use **Show travel estimates** in **Today settings**, then tap **Done** and **Apply** to turn the estimates on or off. When an address matches only partially or Google cannot provide a traffic estimate, Today still shows the event.
+List the exact names of the calendars you want to use for travel estimates, separated by commas. On the wall, the Calendar tile checks the next visible timed event with an address in the two hours before it starts. Daylight shows a suggested departure time, drive time with traffic, and estimated arrival if you leave now. It checks about every 10 minutes while eligible. Use **Show travel estimates** in **Calendar settings**, then tap **X** and **Apply** to turn the estimates on or off. When an address matches only partially or Google cannot provide a traffic estimate, the Calendar tile still shows the event.
 
 Enabling travel sends the configured starting address and eligible event destination to Google Maps. Daylight keeps the API key on the server and displays the estimate on the local wall. Google's [Terms of Service](https://maps.google.com/help/terms_maps/) and [Privacy Policy](https://policies.google.com/privacy) apply. See the [Routes API policies](https://developers.google.com/maps/documentation/routes/policies) before making this integration available outside your household.
 
@@ -94,6 +100,6 @@ Provider credentials belong in the local service. Home Assistant can supply devi
 
 1. Find the local IPv4 address of a Sonos speaker in your usual group. A DHCP reservation keeps the address stable.
 2. Set `HOMECALENDAR_SONOS_IP` in `.env`, or in `/etc/daylight/daylight.env` on the kiosk, and restart Daylight.
-3. Open the wall through `http://127.0.0.1:4173/?view=wall` on the Pi and tap **Sonos** in the dock. In development, use Vite's loopback URL.
+3. Open the wall through `http://127.0.0.1:4173/?view=wall` on the Pi and tap **Sonos** in the App Tray. In development, use Vite's loopback URL.
 
-Daylight shows the rooms grouped with that speaker and controls the group's current playback. Start music and change room grouping from the Sonos app. The Daylight controls are available on the kiosk's loopback address.
+Tap the Sonos dashboard tile to reveal playback and group volume controls, or open Sonos in the App Tray for the full player. Daylight shows the rooms grouped with that speaker and controls the group's current playback. Start music and change room grouping from the Sonos app. The Daylight controls are available on the kiosk's loopback address.

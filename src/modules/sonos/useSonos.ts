@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sonosCardVisibility } from './visibility';
-import type { SonosAction, SonosState } from './types';
+import type { SonosCommand, SonosState } from './types';
 
 export function useSonos(active: boolean) {
   const [snapshot, setSnapshot] = useState<{ state: SonosState } & ReturnType<typeof sonosCardVisibility>>();
@@ -32,11 +32,13 @@ export function useSonos(active: boolean) {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [active, pending, refresh]);
 
-  async function send(action: SonosAction) {
+  async function send(command: SonosCommand) {
     setPending(true);
     setError('');
     try {
-      const response = await fetch(`/api/sonos?action=${action}`, { method: 'POST' });
+      const query = new URLSearchParams(typeof command === 'string'
+        ? { action: command } : { volume: String(command.volume) });
+      const response = await fetch(`/api/sonos?${query}`, { method: 'POST' });
       if (!response.ok) throw new Error('Command failed.');
     } catch {
       setError('Sonos could not complete that command. Try again.');

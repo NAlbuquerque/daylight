@@ -51,7 +51,7 @@ Priority describes delivery order, not value. Modules remain independently optio
 #### Dashboard and navigation
 
 - Provide a configurable dashboard where modules can be rearranged and sized to occupy different areas of the screen.
-- Provide a configurable navigation dock for switching modules/apps. Family-authorized users can reorder and manage the dock.
+- Provide a configurable App Tray for switching modules/apps. Family-authorized users can reorder and manage the App Tray.
 - Provide a mobile and web control view for settings, module enablement/configuration, photo uploads, calendar configuration, and a responsive quick-view representation of the dashboard on phones, tablets, and computers.
 - Support an on-screen keyboard where needed; the system keyboard is acceptable.
 

@@ -53,6 +53,12 @@ a { color: var(--accent); }
 .ui-button[data-variant="quiet"] { border-color: transparent; background: transparent; color: var(--accent); }
 .ui-button[data-variant="soft"] { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
 .ui-button[data-variant="primary"], .ui-button[aria-pressed="true"] { border-color: transparent; background: var(--accent-fill); color: var(--accent-on); }
+.ui-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
 .ui-button:disabled { cursor: not-allowed; opacity: .45; }
 @media (hover: hover) {
   .ui-button[data-variant="quiet"]:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--accent-soft); }
@@ -97,4 +103,49 @@ a { color: var(--accent); }
 .ui-panel[data-surface="sheet"] { border-radius: 20px; }
 .ui-panel[data-surface="frame"] { border: 10px solid var(--bezel); border-radius: 37px; background: var(--wall); }
 .ui-panel[data-surface="overlay"] { background: var(--overlay); }
-.appearance-control { display: inline-flex; align-items: center; gap: 7px; color: var(--text-muted); font-size: 13px; }
+.appearance-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.appearance-options {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+.appearance-options .ui-button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding-inline: 7px;
+  color: var(--text-muted);
+}
+.appearance-options .ui-button[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .appearance-options .ui-button[aria-pressed="true"] { border-color: Highlight; }
+}
+
+.ui-module-trigger.ui-button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: inherit;
+  opacity: 0;
+}
+.ui-module-trigger.ui-button:focus-visible {
+  opacity: 1;
+  background: transparent;
+  outline-offset: -4px;
+}

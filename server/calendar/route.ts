@@ -35,6 +35,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   let nextRouteRequest = 0;
   let cached: { key: string; until: number; result: Promise<TodayData> } | undefined;
 
+  let rangeCache: { key: string; until: number; result: Promise<TodayData> } | undefined;
   let weekCache: { key: string; until: number; result: Promise<WeekAhead | undefined> } | undefined;
   let upcomingCache: { key: string; until: number; result: Promise<UpcomingData> } | undefined;
 
@@ -191,6 +192,22 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
     let day: ReturnType<typeof calendarDay>;
     try {
       day = calendarDay(query.get('timeZone') || 'UTC', now);
+      const month = query.get('month');
+      const weekOf = query.get('weekOf');
+      if (month !== null || weekOf !== null) {
+        if (month !== null && !/^\d{4}-\d{2}$/.test(month)) throw new RangeError('Invalid month.');
+        if (weekOf !== null && !/^\d{4}-\d{2}-\d{2}$/.test(weekOf)) throw new RangeError('Invalid week.');
+        const first = Temporal.PlainDate.from(weekOf ?? `${month}-01`);
+        const length = weekOf !== null ? 7 : first.daysInMonth;
+        const cacheKey = `${day.timeZone}/${first}/${length}`;
+        if (rangeCache?.key !== cacheKey || rangeCache.until <= Date.now()) {
+          const offset = Temporal.PlainDate.from(day.date).until(first).days;
+          const range = calendarDay(day.timeZone, now, offset, length);
+          const result = load({ ...range, includeOngoing: true });
+          rangeCache = { key: cacheKey, until: Date.now() + 60_000, result };
+        }
+        return send(await rangeCache.result);
+      }
     } catch {
       response.writeHead(400).end();
       return;

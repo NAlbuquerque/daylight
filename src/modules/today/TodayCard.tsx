@@ -60,7 +60,7 @@ export function TodayCard({ preferences, data, settings, calendars = sampleCalen
   }
 
   return (
-    <Panel as="article" className="module agenda" aria-label="Today">
+    <Panel as="article" className="module agenda" aria-label="Calendar">
       <header>
         <h2>{evening ? 'Tomorrow' : 'Today'}</h2>
         {partial || lookAhead?.partial ? <span>Some calendars unavailable</span>

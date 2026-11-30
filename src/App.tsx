@@ -1,3 +1,5 @@
+import { defaultArrangeHoldMs, readArrangeHoldMs } from './domain/uiConfig';
+import { CalendarApp } from './modules/calendar/CalendarApp';
 import { useSonos } from './modules/sonos/useSonos';
 import { Sonos } from './modules/sonos/Sonos';
 import { Settings } from 'lucide-react';
@@ -17,7 +19,7 @@ import { LetterBoard } from './modules/letter-board/LetterBoard';
 import { loadConfiguration, saveConfiguration } from './lib/storage';
 
 const initialView = new URLSearchParams(window.location.search).get('view');
-const wallView = initialView === 'wall' || initialView === 'board' || initialView === 'weather' || initialView === 'sonos';
+const wallView = initialView === 'wall' || initialView === 'board' || initialView === 'weather' || initialView === 'sonos' || initialView === 'calendar';
 
 export function App() {
   const settingsDialog = useRef<HTMLDialogElement>(null);
@@ -29,8 +31,9 @@ export function App() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [arrangingDashboard, setArrangingDashboard] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
-  const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'weather' ? 'weather' : 'dashboard');
+  const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'weather' || initialView === 'calendar' ? initialView : 'dashboard');
 
   const [sonosEnabled, setSonosEnabled] = useState(false);
 
@@ -44,6 +47,16 @@ export function App() {
         setSonosEnabled(enabled);
         if (enabled && initialView === 'sonos') setWallApp('sonos');
       })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const [arrangeHoldMs, setArrangeHoldMs] = useState(defaultArrangeHoldMs);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/ui-config', { signal: controller.signal })
+      .then(async (response) => response.ok ? await response.json() as { arrangeHoldMs?: unknown } : undefined)
+      .then((config) => { if (config && !controller.signal.aborted) setArrangeHoldMs(readArrangeHoldMs(config.arrangeHoldMs)); })
       .catch(() => {});
     return () => controller.abort();
   }, []);
@@ -136,6 +149,7 @@ export function App() {
         if (!latest) throw new Error('Layout response is invalid.');
         setSaved(latest);
         discard();
+        return true;
       } else {
         const latest = response.status === 409 ? readLayoutSnapshot(result.latest) : null;
         if (latest) setSaved(latest);
@@ -150,25 +164,30 @@ export function App() {
     }
   }
 
-  const layoutStatus = (
+  function renderLayoutStatus(onFinish?: () => void) {
+    const message = conflict ? 'Another screen saved a newer layout. Discard this draft to load it.'
+      : error || (!connected ? 'Connecting to the shared layout…'
+        : onFinish ? '' : draft ? 'Previewing changes on this screen.' : 'Shared layout synced.');
+    return (
       <div className="layout-sync">
-        <div role="status">
-          {conflict ? 'Another screen saved a newer layout. Discard this draft to load it.'
-            : error || (!connected ? 'Connecting to the shared layout…'
-              : draft ? 'Previewing changes on this screen.' : 'Shared layout synced.')}
-        </div>
-        {draft ? (
-          <form onSubmit={(event) => { event.preventDefault(); void apply(); }}>
+        {message && <div role="status">{message}</div>}
+        {draft && (
+          <form onSubmit={async (event) => {
+            event.preventDefault();
+            if (await apply()) onFinish?.();
+          }}>
             {saved?.requiresPin && !conflict ? (
               <label>Edit PIN <Input type="password" inputMode="numeric" autoComplete="off" required value={pin} onChange={(event) => setPin(event.target.value)} /></label>
             ) : null}
-            <Button type="button" disabled={saving} onClick={discard}>Discard</Button>
+            <Button type="button" disabled={saving} onClick={() => { discard(); onFinish?.(); }}>Discard</Button>
             <Button variant="primary" type="submit" disabled={!connected || saving || conflict}>{saving ? 'Applying…' : 'Apply'}</Button>
           </form>
-        ) : null}
+        )}
       </div>
-  );
+    );
+  }
 
+  const layoutStatus = renderLayoutStatus();
   const showStatus = !connected || !!draft || !!error;
   const letterBoard = (
     <LetterBoard
@@ -185,11 +204,15 @@ export function App() {
   );
   const dashboard = (
     <Dashboard hideSonos={sonos.hideCard} sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
+      sonosControls={sonosEnabled ? sonos : undefined}
       onOpenSonos={sonosEnabled ? () => switchWallApp('sonos') : undefined}
       configuration={configuration} calendar={calendar} travel={travel}
       onChange={edit}
       onOpenWeather={() => { if (wallView) switchWallApp('weather'); else window.location.assign('?view=weather'); }}
-      layoutLocked={layoutLocked} />
+      layoutLocked={layoutLocked} wall={wallView} arrangeHoldMs={arrangeHoldMs}
+      onArrangeChange={setArrangingDashboard}
+      renderTrayActions={draft ? renderLayoutStatus : undefined}
+      status={wallView && wallApp === 'dashboard' && showStatus ? layoutStatus : undefined} />
   );
 
   return (
@@ -202,17 +225,19 @@ export function App() {
         <WallApps active={wallApp} onSwitch={switchWallApp}
           onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
           weather={<WeatherApp preferences={configuration.regionalPreferences} />}
+          calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}
+            settings={configuration.moduleSettings.agenda} />}
           sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
-          status={showStatus ? layoutStatus : undefined} keepDockOpen={!!draft || saving || settingsOpen} />
+          status={showStatus && wallApp !== 'dashboard' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
       ) : boardOpen ? letterBoard : (
         <main className="app">
           <header className="product">
             <i />Daylight <a href="?view=wall">Open wall view</a>
-            <Button variant="quiet" onClick={() => setBoardOpen(true)}>Letter Board</Button>
+            <Button variant="quiet" onClick={() => { setArrangingDashboard(false); setBoardOpen(true); }}>Letter Board</Button>
             <Button variant="quiet" onClick={openSettings}><Settings size={17} aria-hidden="true" /> Settings</Button>
             {import.meta.env.DEV ? <a href="?view=modules">Module lab</a> : null}
           </header>
-          {layoutStatus}
+          {!arrangingDashboard && layoutStatus}
           <div className="demo" inert={layoutLocked}>
             {dashboard}
             <DashboardEditor configuration={configuration} onChange={edit} onReset={() => edit(defaultConfiguration)} />
