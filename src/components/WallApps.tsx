@@ -1,5 +1,5 @@
-import { LayoutDashboard, Settings, Type } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { CloudSun, LayoutDashboard, Settings, Type } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
 import './wall-apps.css';
@@ -7,6 +7,7 @@ import './wall-apps.css';
 const apps = [
   { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { id: 'letter-board', label: 'Letter Board', Icon: Type },
+  { id: 'weather', label: 'Weather', Icon: CloudSun },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
 
@@ -15,16 +16,17 @@ type Swipe = {
   x: number;
   y: number;
   started: number;
-  horizontal: boolean;
+  direction: number;
   furthest: number;
 };
 
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, status, keepDockOpen }: {
+export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, status, keepDockOpen }: {
   active: WallApp;
   onSwitch: (app: WallApp) => void;
   onSettings: () => void;
   dashboard: ReactNode;
   letterBoard: ReactNode;
+  weather?: ReactNode;
   status?: ReactNode;
   keepDockOpen: boolean;
 }) {
@@ -101,7 +103,9 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     },
   };
 
-  const towardOtherApp = active === 'dashboard' ? -1 : 1;
+  const available = weather ? apps : apps.slice(0, 2);
+  const activeIndex = available.findIndex(({ id }) => id === active);
+  const pages = { dashboard, 'letter-board': letterBoard, weather };
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0 || gesture.current) return;
@@ -110,7 +114,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
       || event.currentTarget.querySelector('.wall-app-page[data-position="active"] :is(.arranging, [data-editing="true"])')) return;
     gesture.current = {
       pointer: event.pointerId, x: event.clientX, y: event.clientY,
-      started: event.timeStamp, horizontal: false, furthest: 0,
+      started: event.timeStamp, direction: 0, furthest: 0,
     };
   }
 
@@ -120,7 +124,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     const horizontal = event.clientX - swipe.x;
     const vertical = event.clientY - swipe.y;
     const viewport = event.currentTarget;
-    if (!swipe.horizontal) {
+    if (!swipe.direction) {
       const across = Math.abs(horizontal);
       const down = Math.abs(vertical);
       if (down >= 16 && down > across * 1.25) {
@@ -128,13 +132,14 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
         return;
       }
       if (across < 10 || across < down) return;
-      swipe.horizontal = true;
+      swipe.direction = Math.sign(horizontal);
       viewport.setPointerCapture(event.pointerId);
       viewport.dataset.swiping = 'true';
     }
-    swipe.furthest = Math.max(swipe.furthest, horizontal * towardOtherApp);
-    const distance = horizontal * towardOtherApp > 0
-      ? Math.min(viewport.clientWidth, Math.abs(horizontal)) * towardOtherApp
+    const neighbor = available[activeIndex - swipe.direction];
+    swipe.furthest = Math.max(swipe.furthest, horizontal * swipe.direction);
+    const distance = neighbor && horizontal * swipe.direction > 0
+      ? Math.min(viewport.clientWidth, Math.abs(horizontal)) * swipe.direction
       : Math.max(-28, Math.min(28, horizontal * 0.2));
     viewport.style.setProperty('--app-swipe', `${distance}px`);
   }
@@ -146,15 +151,17 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     const viewport = event.currentTarget;
     delete viewport.dataset.swiping;
     viewport.style.removeProperty('--app-swipe');
-    if (canceled || !swipe.horizontal) return;
+    if (canceled || !swipe.direction) return;
+    const neighbor = available[activeIndex - swipe.direction];
+    if (!neighbor) return;
 
-    const distance = (event.clientX - swipe.x) * towardOtherApp;
+    const distance = (event.clientX - swipe.x) * swipe.direction;
     const threshold = Math.max(32, Math.min(56, viewport.clientWidth * 0.08));
     const easedBack = swipe.furthest - distance <= 14;
     const crossedThreshold = swipe.furthest >= threshold && easedBack;
     const flick = distance >= 24 && easedBack && event.timeStamp - swipe.started <= 260;
     if (distance >= threshold || crossedThreshold || flick) {
-      onSwitch(active === 'dashboard' ? 'letter-board' : 'dashboard');
+      onSwitch(neighbor.id);
     }
   }
 
@@ -162,21 +169,21 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     <main className="app wall-view wall-app-shell">
       <div className="wall-app-viewport" onPointerDown={start} onPointerMove={move}
         onPointerUp={(event) => finish(event)}
-        onPointerLeave={(event) => { if (!gesture.current?.horizontal) finish(event, true); }}
+        onPointerLeave={(event) => { if (!gesture.current?.direction) finish(event, true); }}
         onPointerCancel={(event) => finish(event, true)}
         onLostPointerCapture={(event) => {
           // A touch starts captured by the child it hit. Moving capture here
           // sends a bubbling lostpointercapture from that child.
           if (event.target === event.currentTarget) finish(event, true);
         }}>
-        <div className="wall-app-page" data-position={active === 'dashboard' ? 'active' : 'left'} inert={active !== 'dashboard'}>
-          {dashboard}
-        </div>
-        <div className="wall-app-page" data-position={active === 'letter-board' ? 'active' : 'right'} inert={active !== 'letter-board'}>
-          {letterBoard}
-        </div>
+        {available.map(({ id }, index) => (
+          <div key={id} className="wall-app-page" data-position={id === active ? 'active' : index < activeIndex ? 'left' : 'right'}
+            style={{ '--app-position': `${(index - activeIndex) * 100}%` } as CSSProperties} inert={id !== active}>
+            {pages[id]}
+          </div>
+        ))}
       </div>
-      <div className="wall-dock-layer" data-expanded={expanded}>
+      <div className="wall-dock-layer" data-expanded={expanded} data-weather={!!weather}>
         <div ref={dock} className="wall-dock-controls" inert={!expanded}
           {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, 1)}
           onKeyDown={resetDockTimeout}
@@ -185,7 +192,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
             {status}
             <nav id="wall-dock-apps" className="wall-dock-items" aria-label="Daylight apps">
               <div className="wall-dock-apps">
-                {apps.map(({ id, label, Icon }) => (
+                {available.map(({ id, label, Icon }) => (
                   <Button key={id} variant={active === id ? 'soft' : 'quiet'} aria-current={active === id ? 'page' : undefined}
                     onClick={() => onSwitch(id)}>
                     <Icon size={23} aria-hidden="true" />

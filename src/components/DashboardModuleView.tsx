@@ -1,17 +1,14 @@
+import { CountdownPet } from '../modules/countdown/CountdownPet';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
 import type { DashboardConfiguration, ModuleId, RegionalPreferences } from '../domain/dashboard';
-import { formatTemperature } from '../lib/format';
+import { Weather, type WeatherData } from '../modules/weather/Weather';
 import { Clock } from './Clock';
 import { TodayCard } from '../modules/today/TodayCard';
 import type { TravelEstimate } from '../modules/today/travel';
-import type { CalendarInfo, TodayData } from '../modules/today/events';
+import { calendarPreference, upcomingDays, upcomingEventLimit, type CalendarInfo, type TodayData, type UpcomingData } from '../modules/today/events';
 import { todayFixtures } from '../modules/today/fixtures';
 import { defaultTodaySettings } from '../modules/today/settings';
-
-type WeatherData =
-  | { status: 'ready'; current: number; high: number }
-  | { status: 'offline' };
 
 export interface DashboardModuleData {
   clock?: Date;
@@ -19,43 +16,56 @@ export interface DashboardModuleData {
   agenda?: TodayData;
   travel?: TravelEstimate | null;
   calendars?: readonly CalendarInfo[];
-}
-
-const sampleWeather: WeatherData = { status: 'ready', current: 13, high: 16 };
-function Weather({ preferences, data }: { preferences: RegionalPreferences; data: WeatherData }) {
-  if (data.status === 'offline') {
-    return <Panel as="article" className="module weather"><h2>Weather</h2><p>Forecast unavailable.</p></Panel>;
-  }
-  return (
-    <Panel as="article" className="module weather">
-      <p>Good morning</p>
-      <h2>Sunny now.<br />Busy later.</h2>
-      <span className="sun" aria-hidden="true" />
-      <strong>{formatTemperature(data.current, preferences)}</strong>
-      <small>High {formatTemperature(data.high, preferences)}</small>
-    </Panel>
-  );
+  upcoming?: UpcomingData;
 }
 
 function Home() {
   return <Panel as="article" className="module home"><header><h2>Home, ready</h2><span>All good</span></header><div className="controls"><Button variant="soft">Living room<small>Lights on</small></Button><Button type="button">Pool<small>78° · normal</small></Button><Button variant="soft">Sonos<small>Kitchen music</small></Button><Button type="button">Front door<small>Locked</small></Button></div></Panel>;
 }
 
-function Countdown() {
-  return <Panel as="article" className="module countdown"><header><h2>Next up</h2><span>Family fun</span></header><div><strong>13</strong><span>days to<br />Christmas</span></div><p>Groceries: 6 items before dinner.</p><i className="pet" /></Panel>;
+function Countdown({ data, settings }: { data?: DashboardModuleData; settings: typeof defaultTodaySettings }) {
+  const { agenda, calendars, upcoming } = data ?? {};
+  const active = calendars?.filter((calendar) => calendarPreference(calendar, settings).enabled);
+  const events = upcoming?.status === 'ready'
+    ? upcoming.events.filter((entry) => entry.dedicated || active?.some(({ id }) => id === entry.calendar)).slice(0, upcomingEventLimit)
+    : [];
+  const message = !agenda ? 'Connect a calendar to see what’s next.'
+    : agenda.status === 'wall-only' ? 'Upcoming events are available on the wall display.'
+    : agenda.status === 'offline' || upcoming?.status === 'offline' ? 'Upcoming events unavailable.'
+    : !upcoming ? 'Checking upcoming events…'
+    : `No countdown events in the next ${upcomingDays} days.`;
+  return (
+    <Panel as="article" className="module countdown" aria-label="Next up">
+      <header className="countdown-heading"><h2>Next up</h2><CountdownPet eventType={events[0]?.eventType} /></header>
+      {events.length ? (
+        <ul className="countdown-events" role="list">
+          {events.map((event) => (
+            <li key={event.id}>
+              <div className="countdown-days"><strong>{event.days}</strong> {event.days === 1 ? 'day' : 'days'}</div>
+              <div className="countdown-title">
+                <b>{event.title}</b>
+                {event.eventType && event.eventType !== event.title ? <small>{event.eventType}</small> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : <p>{message}</p>}
+    </Panel>
+  );
 }
 
-export function DashboardModuleView({ id, preferences, data, moduleSettings }: {
+export function DashboardModuleView({ id, preferences, data, moduleSettings, onOpenWeather }: {
   id: ModuleId;
+  onOpenWeather?: () => void;
   preferences: RegionalPreferences;
   data?: DashboardModuleData;
   moduleSettings?: Pick<DashboardConfiguration['moduleSettings'], 'agenda'>;
 }) {
   switch (id) {
     case 'clock': return <Clock preferences={preferences} sampleTime={data?.clock} />;
-    case 'weather': return <Weather preferences={preferences} data={data?.weather ?? sampleWeather} />;
+    case 'weather': return <Weather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
     case 'agenda': return <TodayCard preferences={preferences} data={data?.agenda ?? todayFixtures.typical.data} calendars={data?.calendars} travel={data?.travel} previewTime={data?.clock} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
     case 'home': return <Home />;
-    case 'countdown': return <Countdown />;
+    case 'countdown': return <Countdown data={data} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
   }
 }

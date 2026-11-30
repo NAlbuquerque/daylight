@@ -8,7 +8,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'wall-dock',
     title: 'Switch apps',
-    summary: 'Tap Dashboard or Letter Board in the dock, or swipe sideways on the wall. Swipe down on the dock to hide it. Swipe up from the bottom edge or tap the lip to reopen it.',
+    summary: 'Tap Dashboard, Letter Board, or Weather in the dock, or swipe sideways on the wall. Swipe down on the dock to hide it. Swipe up from the bottom edge or tap the lip to reopen it.',
   },
   {
     id: 'letter-board',
@@ -18,7 +18,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-settings',
     title: 'Today settings',
-    summary: 'Turn calendars on or off, set each color, or change the event limit. Tap Done and Apply.',
+    summary: 'Open Settings → Modules → Today to choose calendars, colors, and the event limit. Tap Done and Apply.',
+  },
+  {
+    id: 'next-up',
+    title: 'Next up',
+    summary: 'Birthday and holiday titles count down automatically. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
   },
   {
     id: 'today-travel',
@@ -26,9 +31,19 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'With Google Maps configured, Today shows when to leave. Use Show travel estimates in Today settings to turn it on or off, then tap Done and Apply.',
   },
   {
+    id: 'activity',
+    title: 'Events and general log',
+    summary: 'Open Settings to review module activity, dismiss events, or clear the event list.',
+  },
+  {
     id: 'appearance',
     title: 'Appearance',
     summary: 'Open Settings to choose Light, Dark, or System for this device.',
+  },
+  {
+    id: 'weather-app',
+    title: 'Weather',
+    summary: 'Drag up to peek at tomorrow or down to peek at today. Let go to return to the forecast for the time of day. Tap the card to open Weather.',
   },
   {
     id: 'clock',
@@ -58,6 +73,6 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'demo-modules',
     title: 'Demo modules',
-    summary: 'Weather, Home controls, and Countdown use sample data. Today shows samples until iCloud is configured.',
+    summary: 'Weather and Home controls use sample data. Today shows samples until iCloud is configured.',
   },
 ];

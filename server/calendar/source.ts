@@ -1,12 +1,14 @@
 import { Temporal } from 'temporal-polyfill';
 import type { CalendarInfo, TodayEvent } from '../../src/modules/today/events.ts';
 
-export function calendarDay(timeZone: string, now = new Date()) {
-  const date = Temporal.Instant.fromEpochMilliseconds(now.getTime()).toZonedDateTimeISO(timeZone).toPlainDate();
-  const tomorrow = date.add({ days: 1 });
+export function calendarDay(timeZone: string, now = new Date(), offset = 0, days = 1) {
+  const date = Temporal.Instant.fromEpochMilliseconds(now.getTime()).toZonedDateTimeISO(timeZone).toPlainDate().add({ days: offset });
+  const tomorrow = date.add({ days });
   const atMidnight = (day: typeof date, zone: string) => new Date(day.toZonedDateTime(zone).epochMilliseconds);
   return {
     date: date.toString(),
+    endDate: tomorrow.toString(),
+    includeOngoing: offset === 0,
     timeZone,
     start: atMidnight(date, timeZone),
     end: atMidnight(tomorrow, timeZone),

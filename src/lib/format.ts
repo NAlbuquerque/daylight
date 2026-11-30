@@ -33,3 +33,19 @@ export function formatClock(date: Date, preferences: RegionalPreferences) {
     }).format(date),
   };
 }
+
+export function formatGreeting(date: Date, timeZone: string) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(date));
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export function weatherHandoff(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+  }).formatToParts(date);
+  const hour = Number(parts.find(({ type }) => type === 'hour')?.value);
+  const minute = Number(parts.find(({ type }) => type === 'minute')?.value);
+  return Math.max(0, Math.min(1, ((hour - 17) * 60 + minute) / (5 * 60)));
+}

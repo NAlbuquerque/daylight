@@ -30,3 +30,16 @@
 .system-settings-rows .appearance-control { justify-content: space-between; }
 .system-settings-rows > .ui-button { display: flex; align-items: center; gap: 10px; padding-inline: 0; border-top-color: var(--line-subtle); border-radius: 0; }
 .system-settings-rows > .ui-button svg:last-child { margin-inline-start: auto; }
+
+.activity-list { padding: 12px 16px; }
+.activity-list > p { margin: 6px 0; }
+.activity-list ul { padding: 0; margin: 0; list-style: none; }
+.activity-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
+.activity-list li + li { border-top: 1px solid var(--line-subtle); }
+.activity-list li p { margin: 3px 0; overflow-wrap: anywhere; }
+.activity-list small { color: var(--text-muted); }
+.activity-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.activity-actions input { width: 100px; }
+.system-settings-header { z-index: 1; }
+
+.system-module-fields { min-width: 0; margin: 0; padding: 0 16px 16px; border: 0; }

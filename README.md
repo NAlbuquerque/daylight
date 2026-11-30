@@ -2,7 +2,7 @@
 
 Local-first family hub for a portrait Raspberry Pi touchscreen.
 
-On the wall, tap **Dashboard** or **Letter Board** in the dock, or swipe sideways between them. Swipe down on the dock to hide it, or let it hide after 10 seconds of inactivity. Swipe up from the bottom edge or tap the lip to reopen it. Open **Settings** for **Appearance** and **Help**. Use **Arrange** within Dashboard to edit the cards.
+On the wall, tap **Dashboard**, **Letter Board**, or **Weather** in the dock, or swipe sideways between them. Swipe down on the dock to hide it, or let it hide after 10 seconds of inactivity. Swipe up from the bottom edge or tap the lip to reopen it. Open **Settings** for **Appearance** and **Help**. Use **Arrange** within Dashboard to edit the cards.
 
 ## Run the demo
 
@@ -44,7 +44,13 @@ HOMECALENDAR_ICLOUD_CALENDARS=Family
 
 To show more than one iCloud calendar, list the exact names separated by commas. If two calendars share the same name, give the one you want a unique name. Daylight reads events directly from iCloud and keeps event details on the Pi's local dashboard. The phone editor can see the configured calendar names and change which calendars the wall shows.
 
-Open **Arrange → Today settings** on the wall, or **Today settings** in the phone editor. Toggle each calendar or choose its color, then tap **Done** and **Apply**. If Today shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
+Open **Settings → Modules → Today** on the wall or in the phone editor. Toggle each calendar or choose its color, then tap **Done** and **Apply**. If Today shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
+
+## Choose countdown events
+
+**Next up** shows up to three countdown events after today, ordered by date and up to 30 days ahead. To mark an individual event, put `[Countdown]` at the beginning or end of its title, for example `Family trip [countdown]`. Next up displays the title without the marker.
+
+To count down to all events on a dedicated iCloud calendar, add its exact name to `HOMECALENDAR_ICLOUD_CALENDARS`, then set `HOMECALENDAR_COUNTDOWN_CALENDAR` to the same name and restart Daylight. You can turn off that calendar in Today settings and keep its events in Next up. Individually marked events follow Today’s calendar selection. Titles containing Birthday, Christmas, New Year, Halloween, or Valentine also qualify and are labeled by type. Matching ignores capitalization.
 
 ## Add Google Maps travel estimates
 
@@ -60,6 +66,12 @@ HOMECALENDAR_TRAVEL_BUFFER_MINUTES=10
 List the exact names of the calendars you want to use for travel estimates, separated by commas. On the wall, Today checks the next visible timed event with an address in the two hours before it starts. Daylight shows a suggested departure time, drive time with traffic, and estimated arrival if you leave now. It checks about every 10 minutes while eligible. Use **Show travel estimates** in **Today settings**, then tap **Done** and **Apply** to turn the estimates on or off. When an address matches only partially or Google cannot provide a traffic estimate, Today still shows the event.
 
 Enabling travel sends the configured starting address and eligible event destination to Google Maps. Daylight keeps the API key on the server and displays the estimate on the local wall. Google's [Terms of Service](https://maps.google.com/help/terms_maps/) and [Privacy Policy](https://policies.google.com/privacy) apply. See the [Routes API policies](https://developers.google.com/maps/documentation/routes/policies) before making this integration available outside your household.
+
+## Events and general log
+
+Open **Settings → Events** on the wall or in the phone editor. Momentary events expire after one minute. Permanent events stay active until dismissed or resolved, and dismissed events remain in the list until cleared. **Clear events** leaves the general log intact.
+
+**Settings → General log** shows the latest 300 entries, each labeled by module. Daylight stores both lists in its local SQLite database. Dismissing or clearing events uses the same edit PIN as dashboard changes when one is configured.
 
 ## Checks
 

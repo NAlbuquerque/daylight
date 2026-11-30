@@ -17,6 +17,12 @@ async function startTestServer(directory: string) {
   if (!address || typeof address === 'string') throw new Error('Expected a TCP port.');
   const origin = `http://127.0.0.1:${address.port}`;
   return {
+    readActivity: () => fetch(`${origin}/api/activity`),
+    writeActivity: (data: object) => fetch(`${origin}/api/activity`, {
+      method: 'PUT',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
     read: () => fetch(`${origin}/api/layout`),
     write: (data: object, requestOrigin = origin) => fetch(`${origin}/api/layout`, {
       method: 'PUT',
@@ -75,6 +81,18 @@ it('shares applied changes, rejects stale writes, and restores the layout after 
     await client.close();
     client = await startTestServer(directory);
     expect(await (await client.read()).json()).toEqual(saved);
+    const activity = await (await client.readActivity()).json() as {
+      logs: { source: string; message: string }[];
+      events: { id: number; source: string }[];
+    };
+    expect(activity.logs.map(({ source }) => source)).toEqual(['letter-board', 'agenda', 'home', 'weather']);
+    expect(JSON.stringify(activity)).not.toContain('MORNING');
+    expect(activity.events).toMatchObject([{ source: 'letter-board' }]);
+    expect((await client.writeActivity({ action: 'dismiss', id: activity.events[0].id })).status).toBe(401);
+    const dismissed = await client.writeActivity({ action: 'dismiss', id: activity.events[0].id, pin: '123456' });
+    expect(await dismissed.json()).toMatchObject({ events: [{ dismissedAt: expect.any(Number) }] });
+    const cleared = await client.writeActivity({ action: 'clear', pin: '123456' });
+    expect(await cleared.json()).toMatchObject({ events: [], logs: activity.logs });
   } finally {
     await client.close();
     rmSync(directory, { recursive: true, force: true });

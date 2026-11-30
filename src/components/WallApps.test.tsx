@@ -2,6 +2,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultConfiguration } from '../domain/dashboard';
+import { Weather } from '../modules/weather/Weather';
 import { WallApps, type WallApp } from './WallApps';
 
 let container: HTMLDivElement;
@@ -161,4 +163,32 @@ describe('dock dismissal', () => {
     expect(dock.setPointerCapture).not.toHaveBeenCalled();
     expect(dock.hasAttribute('inert')).toBe(false);
   });
+});
+
+it('peeks at tomorrow while dragging and opens Weather only on a tap', () => {
+  const onOpen = vi.fn();
+  act(() => root.render(<Weather preferences={defaultConfiguration.regionalPreferences}
+    sampleTime={new Date('2026-11-29T15:00:00-05:00')} onOpen={onOpen} />));
+  const card = container.querySelector<HTMLElement>('.weather-window')!;
+  Object.defineProperties(card, {
+    clientHeight: { value: 200 },
+    setPointerCapture: { value: vi.fn() },
+  });
+
+  touch(card, 'pointerdown', 100, 160, 0);
+  touch(card, 'pointermove', 102, 60, 100);
+  expect(card.style.getPropertyValue('--weather-slide')).toBe('50%');
+  touch(card, 'pointerup', 102, 60, 200);
+  expect(card.style.getPropertyValue('--weather-slide')).toBe('0%');
+
+  const click = () => act(() => {
+    card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  });
+  click();
+  expect(onOpen).not.toHaveBeenCalled();
+
+  touch(card, 'pointerdown', 100, 160, 300);
+  touch(card, 'pointerup', 100, 160, 320);
+  click();
+  expect(onOpen).toHaveBeenCalledOnce();
 });

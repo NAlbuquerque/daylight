@@ -10,16 +10,15 @@ import { visibleTodayEvents } from './modules/today/events';
 import { nextTravelEvent } from './modules/today/travel';
 import { useTravelEstimate } from './modules/today/useTravelEstimate';
 import { useCalendar } from './modules/today/useCalendar';
-import { TodaySettingsDialog } from './modules/today/TodaySettingsDialog';
+import { WeatherApp } from './modules/weather/Weather';
 import { LetterBoard } from './modules/letter-board/LetterBoard';
 import { loadConfiguration, saveConfiguration } from './lib/storage';
 
 const initialView = new URLSearchParams(window.location.search).get('view');
-const wallView = initialView === 'wall' || initialView === 'board';
+const wallView = initialView === 'wall' || initialView === 'board' || initialView === 'weather';
 
 export function App() {
   const settingsDialog = useRef<HTMLDialogElement>(null);
-  const todayDialog = useRef<HTMLDialogElement>(null);
   const [cached] = useState(loadConfiguration);
   const [saved, setSaved] = useState<LayoutSnapshot | null>(null);
   const [draft, setDraft] = useState<{ configuration: DashboardConfiguration; revision: number } | null>(null);
@@ -28,13 +27,15 @@ export function App() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [boardOpen, setBoardOpen] = useState(initialView === 'board');
+  const [boardOpen, setBoardOpen] = useState(false);
+  const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'weather' ? 'weather' : 'dashboard');
 
   const configuration = draft?.configuration ?? saved?.configuration ?? cached;
-  const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone, !boardOpen);
+  const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone, (settingsOpen || (!boardOpen && (!wallView || wallApp === 'dashboard'))),
+    configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled));
   const calendar = calendarSnapshot?.data.status === 'demo' ? undefined
     : calendarSnapshot ?? { calendars: [], data: { status: 'loading' as const } };
-  const travelEvent = wallView && !boardOpen && !draft && saved && calendar?.data.status === 'ready'
+  const travelEvent = wallView && wallApp === 'dashboard' && !draft && saved && calendar?.data.status === 'ready'
     && configuration.moduleSettings.agenda.showTravelEstimates !== false
     && calendar.travelCalendars && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled)
     ? nextTravelEvent(visibleTodayEvents(calendar.data.events, configuration.moduleSettings.agenda, calendar.calendars),
@@ -51,13 +52,9 @@ export function App() {
 
   function switchWallApp(app: WallApp) {
     const url = new URL(window.location.href);
-    url.searchParams.set('view', app === 'letter-board' ? 'board' : 'wall');
+    url.searchParams.set('view', app === 'letter-board' ? 'board' : app === 'weather' ? 'weather' : 'wall');
     window.history.replaceState(null, '', url);
-    setBoardOpen(app === 'letter-board');
-  }
-
-  function openTodaySettings() {
-    todayDialog.current?.showModal();
+    setWallApp(app);
   }
 
   useEffect(() => {
@@ -167,17 +164,21 @@ export function App() {
   );
   const dashboard = (
     <Dashboard configuration={configuration} calendar={calendar} travel={travel}
-      onChange={edit} onTodaySettings={wallView ? openTodaySettings : undefined} layoutLocked={layoutLocked} />
+      onChange={edit}
+      onOpenWeather={() => { if (wallView) switchWallApp('weather'); else window.location.assign('?view=weather'); }}
+      layoutLocked={layoutLocked} />
   );
 
   return (
     <>
-      <SystemSettings dialogRef={settingsDialog} onClose={() => setSettingsOpen(false)} />
-      <TodaySettingsDialog calendars={calendar?.calendars} dialogRef={todayDialog} value={configuration.moduleSettings.agenda}
-        onChange={(agenda) => edit({ ...configuration, moduleSettings: { ...configuration.moduleSettings, agenda } })} />
+      <SystemSettings preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
+        onClose={() => setSettingsOpen(false)} calendars={calendar?.calendars} todaySettings={configuration.moduleSettings.agenda}
+        layoutLocked={layoutLocked}
+        onTodaySettingsChange={(agenda) => edit({ ...configuration, moduleSettings: { ...configuration.moduleSettings, agenda } })} />
       {wallView ? (
-        <WallApps active={boardOpen ? 'letter-board' : 'dashboard'} onSwitch={switchWallApp}
+        <WallApps active={wallApp} onSwitch={switchWallApp}
           onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
+          weather={<WeatherApp preferences={configuration.regionalPreferences} />}
           status={showStatus ? layoutStatus : undefined} keepDockOpen={!!draft || saving || settingsOpen} />
       ) : boardOpen ? letterBoard : (
         <main className="app">
@@ -190,8 +191,7 @@ export function App() {
           {layoutStatus}
           <div className="demo" inert={layoutLocked}>
             {dashboard}
-            <DashboardEditor configuration={configuration} onChange={edit} onReset={() => edit(defaultConfiguration)}
-              onTodaySettings={openTodaySettings} />
+            <DashboardEditor configuration={configuration} onChange={edit} onReset={() => edit(defaultConfiguration)} />
           </div>
         </main>
       )}

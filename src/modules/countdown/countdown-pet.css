@@ -1,0 +1,64 @@
+.countdown-pet {
+  position: relative;
+  flex: 0 0 58px;
+  height: 52px;
+  isolation: isolate;
+}
+
+.countdown-pet-body {
+  position: absolute;
+  inset: auto 4px 1px;
+  height: 34px;
+  border-radius: 51% 49% 42% 42% / 58% 58% 42% 42%;
+  background:
+    radial-gradient(ellipse at 26% 69%, #f8bbde 0 7%, transparent 8%),
+    radial-gradient(ellipse at 74% 69%, #f8bbde 0 7%, transparent 8%),
+    linear-gradient(145deg, #d9c7ff, #a181eb 78%);
+  box-shadow: inset 0 -3px 0 #5e469336, 0 2px 4px var(--shadow);
+}
+
+.countdown-pet-body::before,
+.countdown-pet-body::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  width: 6px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 27%, white 0 18%, transparent 23%), #36235b;
+}
+.countdown-pet-body::before { left: 14px; }
+.countdown-pet-body::after { right: 14px; }
+.countdown-pet-smile { position: absolute; top: 21px; left: calc(50% - 4px); width: 8px; height: 5px; border-bottom: 2px solid #5d3784; border-radius: 0 0 8px 8px; }
+
+.countdown-pet-hat { position: absolute; inset: 0 9px auto; height: 25px; transform: rotate(-11deg); }
+.countdown-pet[data-hat="party"] .countdown-pet-hat {
+  background: repeating-linear-gradient(145deg, #ffe082 0 5px, #ed6d9c 5px 10px);
+  clip-path: polygon(50% 0, 88% 93%, 12% 93%);
+}
+.countdown-pet[data-hat="party"]::after {
+  content: ''; position: absolute; top: -1px; left: 24px; width: 8px; height: 8px;
+  border-radius: 50%; background: #fb9c35; box-shadow: 0 0 0 2px #ffe082;
+}
+.countdown-pet[data-hat="santa"] .countdown-pet-hat { background: #e84c60; clip-path: polygon(12% 85%, 37% 12%, 69% 2%, 100% 44%, 76% 39%, 84% 90%); }
+.countdown-pet[data-hat="santa"]::before,
+.countdown-pet[data-hat="santa"]::after {
+  content: ''; position: absolute; z-index: 1; background: #fff5e5; border-radius: 999px;
+}
+.countdown-pet[data-hat="santa"]::before { width: 31px; height: 7px; top: 18px; left: 12px; transform: rotate(-11deg); }
+.countdown-pet[data-hat="santa"]::after { width: 8px; height: 8px; top: 5px; right: 7px; }
+
+.countdown-pet[data-hat="top"] .countdown-pet-hat { inset: 2px 13px auto; height: 22px; border-bottom: 5px solid #25203d; }
+.countdown-pet[data-hat="top"] .countdown-pet-hat i {
+  position: absolute; inset: 0 5px; border-radius: 4px 4px 0 0;
+  background: linear-gradient(to top, #f5bd61 0 28%, #352b51 29%);
+}
+
+.countdown-pet[data-hat="witch"] .countdown-pet-hat {
+  background: linear-gradient(to top, #2f2349 0 23%, #edaa64 24% 35%, #403053 36%);
+  clip-path: polygon(8% 92%, 31% 72%, 49% 4%, 73% 5%, 62% 24%, 75% 68%, 100% 86%, 77% 100%);
+}
+.countdown-pet-heart {
+  position: absolute; top: 0; left: 19px; width: 21px; height: 23px;
+  color: #e44982; transform: rotate(-11deg); filter: drop-shadow(0 2px 0 #fbb7cf);
+}

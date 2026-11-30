@@ -1,3 +1,4 @@
+import type { CountdownEventType } from '../countdown/eventTypes.ts';
 import { todayCalendarIds, todayCalendars, type CalendarPreference, type TodaySettings } from './settings.ts';
 
 export interface CalendarInfo {
@@ -20,9 +21,17 @@ export type TodayData =
   | { status: 'ready'; events: readonly TodayEvent[]; unavailable?: readonly string[] }
   | { status: 'offline' | 'loading' | 'wall-only' | 'demo' };
 
+export const upcomingDays = 30;
+export const upcomingEventLimit = 3;
+
+export type UpcomingData =
+  | { status: 'ready'; events: { id: string; calendar: string; title: string; days: number; startsAt: string; dedicated?: boolean; eventType?: CountdownEventType }[] }
+  | { status: 'offline' };
+
 export interface CalendarSnapshot {
   calendars: CalendarInfo[];
   travelCalendars?: string[];
+  upcoming?: UpcomingData;
   data: TodayData;
 }
 

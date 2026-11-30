@@ -1,22 +1,10 @@
 import { Panel } from '../ui/Panel';
-import { useEffect, useState } from 'react';
+import { useClockTime } from '../lib/useClockTime';
 import type { RegionalPreferences } from '../domain/dashboard';
 import { formatClock } from '../lib/format';
 
-function currentMinute() {
-  return Math.floor(Date.now() / 60_000);
-}
-
 export function Clock({ preferences, sampleTime }: { preferences: RegionalPreferences; sampleTime?: Date }) {
-  const [minute, setMinute] = useState(currentMinute);
-
-  useEffect(() => {
-    if (sampleTime) return;
-    const timer = window.setInterval(() => setMinute(currentMinute()), 1000);
-    return () => window.clearInterval(timer);
-  }, [sampleTime]);
-
-  const date = sampleTime ?? new Date(minute * 60_000);
+  const date = useClockTime(sampleTime);
   const display = formatClock(date, preferences);
   return (
     <Panel as="article" className="module clock" aria-label="Clock">

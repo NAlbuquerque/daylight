@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { openActivity } from './activity.ts';
 import { DatabaseSync } from 'node:sqlite';
 import {
   defaultConfiguration,
@@ -18,6 +19,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
   const select = database.prepare('SELECT revision, configuration FROM layout WHERE id = 1');
   const update = database.prepare('UPDATE layout SET revision = revision + 1, configuration = ? WHERE id = 1 AND revision = ?');
   const pinHash = pin ? createHash('sha256').update(pin).digest() : null;
+  const activity = openActivity(database);
   const failures = new Map<string, { count: number; until: number }>();
 
   function snapshot() {
@@ -35,7 +37,11 @@ export function openLayout(dataDirectory: string, pin?: string) {
       response.end(JSON.stringify(body));
     }
 
-    if (request.method === 'GET') return send(200, snapshot());
+    const activityRequest = request.url === '/api/activity';
+    function sendActivity() {
+      return send(200, { ...activity.snapshot(), requiresPin: Boolean(pinHash) });
+    }
+    if (request.method === 'GET') return activityRequest ? sendActivity() : send(200, snapshot());
     if (request.method !== 'PUT') {
       response.setHeader('Allow', 'GET, PUT');
       return send(405, { error: 'Method unavailable.' });
@@ -55,7 +61,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
 
     let body = '';
-    let payload: { revision?: unknown; configuration?: unknown; pin?: unknown };
+    let payload: { revision?: unknown; configuration?: unknown; pin?: unknown; action?: unknown; id?: unknown };
     try {
       for await (const chunk of request.setEncoding('utf8').iterator({ destroyOnReturn: false })) {
         body += chunk;
@@ -85,20 +91,50 @@ export function openLayout(dataDirectory: string, pin?: string) {
       }
       failures.delete(address);
     }
+    if (activityRequest) {
+      if (payload.action === 'clear') activity.clearEvents();
+      else if (payload.action === 'dismiss' && typeof payload.id === 'number' && Number.isSafeInteger(payload.id)) {
+        activity.dismiss(payload.id);
+      } else return send(400, { error: 'Invalid event action.' });
+      return sendActivity();
+    }
+
     const { revision } = payload;
     const { configuration } = payload;
     if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
       || !isDashboardConfiguration(configuration)) {
       return send(400, { error: 'The layout has invalid settings.' });
     }
+    const previous = snapshot().configuration;
     if (!update.run(JSON.stringify(configuration), revision).changes) {
       return send(409, { error: 'Another screen saved a newer layout.', latest: snapshot() });
+    }
+    try {
+      for (const [index, module] of configuration.modules.entries()) {
+        const before = previous.modules[index];
+        if (before.id !== module.id || before.enabled !== module.enabled || before.size !== module.size) {
+          activity.logger(module.id).log('info', 'Dashboard placement or visibility updated.');
+        }
+      }
+      if (JSON.stringify(previous.moduleSettings.agenda) !== JSON.stringify(configuration.moduleSettings.agenda)) {
+        activity.logger('agenda').log('info', 'Calendar display settings saved.');
+      }
+      if (previous.moduleSettings.letterBoard.message !== configuration.moduleSettings.letterBoard.message) {
+        activity.logger('letter-board').log('info', 'Letter Board message updated.');
+        activity.logger('letter-board').push('Letter Board message updated.', 'momentary');
+      }
+      if (JSON.stringify(previous.regionalPreferences) !== JSON.stringify(configuration.regionalPreferences)) {
+        activity.logger('system').log('info', 'Regional preferences saved.');
+      }
+    } catch {
+      console.error('Daylight could not record layout activity.');
     }
     return send(200, snapshot());
   }
 
   return {
     snapshot,
+    activity,
     handle(request: IncomingMessage, response: ServerResponse) {
       void handle(request, response).catch((error: unknown) => {
         console.error('Layout request failed', error);

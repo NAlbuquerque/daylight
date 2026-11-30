@@ -7,14 +7,13 @@ interface Props {
   configuration: DashboardConfiguration;
   onChange: (configuration: DashboardConfiguration) => void;
   onReset: () => void;
-  onTodaySettings: () => void;
 }
 
 function updateModule(configuration: DashboardConfiguration, id: ModuleId, changes: Partial<{ enabled: boolean; size: ModuleSize }>): DashboardConfiguration {
   return { ...configuration, modules: configuration.modules.map((module) => module.id === id ? { ...module, ...changes } : module) };
 }
 
-export function DashboardEditor({ configuration, onChange, onReset, onTodaySettings }: Props) {
+export function DashboardEditor({ configuration, onChange, onReset }: Props) {
   const preferences = configuration.regionalPreferences;
   function changePreferences(changes: Partial<DashboardConfiguration['regionalPreferences']>) {
     onChange({ ...configuration, regionalPreferences: { ...preferences, ...changes } });
@@ -57,7 +56,6 @@ export function DashboardEditor({ configuration, onChange, onReset, onTodaySetti
             </div>
           );
         })}
-        <Button variant="quiet" onClick={onTodaySettings}>Today settings</Button>
       </div>
       <div className="settings regional">
         <h2>Regional settings</h2>

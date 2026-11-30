@@ -66,6 +66,9 @@
   user-select: text;
 }
 
+.wall-dock-layer[data-weather="true"] .wall-dock-controls { width: min(372px, calc(100% - 20px)); }
+.wall-dock-layer[data-weather="true"] .wall-dock-controls:has(.layout-sync) { width: min(620px, calc(100% - 20px)); }
+
 .wall-dock-controls:has(.layout-sync) { width: min(620px, calc(100% - 20px)); }
 .wall-app-shell:has(.wall-dock-layer[data-expanded="true"] .layout-sync) .wall-app-page {
   padding-bottom: 160px;
@@ -114,7 +117,7 @@
   transition: opacity 140ms ease, visibility 0s 140ms;
 }
 
-.wall-dock-lip.ui-button[data-variant="quiet"]:hover:not(:disabled) { background: transparent; }
+.wall-dock-layer .ui-button[data-variant="quiet"]:hover:not(:disabled):not([aria-pressed="true"]) { background: transparent; }
 .wall-dock-lip.ui-button:focus-visible { outline: none; box-shadow: none; }
 .wall-dock-lip.ui-button:focus-visible span { outline: 2px solid var(--accent); outline-offset: 4px; }
 
@@ -172,4 +175,9 @@
   .wall-dock-controls[data-dragging], .wall-dock-lip span { transform: none; }
   .wall-app-viewport[data-swiping] > .wall-app-page[data-position="active"] { transform: none; }
   .wall-app-viewport[data-swiping] > .wall-app-page:not([data-position="active"]) { visibility: hidden; }
+}
+
+
+@media (max-width: 360px) {
+  .wall-dock-items .ui-button { padding-inline: 5px; }
 }

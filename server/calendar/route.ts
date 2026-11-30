@@ -1,8 +1,11 @@
+import { Temporal } from 'temporal-polyfill';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { LayoutSnapshot } from '../../src/domain/dashboard.ts';
+import { classifyCountdownEvent } from '../../src/modules/countdown/eventTypes.ts';
 import { nextTravelEvent } from '../../src/modules/today/travel.ts';
-import { visibleTodayEvents, type CalendarSnapshot, type TodayData } from '../../src/modules/today/events.ts';
+import { calendarPreference, upcomingDays, upcomingEventLimit, visibleTodayEvents, type CalendarSnapshot, type TodayData, type UpcomingData } from '../../src/modules/today/events.ts';
 import { iCloudCalendar, type ICloudEnvironment } from './icloud.ts';
+import type { ModuleActivity } from '../activity.ts';
 import { estimateDrive } from './google-routes.ts';
 import { calendarDay } from './source.ts';
 
@@ -16,7 +19,7 @@ function onThisDevice(request: IncomingMessage) {
     && request.headers['x-daylight-calendar'] === '1';
 }
 
-export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot) {
+export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot, activity?: ModuleActivity) {
   const sources = [iCloudCalendar(env)].filter((source) => source !== undefined);
   const calendars = sources.flatMap((source) => source.calendars);
   const key = env.HOMECALENDAR_GOOGLE_MAPS_KEY?.trim();
@@ -25,10 +28,14 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   const travelCalendars = key && origin && readLayout
     ? calendars.filter(({ label }) => approvedNames.has(label)).map(({ id }) => id)
     : [];
+  const countdownName = env.HOMECALENDAR_COUNTDOWN_CALENDAR?.trim();
+  const countdownCalendars = new Set(calendars.filter(({ label }) => label === countdownName).map(({ id }) => id));
   const buffer = Number(env.HOMECALENDAR_TRAVEL_BUFFER_MINUTES?.trim() || '10');
   const bufferMinutes = Number.isInteger(buffer) && buffer >= 0 && buffer <= 60 ? buffer : 10;
   let nextRouteRequest = 0;
   let cached: { key: string; until: number; result: Promise<TodayData> } | undefined;
+
+  let upcomingCache: { key: string; until: number; result: Promise<UpcomingData> } | undefined;
 
   async function load(day: ReturnType<typeof calendarDay>): Promise<TodayData> {
     const results = await Promise.all(sources.map(async (source) => {
@@ -45,12 +52,68 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
     return { status: 'ready', events: unique, unavailable };
   }
 
+  let lastCalendarIssue: boolean | undefined;
+
+  function recordCalendarHealth(data: TodayData) {
+    if (!activity || data.status !== 'ready') return data;
+    const settings = readLayout?.().configuration.moduleSettings.agenda;
+    const hasIssue = calendars.some((calendar) => data.unavailable?.includes(calendar.id)
+      && (!settings || calendarPreference(calendar, settings).enabled));
+    if (lastCalendarIssue === hasIssue) return data;
+    const logger = activity.logger('agenda');
+    try {
+      if (hasIssue) {
+        const message = 'Some configured calendars are unavailable.';
+        logger.log('warning', message);
+        logger.push(message, 'permanent', 'calendar-unavailable');
+      } else {
+        logger.resolve('calendar-unavailable');
+        if (lastCalendarIssue === true) logger.log('info', 'Calendar access restored.');
+      }
+      lastCalendarIssue = hasIssue;
+    } catch {
+      console.error('Daylight could not record calendar activity.');
+    }
+    return data;
+  }
+
   function readDay(day: ReturnType<typeof calendarDay>) {
     const dayKey = `${day.timeZone}/${day.date}`;
     if (!cached || cached.until <= Date.now() || cached.key !== dayKey) {
-      cached = { key: dayKey, until: Date.now() + 60_000, result: load(day) };
+      cached = { key: dayKey, until: Date.now() + 60_000, result: load(day).then(recordCalendarHealth) };
     }
     return cached.result;
+  }
+
+  function readUpcoming(day: ReturnType<typeof calendarDay>, now: Date) {
+    const cacheKey = `${day.timeZone}/${day.date}`;
+    if (upcomingCache?.key === cacheKey && upcomingCache.until > Date.now()) return upcomingCache.result;
+
+    const window = calendarDay(day.timeZone, now, 1, upcomingDays);
+    const today = Temporal.PlainDate.from(day.date);
+    const result = load(window).then((data): UpcomingData => {
+      if (data.status !== 'ready') return { status: 'offline' };
+      const events = data.events.flatMap((event) => {
+        if (!event.allDay && Date.parse(event.startsAt) < window.start.getTime()) return [];
+        const dedicated = countdownCalendars.has(event.calendar);
+        const countdown = classifyCountdownEvent(event.title, dedicated);
+        if (!countdown) return [];
+        const date = event.allDay ? Temporal.PlainDate.from(event.startsAt)
+          : Temporal.Instant.from(event.startsAt).toZonedDateTimeISO(day.timeZone).toPlainDate();
+        return [{ id: event.id, calendar: event.calendar, ...countdown, dedicated, startsAt: event.startsAt, days: today.until(date).days }];
+      }).sort((a, b) => a.days - b.days || a.startsAt.localeCompare(b.startsAt));
+      const counts = new Map<string, number>();
+      const candidates = events.filter(({ calendar }) => {
+        const count = counts.get(calendar) ?? 0;
+        if (count >= upcomingEventLimit) return false;
+        counts.set(calendar, count + 1);
+        return true;
+      });
+      return candidates.length || !data.unavailable?.length
+        ? { status: 'ready', events: candidates } : { status: 'offline' };
+    }).catch((): UpcomingData => ({ status: 'offline' }));
+    upcomingCache = { key: cacheKey, until: Date.now() + 5 * 60_000, result };
+    return result;
   }
 
   async function handleTravel(request: IncomingMessage, response: ServerResponse) {
@@ -103,22 +166,27 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       }
     }
 
-    function send(data: TodayData, eligible?: string[]) {
-      response.end(JSON.stringify({ calendars, data, travelCalendars: eligible } satisfies CalendarSnapshot));
+    function send(data: TodayData, eligible?: string[], upcoming?: UpcomingData) {
+      response.end(JSON.stringify({ calendars, data, travelCalendars: eligible, upcoming } satisfies CalendarSnapshot));
     }
 
     if (sources.length === 0) return send({ status: 'demo' });
     if (!onThisDevice(request)) return send({ status: 'wall-only' });
 
+    const now = new Date();
+    const query = new URLSearchParams(request.url?.split('?')[1]);
     let day: ReturnType<typeof calendarDay>;
     try {
-      const query = new URLSearchParams(request.url?.split('?')[1]);
-      day = calendarDay(query.get('timeZone') || 'UTC');
+      day = calendarDay(query.get('timeZone') || 'UTC', now);
     } catch {
       response.writeHead(400).end();
       return;
     }
 
-    send(await readDay(day), travelCalendars.length ? travelCalendars : undefined);
+    const [data, upcoming] = await Promise.all([
+      readDay(day),
+      query.get('upcoming') === '1' ? readUpcoming(day, now) : undefined,
+    ]);
+    send(data, travelCalendars.length ? travelCalendars : undefined, upcoming);
   };
 }

@@ -7,6 +7,8 @@ import { ModuleGrid, ModuleSlot } from '../components/ModuleLayout';
 import { defaultConfiguration, moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from '../domain/dashboard';
 import { LetterBoard } from '../modules/letter-board/LetterBoard';
 import { defaultBoardMessage } from '../modules/letter-board/message';
+import type { CountdownEventType } from '../modules/countdown/eventTypes';
+import { sampleCalendars } from '../modules/today/events';
 import { todayFixtures } from '../modules/today/fixtures';
 import { defaultTodaySettings } from '../modules/today/settings';
 import { TodaySettingsFields } from '../modules/today/TodaySettingsFields';
@@ -15,9 +17,27 @@ import './module-lab.css';
 type Fixture = { label: string; data?: DashboardModuleData };
 type Preview = ModuleId | 'letter-board';
 const typical = { label: 'Typical day' };
+function countdownFixture(eventType: CountdownEventType, title: string, startsAt: string): Fixture {
+  return { label: eventType, data: {
+    agenda: { status: 'ready', events: [] },
+    calendars: sampleCalendars,
+    upcoming: { status: 'ready', events: [{ id: eventType, calendar: 'family', eventType, title, startsAt, days: 7 }] },
+  } };
+}
+
 const fixtures: Record<ModuleId, Record<string, Fixture>> = {
   clock: { typical: { ...typical, data: { clock: new Date('2026-12-06T07:42:00-05:00') } } },
-  weather: { typical, offline: { label: 'Offline', data: { weather: { status: 'offline' } } } },
+  weather: {
+    typical: { label: 'Sunny', data: { clock: new Date('2026-12-06T15:00:00-05:00') } },
+    cloudy: { label: 'Cloudy', data: { weather: { status: 'ready', condition: 'cloudy', current: 14, high: 16 } } },
+    rain: { label: 'Rain', data: { weather: { status: 'ready', condition: 'rain', current: 11, high: 14 } } },
+    snow: { label: 'Snow', data: { weather: { status: 'ready', condition: 'snow', current: -4, high: -1 } } },
+    storm: { label: 'Thunderstorms', data: { weather: { status: 'ready', condition: 'storm', current: 21, high: 25 } } },
+    handoffStart: { label: '6:00 PM • Tomorrow peeks in', data: { clock: new Date('2026-12-06T18:00:00-05:00') } },
+    handoffMid: { label: '7:30 PM • Mid-transition', data: { clock: new Date('2026-12-06T19:30:00-05:00') } },
+    handoffEnd: { label: '10:00 PM • Tomorrow', data: { clock: new Date('2026-12-06T22:00:00-05:00') } },
+    offline: { label: 'Offline', data: { weather: { status: 'offline' } } },
+  },
   agenda: Object.fromEntries(Object.entries(todayFixtures).map(([key, fixture]) => {
     const travel = 'travel' in fixture ? fixture.travel : undefined;
     return [key, {
@@ -26,7 +46,19 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
     }];
   })),
   home: { typical },
-  countdown: { typical },
+  countdown: { typical: { label: 'Birthday and Christmas', data: {
+    agenda: { status: 'ready', events: [] },
+    calendars: sampleCalendars,
+    upcoming: { status: 'ready', events: [
+      { id: 'birthday', calendar: 'family', title: 'Alex’s birthday', eventType: 'Birthday', days: 7, startsAt: '2026-12-19' },
+      { id: 'christmas', calendar: 'family', title: 'Christmas', eventType: 'Christmas', days: 13, startsAt: '2026-12-25' },
+    ] },
+  } },
+    christmas: countdownFixture('Christmas', 'Christmas', '2026-12-25'),
+    newYear: countdownFixture('New Year’s', 'New Year’s Eve', '2026-12-31'),
+    halloween: countdownFixture('Halloween', 'Halloween', '2026-10-31'),
+    valentine: countdownFixture('Valentine’s Day', 'Valentine’s Day', '2027-02-14'),
+  },
 };
 const sizeLabels: Record<ModuleSize, string> = { small: 'Small', medium: 'Medium', tall: 'Tall (2 rows)', wide: 'Wide' };
 const { regionalPreferences } = defaultConfiguration;

@@ -23,7 +23,7 @@ interface Props {
   calendar?: CalendarSnapshot;
   travel?: TravelEstimate | null;
   onChange: (configuration: DashboardConfiguration) => void;
-  onTodaySettings?: () => void;
+  onOpenWeather?: () => void;
   layoutLocked: boolean;
 }
 
@@ -54,7 +54,7 @@ type ResizePreview = {
   gripY: number;
 };
 
-export function Dashboard({ configuration, calendar, travel, onChange, onTodaySettings, layoutLocked }: Props) {
+export function Dashboard({ configuration, calendar, travel, onChange, onOpenWeather, layoutLocked }: Props) {
   const [isArranging, setIsArranging] = useState(false);
   const [drag, setDrag] = useState<{ source: ModuleId; drop: DropPreview | null; x: number; y: number } | null>(null);
   const [resize, setResize] = useState<ResizePreview | null>(null);
@@ -247,7 +247,9 @@ export function Dashboard({ configuration, calendar, travel, onChange, onTodaySe
               <div inert={isArranging}>
                 <DashboardModuleView
                   id={module.id}
-                  data={module.id === 'agenda' && calendar ? { agenda: calendar.data, calendars: calendar.calendars, travel } : undefined}
+                  onOpenWeather={onOpenWeather}
+                  data={(module.id === 'agenda' || module.id === 'countdown') && calendar
+                    ? { agenda: calendar.data, calendars: calendar.calendars, travel, upcoming: calendar.upcoming } : undefined}
                   preferences={configuration.regionalPreferences}
                   moduleSettings={configuration.moduleSettings}
                 />
@@ -319,9 +321,7 @@ export function Dashboard({ configuration, calendar, travel, onChange, onTodaySe
           <SlidersHorizontal aria-hidden="true" size={17} />
           {isArranging ? 'Done' : 'Arrange'}
         </Button>
-        {isArranging && onTodaySettings ? (
-          <Button variant="quiet" disabled={layoutLocked} onClick={onTodaySettings}>Today settings</Button>
-        ) : null}
+
       </div>
     </Panel>
   );

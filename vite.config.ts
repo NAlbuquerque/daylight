@@ -12,11 +12,11 @@ export default defineConfig(({ mode }) => {
         name: 'home-calendar-layout',
         configureServer(server) {
           const layout = openLayout(env.HOMECALENDAR_DATA_DIR || '.homecalendar', env.HOMECALENDAR_PIN);
-          const calendar = openCalendarRoute(env, layout.snapshot);
+          const calendar = openCalendarRoute(env, layout.snapshot, layout.activity);
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
             if (path === '/api/calendars' || path === '/api/calendar-travel') void calendar(request, response);
-            else if (request.url === '/api/layout') layout.handle(request, response);
+            else if (path === '/api/layout' || path === '/api/activity') layout.handle(request, response);
             else next();
           });
           server.httpServer?.once('close', layout.close);
