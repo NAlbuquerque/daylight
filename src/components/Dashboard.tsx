@@ -352,6 +352,7 @@ export function Dashboard({ configuration, calendar, travel, weather, onChange, 
                   <div className="module-icon-actions">
                     <Button
                       variant="quiet"
+                      shape="circle"
                       className="hide-module"
                       aria-label={`Hide ${moduleCatalog[module.id].label}`}
                       title={`Hide ${moduleCatalog[module.id].label}`}

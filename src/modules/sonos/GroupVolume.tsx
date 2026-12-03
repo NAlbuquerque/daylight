@@ -30,7 +30,7 @@ export function GroupVolume({ volume, pending, send, vertical, muted, room }: Pi
   return (
     <div className="sonos-volume">
       {vertical && muted !== undefined ? (
-        <Button className="sonos-fader-mute" variant="quiet" aria-label="Mute group" aria-pressed={muted}
+        <Button shape="circle" className="sonos-fader-mute" variant="quiet" aria-label="Mute group" aria-pressed={muted}
           disabled={pending} onClick={() => void send({ mute: !muted })}>
           {muted ? <VolumeX size={20} aria-hidden="true" /> : <Volume2 size={20} aria-hidden="true" />}
         </Button>

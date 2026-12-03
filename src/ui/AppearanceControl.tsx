@@ -30,7 +30,7 @@ export function AppearanceControl() {
         {appearances.map((mode) => {
           const { label, Icon } = options[mode];
           return (
-            <Button key={mode} variant="quiet" aria-label={label} title={label}
+            <Button key={mode} variant="quiet" shape="circle" aria-label={label} title={label}
               aria-pressed={appearance === mode} onClick={() => {
                 saveAppearance(mode);
                 setAppearance(mode);

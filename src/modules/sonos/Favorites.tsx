@@ -98,7 +98,7 @@ export function Favorites({ list, pending, error, onOpen, onPlay }: {
       <header>
         <h2>Favorites</h2>
         <span className="sonos-wordmark" role="img" aria-label="Sonos" />
-        {onOpen && <Button variant="quiet" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
+        {onOpen && <Button variant="quiet" shape="circle" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
       </header>
       {error && <p role="alert">{error}</p>}
       {selected ? <>
@@ -135,11 +135,11 @@ export function Favorites({ list, pending, error, onOpen, onPlay }: {
           </div>
         </div>
         <div className="sonos-favorites-pagination">
-          <Button variant="soft" aria-label="Previous favorite" aria-disabled={pending || selectedIndex === 0} onClick={() => browse(selectedIndex - 1)}>
+          <Button variant="soft" shape="circle" aria-label="Previous favorite" aria-disabled={pending || selectedIndex === 0} onClick={() => browse(selectedIndex - 1)}>
             <ChevronLeft size={22} aria-hidden="true" />
           </Button>
           <span className="sonos-favorite-title" role="status" aria-label={`${selected.title}, ${selectedIndex + 1} of ${items.length}`}>{selected.title}</span>
-          <Button variant="soft" aria-label="Next favorite" aria-disabled={pending || selectedIndex === items.length - 1} onClick={() => browse(selectedIndex + 1)}>
+          <Button variant="soft" shape="circle" aria-label="Next favorite" aria-disabled={pending || selectedIndex === items.length - 1} onClick={() => browse(selectedIndex + 1)}>
             <ChevronRight size={22} aria-hidden="true" />
           </Button>
         </div>

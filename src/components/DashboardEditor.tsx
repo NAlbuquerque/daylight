@@ -46,10 +46,10 @@ export function DashboardEditor({ configuration, onChange, onReset }: Props) {
                 ))}
               </Select>
               <span className="module-order-actions">
-                <Button aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => {
+                <Button shape="circle" aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => {
                   onChange({ ...configuration, modules: reorderModules(configuration.modules, module.id, 'up') });
                 }}>↑</Button>
-                <Button aria-label={`Move ${label} down`} disabled={index === configuration.modules.length - 1} onClick={() => {
+                <Button shape="circle" aria-label={`Move ${label} down`} disabled={index === configuration.modules.length - 1} onClick={() => {
                   onChange({ ...configuration, modules: reorderModules(configuration.modules, module.id, 'down') });
                 }}>↓</Button>
               </span>

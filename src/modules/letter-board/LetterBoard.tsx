@@ -41,7 +41,7 @@ export function LetterBoard({ as: Container = 'main', message, style = 'felt', c
           {lines.map((line, index) => <div className="letter-board-line" key={index}>{line || '\u00a0'}</div>)}
         </div>
         {!isEditing && (
-          <Button className="letter-board-edit" aria-label="Edit message" title="Edit message"
+          <Button shape="circle" className="letter-board-edit" aria-label="Edit message" title="Edit message"
             disabled={!canEdit} onClick={() => { setDraftStyle(style); setEditing(message); }}>
             <Pencil size={18} aria-hidden="true" />
           </Button>

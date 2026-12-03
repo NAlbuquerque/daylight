@@ -83,12 +83,6 @@
   position: absolute;
   inset-inline-end: max(6px, calc(var(--board-frame-depth) / 2));
   inset-block-end: max(6px, calc(var(--board-frame-depth) / 2));
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 50%;
   box-shadow: 0 2px 6px #0006;
 }
 

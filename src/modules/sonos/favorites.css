@@ -23,14 +23,6 @@
 .sonos-favorites header { align-items: center; gap: 6px; }
 .sonos-favorites header h2 { margin: 0; margin-inline-end: auto; }
 .sonos-favorites header .sonos-wordmark { width: clamp(30px, 10cqw, 62px); color: var(--text-muted); }
-.sonos-favorites header .ui-button, .sonos-vinyl-quick-playback.ui-button, .sonos-back-to-favorites.ui-button {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-}
 .sonos-favorites header .ui-button svg, .sonos-vinyl-quick-playback svg, .sonos-back-to-favorites svg { width: 18px; height: 18px; }
 .sonos-now-playing { position: relative; }
 .sonos-back-to-favorites.ui-button { position: absolute; z-index: 3; inset: 5px 5px auto auto; }
@@ -80,12 +72,6 @@
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   gap: clamp(6px, 2cqw, 12px);
-}
-.sonos-favorites-pagination .ui-button {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  padding: 0;
 }
 .sonos-favorites-pagination .ui-button[aria-disabled="true"] { opacity: .45; cursor: default; }
 .sonos-favorite-jacket > .sonos-favorite-disc {

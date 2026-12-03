@@ -44,10 +44,11 @@
   grid-area: 2 / 2;
   display: flex;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   background: var(--calendar-paper);
 }
-.calendar-navigation .ui-button { display: grid; place-items: center; min-width: 44px; padding-inline: 8px; }
+.calendar-navigation .ui-button { display: grid; place-items: center; min-width: 44px; }
+.calendar-navigation .ui-button[data-shape="pill"] { padding-inline: 8px; }
 
 .calendar-toolbar {
   display: flex;
@@ -69,7 +70,7 @@
   padding-inline: 10px;
   list-style: none;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
   cursor: pointer;

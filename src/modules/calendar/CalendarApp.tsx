@@ -121,11 +121,11 @@ export function CalendarApp({ active, preferences, settings }: {
           <p aria-live="polite">{period}</p>
         </div>
         <div className="calendar-navigation" role="group" aria-label="Calendar navigation">
-          <Button variant="quiet" aria-label={monthView ? 'Previous month' : `Previous ${dayCount} days`} onClick={() => navigate(-1)}>
+          <Button variant="quiet" shape="circle" aria-label={monthView ? 'Previous month' : `Previous ${dayCount} days`} onClick={() => navigate(-1)}>
             <ChevronLeft size={20} aria-hidden="true" />
           </Button>
           <Button variant="quiet" onClick={() => setSelection(undefined)}>Today</Button>
-          <Button variant="quiet" aria-label={monthView ? 'Next month' : `Next ${dayCount} days`} onClick={() => navigate(1)}>
+          <Button variant="quiet" shape="circle" aria-label={monthView ? 'Next month' : `Next ${dayCount} days`} onClick={() => navigate(1)}>
             <ChevronRight size={20} aria-hidden="true" />
           </Button>
         </div>

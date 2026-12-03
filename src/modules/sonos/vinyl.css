@@ -197,15 +197,16 @@
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   box-shadow: 0 5px 18px #0008;
 }
 .sonos-vinyl-controls .sonos-controls { inset: auto auto 5px 50%; translate: -50% 0; padding: 2px; gap: 0; transform: translateY(calc(100% + 8px)); }
-.sonos-vinyl-controls .sonos-controls .ui-button { width: 44px; height: 44px; border-radius: 9px; }
+.sonos-vinyl-controls .sonos-controls .ui-button { --button-size: 44px; }
 .sonos-vinyl-controls .sonos-controls svg { width: 19px; height: 19px; }
-.sonos-vinyl-controls .sonos-vinyl-full { inset: 5px 5px auto auto; min-width: 44px; padding: 0; display: grid; place-items: center; }
+.sonos-vinyl-controls .sonos-vinyl-full { inset: 5px 5px auto auto; }
 .sonos-vinyl-controls .sonos-volume {
   inset: auto 10px 10px auto;
+  border-radius: 12px;
   transform: translateX(calc(100% + 12px));
   block-size: min(230px, calc(100% - 20px), max(140px, 72%));
   grid-template-columns: 1fr;
@@ -223,10 +224,6 @@
   .sonos-vinyl-controls .sonos-controls { left: 5px; translate: none; }
 }
 .sonos-vinyl-controls .sonos-fader-mute.ui-button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  padding: 0;
   border-color: #6b6f77;
   color: #f4f6fa;
   background: #30323a;

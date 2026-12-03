@@ -98,8 +98,8 @@
 
 .sonos-playback { display: grid; gap: 12px; }
 .sonos-controls { display: flex; justify-content: center; align-items: center; gap: clamp(10px, 5vw, 36px); }
-.sonos-controls .ui-button { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; }
-.sonos-controls .ui-button.sonos-play-toggle { width: 72px; height: 72px; border-radius: 50%; }
+.sonos-controls .ui-button { --button-size: 52px; }
+.sonos-controls .sonos-play-toggle { --button-size: 72px; }
 .sonos-controls svg { width: 24px; height: 24px; }
 .sonos-controls .sonos-play-toggle svg { width: 30px; height: 30px; }
 .sonos-progress { display: grid; gap: 4px; }
@@ -191,14 +191,14 @@
 .sonos-card-controls :is(button, input, [role="alert"]) { position: relative; z-index: 2; pointer-events: auto; }
 .sonos-card-controls .sonos-playback { gap: 0; }
 .sonos-card-controls .sonos-controls { gap: clamp(2px, 3cqw, 12px); }
-.sonos-card-controls .sonos-controls .ui-button { min-height: 44px; width: 44px; height: 44px; }
-.sonos-card-controls .sonos-controls .sonos-play-toggle.ui-button { width: 52px; height: 52px; }
+.sonos-card-controls .sonos-controls .ui-button { --button-size: 44px; }
+.sonos-card-controls .sonos-controls .sonos-play-toggle.ui-button { --button-size: 52px; }
 .sonos-card-controls .sonos-controls svg { width: 20px; height: 20px; }
 .sonos-card-controls .sonos-volume { gap: 4px; }
 .sonos-card:has(> img) .sonos-card-controls { color: white; color-scheme: dark; }
 .sonos-card:has(> img) .sonos-controls .ui-button[data-variant="quiet"] { color: white; }
 .sonos-card:has(> img) .sonos-controls .ui-button[data-variant="quiet"]:hover:not(:disabled) { background: rgb(255 255 255 / 18%); }
-.sonos-card-controls .sonos-card-full { position: absolute; inset: 4px 4px auto auto; min-width: 44px; padding: 0; background: var(--surface); }
+.sonos-card-controls .sonos-card-full { position: absolute; inset: 4px 4px auto auto; background: var(--surface); }
 
 .sonos-wordmark {
   display: block;

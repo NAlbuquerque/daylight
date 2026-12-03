@@ -3,15 +3,16 @@ import type { ComponentProps } from 'react';
 
 type ButtonVariant = 'secondary' | 'primary' | 'quiet' | 'soft';
 
-export function Button({ variant = 'secondary', className = '', type = 'button', ...props }: ComponentProps<'button'> & {
+export function Button({ variant = 'secondary', shape = 'pill', className = '', type = 'button', ...props }: ComponentProps<'button'> & {
   variant?: ButtonVariant;
+  shape?: 'pill' | 'circle';
 }) {
-  return <button {...props} type={type} data-variant={variant} className={`ui-button ${className}`} />;
+  return <button {...props} type={type} data-variant={variant} data-shape={shape} className={`ui-button ${className}`} />;
 }
 
 export function DialogCloseButton() {
   return (
-    <Button type="submit" className="ui-dialog-close" aria-label="Close" title="Close">
+    <Button type="submit" shape="circle" className="ui-dialog-close" aria-label="Close" title="Close">
       <X size={20} aria-hidden="true" />
     </Button>
   );

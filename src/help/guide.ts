@@ -38,7 +38,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-settings',
     title: 'Calendar settings',
-    summary: 'Open Settings and tap Calendar under Modules to choose calendars, colors, and the event limit. Tap the X to close settings, then tap Apply.',
+    summary: 'Open Settings and tap Calendar under Modules to choose calendars, colors, and the event limit. Tap the circular X button to close settings, then tap Apply.',
   },
   {
     id: 'today-look-ahead',

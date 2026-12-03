@@ -91,12 +91,12 @@ function PlaybackControls({ state, pending, send, showProgress, verticalVolume, 
     <div className="sonos-playback">
       {showProgress && state.progress && <TrackProgress {...state.progress} />}
       <div className="sonos-controls" role="group" aria-label="Sonos playback">
-        <Button variant="quiet" aria-label="Previous track" disabled={pending} onClick={() => void send('Previous')}><SkipBack aria-hidden="true" /></Button>
-        <Button className="sonos-play-toggle" aria-label={playing ? 'Pause' : 'Play'} variant="primary" disabled={pending || state.transport === 'TRANSITIONING'}
+        <Button variant="quiet" shape="circle" aria-label="Previous track" disabled={pending} onClick={() => void send('Previous')}><SkipBack aria-hidden="true" /></Button>
+        <Button shape="circle" className="sonos-play-toggle" aria-label={playing ? 'Pause' : 'Play'} variant="primary" disabled={pending || state.transport === 'TRANSITIONING'}
           onClick={() => void send(playing ? 'Pause' : 'Play')}>
           {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
         </Button>
-        <Button variant="quiet" aria-label="Next track" disabled={pending} onClick={() => void send('Next')}><SkipForward aria-hidden="true" /></Button>
+        <Button variant="quiet" shape="circle" aria-label="Next track" disabled={pending} onClick={() => void send('Next')}><SkipForward aria-hidden="true" /></Button>
       </div>
       {showVolume && state.volume !== undefined && <GroupVolume volume={state.volume} pending={pending} send={send} vertical={verticalVolume} muted={state.muted} />}
     </div>
@@ -174,7 +174,7 @@ function SonosFavoritesCard({ state, favorites, onOpen, controls, layout }: Card
         {source || layout === 'vinyl'
           ? <VinylCard state={state} onOpen={onOpen} controls={controls} quickPlayback={!!source} />
           : <CompactCard state={state} onOpen={onOpen} controls={controls} />}
-        {paused && <Button className="sonos-back-to-favorites" variant="soft" aria-label="Browse Sonos Favorites" title="Browse Sonos Favorites"
+        {paused && <Button className="sonos-back-to-favorites" variant="soft" shape="circle" aria-label="Browse Sonos Favorites" title="Browse Sonos Favorites"
           onClick={() => {
             returnFocus.current ??= stage.current?.querySelector<HTMLButtonElement>('.sonos-favorite[aria-current="true"]') ?? null;
             setKeepPaused(false);
@@ -205,7 +205,7 @@ function CompactCard({ state, onOpen, controls }: CardProps) {
       <div id={controlId} className="sonos-card-controls" hidden={!expanded || !controls}>
         {controls && ready && <PlaybackControls state={ready} {...controls} />}
         {controls?.error && <small role="alert">{controls.error}</small>}
-        {onOpen && <Button variant="quiet" className="sonos-card-full" aria-label="Open Sonos app" onClick={onOpen}>
+        {onOpen && <Button variant="quiet" shape="circle" className="sonos-card-full" aria-label="Open Sonos app" onClick={onOpen}>
           <ArrowUpRight size={18} aria-hidden="true" />
         </Button>}
       </div>
@@ -344,7 +344,7 @@ function VinylCard({ state, controls, onOpen, quickPlayback }: CardProps & { qui
           aria-controls={controlId} onClick={() => setExpanded(!expanded)} />}
         <div id={controlId} className="sonos-vinyl-controls" inert={!expanded || !controls || !ready}>
           {controls && ready && <PlaybackControls state={ready} {...controls} verticalVolume />}
-          {onOpen && <Button variant="quiet" className="sonos-vinyl-full" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
+          {onOpen && <Button variant="quiet" shape="circle" className="sonos-vinyl-full" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
         </div>
       </div>
       <div className="sonos-vinyl-copy">
@@ -352,7 +352,7 @@ function VinylCard({ state, controls, onOpen, quickPlayback }: CardProps & { qui
         {ready?.artist && <p className="sonos-vinyl-artist">{ready.artist}</p>}
         {(!!ready?.rooms.length || (quickPlayback && controls)) && <div className="sonos-vinyl-footer">
           {ready && <PlayingRooms rooms={ready.rooms} transport={ready.transport} />}
-          {quickPlayback && controls && <Button className="sonos-vinyl-quick-playback" variant="quiet" aria-label={playing ? 'Pause' : 'Play'}
+          {quickPlayback && controls && <Button shape="circle" className="sonos-vinyl-quick-playback" variant="quiet" aria-label={playing ? 'Pause' : 'Play'}
             aria-disabled={controls.pending || ready?.transport === 'TRANSITIONING'} onClick={() => {
               if (!controls.pending && ready?.transport !== 'TRANSITIONING') void controls.send(playing ? 'Pause' : 'Play');
             }}>{playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}</Button>}
