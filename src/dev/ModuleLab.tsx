@@ -62,7 +62,21 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
       ] },
     } },
   },
-  home: { typical },
+  home: {
+    typical: { ...typical, data: { home: {
+      status: 'ready',
+      readings: [
+        { id: 'climate.hall', name: 'Heater', kind: 'thermostat', room: 'Hallway', value: 21.5, target: 22.5, mode: 'heating' },
+        { id: 'sensor.hall_humidity', name: 'Hall humidity', kind: 'humidity', value: 46 },
+      ],
+      lights: [
+        { id: 'light.living_room', name: 'Living room', on: true },
+        { id: 'light.kitchen', name: 'Kitchen', on: false },
+      ],
+    } } },
+    offline: { label: 'Offline', data: { home: { status: 'offline' } } },
+    unconfigured: { label: 'Not configured', data: { home: { status: 'unconfigured' } } },
+  },
   sonos: {
     favorites: { label: 'Favorites', data: { sonos: {
       status: 'ready', rooms: ['Kitchen'], transport: 'STOPPED', title: '', artist: '', trackKey: 'sample-favorite',

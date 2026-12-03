@@ -61,7 +61,7 @@ HOMECALENDAR_ICLOUD_CALENDARS=Family
 
 To show more than one iCloud calendar, list the exact names separated by commas. If two calendars share the same name, give the one you want a unique name. Daylight reads events directly from iCloud and keeps event details on the Pi's local dashboard. The phone editor can see the configured calendar names and change which calendars the wall shows.
 
-Open **Settings** and tap **Calendar** under **Modules** on the wall or in the phone editor. Toggle each calendar or choose its color, then tap **X** and **Apply**. If the Calendar tile shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
+Open **Settings** and tap **Calendar** under **Modules** on the wall or in the phone editor. Toggle each calendar or choose its color. Settings save automatically. If an edit PIN is configured, enter it once per Settings visit. If the Calendar tile shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
 
 ## Browse the calendar
 
@@ -84,7 +84,7 @@ HOMECALENDAR_TRAVEL_CALENDARS=Family
 HOMECALENDAR_TRAVEL_BUFFER_MINUTES=10
 ```
 
-List the exact names of the calendars you want to use for travel estimates, separated by commas. On the wall, the Calendar tile checks the next visible timed event with an address in the two hours before it starts. Daylight shows a suggested departure time, drive time with traffic, and estimated arrival if you leave now. It checks about every 10 minutes while eligible. Use **Show travel estimates** in **Calendar settings**, then tap **X** and **Apply** to turn the estimates on or off. When an address matches only partially or Google cannot provide a traffic estimate, the Calendar tile still shows the event.
+List the exact names of the calendars you want to use for travel estimates, separated by commas. On the wall, the Calendar tile checks the next visible timed event with an address in the two hours before it starts. Daylight shows a suggested departure time, drive time with traffic, and estimated arrival if you leave now. It checks about every 10 minutes while eligible. Use **Show travel estimates** in **Calendar settings** to turn the estimates on or off. When an address matches only partially or Google cannot provide a traffic estimate, the Calendar tile still shows the event.
 
 Enabling travel sends the configured starting address and eligible event destination to Google Maps. Daylight keeps the API key on the server and displays the estimate on the local wall. Google's [Terms of Service](https://maps.google.com/help/terms_maps/) and [Privacy Policy](https://policies.google.com/privacy) apply. See the [Routes API policies](https://developers.google.com/maps/documentation/routes/policies) before making this integration available outside your household.
 
@@ -110,6 +110,40 @@ The first command runs linting, tests, and the production build. The second boot
 - Pi deployment remains manual until rollback and device-update behavior are designed.
 
 Provider credentials belong in the local service. Home Assistant can supply device state and automations through an adapter. Dashboard settings and layouts belong in the local SQLite store.
+
+## Connect indoor climate and lights
+
+### Create a long-lived access token
+
+1. Sign in to Home Assistant and open your **User profile → Security**.
+2. Under **Long-Lived Access Tokens**, select **Create Token** and give it a name such as `Daylight Wall`.
+3. Copy the token when it appears. Home Assistant shows it only once. Keep it private and put it in `HOMECALENDAR_HOME_ASSISTANT_TOKEN` on the Daylight server. [Home Assistant authentication](https://www.home-assistant.io/docs/authentication/)
+
+### Find the entity IDs
+
+1. In Home Assistant, open **Settings → Devices & services → Entities** and search for a device by name. Open its entity and copy the **Entity ID** from its settings. You can also search for it under **Developer Tools → States**, where you can see its current value and attributes. [Home Assistant Developer Tools](https://www.home-assistant.io/docs/tools/dev-tools/)
+2. Copy the full ID, including the prefix before the dot. A device can expose several entities. For example, a thermostat might have both a `climate.hall` entity and a separate temperature sensor.
+3. Choose the entities you want in Daylight. Use `climate.*` for thermostat status, `light.*` for individual lights or Home Assistant light groups, and `sensor.*` for sensors whose `device_class` is `temperature` or `humidity`. In Developer Tools, you can check that the sensor reports a reading before adding it.
+
+### Configure Daylight
+
+Add these values to `.env` for local development or `/etc/daylight/daylight.env` on the Raspberry Pi. Use the Home Assistant base URL reachable from the Daylight server, the token you copied, and your own entity IDs separated by commas.
+
+```dotenv
+HOMECALENDAR_HOME_ASSISTANT_URL=http://homeassistant.local:8123
+HOMECALENDAR_HOME_ASSISTANT_TOKEN=your_long_lived_token
+HOMECALENDAR_HOME_ASSISTANT_ENTITIES=sensor.indoor_temperature,sensor.indoor_humidity,climate.hall,light.kitchen
+```
+
+Restart Daylight and check **Settings → Server Setup → Home Assistant**. On the Pi, run `sudo systemctl restart daylight`. Confirm the readings and lights appear in **Home**. Open **Home** in the wall App Tray to browse the configured devices by **Room** or **Type**. Thermostats show the current temperature, target, and reported heating or cooling status. Lights can be switched on or off. Rooms come from Home Assistant areas. Devices appear under **Unassigned** if they have no area or the token cannot access the area lookup. Temperature and humidity sensors use their corresponding Home Assistant device classes. [Home Assistant REST API](https://developers.home-assistant.io/docs/api/rest/)
+
+On the wall, open **Settings → Indoor climate & lights** to choose the dashboard reading and one or more lights. Daylight saves the selection automatically. The tile uses a single button for the selected lights, including a Home Assistant light group if you selected one. Until a dashboard selection is saved, Daylight shows the first thermostat (or climate sensor) and the first light in the configured list. Live controls and device selection are available on the kiosk’s loopback address, `http://127.0.0.1:4173/?view=wall`.
+
+### Show the front-door camera
+
+Add the camera entity ID as `HOMECALENDAR_FRONT_DOOR_CAMERA` in the same Daylight server environment file. For automatic display, set `HOMECALENDAR_DOORBELL_ENTITY` to the press entity you see change in **Developer Tools → States** when you ring the bell. Daylight accepts a `binary_sensor.*` entity that goes from off to on, or an `event.*` entity that reports a `ring` event. [Home Assistant doorbell events](https://www.home-assistant.io/integrations/event/)
+
+Restart Daylight. On the wall, open **Home → Front-door camera** for an on-demand view. A ring opens the camera over the current app for 30 seconds. Daylight uses Home Assistant’s live HLS stream. If the live feed is unavailable, Daylight refreshes camera snapshots. Camera access stays on the kiosk’s loopback address.
 
 ## Control Sonos from the wall
 

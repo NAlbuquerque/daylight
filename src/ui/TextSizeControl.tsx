@@ -22,7 +22,7 @@ export function TextSizeControl() {
         {textSizes.map((option, index) => (
           <Button key={option} variant="quiet" shape="circle" aria-label={labels[option]} title={labels[option]}
             aria-pressed={size === option} onClick={() => { saveTextSize(option); setSize(option); }}>
-            <span aria-hidden="true" style={{ fontSize: `${0.82 + index * 0.22}rem` }}>Aa</span>
+            <span aria-hidden="true" style={{ fontSize: 15 + index * 4, lineHeight: 1 }}>Aa</span>
           </Button>
         ))}
       </div>

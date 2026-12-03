@@ -38,7 +38,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-settings',
     title: 'Calendar settings',
-    summary: 'Open Settings and tap Calendar under Modules to choose calendars, colors, and the event limit. Tap the circular X button to close settings, then tap Apply.',
+    summary: 'Open Settings and tap Calendar under Modules to choose calendars, colors, and the event limit. Changes save automatically. Enter the edit PIN if prompted.',
   },
   {
     id: 'today-look-ahead',
@@ -53,7 +53,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-travel',
     title: 'Travel estimates',
-    summary: 'With Google Maps configured, the Calendar tile shows when to leave. Use Show travel estimates in Calendar settings to turn it on or off, then tap the X and Apply.',
+    summary: 'With Google Maps configured, the Calendar tile shows when to leave. Use Show travel estimates in Calendar settings to turn it on or off.',
   },
   {
     id: 'activity',
@@ -71,9 +71,19 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Drag up to peek at tomorrow or down for today. On a wide card, drag left for tomorrow or right for today. Tap the tile to open the Weather app.',
   },
   {
+    id: 'indoor-home',
+    title: 'Indoor climate & lights',
+    summary: 'Open Home in the App Tray to browse devices by room or type. See thermostat status and switch lights on or off. In Settings, choose Indoor climate & lights to pick one dashboard climate reading and the lights to control together. Selections save automatically.',
+  },
+  {
+    id: 'front-door',
+    title: 'Front-door camera',
+    summary: 'Open Home and tap Front-door camera to watch live video. Maximize the camera window to fill the screen. When a doorbell press entity is configured, a ring opens the camera over your current wall app for 30 seconds.',
+  },
+  {
     id: 'sonos',
     title: 'Sonos',
-    summary: 'Use Previous and Next in the Sonos Favorites gallery, then tap the centered sleeve to play it. On the dashboard, Pause keeps the record on the turntable. Browse Sonos Favorites returns to your sleeve. Open Sonos from the App Tray for Now Playing and speaker controls. Use Group rooms and Apply to change speakers, then adjust the group or individual room volume.',
+    summary: 'Use Previous and Next in the Sonos Favorites gallery, then tap the centered sleeve to play it. A spinning indicator stays on the sleeve while Sonos starts playback. Choose Compact in Sonos settings for an always-visible player with playback buttons, group volume below the speaker name, and a Favorites button. Vinyl shows Favorites when idle. Pausing keeps the current player visible. Use Browse Sonos Favorites from either player and the back arrow to return to playback. Open Sonos from the App Tray for Now Playing and speaker controls. The player shows playlist, service, and lossless information when Sonos provides it. Use Group rooms and Apply to change speakers, then adjust the group or individual room volume.',
   },
   {
     id: 'time-weather',
@@ -108,6 +118,6 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'demo-modules',
     title: 'Demo modules',
-    summary: 'Home controls use sample data. The Calendar tile shows samples until iCloud is configured. The Module Lab uses sample weather.',
+    summary: 'The Calendar tile shows samples until iCloud is configured. The Module Lab uses sample weather.',
   },
 ];

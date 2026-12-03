@@ -99,7 +99,7 @@ Priority describes delivery order, not value. Modules remain independently optio
 
 #### Smart-home control and status
 
-- Provide Home Assistant integration as the primary smart-home bridge.
+- Provide Home Assistant integration as the primary smart-home bridge. The Home wall app groups selected thermostats, sensors, and lights by room or device type. The dashboard tile shows a chosen climate reading and controls a selected light or group of lights.
 - Provide lighting status, on/off control, and favorite-light quick controls for Govee, Matter, Philips Hue, HomeKit, and Home Assistant-connected devices.
 - Show pool status and temperature.
 - When the doorbell rings, automatically show the front-door camera through Home Assistant, including supported Google/Nest and HomeKit camera access.

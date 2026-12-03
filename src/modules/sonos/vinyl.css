@@ -32,7 +32,7 @@
   position: absolute;
   inset: 8px auto auto 9px;
   z-index: 2;
-  width: clamp(32px, 13%, 76px);
+  width: clamp(40px, 12%, 68px);
 }
 .sonos-vinyl-platter { position: relative; width: 85%; aspect-ratio: 1; }
 .sonos-vinyl-disc { position: absolute; inset: 0; }

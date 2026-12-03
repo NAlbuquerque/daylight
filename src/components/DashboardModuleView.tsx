@@ -1,4 +1,6 @@
 import { useId, useState } from 'react';
+import { HomeCard } from '../modules/home/HomeCard';
+import type { HomeControls, HomeSnapshot } from '../modules/home/types';
 import { SonosCard } from '../modules/sonos/Sonos';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
@@ -17,6 +19,7 @@ import { defaultTodaySettings } from '../modules/today/settings';
 
 export interface DashboardModuleData {
   clock?: Date;
+  home?: HomeSnapshot;
   sonos?: SonosState;
   weather?: WeatherData;
   agenda?: TodayData;
@@ -24,10 +27,6 @@ export interface DashboardModuleData {
   calendars?: readonly CalendarInfo[];
   upcoming?: UpcomingData;
   week?: WeekAhead;
-}
-
-function Home() {
-  return <Panel as="article" className="module home"><header><h2>Home, ready</h2><span>All good</span></header><div className="controls"><Button variant="soft">Living room<small>Lights on</small></Button><Button type="button">Pool<small>78° · normal</small></Button><Button variant="soft">Sonos<small>Kitchen music</small></Button><Button type="button">Front door<small>Locked</small></Button></div></Panel>;
 }
 
 function Countdown({ data, settings, preferences }: {
@@ -81,8 +80,10 @@ function Countdown({ data, settings, preferences }: {
   );
 }
 
-export function DashboardModuleView({ id, preferences, data, moduleSettings, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
+export function DashboardModuleView({ id, preferences, data, moduleSettings, onOpenHome, homeControls, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
   id: ModuleId;
+  onOpenHome?: () => void;
+  homeControls?: HomeControls;
   onOpenWeather?: () => void;
   onOpenCalendar?: () => void;
   onOpenSonos?: () => void;
@@ -90,7 +91,7 @@ export function DashboardModuleView({ id, preferences, data, moduleSettings, onO
   sonosFavorites?: SonosFavoriteControls;
   preferences: RegionalPreferences;
   data?: DashboardModuleData;
-  moduleSettings?: Pick<DashboardConfiguration['moduleSettings'], 'agenda' | 'sonos'>;
+  moduleSettings?: Pick<DashboardConfiguration['moduleSettings'], 'agenda' | 'sonos' | 'home'>;
 }) {
   switch (id) {
     case 'sonos': return <SonosCard state={data?.sonos} onOpen={onOpenSonos} controls={sonosControls}
@@ -99,7 +100,8 @@ export function DashboardModuleView({ id, preferences, data, moduleSettings, onO
     case 'time-weather': return <TimeWeather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
     case 'weather': return <Weather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
     case 'agenda': return <TodayCard preferences={preferences} data={data?.agenda ?? todayFixtures.typical.data} calendars={data?.calendars} travel={data?.travel} previewTime={data?.clock} week={data?.week} settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
-    case 'home': return <Home />;
+    case 'home': return <HomeCard preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
+      controls={homeControls} onOpen={onOpenHome} />;
     case 'countdown': return <Countdown data={data} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
   }
 }

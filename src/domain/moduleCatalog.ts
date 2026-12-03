@@ -5,7 +5,7 @@ export const moduleCatalog = {
   clock: { label: 'Clock', defaultSize: 'wide' },
   weather: { label: 'Weather', defaultSize: 'wide' },
   agenda: { label: 'Calendar', defaultSize: 'wide' },
-  home: { label: 'Home controls', defaultSize: 'medium' },
+  home: { label: 'Indoor climate & lights', defaultSize: 'medium' },
   countdown: { label: 'Countdown', defaultSize: 'medium' },
   sonos: { label: 'Sonos', defaultSize: 'medium' },
   'time-weather': { label: 'Time & Weather', defaultSize: 'wide' },

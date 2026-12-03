@@ -1,4 +1,8 @@
+import { FrontDoor } from './modules/home/FrontDoor';
+import { useFrontDoor } from './modules/home/useFrontDoor';
 import { defaultArrangeHoldMs, readArrangeHoldMs } from './domain/uiConfig';
+import { HomeApp } from './modules/home/HomeApp';
+import { useHomeAssistant } from './modules/home/useHomeAssistant';
 import { CalendarApp } from './modules/calendar/CalendarApp';
 import { useSonos } from './modules/sonos/useSonos';
 import { Sonos } from './modules/sonos/Sonos';
@@ -20,7 +24,23 @@ import { LetterBoard } from './modules/letter-board/LetterBoard';
 import { loadConfiguration, saveConfiguration } from './lib/storage';
 
 const initialView = new URLSearchParams(window.location.search).get('view');
-const wallView = initialView === 'wall' || initialView === 'board' || initialView === 'weather' || initialView === 'sonos' || initialView === 'calendar';
+const wallView = initialView === 'wall' || initialView === 'board' || initialView === 'weather' || initialView === 'sonos' || initialView === 'calendar' || initialView === 'home';
+
+type SettingsChanges = Partial<DashboardConfiguration['moduleSettings']>;
+type LayoutChange = Pick<LayoutSnapshot, 'configuration' | 'revision'>;
+
+async function saveLayout(change: LayoutChange, pin: string) {
+  const response = await fetch('/api/layout', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...change, pin }),
+    signal: AbortSignal.timeout(5000),
+  });
+  const result = await response.json();
+  const latest = readLayoutSnapshot(response.ok ? result : result.latest);
+  if (response.ok && !latest) throw new Error('Layout response is invalid.');
+  return { ok: response.ok, status: response.status, latest, error: result.error };
+}
 
 export function App() {
   const settingsDialog = useRef<HTMLDialogElement>(null);
@@ -34,13 +54,17 @@ export function App() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsDraft, setSettingsDraft] = useState<{ base: LayoutSnapshot; changes: SettingsChanges } | null>(null);
+  const [settingsError, setSettingsError] = useState('');
+  const [settingsPin, setSettingsPin] = useState('');
+  const [pinEntry, setPinEntry] = useState('');
   const [trayEdge, setTrayEdge] = useState<'top' | 'bottom'>(() => {
     try { return localStorage.getItem('daylight.app-tray-edge') === 'bottom' ? 'bottom' : 'top'; }
     catch { return 'top'; }
   });
   const [arrangingDashboard, setArrangingDashboard] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
-  const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'weather' || initialView === 'calendar' ? initialView : 'dashboard');
+  const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'weather' || initialView === 'calendar' || initialView === 'home' ? initialView : 'dashboard');
 
   const [sonosEnabled, setSonosEnabled] = useState(false);
 
@@ -68,7 +92,16 @@ export function App() {
     return () => controller.abort();
   }, []);
 
-  const configuration = draft?.configuration ?? saved?.configuration ?? cached;
+  const baseConfiguration = draft?.configuration ?? saved?.configuration ?? cached;
+  const configuration = settingsDraft
+    ? { ...baseConfiguration, moduleSettings: { ...baseConfiguration.moduleSettings, ...settingsDraft.changes } }
+    : baseConfiguration;
+  const moduleSettings = { ...(saved?.configuration ?? cached).moduleSettings, ...settingsDraft?.changes };
+  const needsSettingsPin = !!saved?.requiresPin && !settingsPin;
+  const frontDoor = useFrontDoor(wallView);
+  const home = useHomeAssistant(wallView && (wallApp === 'home' || settingsOpen || (wallApp === 'dashboard'
+    && configuration.modules.some(({ id, enabled }) => id === 'home' && enabled))));
+  const homeSnapshot = wallView ? home.snapshot : { status: 'wall-only' as const };
   const sonos = useSonos(sonosEnabled && (wallApp === 'sonos' || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled))), wallApp === 'sonos');
   const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone, (settingsOpen || (!boardOpen && (!wallView || wallApp === 'dashboard'))),
@@ -89,6 +122,12 @@ export function App() {
   function openSettings() {
     settingsDialog.current?.showModal();
     setSettingsOpen(true);
+  }
+
+  function closeSettings() {
+    setSettingsOpen(false);
+    setPinEntry('');
+    if (needsSettingsPin) setSettingsDraft(null);
   }
 
   function switchWallApp(app: WallApp) {
@@ -139,29 +178,79 @@ export function App() {
     setError('');
   }
 
+  function editSettings(changes: SettingsChanges) {
+    if (!saved || !connected) return;
+    setSettingsError('');
+    setSettingsDraft((current) => ({ base: current?.base ?? saved, changes: { ...current?.changes, ...changes } }));
+  }
+
+  useEffect(() => {
+    if (settingsOpen) return;
+    if (settingsDraft && needsSettingsPin) setSettingsDraft(null);
+    if (!settingsDraft) setSettingsPin('');
+  }, [settingsOpen, settingsDraft, needsSettingsPin]);
+
+  useEffect(() => {
+    if (!settingsDraft || !connected || saving || needsSettingsPin) return;
+    const { base, changes } = settingsDraft;
+    // Coalesce consecutive color-picker updates while keeping writes serialized.
+    const timer = window.setTimeout(async () => {
+      setSaving(true);
+      try {
+        const result = await saveLayout({
+          revision: base.revision,
+          configuration: { ...base.configuration, moduleSettings: { ...base.configuration.moduleSettings, ...changes } },
+        }, settingsPin);
+        if (result.ok && result.latest) {
+          const latest = result.latest;
+          setSaved(latest);
+          setSettingsDraft((current) => {
+            if (!current) return null;
+            const remaining = { ...current.changes };
+            for (const key of Object.keys(changes) as (keyof SettingsChanges)[]) {
+              if (remaining[key] === changes[key]) delete remaining[key];
+            }
+            return Object.keys(remaining).length ? { base: latest, changes: remaining } : null;
+          });
+          // A draft from this revision can keep its placement edits after a settings-only save.
+          setDraft((current) => current?.revision === base.revision ? {
+            revision: latest.revision,
+            configuration: { ...current.configuration, moduleSettings: { ...current.configuration.moduleSettings, ...changes } },
+          } : current);
+        } else if (result.status === 401) {
+          setSettingsPin('');
+          setSettingsError(result.error || 'Incorrect edit PIN.');
+        } else {
+          if (result.latest) setSaved(result.latest);
+          setSettingsDraft(null);
+          setSettingsError(result.status === 409
+            ? 'Settings changed on another screen. Review the latest values and make your change again.'
+            : result.error || 'Could not save settings.');
+        }
+      } catch {
+        setSettingsDraft(null);
+        setSettingsError('Could not confirm the settings save. Reconnecting…');
+        setConnected(false);
+      } finally {
+        setSaving(false);
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [settingsDraft, connected, saving, needsSettingsPin, settingsPin]);
+
   async function apply() {
-    if (!draft || !connected || saving || conflict) return;
+    if (!draft || !connected || saving || conflict || settingsDraft) return;
     setSaving(true);
     setError('');
     try {
-      const response = await fetch('/api/layout', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...draft, pin }),
-        signal: AbortSignal.timeout(5000),
-      });
-      const result = await response.json();
-      if (response.ok) {
-        const latest = readLayoutSnapshot(result);
-        if (!latest) throw new Error('Layout response is invalid.');
-        setSaved(latest);
+      const result = await saveLayout(draft, pin);
+      if (result.ok && result.latest) {
+        setSaved(result.latest);
         discard();
         return true;
-      } else {
-        const latest = response.status === 409 ? readLayoutSnapshot(result.latest) : null;
-        if (latest) setSaved(latest);
-        setError(result.error || 'Could not apply the layout.');
       }
+      if (result.latest) setSaved(result.latest);
+      setError(result.error || 'Could not apply the layout.');
     } catch {
       setError('Could not confirm the save. Reconnecting to the dashboard.');
       setConnected(false);
@@ -171,9 +260,32 @@ export function App() {
     }
   }
 
+  function renderSettingsStatus() {
+    const message = settingsError || (!connected ? 'Connecting to the shared layout…'
+      : settingsDraft && needsSettingsPin ? 'Enter the edit PIN to save settings.' : '');
+    if (!message) return undefined;
+    return (
+      <div className="layout-sync">
+        {message && <div role="status">{message}</div>}
+        {settingsDraft && needsSettingsPin && (
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            setSettingsPin(pinEntry);
+            setPinEntry('');
+            setSettingsError('');
+          }}>
+            <label>Edit PIN <Input type="password" inputMode="numeric" autoComplete="off" required
+              value={pinEntry} onChange={(event) => setPinEntry(event.target.value)} /></label>
+            <Button variant="primary" type="submit" disabled={!connected}>Unlock</Button>
+          </form>
+        )}
+      </div>
+    );
+  }
+
   function renderLayoutStatus(onFinish?: () => void) {
     const message = conflict ? 'Another screen saved a newer layout. Discard this draft to load it.'
-      : error || (!connected ? 'Connecting to the shared layout…'
+      : error || settingsError || (!connected ? 'Connecting to the shared layout…'
         : onFinish ? '' : draft ? 'Previewing changes on this screen.' : 'Shared layout synced.');
     return (
       <div className="layout-sync">
@@ -187,7 +299,7 @@ export function App() {
               <label>Edit PIN <Input type="password" inputMode="numeric" autoComplete="off" required value={pin} onChange={(event) => setPin(event.target.value)} /></label>
             ) : null}
             <Button type="button" disabled={saving} onClick={() => { discard(); onFinish?.(); }}>Discard</Button>
-            <Button variant="primary" type="submit" disabled={!connected || saving || conflict}>{saving ? 'Applying…' : 'Apply'}</Button>
+            <Button variant="primary" type="submit" disabled={!connected || saving || conflict || !!settingsDraft}>{saving ? 'Applying…' : 'Apply'}</Button>
           </form>
         )}
       </div>
@@ -195,7 +307,8 @@ export function App() {
   }
 
   const layoutStatus = renderLayoutStatus();
-  const showStatus = !connected || !!draft || !!error;
+  const hasLayoutStatus = !connected || !!draft || !!error || !!settingsError;
+  const showStatus = !settingsOpen && hasLayoutStatus;
   const letterBoard = (
     <LetterBoard
       as={wallView ? 'section' : 'main'}
@@ -211,7 +324,9 @@ export function App() {
     />
   );
   const dashboard = (
-    <Dashboard weather={weather} sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
+    <Dashboard weather={weather} home={homeSnapshot} homeControls={wallView ? home : undefined}
+      onOpenHome={wallView ? () => switchWallApp('home') : undefined}
+      sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
       sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
       sonosControls={sonosEnabled ? sonos : undefined}
       onOpenSonos={sonosEnabled ? () => switchWallApp('sonos') : undefined}
@@ -221,28 +336,34 @@ export function App() {
       onOpenCalendar={() => { if (wallView) switchWallApp('calendar'); else window.location.assign('?view=calendar'); }}
       layoutLocked={layoutLocked} wall={wallView} arrangeHoldMs={arrangeHoldMs} overlayHost={wallApp === 'dashboard' ? wallOverlays : null}
       onArrangeChange={setArrangingDashboard}
-      renderTrayActions={draft ? renderLayoutStatus : undefined}
+      renderTrayActions={draft && !settingsOpen ? renderLayoutStatus : undefined}
       status={wallView && wallApp === 'dashboard' && showStatus ? layoutStatus : undefined} />
   );
 
   return (
     <>
+      {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
       <SystemSettings preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
-        sonosLayout={configuration.moduleSettings.sonos?.layout ?? 'compact'}
-        onSonosLayoutChange={(layout) => edit({ ...configuration, moduleSettings: { ...configuration.moduleSettings, sonos: { layout } } })}
+        layoutStatus={settingsOpen ? renderSettingsStatus() : undefined}
+        savingSettings={settingsOpen && !!settingsDraft && !needsSettingsPin && connected}
+        homeSnapshot={homeSnapshot} homeSettings={moduleSettings.home}
+        onHomeSettingsChange={(home) => editSettings({ home })}
+        sonosLayout={moduleSettings.sonos?.layout}
+        onSonosLayoutChange={(layout) => editSettings({ sonos: layout ? { layout } : undefined })}
         trayEdge={wallView ? trayEdge : undefined} onTrayEdgeChange={(edge) => {
           setTrayEdge(edge);
           try { localStorage.setItem('daylight.app-tray-edge', edge); } catch { /* Keep the current selection. */ }
         }}
-        onClose={() => setSettingsOpen(false)} calendars={calendar?.calendars} todaySettings={configuration.moduleSettings.agenda}
-        layoutLocked={layoutLocked}
-        onTodaySettingsChange={(agenda) => edit({ ...configuration, moduleSettings: { ...configuration.moduleSettings, agenda } })} />
+        onClose={closeSettings} calendars={calendar?.calendars} todaySettings={moduleSettings.agenda}
+        layoutLocked={!saved || !connected || (saving && !settingsDraft)}
+        onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
       {wallView ? (
         <WallApps active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
           onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
           weather={<WeatherApp preferences={configuration.regionalPreferences} data={weather} />}
           calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}
             settings={configuration.moduleSettings.agenda} />}
+          home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} controls={home} preferences={configuration.regionalPreferences} />}
           sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
           status={showStatus && wallApp !== 'dashboard' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
       ) : boardOpen ? letterBoard : (
@@ -253,7 +374,7 @@ export function App() {
             <Button variant="quiet" onClick={openSettings}><Settings size={17} aria-hidden="true" /> Settings</Button>
             {import.meta.env.DEV ? <a href="?view=modules">Module lab</a> : null}
           </header>
-          {!arrangingDashboard && layoutStatus}
+          {!arrangingDashboard && !settingsOpen && layoutStatus}
           <div className="demo" inert={layoutLocked}>
             {dashboard}
             <DashboardEditor configuration={configuration} onChange={edit} onReset={() => edit(defaultConfiguration)} />

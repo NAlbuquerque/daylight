@@ -23,6 +23,13 @@ export interface SonosControls {
   send: (command: SonosCommand) => Promise<void>;
 }
 
+export interface SonosPlaybackContext {
+  album?: string;
+  playlist?: string;
+  service?: string;
+  quality?: 'Lossless';
+}
+
 export type SonosState =
   | { status: 'disabled' | 'unavailable' }
-  | { status: 'ready'; rooms: string[]; transport: string; title: string; artist: string; artwork?: string; volume?: number; muted?: boolean; trackKey?: string; progress?: { elapsed: number; duration: number }; system?: SonosSystem };
+  | { status: 'ready'; rooms: string[]; transport: string; title: string; artist: string; artwork?: string; playbackContext?: SonosPlaybackContext; volume?: number; muted?: boolean; trackKey?: string; progress?: { elapsed: number; duration: number }; system?: SonosSystem };

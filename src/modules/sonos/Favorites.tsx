@@ -1,5 +1,5 @@
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Music2 } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Music2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
@@ -15,11 +15,15 @@ const galleryOptions = {
 } as const;
 const noFavorites: readonly SonosFavorite[] = [];
 
-export function Favorites({ list, pending, error, onOpen, onPlay }: {
+export function Favorites({ list, pending, startingId, error, showLogo, onOpen, onBack, backLabel = 'Back to Sonos player', onPlay }: {
   list?: SonosFavorites;
   pending: boolean;
+  startingId?: string;
   error?: string;
+  showLogo?: boolean;
   onOpen?: () => void;
+  onBack?: () => void;
+  backLabel?: string;
   onPlay: (favorite: SonosFavorite, button: HTMLButtonElement) => void;
 }) {
   const items = list?.status === 'ready' ? list.items : noFavorites;
@@ -94,24 +98,31 @@ export function Favorites({ list, pending, error, onOpen, onPlay }: {
     ? 'Favorites are unavailable.' : 'Save a favorite in the Sonos app to see it here.';
 
   return (
-    <Panel as="article" className="module sonos-favorites" aria-label="Sonos Favorites" aria-busy={pending || !list} data-wall-swipe="local">
+    <Panel as="article" className="module sonos-favorites" aria-label="Sonos Favorites" aria-busy={!list} data-wall-swipe="local">
       <header>
-        <h2>Favorites</h2>
-        <span className="sonos-wordmark" role="img" aria-label="Sonos" />
+        <div className="sonos-favorites-heading">
+          {showLogo && <span className="sonos-wordmark" role="img" aria-label="Sonos" />}
+          <h2>Favorites</h2>
+        </div>
+        {onBack && (
+          <Button className="sonos-favorites-return" variant="quiet" shape="circle" aria-label={backLabel}
+            title={backLabel} onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
+        )}
         {onOpen && <Button variant="quiet" shape="circle" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
       </header>
       {error && <p role="alert">{error}</p>}
       {selected ? <>
-        <div className="sonos-favorites-gallery" ref={galleryRef} role="group" aria-label="Favorite album covers">
+        <div className="sonos-favorites-gallery" ref={galleryRef} role="group" aria-label="Favorite album covers" aria-busy={pending}>
           <div className="sonos-favorites-track">
             {items.map((favorite, index) => {
               const active = index === selectedIndex;
+              const starting = startingId === favorite.id;
               const disabled = pending || (active && !favorite.playable);
               return (
                 <div className="sonos-favorites-slide" key={favorite.id} inert={Math.abs(index - selectedIndex) > 1}
                   data-position={active ? 'center' : index < selectedIndex ? 'before' : 'after'}>
                   <Button variant="quiet" className="sonos-favorite" aria-current={active ? 'true' : undefined}
-                    aria-label={active ? favorite.playable ? `Play ${favorite.title}` : `${favorite.title} · Open in the Sonos app` : `Show ${favorite.title}`}
+                    aria-label={starting ? `Starting ${favorite.title}` : active ? favorite.playable ? `Play ${favorite.title}` : `${favorite.title} · Open in the Sonos app` : `Show ${favorite.title}`}
                     aria-disabled={disabled} title={favorite.title} onClick={(event) => {
                       if (disabled) return;
                       if (active) onPlay(favorite, event.currentTarget);
@@ -127,6 +138,7 @@ export function Favorites({ list, pending, error, onOpen, onPlay }: {
                         {favorite.artwork && <img key={favorite.artwork} src={favorite.artwork} alt="" loading="lazy" referrerPolicy="no-referrer"
                           onError={(event) => { event.currentTarget.hidden = true; }} />}
                       </span>
+                      {starting && <span className="sonos-favorite-loading" />}
                     </span>
                   </Button>
                 </div>
@@ -138,7 +150,10 @@ export function Favorites({ list, pending, error, onOpen, onPlay }: {
           <Button variant="soft" shape="circle" aria-label="Previous favorite" aria-disabled={pending || selectedIndex === 0} onClick={() => browse(selectedIndex - 1)}>
             <ChevronLeft size={22} aria-hidden="true" />
           </Button>
-          <span className="sonos-favorite-title" role="status" aria-label={`${selected.title}, ${selectedIndex + 1} of ${items.length}`}>{selected.title}</span>
+          <span className="sonos-favorite-title" role="status" aria-label={startingId === selected.id
+            ? `Starting ${selected.title}` : `${selected.title}, ${selectedIndex + 1} of ${items.length}`}>
+            {startingId === selected.id ? 'Starting…' : selected.title}
+          </span>
           <Button variant="soft" shape="circle" aria-label="Next favorite" aria-disabled={pending || selectedIndex === items.length - 1} onClick={() => browse(selectedIndex + 1)}>
             <ChevronRight size={22} aria-hidden="true" />
           </Button>

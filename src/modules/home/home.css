@@ -1,0 +1,132 @@
+.wall-preview .module.indoor-home {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: clamp(8px, 4cqi, 20px);
+}
+.indoor-home > header { align-items: center; gap: 4px; }
+.module.indoor-home > header h2 { font-size: clamp(15px, 8cqi, 24px); line-height: 1.12; }
+.indoor-home > header .ui-button { background: var(--accent-soft); }
+.indoor-home p { margin: 0; }
+.indoor-home-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-block: auto;
+}
+.indoor-home-reading, .indoor-home-lights { display: grid; gap: 3px; min-width: 0; }
+.indoor-home-reading > p, .indoor-home-lights > p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.indoor-home-reading strong {
+  font-size: clamp(20px, 10cqi, 44px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em;
+  line-height: 1;
+}
+.indoor-home-reading :is(p, small), .indoor-home-lights p, .indoor-home-status {
+  color: var(--text-muted);
+  font-size: var(--type-supporting);
+}
+.home-light-toggle.ui-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-width: 74px;
+}
+.home-light-toggle.ui-button svg { flex: none; }
+.home-light-toggle.ui-button[aria-disabled="true"] { opacity: .55; cursor: default; }
+.indoor-home .home-light-toggle { font-size: var(--type-supporting); }
+
+.indoor-home-app {
+  width: min(100%, 1160px);
+  margin-inline: auto;
+  padding: clamp(12px, 3vw, 36px);
+}
+.indoor-home-app > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 18px;
+}
+.indoor-home-app h1 { margin: 0; font-size: var(--type-app-title); line-height: 1.06; letter-spacing: -.04em; }
+.home-app-grouping {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+}
+.home-app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 16px; }
+.home-device-panel { padding: clamp(12px, 3vw, 26px); }
+.home-device-panel h2 { margin: 0 0 8px; font-size: var(--type-section-title); }
+.home-device-panel ul { margin: 0; padding: 0; list-style: none; }
+.home-device-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--line-subtle);
+}
+.home-device-row > div { display: flex; align-items: center; gap: 8px; }
+.home-device-row :is(div, span) { overflow-wrap: anywhere; }
+.home-device-row svg { flex: none; }
+.home-device-row strong { font-variant-numeric: tabular-nums; }
+.home-device-row small, .home-settings-fields small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--type-supporting);
+}
+
+.home-settings-fields { display: grid; gap: 16px; }
+.home-settings-fields > label { display: grid; gap: 6px; }
+.home-settings-fields fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.home-settings-fields fieldset p { margin: 4px 0 8px; color: var(--text-muted); font-size: var(--type-supporting); }
+.home-settings-fields fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-block: 4px;
+  border-block-end: 1px solid var(--line-subtle);
+  overflow-wrap: anywhere;
+}
+.home-settings-fields fieldset input { flex: none; width: 20px; height: 20px; }
+
+.home-front-door { margin-block-end: 16px; }
+.front-door-view { width: min(850px, calc(100% - 24px)); padding: 16px; }
+.front-door-view::backdrop { background: var(--scrim); }
+.front-door-view :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.front-door-view h2 { margin: 0; font-size: var(--type-section-title); }
+.front-door-view :is(img, video) { display: block; width: 100%; max-height: 72dvh; aspect-ratio: 16 / 9; object-fit: contain; background: var(--surface-muted); margin-block: 10px; }
+
+.front-door-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+.front-door-actions .ui-button { --button-size: 48px; }
+.front-door-view[open][data-maximized="true"] {
+  display: flex;
+  flex-direction: column;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+}
+.front-door-view[data-maximized="true"] :is(img, video) {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+}

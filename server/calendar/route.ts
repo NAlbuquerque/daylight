@@ -8,16 +8,7 @@ import { iCloudCalendar, type ICloudEnvironment } from './icloud.ts';
 import type { ModuleActivity } from '../activity.ts';
 import { estimateDrive } from './google-routes.ts';
 import { calendarDay } from './source.ts';
-
-function onThisDevice(request: IncomingMessage) {
-  const host = request.headers.host ?? '';
-  return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress ?? '')
-    && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host)
-    && (!request.headers.origin || request.headers.origin === `http://${host}`)
-    && (!request.headers['sec-fetch-site'] || request.headers['sec-fetch-site'] === 'same-origin')
-    && !request.headers.forwarded && !request.headers['x-forwarded-for']
-    && request.headers['x-daylight-calendar'] === '1';
-}
+import { onThisDevice } from '../device-access.ts';
 
 export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot, activity?: ModuleActivity) {
   const sources = [iCloudCalendar(env)].filter((source) => source !== undefined);
@@ -131,7 +122,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   }
 
   async function handleTravel(request: IncomingMessage, response: ServerResponse) {
-    if (!onThisDevice(request) || !key || !origin || !readLayout || !travelCalendars.length) {
+    if (!onThisDevice(request, 'x-daylight-calendar') || !key || !origin || !readLayout || !travelCalendars.length) {
       response.writeHead(204).end();
       return;
     }
@@ -185,7 +176,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
     }
 
     if (sources.length === 0) return send({ status: 'demo' });
-    if (!onThisDevice(request)) return send({ status: 'wall-only' });
+    if (!onThisDevice(request, 'x-daylight-calendar')) return send({ status: 'wall-only' });
 
     const now = new Date();
     const query = new URLSearchParams(request.url?.split('?')[1]);

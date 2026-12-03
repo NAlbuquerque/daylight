@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act } from 'react';
+import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultConfiguration } from '../domain/dashboard';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
-import { SonosCard } from '../modules/sonos/Sonos';
+import { Sonos, SonosCard } from '../modules/sonos/Sonos';
 import { Favorites } from '../modules/sonos/Favorites';
 import { Dashboard } from './Dashboard';
 import { WallApps, type WallApp } from './WallApps';
@@ -61,14 +62,19 @@ it('keeps the selected favorite on the turntable when paused until Favorites is 
   const track = { status: 'ready' as const, transport: 'STOPPED', rooms: ['Kitchen'], title: 'Blue Hour', artist: '' };
   const play = vi.fn(async () => true);
   const send = vi.fn(async () => {});
-  const render = (transport: string) => act(() => root.render(<SonosCard state={{ ...track, transport }} layout="compact"
+  const render = (transport: string, layout: 'compact' | 'vinyl' = 'vinyl') => act(() => root.render(<SonosCard state={{ ...track, transport }} layout={layout}
     favorites={{ list: { status: 'ready', items: [{ id: 'blue', title: 'Blue Hour', playable: true }] }, play }}
     controls={{ pending: false, error: '', send }} />));
   const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
   render('STOPPED');
   await act(async () => button('Play Blue Hour').click());
   expect(play).toHaveBeenCalledWith('blue');
+  expect(container.querySelector('.sonos-favorite-loading')).not.toBeNull();
+  render('TRANSITIONING');
+  expect(container.querySelector('.sonos-favorite-loading')).not.toBeNull();
+  expect(container.querySelector('.sonos-vinyl')).toBeNull();
   render('PLAYING');
+  expect(container.querySelector('.sonos-favorite-loading')).toBeNull();
   expect(container.querySelector('.sonos-vinyl')).not.toBeNull();
 
   await act(async () => button('Pause').click());
@@ -81,10 +87,86 @@ it('keeps the selected favorite on the turntable when paused until Favorites is 
   await act(async () => resume.click());
   expect(send).toHaveBeenLastCalledWith('Play');
 
-  act(() => button('Browse Sonos Favorites').click());
+  render('PAUSED_PLAYBACK', 'compact');
+  expect(container.querySelector('.sonos-card')).not.toBeNull();
   expect(container.querySelector('.sonos-vinyl')).toBeNull();
+  expect(container.querySelector('.sonos-favorites-view')?.hasAttribute('inert')).toBe(true);
+
+  render('PAUSED_PLAYBACK', 'vinyl');
+  expect(container.querySelector('.sonos-vinyl')).not.toBeNull();
+
+  act(() => button('Browse Sonos Favorites').click());
+  expect(container.querySelector('.sonos-now-playing:not([inert]) .sonos-vinyl')).toBeNull();
   expect(container.querySelector('.sonos-favorites-view')?.hasAttribute('inert')).toBe(false);
   expect(document.activeElement).toBe(button('Play Blue Hour'));
+});
+
+it('shows explicit Compact while idle and lets users visit Favorites and return', () => {
+  const state = { status: 'ready' as const, transport: 'STOPPED', rooms: ['Kitchen'], title: 'Old track', artist: '' };
+  const favorites = { list: { status: 'ready' as const, items: [{ id: 'blue', title: 'Blue Hour', playable: true }] }, play: vi.fn() };
+  const render = (layout?: 'compact' | 'vinyl') => act(() => root.render(<SonosCard state={state} favorites={favorites} layout={layout} />));
+  const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+
+  render();
+  expect(container.querySelector('.sonos-now-playing:not([inert]) .sonos-card')).toBeNull();
+
+  render('compact');
+  expect(container.querySelector('.sonos-card-title')?.textContent).toBe('Nothing playing');
+  act(() => button('Browse Sonos Favorites').click());
+  expect(container.querySelector('.sonos-now-playing:not([inert]) .sonos-card')).toBeNull();
+  expect(container.querySelector('.sonos-favorites-view')?.hasAttribute('inert')).toBe(false);
+  act(() => button('Back to Compact player').click());
+  expect(container.querySelector('.sonos-card-title')?.textContent).toBe('Nothing playing');
+
+  render('vinyl');
+  expect(container.querySelector('.sonos-now-playing:not([inert]) .sonos-card')).toBeNull();
+  expect(container.querySelector('.sonos-favorites-view')?.hasAttribute('inert')).toBe(false);
+});
+
+it.each(['compact', 'vinyl'] as const)('browses Favorites from the %s player without interrupting playback', async (layout) => {
+  const oldTrack = { status: 'ready' as const, transport: 'PLAYING', rooms: ['Kitchen'], title: 'Old track', artist: '' };
+  let finish!: (started: boolean) => void;
+  const play = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const send = vi.fn();
+  const favorites = { list: { status: 'ready' as const, items: [{ id: 'blue', title: 'Blue Hour', playable: true }] }, play };
+  const render = (state = oldTrack) => act(() => root.render(<SonosCard state={state} layout={layout} favorites={favorites}
+    controls={{ pending: false, error: '', send }} />));
+  const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+
+  render();
+  act(() => button('Browse Sonos Favorites').click());
+  expect(container.querySelector('.sonos-now-playing')?.hasAttribute('inert')).toBe(true);
+  expect(send).not.toHaveBeenCalled();
+  act(() => button(layout === 'compact' ? 'Back to Compact player' : 'Back to Vinyl player').click());
+  expect(container.querySelector('.sonos-now-playing')?.hasAttribute('inert')).toBe(false);
+
+  act(() => button('Browse Sonos Favorites').click());
+  act(() => button('Play Blue Hour').click());
+  expect(container.querySelector('.sonos-favorite-loading')).not.toBeNull();
+  await act(async () => finish(true));
+  expect(container.querySelector('.sonos-now-playing')?.hasAttribute('inert')).toBe(true);
+  render({ ...oldTrack, title: 'Blue Hour' });
+  expect(container.querySelector('.sonos-now-playing')?.hasAttribute('inert')).toBe(false);
+  expect(container.querySelector('.sonos-favorite-loading')).toBeNull();
+});
+
+it('shows the selected sleeve loading in the full Sonos app and clears it when playback is reported', async () => {
+  const first = { status: 'ready' as const, transport: 'PLAYING', rooms: ['Kitchen'], title: 'Old track', artist: '' };
+  let finish!: (started: boolean) => void;
+  const play = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const favorites = { list: { status: 'ready' as const, items: [{ id: 'blue', title: 'Blue Hour', playable: true }] }, play };
+  const render = (state = first) => act(() => root.render(<Sonos state={state} favorites={favorites}
+    pending={false} error="" send={vi.fn()} />));
+
+  render();
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Play Blue Hour"]')!.click());
+  expect(container.querySelector('.sonos-favorite-loading')).not.toBeNull();
+  await act(async () => finish(true));
+  expect(container.querySelector('.sonos-favorite-loading')).not.toBeNull();
+  render({ ...first, transport: 'TRANSITIONING' });
+  expect(container.querySelector('.sonos-favorite-loading')).not.toBeNull();
+  render({ ...first, title: 'Blue Hour' });
+  expect(container.querySelector('.sonos-favorite-loading')).toBeNull();
 });
 
 it('fills the Vinyl label while artwork is missing, loading, or unavailable', () => {
@@ -271,6 +353,16 @@ describe('dock dismissal', () => {
     expect(tray.hasAttribute('inert')).toBe(!pinned);
   });
 
+  it('keeps the tray open when touching a dashboard overlay outside the canvas', () => {
+    const overlay = document.createElement('div');
+    container.append(overlay);
+    renderApps('dashboard', false, 'top', <p>Dashboard sample{createPortal(<button>Apply</button>, overlay)}</p>);
+
+    touch(overlay.querySelector('button')!, 'pointerdown', 170, 100, 0);
+
+    expect(container.querySelector('.wall-dock-controls')?.hasAttribute('inert')).toBe(false);
+  });
+
   it.each(['top', 'bottom'] as const)('dismisses toward the %s edge and opens from its handle', (edge) => {
     const { onSwitch } = renderApps('dashboard', false, edge);
     const direction = edge === 'top' ? -1 : 1;
@@ -382,7 +474,7 @@ it('shifts icons on hold and drag, persists the order, and keeps Settings fixed'
       .toEqual(['letter-board', 'dashboard']);
     touch(row, 'pointerup', 130, 25, 400);
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(
-      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos'],
+      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home'],
     );
     expect(row.nextElementSibling?.textContent).toBe('Settings');
     expect(onSwitch).not.toHaveBeenCalled();

@@ -67,7 +67,9 @@ export function useSonos(active: boolean, fullScreen = false) {
     try {
       const commandTarget = (state?.status === 'ready' ? state.system?.selected : undefined) ?? target;
       if (commandTarget && !query.has('target')) query.set('target', commandTarget);
-      const response = await fetch(`/api/sonos?${query}`, { method: 'POST' });
+      const response = await fetch(`/api/sonos?${query}`, {
+        method: 'POST', signal: query.has('favorite') ? AbortSignal.timeout(15_000) : undefined,
+      });
       if (response.status !== (applied ? 200 : 204)) throw new Error('Command failed.');
       await applied?.(response);
       return true;

@@ -1,0 +1,59 @@
+import { useEffect, useRef, useState } from 'react';
+import type { HomeSnapshot } from './types';
+
+const endpoint = '/api/home-assistant';
+const headers = { 'X-Daylight-Home': '1' };
+
+export function useHomeAssistant(active: boolean) {
+  const [snapshot, setSnapshot] = useState<HomeSnapshot>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const sending = useRef(false);
+
+  useEffect(() => {
+    if (!active || pending) return;
+    const controller = new AbortController();
+    let timer: number | undefined;
+    async function refresh() {
+      let next: HomeSnapshot;
+      try {
+        const response = await fetch(endpoint, {
+          headers, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
+        });
+        next = await response.json() as HomeSnapshot;
+      } catch {
+        next = { status: 'offline' };
+      }
+      if (controller.signal.aborted) return;
+      setSnapshot(next);
+      if (next.status === 'ready' || next.status === 'offline') timer = window.setTimeout(refresh, 15_000);
+    }
+    void refresh();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [active, pending]);
+
+  async function setLights(ids: string[], on: boolean) {
+    if (sending.current || !ids.length) return;
+    sending.current = true;
+    setPending(true);
+    setError('');
+    try {
+      const query = new URLSearchParams({ action: on ? 'on' : 'off' });
+      for (const id of ids) query.append('light', id);
+      const response = await fetch(`${endpoint}?${query}`, { method: 'POST', headers, signal: AbortSignal.timeout(10_000) });
+      if (!response.ok) throw new Error('Light command failed');
+      const next = await response.json() as HomeSnapshot;
+      setSnapshot(next);
+    } catch {
+      setError('Could not update the lights. Try again.');
+    } finally {
+      sending.current = false;
+      setPending(false);
+    }
+  }
+
+  return { snapshot, pending, error, setLights };
+}

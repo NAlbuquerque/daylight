@@ -91,6 +91,7 @@ it.each([
     if (action?.includes('#GetPositionInfo')) {
       return soap(`<TrackDuration>0:04:15</TrackDuration><RelTime>0:00:45</RelTime><TrackMetaData>&lt;DIDL-Lite&gt;&lt;dc:title&gt;Test &amp;amp; Track&lt;/dc:title&gt;&lt;dc:creator&gt;Test Artist&lt;/dc:creator&gt;&lt;upnp:albumArtURI&gt;${art}&lt;/upnp:albumArtURI&gt;${streamContent ? `&lt;r:streamContent&gt;${streamContent}&lt;/r:streamContent&gt;` : ''}&lt;/DIDL-Lite&gt;</TrackMetaData>`);
     }
+    if (action?.includes('#GetMediaInfo')) return soap('<GetMediaInfoResponse/>');
     expect(action).toContain('#Pause');
     expect(options?.body).toContain('<InstanceID>0</InstanceID>');
     return soap('<PauseResponse/>');
@@ -103,7 +104,42 @@ it.each([
   });
   await sonos.command('Pause');
   await sonos.setVolume(30);
-  expect(request).toHaveBeenCalledTimes(10);
+  expect(request).toHaveBeenCalledTimes(11);
+});
+
+it.each([
+  ['audio/flac', true, true, 204, 'Apple Music'],
+  ['audio/mp4', false, false, 204, 'Apple Music'],
+  ['audio/mpeg', false, false, 9, 'Spotify'],
+  ['audio/mpeg', false, false, 303, 'Sonos Radio'],
+])('shows available playback context for %s without guessing quality', async (mime, hasPlaylist, lossless, serviceId, service) => {
+  const ip = '192.168.1.10';
+  const uri = `x-sonos-http:song%3a123.mp4?sid=${serviceId}`;
+  const request = vi.fn<typeof fetch>(async (_, options) => {
+    const action = new Headers(options?.headers).get('SOAPAction');
+    const soap = (body: string) => new Response(`<Envelope><Body>${body}</Body></Envelope>`);
+    if (action?.includes('#GetZoneGroupState')) return soap(`<ZoneGroupState><![CDATA[<ZoneGroups>
+      <ZoneGroup Coordinator="one"><ZoneGroupMember UUID="one" ZoneName="Kitchen" Location="http://${ip}:1400/device"/></ZoneGroup>
+      </ZoneGroups>]]></ZoneGroupState>`);
+    if (action?.includes('#GetTransportInfo')) return soap('<CurrentTransportState>PLAYING</CurrentTransportState>');
+    if (action?.includes('#GetPositionInfo')) return soap(`<TrackURI>${uri}</TrackURI><TrackMetaData><![CDATA[
+      <DIDL-Lite><item><dc:title>Track</dc:title><upnp:album>Test Album</upnp:album>
+      <res protocolInfo="sonos.com-http:*:${mime}:*">${uri}</res></item></DIDL-Lite>]]></TrackMetaData>`);
+    if (action?.includes('#GetMediaInfo')) return hasPlaylist ? soap(`<CurrentURIMetaData><![CDATA[
+      <DIDL-Lite><container><dc:title>Kitchen mix</dc:title><upnp:class>object.container.playlistContainer.#DEFAULT</upnp:class>
+      </container></DIDL-Lite>]]></CurrentURIMetaData>`) : soap('<CurrentURI>x-rincon-queue:one#0</CurrentURI>');
+    return soap('<Result/>');
+  });
+
+  const current = await createSonos(ip, request).state();
+  expect(current).toMatchObject({
+    status: 'ready',
+    playbackContext: {
+      album: 'Test Album', service,
+      playlist: hasPlaylist ? 'Kitchen mix' : undefined,
+      quality: lossless ? 'Lossless' : undefined,
+    },
+  });
 });
 
 it('pages through favorites and plays radio and queue favorites on the coordinator', async () => {

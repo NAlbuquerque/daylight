@@ -1,5 +1,5 @@
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowLeft, CalendarDays, CloudSun, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CloudSun, House, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
@@ -12,6 +12,7 @@ const apps = [
   { id: 'weather', label: 'Weather', Icon: CloudSun },
   { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
   { id: 'sonos', label: 'Sonos', Icon: Music2 },
+  { id: 'home', label: 'Home', Icon: House },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
 const defaultOrder = apps.map(({ id }) => id);
@@ -38,7 +39,7 @@ function allowAppDrag(root: HTMLElement, event: MouseEvent | TouchEvent) {
     && !root.querySelector('.wall-app-page[data-position="active"] :is(.arranging, [data-editing="true"], dialog[open])');
 }
 
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, status, keepDockOpen, trayEdge = 'top', overlayRef }: {
+export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', overlayRef }: {
   trayEdge?: 'top' | 'bottom';
   active: WallApp;
   onSwitch: (app: WallApp) => void;
@@ -48,6 +49,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   weather?: ReactNode;
   calendar?: ReactNode;
   sonos?: ReactNode;
+  home?: ReactNode;
   status?: ReactNode;
   keepDockOpen: boolean;
   overlayRef?: Ref<HTMLDivElement>;
@@ -137,7 +139,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     },
   };
 
-  const pages = { dashboard, 'letter-board': letterBoard, weather, calendar, sonos };
+  const pages = { dashboard, 'letter-board': letterBoard, weather, calendar, sonos, home };
   const available = tray.order.flatMap((id) => {
     const app = apps.find((entry) => entry.id === id);
     return app && pages[id] != null ? [app] : [];
@@ -177,7 +179,8 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     <main className="app wall-view wall-app-shell">
       <section ref={viewportRef} className="wall-app-viewport" aria-label="App Canvas"
         onPointerDownCapture={(event) => {
-          if (event.isPrimary && event.button === 0 && expanded && !keepDockOpen && !tray.dragging) hideDock(false);
+          if (event.isPrimary && event.button === 0 && expanded && !keepDockOpen && !tray.dragging
+            && event.currentTarget.contains(event.target as Node)) hideDock(false);
         }}>
         <div className="wall-app-track" style={{ '--initial-app-position': `${-Math.max(0, activeIndex) * 100}%` } as CSSProperties}>
           {available.map(({ id }, index) => (
@@ -191,7 +194,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
       {overlayRef && <div ref={overlayRef} />}
       {status && <div className="wall-edit-overlay wall-layout-status">{status}</div>}
       {active !== 'dashboard' && <DashboardShortcut key={active} onBack={() => onSwitch('dashboard')} />}
-      <div className="wall-dock-layer" data-edge={trayEdge} data-expanded={expanded} data-sonos={!!sonos} data-calendar={!!calendar}>
+      <div className="wall-dock-layer" data-edge={trayEdge} data-expanded={expanded} data-sonos={!!sonos} data-calendar={!!calendar} data-home={!!home}>
         <div ref={dock} className="wall-dock-controls" inert={!expanded}
           {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, 'hide')}
           onKeyDown={resetDockTimeout}

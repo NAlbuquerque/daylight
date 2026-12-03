@@ -1,8 +1,9 @@
+import type { HomeControls, HomeSnapshot } from '../modules/home/types';
 import { defaultArrangeHoldMs } from '../domain/uiConfig';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
-import { CalendarDays, Check, Clock, CloudSun, EyeOff, House, Music2, RectangleHorizontal, RectangleVertical, Square, Timer } from 'lucide-react';
+import { CalendarDays, Check, Clock, CloudSun, EyeOff, House, Music2, Timer } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -24,6 +25,9 @@ interface Props {
   weather?: WeatherData;
   configuration: DashboardConfiguration;
   calendar?: CalendarSnapshot;
+  home?: HomeSnapshot;
+  homeControls?: HomeControls;
+  onOpenHome?: () => void;
   travel?: TravelEstimate | null;
   onChange: (configuration: DashboardConfiguration) => void;
   onOpenWeather?: () => void;
@@ -46,16 +50,16 @@ type Gesture = { source: ModuleId; x: number; y: number; kind: 'move' | 'add' };
 type DropPreview = ModuleDrop & { axis: 'horizontal' | 'vertical' };
 const moduleIcons = { clock: Clock, weather: CloudSun, 'time-weather': CloudSun, agenda: CalendarDays, home: House, countdown: Timer, sonos: Music2 };
 const arrangeSizes = [
-  { size: 'medium', label: 'Narrow', Icon: Square },
-  { size: 'wide', label: 'Wide', Icon: RectangleHorizontal },
-  { size: 'tall', label: 'Tall', Icon: RectangleVertical },
+  { size: 'medium', label: 'Narrow' },
+  { size: 'wide', label: 'Wide' },
+  { size: 'tall', label: 'Tall' },
 ] as const;
 
 function arrangeSize(size: ModuleSize) {
   return size === 'small' ? 'medium' : size;
 }
 
-export function Dashboard({ configuration, calendar, travel, weather, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+export function Dashboard({ configuration, calendar, travel, weather, home, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
   const [isArranging, setIsArranging] = useState(false);
   const suppressAddClick = useRef(false);
   const placedModule = useRef<ModuleId | null>(null);
@@ -321,13 +325,15 @@ export function Dashboard({ configuration, calendar, travel, weather, onChange, 
               <div inert={isArranging}>
                 <DashboardModuleView
                   id={module.id}
+                  homeControls={homeControls}
+                  onOpenHome={onOpenHome}
                   onOpenWeather={onOpenWeather}
                   onOpenCalendar={onOpenCalendar}
                   onOpenSonos={onOpenSonos}
                   sonosControls={sonosControls}
                   sonosFavorites={sonosFavorites}
                   data={module.id === 'weather' || module.id === 'time-weather' ? { weather }
-                    : module.id === 'sonos' ? { sonos } : (module.id === 'agenda' || module.id === 'countdown') && calendar
+                    : module.id === 'sonos' ? { sonos } : module.id === 'home' ? { home } : (module.id === 'agenda' || module.id === 'countdown') && calendar
                     ? { agenda: calendar.data, calendars: calendar.calendars, travel, upcoming: calendar.upcoming, week: calendar.week } : undefined}
                   preferences={configuration.regionalPreferences}
                   moduleSettings={configuration.moduleSettings}
@@ -336,16 +342,15 @@ export function Dashboard({ configuration, calendar, travel, weather, onChange, 
               {isArranging ? (
                 <Panel surface="overlay" className="module-actions">
                   <div className="module-size-group" role="group" aria-label={`${moduleCatalog[module.id].label} size`}>
-                    {arrangeSizes.map(({ size, label, Icon }) => (
-                      <Button key={size} variant="quiet"
+                    {arrangeSizes.map(({ size, label }) => (
+                      <Button key={size} variant="secondary"
                         aria-pressed={arrangeSize(module.size) === size}
                         onClick={() => {
                           if (arrangeSize(module.size) === size) return;
                           rememberPositions(module.id);
                           updateModule(module.id, { size });
                         }}>
-                        <Icon size={16} aria-hidden="true" />
-                        <span>{label}</span>
+                        {label}
                       </Button>
                     ))}
                   </div>

@@ -14,19 +14,36 @@
   min-block-size: 0;
 }
 .sonos-favorites-view[inert] { visibility: hidden; }
+.sonos-now-playing[inert] { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .sonos-stage > :is(.sonos-favorites-view, .sonos-now-playing) {
+    opacity: 1;
+    transition: opacity 280ms ease, visibility 0s;
+  }
+  .sonos-stage > :is(.sonos-favorites-view, .sonos-now-playing)[inert] {
+    opacity: 0;
+    transition-delay: 0s, 280ms;
+  }
+}
 .wall-preview .module.sonos-favorites {
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: clamp(7px, 3cqw, 18px);
 }
-.sonos-favorites header { align-items: center; gap: 6px; }
-.sonos-favorites header h2 { margin: 0; margin-inline-end: auto; }
-.sonos-favorites header .sonos-wordmark { width: clamp(30px, 10cqw, 62px); color: var(--text-muted); }
+.module.sonos-favorites > header { align-items: flex-start; gap: 6px; }
+.sonos-favorites-heading {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  margin-inline-end: auto;
+}
+.sonos-favorites header h2 { margin: 0; }
+.sonos-favorites header .sonos-wordmark { width: clamp(40px, 12cqi, 68px); color: var(--text-muted); }
 .sonos-favorites header .ui-button svg, .sonos-vinyl-quick-playback svg, .sonos-back-to-favorites svg { width: 18px; height: 18px; }
 .sonos-now-playing { position: relative; }
 .sonos-back-to-favorites.ui-button { position: absolute; z-index: 3; inset: 5px 5px auto auto; }
-.sonos-now-playing:has(.sonos-back-to-favorites) :is(.sonos-card-full, .sonos-vinyl-full) { right: 54px; }
+.sonos-now-playing:has(.sonos-back-to-favorites) .sonos-vinyl-full { right: 54px; }
 .sonos-favorites p { margin: 0; color: var(--text-muted); font-size: .85em; }
 .sonos-favorites-gallery {
   container-type: size;
@@ -112,3 +129,36 @@
 }
 .sonos-favorite-flight { position: absolute; inset: 0; z-index: 6; overflow: clip; pointer-events: none; }
 .sonos-favorite-flight > :is(.sonos-favorite-disc, .sonos-favorite-sleeve) { position: absolute; inset: auto; }
+
+.sonos-favorite-loading {
+  position: absolute;
+  z-index: 1;
+  inset: 50% auto auto 50%;
+  width: min(62%, 64px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 3px 12px var(--shadow);
+}
+.sonos-favorite-loading::before, .sonos-favorite-loading::after {
+  content: '';
+  grid-area: 1 / 1;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.sonos-favorite-loading::before {
+  width: 72%;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent-fill);
+  border-right-color: var(--accent-fill);
+}
+.sonos-favorite-loading::after {
+  width: 17%;
+  background: var(--accent-fill);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sonos-favorite-loading::before { animation: sonos-vinyl-spin 850ms linear infinite; }
+}

@@ -1,6 +1,7 @@
 import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
 import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
 import { defaultBoardMessage, isBoardMessage, type BoardStyle } from '../modules/letter-board/message.ts';
+import { isHomeSettings, type HomeSettings } from '../modules/home/settings.ts';
 import type { SonosLayout } from '../modules/sonos/types.ts';
 
 export { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize };
@@ -22,7 +23,7 @@ export interface DashboardConfiguration {
   schemaVersion: 3;
   modules: DashboardModule[];
   regionalPreferences: RegionalPreferences;
-  moduleSettings: { agenda: TodaySettings; letterBoard: { message: string; style?: BoardStyle }; sonos?: { layout: SonosLayout } };
+  moduleSettings: { agenda: TodaySettings; letterBoard: { message: string; style?: BoardStyle }; sonos?: { layout: SonosLayout }; home?: HomeSettings };
 }
 
 export interface LayoutSnapshot {
@@ -51,6 +52,7 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
   if (!record(value) || value.schemaVersion !== 3 || !Array.isArray(value.modules)
     || !record(value.moduleSettings) || !isTodaySettings(value.moduleSettings.agenda)
     || !record(value.moduleSettings.letterBoard) || !isBoardMessage(value.moduleSettings.letterBoard.message)) return false;
+  if (value.moduleSettings.home !== undefined && !isHomeSettings(value.moduleSettings.home)) return false;
   const boardStyle = value.moduleSettings.letterBoard.style;
   const sonos = value.moduleSettings.sonos;
   if (sonos !== undefined && (!record(sonos) || (sonos.layout !== 'compact' && sonos.layout !== 'vinyl'))) return false;

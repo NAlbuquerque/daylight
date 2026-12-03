@@ -8,6 +8,21 @@ describe('dashboard layout', () => {
     expect(readDashboardConfiguration({ ...defaultConfiguration, moduleSettings })?.moduleSettings.sonos?.layout).toBe('vinyl');
     expect(readDashboardConfiguration({ ...defaultConfiguration, moduleSettings: { ...moduleSettings, sonos: { layout: 'unknown' } } })).toBeNull();
   });
+  it('preserves dashboard climate and light selections and accepts layouts without them', () => {
+    expect(readDashboardConfiguration(defaultConfiguration)).toBe(defaultConfiguration);
+    const home = { readingId: 'climate.hall', lightIds: ['light.kitchen', 'light.office'] };
+    const withHome = { ...defaultConfiguration, moduleSettings: { ...defaultConfiguration.moduleSettings, home } };
+    expect(readDashboardConfiguration(withHome)?.moduleSettings.home).toEqual(home);
+
+    for (const invalid of [
+      { ...home, readingId: 'light.kitchen' },
+      { ...home, lightIds: ['climate.hall'] },
+      { ...home, lightIds: ['light.kitchen', 'light.kitchen'] },
+    ]) {
+      expect(readDashboardConfiguration({ ...withHome, moduleSettings: { ...withHome.moduleSettings, home: invalid } })).toBeNull();
+    }
+  });
+
   it('moves a module to the target module position', () => {
     const reordered = moveModuleTo(defaultConfiguration.modules, 'countdown', { target: 'agenda', side: 'before' });
     expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home', 'sonos', 'time-weather']);

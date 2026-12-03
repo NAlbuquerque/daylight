@@ -52,3 +52,46 @@ export function transferFavoriteRecord(stage: HTMLElement, button: HTMLButtonEle
     flight.remove();
   };
 }
+
+export function transferFavoriteArtwork(stage: HTMLElement, button: HTMLButtonElement) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const sleeve = button.querySelector<HTMLElement>('.sonos-favorite-sleeve');
+  const artwork = stage.querySelector<HTMLElement>('.sonos-card-media .sonos-art');
+  if (!sleeve?.animate || !artwork || !button.isConnected) return;
+
+  const origin = stage.getBoundingClientRect();
+  const start = sleeve.getBoundingClientRect();
+  const end = artwork.getBoundingClientRect();
+  if (!start.width || !end.width) return;
+
+  const flight = document.createElement('div');
+  flight.className = 'sonos-favorite-flight';
+  flight.setAttribute('aria-hidden', 'true');
+  const cover = sleeve.cloneNode(true) as HTMLElement;
+  Object.assign(cover.style, {
+    left: `${start.left - origin.left}px`,
+    top: `${start.top - origin.top}px`,
+    width: `${start.width}px`,
+    height: `${start.height}px`,
+    transformOrigin: 'top left',
+  });
+  flight.append(cover);
+  stage.append(flight);
+
+  const duration = 380;
+  const transform = `translate(${end.left - start.left}px, ${end.top - start.top}px) scale(${end.width / start.width})`;
+  const coverMotion = cover.animate([
+    { transform: 'translate(0, 0)', opacity: 1, easing: 'cubic-bezier(.22, .7, .25, 1)' },
+    { transform, opacity: 1, offset: .8 },
+    { transform, opacity: 0 },
+  ], { duration });
+  const artworkMotion = artwork.animate([
+    { opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 },
+  ], { duration });
+  void coverMotion.finished.then(() => flight.remove(), () => flight.remove());
+  return () => {
+    coverMotion.cancel();
+    artworkMotion.cancel();
+    flight.remove();
+  };
+}

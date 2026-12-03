@@ -1,0 +1,324 @@
+import { pipeline } from 'node:stream/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { HomeLight, HomeReading, HomeSnapshot } from '../src/modules/home/types.ts';
+import { onThisDevice } from './device-access.ts';
+
+const entityPattern = /^(sensor|climate|light)\.[a-z0-9_]+$/;
+const accessHeader = 'x-daylight-home';
+
+type Environment = {
+  HOMECALENDAR_HOME_ASSISTANT_URL?: string;
+  HOMECALENDAR_HOME_ASSISTANT_TOKEN?: string;
+  HOMECALENDAR_HOME_ASSISTANT_ENTITIES?: string;
+  HOMECALENDAR_FRONT_DOOR_CAMERA?: string;
+  HOMECALENDAR_DOORBELL_ENTITY?: string;
+};
+
+function readConfig(env: Environment) {
+  const token = env.HOMECALENDAR_HOME_ASSISTANT_TOKEN?.trim();
+  const ids = [...new Set(env.HOMECALENDAR_HOME_ASSISTANT_ENTITIES?.split(',').map((id) => id.trim()).filter((id) => entityPattern.test(id)))];
+  const camera = env.HOMECALENDAR_FRONT_DOOR_CAMERA?.trim();
+  const doorbell = env.HOMECALENDAR_DOORBELL_ENTITY?.trim();
+  const cameraId = camera && /^camera\.[a-z0-9_]+$/.test(camera) ? camera : undefined;
+  const bellId = doorbell && /^(binary_sensor|event)\.[a-z0-9_]+$/.test(doorbell) ? doorbell : undefined;
+  if (!env.HOMECALENDAR_HOME_ASSISTANT_URL || !token || (!ids.length && !cameraId)) return;
+  try {
+    const url = new URL(env.HOMECALENDAR_HOME_ASSISTANT_URL);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return;
+    return { base: url.href.replace(/\/$/, ''), token, ids, cameraId, bellId };
+  } catch {
+    return undefined;
+  }
+}
+
+export function homeAssistantConfigured(env: Environment) {
+  return !!readConfig(env);
+}
+
+function object(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
+}
+
+function numeric(value: unknown) {
+  const number = typeof value === 'string' && value.trim() ? Number(value) : value;
+  return typeof number === 'number' && Number.isFinite(number) ? number : null;
+}
+
+function celsius(value: unknown, unit: unknown) {
+  const number = numeric(value);
+  if (number === null) return null;
+  if (unit === '°C') return number;
+  if (unit === '°F') return (number - 32) / 1.8;
+  if (unit === 'K') return number - 273.15;
+  return null;
+}
+
+function normalize(id: string, payload: unknown, climateUnit: unknown, room: unknown): HomeLight | HomeReading | undefined {
+  const { state, attributes } = object(payload);
+  const attrs = object(attributes);
+  const friendlyName = attrs.friendly_name;
+  const name = typeof friendlyName === 'string' && friendlyName.trim()
+    ? friendlyName : id.slice(id.indexOf('.') + 1).replaceAll('_', ' ');
+
+  const device = { id, name, ...(typeof room === 'string' && room.trim() && { room }) };
+  if (id.startsWith('light.')) return { ...device, on: state === 'on' ? true : state === 'off' ? false : null };
+  const available = typeof state === 'string' && state !== 'unavailable' && state !== 'unknown';
+  if (id.startsWith('climate.')) {
+    return {
+      ...device,
+      kind: 'thermostat',
+      value: available ? celsius(attrs.current_temperature, climateUnit) : null,
+      target: available ? celsius(attrs.temperature, climateUnit) : null,
+      mode: available ? typeof attrs.hvac_action === 'string' ? attrs.hvac_action : state : undefined,
+    };
+  }
+  if (attrs.device_class === 'temperature') {
+    return { ...device, kind: 'temperature', value: celsius(state, attrs.unit_of_measurement) };
+  }
+  if (attrs.device_class === 'humidity' && attrs.unit_of_measurement === '%') {
+    const value = numeric(state);
+    return { ...device, kind: 'humidity', value: value !== null && value >= 0 && value <= 100 ? value : null };
+  }
+}
+
+export function openHomeAssistantRoute(env: Environment, requestProvider: typeof fetch = fetch) {
+  const config = readConfig(env);
+  const lightIds = new Set(config?.ids.filter((id) => id.startsWith('light.')));
+
+  async function request(path: string, init?: RequestInit) {
+    if (!config) throw new Error('Home Assistant is not configured');
+    const response = await requestProvider(config.base + '/api/' + path, {
+      ...init,
+      headers: { Authorization: `Bearer ${config.token}`, ...(init?.body && { 'Content-Type': 'application/json' }) },
+      redirect: 'error',
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) throw new Error('Home Assistant request failed');
+    return response;
+  }
+
+  let rooms: { until: number; lookup: Promise<unknown[]> } | undefined;
+  function readRooms(ids: string[]) {
+    if (rooms && rooms.until > Date.now()) return rooms.lookup;
+    const lookups = ids.map((id) => `area_name('${id}')`).join(', ');
+    const lookup = request('template', {
+      method: 'POST', body: JSON.stringify({ template: `{{ [${lookups}] | to_json }}` }),
+    }).then(async (response) => {
+      const result: unknown = await response.json();
+      return Array.isArray(result) ? result : [];
+    }).catch(() => []);
+    rooms = { until: Date.now() + 5 * 60_000, lookup };
+    return lookup;
+  }
+
+  async function snapshot(): Promise<HomeSnapshot> {
+    if (!config) return { status: 'unconfigured' };
+    const [entities, climateUnit, areas] = await Promise.all([
+      Promise.allSettled(config.ids.map(async (id) => (await request('states/' + id)).json() as Promise<unknown>)),
+      config.ids.some((id) => id.startsWith('climate.'))
+        ? request('config').then(async (response) => object(object(await response.json()).unit_system).temperature).catch(() => undefined)
+        : undefined,
+      readRooms(config.ids),
+    ]);
+    if (entities.length && entities.every((entity) => entity.status === 'rejected')) return { status: 'offline' };
+    const readings: HomeReading[] = [];
+    const lights: HomeLight[] = [];
+    for (const [index, entity] of entities.entries()) {
+      const item = normalize(config.ids[index], entity.status === 'fulfilled' ? entity.value : undefined, climateUnit, areas[index]);
+      if (item && 'on' in item) lights.push(item);
+      else if (item) readings.push(item);
+    }
+    return { status: 'ready', readings, lights };
+  }
+
+  let hlsRoot: string | undefined;
+  let pendingStream: Promise<string> | undefined;
+  const hlsAsset = /^(?:master_playlist\.m3u8|playlist\.m3u8|init\.mp4|segment\/\d+(?:\.\d+)?\.m4s)$/;
+
+  function startCameraStream(connection: NonNullable<typeof config>) {
+    return new Promise<string>((resolve, reject) => {
+      const socket = new WebSocket(connection.base.replace(/^http/, 'ws') + '/api/websocket');
+      const timer = setTimeout(() => socket.close(), 8000);
+      socket.addEventListener('error', () => socket.close());
+      socket.addEventListener('close', () => {
+        clearTimeout(timer);
+        reject(new Error('Home Assistant video unavailable'));
+      });
+      socket.addEventListener('message', ({ data }) => {
+        try {
+          const message = JSON.parse(String(data));
+          if (message.type === 'auth_required') socket.send(JSON.stringify({ type: 'auth', access_token: connection.token }));
+          if (message.type === 'auth_ok') socket.send(JSON.stringify({
+            id: 1, type: 'camera/stream', entity_id: connection.cameraId, format: 'hls',
+          }));
+          if (message.type === 'auth_invalid' || message.id === 1) {
+            const root = typeof message.result?.url === 'string'
+              && /^\/api\/hls\/[a-f0-9]+\//.exec(message.result.url)?.[0];
+            if (message.success && root && message.result.url === root + 'master_playlist.m3u8') resolve(root);
+            socket.close();
+          }
+        } catch {
+          socket.close();
+        }
+      });
+    });
+  }
+
+  async function hlsFeed(connection: NonNullable<typeof config>, query: URLSearchParams, response: ServerResponse) {
+    const asset = query.get('asset') ?? 'master_playlist.m3u8';
+    if (!hlsAsset.test(asset)) {
+      response.writeHead(404).end();
+      return;
+    }
+    const controller = new AbortController();
+    response.once('close', () => controller.abort());
+    try {
+      if (asset === 'master_playlist.m3u8') {
+        pendingStream ??= startCameraStream(connection).finally(() => { pendingStream = undefined; });
+        hlsRoot = await pendingStream;
+      }
+      if (!hlsRoot) throw new Error('Home Assistant video has not started');
+      const upstream = new URL(connection.base + hlsRoot + asset);
+      for (const key of ['_HLS_msn', '_HLS_part', '_HLS_skip']) {
+        const value = query.get(key);
+        if (value !== null) upstream.searchParams.set(key, value);
+      }
+      const source = await requestProvider(upstream, {
+        redirect: 'error',
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+      });
+      if (!source.ok || !source.body) {
+        await source.body?.cancel();
+        throw new Error('Home Assistant video asset unavailable');
+      }
+      const playlist = asset.endsWith('.m3u8');
+      const headers = {
+        'Content-Type': playlist ? 'application/vnd.apple.mpegurl' : 'video/mp4',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      };
+      if (playlist) {
+        const rewrite = (uri: string) => {
+          const path = uri.replace(/^\.\//, '');
+          if (!hlsAsset.test(path)) throw new Error('Unsupported Home Assistant video asset');
+          return '/api/home-assistant?camera-feed=hls&asset=' + encodeURIComponent(path);
+        };
+        const manifest = (await source.text()).split(/\r?\n/).map((line) =>
+          !line || line.startsWith('#')
+            ? line.replace(/URI="([^"]+)"/g, (_, path: string) => 'URI="' + rewrite(path) + '"')
+            : rewrite(line),
+        ).join('\n');
+        response.writeHead(200, headers).end(manifest);
+      } else {
+        response.writeHead(200, headers);
+        await pipeline(source.body, response);
+      }
+    } catch {
+      if (!response.headersSent && !response.destroyed) response.writeHead(502).end();
+      else response.destroy();
+    }
+  }
+
+  async function cameraFeed(connection: NonNullable<typeof config>, response: ServerResponse, stream: boolean) {
+    const controller = new AbortController();
+    response.once('close', () => controller.abort());
+    try {
+      const source = await requestProvider(connection.base + '/api/camera_proxy' + (stream ? '_stream/' : '/') + connection.cameraId, {
+        headers: { Authorization: `Bearer ${connection.token}` },
+        redirect: 'error',
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(stream ? 300_000 : 12_000)]),
+      });
+      const type = source.headers.get('content-type');
+      const supported = stream ? /^multipart\/x-mixed-replace\s*;/i : /^image\/(?:jpeg|png|webp)(?:;|$)/i;
+      if (!source.ok || !source.body || !type || !supported.test(type)) {
+        await source.body?.cancel();
+        response.writeHead(502).end();
+        return;
+      }
+      response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      await pipeline(source.body, response);
+    } catch {
+      if (!response.headersSent && !response.destroyed) response.writeHead(502).end();
+      else response.destroy();
+    }
+  }
+
+  function bellEvents(connection: NonNullable<typeof config>, bell: string, response: ServerResponse) {
+    const url = new URL(connection.base + '/api/websocket');
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(url);
+    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+    response.flushHeaders();
+    const timeout = setTimeout(() => response.end(), 300_000);
+    response.on('close', () => { clearTimeout(timeout); socket.close(); });
+    socket.addEventListener('close', () => response.end());
+    socket.addEventListener('error', () => response.end());
+    socket.addEventListener('message', ({ data }) => {
+      try {
+        const message = JSON.parse(String(data));
+        if (message.type === 'auth_required') socket.send(JSON.stringify({ type: 'auth', access_token: connection.token }));
+        if (message.type === 'auth_ok') socket.send(JSON.stringify({ id: 1, type: 'subscribe_events', event_type: 'state_changed' }));
+        if (message.type === 'auth_invalid' || (message.type === 'result' && !message.success)) response.end();
+        const event = message.event?.data;
+        if (event?.entity_id !== bell || !event.new_state || !event.old_state) return;
+        const { state, attributes } = event.new_state;
+        const previous = event.old_state.state;
+        const ring = bell.startsWith('binary_sensor.') ? previous === 'off' && state === 'on'
+          : state !== previous && Number.isFinite(Date.parse(state)) && attributes?.event_type === 'ring';
+        if (ring) response.write('event: ring\ndata: {}\n\n');
+      } catch { /* Ignore malformed upstream messages. */ }
+    });
+  }
+
+  return async (incoming: IncomingMessage, response: ServerResponse) => {
+    function send(status: number, data: HomeSnapshot) {
+      response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
+    }
+
+    const query = new URLSearchParams(incoming.url?.split('?')[1]);
+    if (incoming.method === 'GET' && (query.has('camera-feed') || query.has('doorbell'))) {
+      if (!onThisDevice(incoming) || incoming.headers['sec-fetch-site'] !== 'same-origin') {
+        response.writeHead(403).end();
+        return;
+      }
+      if (!config?.cameraId || (query.has('doorbell') && !config.bellId)) {
+        response.writeHead(404).end();
+        return;
+      }
+      if (query.has('doorbell') && config.bellId) bellEvents(config, config.bellId, response);
+      else if (query.get('camera-feed') === 'hls') await hlsFeed(config, query, response);
+      else await cameraFeed(config, response, query.get('camera-feed') === 'stream');
+      return;
+    }
+
+    if (!onThisDevice(incoming, accessHeader)) return send(403, { status: 'wall-only' });
+    if (incoming.method === 'GET' && query.has('camera-config')) {
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+        .end(JSON.stringify({ enabled: !!config?.cameraId, doorbell: !!config?.cameraId && !!config.bellId }));
+      return;
+    }
+    if (incoming.method === 'GET') return send(200, await snapshot());
+    if (incoming.method !== 'POST') {
+      response.writeHead(405, { Allow: 'GET, POST' }).end();
+      return;
+    }
+    if (incoming.headers.origin !== `http://${incoming.headers.host}`) return send(403, { status: 'wall-only' });
+    if (!config) return send(503, { status: 'unconfigured' });
+
+    const ids = [...new Set(query.getAll('light'))];
+    const action = query.get('action');
+    if (!ids.length || !ids.every((id) => lightIds.has(id)) || (action !== 'on' && action !== 'off')) {
+      response.writeHead(400).end();
+      return;
+    }
+    try {
+      const result = await request('services/light/turn_' + action, {
+        method: 'POST', body: JSON.stringify({ entity_id: ids.length === 1 ? ids[0] : ids }),
+      });
+      await result.body?.cancel();
+      send(200, await snapshot());
+    } catch {
+      send(502, { status: 'offline' });
+    }
+  };
+}

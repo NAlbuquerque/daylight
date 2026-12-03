@@ -27,7 +27,7 @@ Keep the device’s text-size preference in effect. Use tabular numerals for ali
 - Use `--canvas` or `--wall` for the background, `--surface` for content panels, `--line-subtle` for separators, and `--text` and `--text-muted` for content. Resolve light and dark through the shared theme.
 - Reserve `--accent-fill` for the main action or selected view. Use the calendar’s saved color for its events and the dot beside its name in the filter checklist. Pair color with a title, label, or other visible state.
 - Use shared `Button`, `Select`, `Panel`, and `DialogPanel` components. Use quiet buttons for navigation and secondary actions. Give icon-only controls an accessible name, a visible focus indicator, and a touch area of at least 44 by 44 px where the layout allows. [Shared controls](src/ui/Controls.tsx) · [Shared surfaces](src/ui/Panel.tsx)
-- Use pill buttons for actions with visible labels and `shape="circle"` for standalone icon buttons. Match grouped controls to the pill radius. Let calendar events, album covers, and tappable dashboard cards follow the shape of their content.
+- Use pill buttons for actions with visible labels and `shape="circle"` for standalone icon buttons. Match grouped controls to the pill radius. Use rounded rectangles for apps in the App Tray. Let calendar events, album covers, and tappable dashboard cards follow the shape of their content.
 - Use motion for a change the user should follow, such as the Sonos record moving onto the platter. Honor the device’s reduced-motion setting and provide a clear end state.
 
 ## Before shipping a screen

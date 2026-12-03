@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIPv4 } from 'node:net';
 import { createHash } from 'node:crypto';
 import { SaxesParser } from 'saxes';
-import { sonosActions, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosState } from '../src/modules/sonos/types.ts';
+import { sonosActions, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosState } from '../src/modules/sonos/types.ts';
 
 const services = {
   ZoneGroupTopology: '/ZoneGroupTopology/Control',
@@ -65,6 +65,27 @@ function identifyTrack(ip: string, position: ReturnType<typeof readXml>) {
   return createHash('sha256').update(JSON.stringify([ip, uri, number])).digest('hex');
 }
 
+const serviceIds = new Map([['204', 'Apple Music'], ['9', 'Spotify'], ['303', 'Sonos Radio']]);
+
+function playbackContext(track: ReturnType<typeof readXml>, position: ReturnType<typeof readXml>, media: ReturnType<typeof readXml>): SonosPlaybackContext | undefined {
+  const containerXml = media.find(({ name }) => name === 'CurrentURIMetaData')?.text.trim();
+  let container: ReturnType<typeof readXml> = [];
+  try { if (containerXml?.startsWith('<')) container = readXml(containerXml); } catch { /* The track is still usable. */ }
+  const album = track.find(({ name }) => name === 'album')?.text.trim();
+  const playlistContainer = container.find(({ name, text }) => name === 'class' && /^object\.container\.playlistContainer(?:\.|$)/.test(text.trim()));
+  const playlist = playlistContainer ? container.find(({ name }) => name === 'title')?.text.trim() : undefined;
+  const trackUri = position.find(({ name }) => name === 'TrackURI')?.text.trim();
+  const mediaUri = media.find(({ name }) => name === 'CurrentURI')?.text.trim();
+  const serviceName = [...track, ...container].find(({ name, attrs }) => name === 'contentService' && attrs.name?.trim())?.attrs.name.trim();
+  const serviceId = [trackUri, mediaUri].find((uri) => uri && /[?&]sid=\d+/.test(uri))?.match(/[?&]sid=(\d+)(?:&|$)/)?.[1];
+  const service = serviceName ?? (serviceId ? serviceIds.get(serviceId) : undefined);
+  // A generic container type, such as audio/mp4, is shared by AAC and ALAC.
+  const quality = track.some(({ name, text, attrs }) =>
+    name === 'res' && (!text.trim() || !trackUri || text.trim() === trackUri)
+    && /^audio\/(?:x-)?(?:flac|alac)$/i.test(attrs.protocolInfo?.split(':')[2] ?? '')) ? 'Lossless' : undefined;
+  if (album || playlist || service || quality) return { album, playlist, service, quality };
+}
+
 type FavoriteResource = { item: SonosFavorite; uri: string; metadata: string; direct: boolean };
 type Room = { ip: string; id: string; name?: string };
 
@@ -105,14 +126,14 @@ function readFavorites(xml: string, ip: string): FavoriteResource[] {
 }
 
 export function createSonos(seed: string, request = fetch) {
-  async function soap(ip: string, service: keyof typeof services, action: string, args = '') {
+  async function soap(ip: string, service: keyof typeof services, action: string, args = '', timeout = 3000) {
     const urn = `urn:schemas-upnp-org:service:${service}:1`;
     const response = await request(`http://${ip}:1400${services[service]}`, {
       method: 'POST',
       headers: { 'Content-Type': 'text/xml; charset="utf-8"', SOAPAction: `"${urn}#${action}"` },
       body: `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:${action} xmlns:u="${urn}">${args}</u:${action}></s:Body></s:Envelope>`,
       redirect: 'error',
-      signal: AbortSignal.timeout(3_000),
+      signal: AbortSignal.timeout(timeout),
     });
     if (!response.ok) throw new Error(`Sonos ${action} returned ${response.status}.`);
     return readXml(await response.text());
@@ -241,7 +262,7 @@ export function createSonos(seed: string, request = fetch) {
       }
       if (transport === undefined) throw new Error('Sonos transport is unavailable.');
       const { ip, rooms } = selected;
-      const [position, volumeInfo, muteInfo, roomVolumes] = await Promise.all([
+      const [position, volumeInfo, muteInfo, roomVolumes, media] = await Promise.all([
         soap(ip, 'AVTransport', 'GetPositionInfo', instance).catch((error) => {
           if (heldGroup || transport === 'STOPPED' || transport === 'NO_MEDIA_PRESENT') return [];
           throw error;
@@ -252,6 +273,9 @@ export function createSonos(seed: string, request = fetch) {
           id: room.id, name: room.name,
           volume: readVolume(await soap(room.ip, 'RenderingControl', 'GetVolume', instance + '<Channel>Master</Channel>').catch(() => [])),
         }))) : undefined,
+        transport === 'PLAYING' || transport === 'PAUSED_PLAYBACK'
+          ? soap(ip, 'AVTransport', 'GetMediaInfo', instance, 800).catch(() => [])
+          : [],
       ]);
       const volume = readVolume(volumeInfo);
       const mute = muteInfo.find(({ name }) => name === 'CurrentMute')?.text.trim();
@@ -266,8 +290,10 @@ export function createSonos(seed: string, request = fetch) {
       const trackKey = identifyTrack(ip, position);
       if (heldGroup && hold && !trackKey) return hold.snapshot;
       const sameSeekTrack = heldGroup && hold && trackKey === hold.snapshot.trackKey ? hold.snapshot : undefined;
+      const context = advertisement ? undefined : playbackContext(track, position, media) ?? sameSeekTrack?.playbackContext;
       displayedIp = ip;
       lastReady = {
+        ...(context && { playbackContext: context }),
         progress: progress || sameSeekTrack?.progress,
         ...(trackKey && { trackKey }),
         status: 'ready', rooms, volume,

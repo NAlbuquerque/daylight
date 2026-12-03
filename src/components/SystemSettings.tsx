@@ -1,5 +1,5 @@
-import { Bell, CalendarDays, CircleHelp, List, Monitor, Music2, Server, Settings } from 'lucide-react';
-import { useId, useState, type KeyboardEvent, type Ref } from 'react';
+import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Music2, Server, Settings } from 'lucide-react';
+import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
 import type { CalendarInfo } from '../modules/today/events';
@@ -9,6 +9,9 @@ import { HelpGuide } from '../help/HelpGuide';
 import { TextSizeControl } from '../ui/TextSizeControl';
 import { AppearanceControl } from '../ui/AppearanceControl';
 import { Button, DialogCloseButton, Select } from '../ui/Controls';
+import { HomeSettingsFields } from '../modules/home/HomeSettingsFields';
+import type { HomeSettings } from '../modules/home/settings';
+import type { HomeSnapshot } from '../modules/home/types';
 import type { SonosLayout } from '../modules/sonos/types';
 import { DialogPanel } from '../ui/Panel';
 import { ActivityList } from './ActivityList';
@@ -20,6 +23,7 @@ const groups = [
   ] },
   { label: 'Modules', items: [
     { id: 'agenda', label: moduleCatalog.agenda.label, title: 'Calendar settings', Icon: CalendarDays },
+    { id: 'home', label: 'Indoor climate & lights', title: 'Indoor climate & lights settings', Icon: House },
     { id: 'sonos', label: 'Sonos', title: 'Sonos settings', Icon: Music2 },
   ] },
   { label: 'Activity', items: [
@@ -34,9 +38,12 @@ const groups = [
 type SettingsPage = (typeof groups)[number]['items'][number]['id'];
 const topics = groups.flatMap(({ items }) => [...items]);
 
-export function SystemSettings({ dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
-  sonosLayout: SonosLayout;
-  onSonosLayoutChange: (layout: SonosLayout) => void;
+export function SystemSettings({ dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
+  homeSnapshot?: HomeSnapshot;
+  homeSettings?: HomeSettings;
+  onHomeSettingsChange: (settings: HomeSettings) => void;
+  sonosLayout?: SonosLayout;
+  onSonosLayoutChange: (layout?: SonosLayout) => void;
   trayEdge?: 'top' | 'bottom';
   onTrayEdgeChange: (edge: 'top' | 'bottom') => void;
   dialogRef: Ref<HTMLDialogElement>;
@@ -46,6 +53,8 @@ export function SystemSettings({ dialogRef, onClose, preferences, calendars, tod
   todaySettings: TodaySettings;
   onTodaySettingsChange: (settings: TodaySettings) => void;
   layoutLocked: boolean;
+  layoutStatus?: ReactNode;
+  savingSettings?: boolean;
 }) {
   const [page, setPage] = useState<SettingsPage>('appearance');
   const idPrefix = useId();
@@ -102,14 +111,24 @@ export function SystemSettings({ dialogRef, onClose, preferences, calendars, tod
                   <TodaySettingsFields calendars={calendars} value={todaySettings} onChange={onTodaySettingsChange} />
                 </fieldset>
               )}
+              {page === 'home' && (
+                <fieldset className="system-module-fields" aria-label="Dashboard device selection" disabled={layoutLocked}>
+                  <HomeSettingsFields snapshot={homeSnapshot} value={homeSettings} onChange={onHomeSettingsChange} />
+                </fieldset>
+              )}
               {page === 'sonos' && (
                 <fieldset className="system-module-fields" disabled={layoutLocked}>
                   <label className="appearance-control">Dashboard layout
-                    <Select value={sonosLayout} onChange={(event) => onSonosLayoutChange(event.target.value === 'vinyl' ? 'vinyl' : 'compact')}>
+                    <Select value={sonosLayout ?? ''} onChange={(event) => {
+                      const { value } = event.currentTarget;
+                      onSonosLayoutChange(value === 'compact' || value === 'vinyl' ? value : undefined);
+                    }}>
+                      <option value="">Automatic</option>
                       <option value="compact">Compact</option>
                       <option value="vinyl">Vinyl</option>
                     </Select>
                   </label>
+                  <p className="system-settings-note">Compact keeps the player on the dashboard with a Favorites shortcut. Automatic and Vinyl show Favorites when Sonos is idle.</p>
                 </fieldset>
               )}
               {page === 'appearance' && <div className="system-settings-rows">
@@ -127,6 +146,8 @@ export function SystemSettings({ dialogRef, onClose, preferences, calendars, tod
           </section>
         ))}
       </div>
+      <span className="system-settings-save-announcement" role="status">{savingSettings ? 'Saving settings…' : ''}</span>
+      {layoutStatus && <footer className="system-settings-footer">{layoutStatus}</footer>}
     </DialogPanel>
   );
 }

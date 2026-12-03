@@ -1,0 +1,11 @@
+import type { IncomingMessage } from 'node:http';
+
+export function onThisDevice(request: IncomingMessage, header?: string) {
+  const host = request.headers.host ?? '';
+  return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress ?? '')
+    && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host)
+    && (!request.headers.origin || request.headers.origin === `http://${host}`)
+    && (!request.headers['sec-fetch-site'] || request.headers['sec-fetch-site'] === 'same-origin')
+    && !request.headers.forwarded && !request.headers['x-forwarded-for']
+    && (!header || request.headers[header] === '1');
+}
