@@ -1,6 +1,7 @@
 import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
 import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
-import { defaultBoardMessage, isBoardMessage } from '../modules/letter-board/message.ts';
+import { defaultBoardMessage, isBoardMessage, type BoardStyle } from '../modules/letter-board/message.ts';
+import type { SonosLayout } from '../modules/sonos/types.ts';
 
 export { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize };
 
@@ -21,7 +22,7 @@ export interface DashboardConfiguration {
   schemaVersion: 3;
   modules: DashboardModule[];
   regionalPreferences: RegionalPreferences;
-  moduleSettings: { agenda: TodaySettings; letterBoard: { message: string } };
+  moduleSettings: { agenda: TodaySettings; letterBoard: { message: string; style?: BoardStyle }; sonos?: { layout: SonosLayout } };
 }
 
 export interface LayoutSnapshot {
@@ -32,7 +33,7 @@ export interface LayoutSnapshot {
 
 export const defaultConfiguration: DashboardConfiguration = {
   schemaVersion: 3,
-  modules: moduleIds.map((id) => ({ id, enabled: id !== 'sonos', size: moduleCatalog[id].defaultSize })),
+  modules: moduleIds.map((id) => ({ id, enabled: id !== 'sonos' && id !== 'time-weather', size: moduleCatalog[id].defaultSize })),
   regionalPreferences: {
     locale: 'en-US',
     temperatureUnit: 'F',
@@ -50,6 +51,10 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
   if (!record(value) || value.schemaVersion !== 3 || !Array.isArray(value.modules)
     || !record(value.moduleSettings) || !isTodaySettings(value.moduleSettings.agenda)
     || !record(value.moduleSettings.letterBoard) || !isBoardMessage(value.moduleSettings.letterBoard.message)) return false;
+  const boardStyle = value.moduleSettings.letterBoard.style;
+  const sonos = value.moduleSettings.sonos;
+  if (sonos !== undefined && (!record(sonos) || (sonos.layout !== 'compact' && sonos.layout !== 'vinyl'))) return false;
+  if (boardStyle !== undefined && boardStyle !== 'felt' && boardStyle !== 'chalkboard') return false;
   if (value.modules.length !== moduleIds.length) return false;
   const remaining = new Set<string>(moduleIds);
   for (const module of value.modules) {
@@ -73,6 +78,9 @@ export function readDashboardConfiguration(value: unknown): DashboardConfigurati
   if (isDashboardConfiguration(value)) return value;
   if (!record(value) || !Array.isArray(value.modules)) return null;
   let modules = value.modules;
+  if (!modules.some((module: unknown) => record(module) && module.id === 'time-weather')) {
+    modules = [...modules, { id: 'time-weather', enabled: false, size: moduleCatalog['time-weather'].defaultSize }];
+  }
   if (!modules.some((module: unknown) => record(module) && module.id === 'sonos')) {
     modules = [...modules, { id: 'sonos', enabled: false, size: moduleCatalog.sonos.defaultSize }];
   }
@@ -138,23 +146,4 @@ export function moveModuleTo(
 
   let visibleIndex = 0;
   return modules.map((module) => module.enabled ? reordered[visibleIndex++] : module);
-}
-
-export function nextModuleSize(size: ModuleSize): ModuleSize {
-  return moduleSizes[(moduleSizes.indexOf(size) + 1) % moduleSizes.length];
-}
-
-export function sizeFromPull(size: ModuleSize, horizontal: number, vertical: number): ModuleSize {
-  const distance = Math.abs(horizontal) >= Math.abs(vertical) ? horizontal : vertical;
-  if (Math.abs(distance) < 22) return size;
-  if (Math.abs(horizontal) >= Math.abs(vertical)) {
-    if (distance > 0) return 'wide';
-    if (size === 'tall') return size;
-    return size === 'wide' ? 'medium' : 'small';
-  }
-  if (distance > 0) {
-    if (size === 'small') return distance >= 65 ? 'tall' : 'medium';
-    return size === 'medium' ? 'tall' : size;
-  }
-  return size === 'wide' || size === 'tall' ? 'medium' : 'small';
 }

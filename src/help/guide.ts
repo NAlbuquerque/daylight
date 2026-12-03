@@ -8,7 +8,17 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'wall-dock',
     title: 'Switch apps',
-    summary: 'Tap an app in the App Tray or swipe sideways on the App Canvas. Tap or swipe the App Canvas to hide the tray. Swipe up from the bottom edge or tap the pull tab to reopen it.',
+    summary: 'Choose Top or Bottom under App Tray position in wall Settings. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it. Swipe sideways on the canvas to switch apps.',
+  },
+  {
+    id: 'server-setup',
+    title: 'Server Setup',
+    summary: 'Open Server Setup in Settings to see the weather location and which integrations are configured. Change server settings during installation or in the server environment.',
+  },
+  {
+    id: 'dashboard-shortcut',
+    title: 'Quick return to Dashboard',
+    summary: 'When you open a wall app, tap the Dashboard shortcut to go back. The shortcut hides after 10 seconds.',
   },
   {
     id: 'app-tray-order',
@@ -18,12 +28,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'letter-board',
     title: 'Letter Board',
-    summary: 'Open Letter Board to write a message. Use the keyboard or letter tray, then tap Done and Apply.',
+    summary: 'Open Letter Board to write a message. Use the keyboard or letter tray. Choose Felt letter board or Chalkboard in the editor, then tap Done and Apply.',
   },
   {
     id: 'calendar-app',
     title: 'Browse the calendar',
-    summary: 'Open Calendar for the next seven days. Tap a calendar name to filter or open Month to jump to a date. Tap Today to jump back.',
+    summary: 'Open Calendar from the App Tray and choose a 3-, 5-, or 7-day timeline. All-day events sit above the hours. Use Calendars to show or hide a calendar, or tap an event for details. Month shows up to four events per date. Tap the date or + more to open its timeline. Tap Today to jump back.',
   },
   {
     id: 'today-settings',
@@ -33,12 +43,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-look-ahead',
     title: 'Look ahead',
-    summary: 'The Calendar tile counts events over the next 7 days. At 6 PM it shows tomorrow’s schedule and any events still ahead tonight.',
+    summary: 'The Calendar tile groups events under Today, Tomorrow, and Coming up. On light days it previews more of the next seven days. After 6 PM it keeps any events still ahead today and shows tomorrow’s schedule. Tap the tile to open Calendar.',
   },
   {
     id: 'next-up',
     title: 'Next up',
-    summary: 'The nearest event gets the large countdown. Tap the tile to see dates. Drag a counter up or down to flip through numbers. It flips back to the real count after you let go. Tap the pet to make it jump. It gets sleepy at 9 PM and falls asleep at 10 PM. Birthday and holiday titles count down automatically. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
+    summary: 'The Narrow tile shows the nearest event. Wide and Tall show up to three. Tap the tile to see dates. Drag a counter up or down to flip through numbers. It flips back to the real count after you let go. Tap the pet to make it jump. It gets sleepy at 9 PM and falls asleep at 10 PM. Birthday and holiday titles count down automatically. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
   },
   {
     id: 'today-travel',
@@ -63,7 +73,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'sonos',
     title: 'Sonos',
-    summary: 'When Sonos is configured, open it from the App Tray to see artwork and track progress when available, skip tracks, and adjust group volume. Press and hold a dashboard module to enter Arrange and add Sonos from the Module Tray, then tap the tile to reveal playback and group volume controls. The tile hides after three minutes stopped.',
+    summary: 'Use Previous and Next in the Sonos Favorites gallery, then tap the centered sleeve to play it. On the dashboard, Pause keeps the record on the turntable. Browse Sonos Favorites returns to your sleeve. Open Sonos from the App Tray for Now Playing and speaker controls. Use Group rooms and Apply to change speakers, then adjust the group or individual room volume.',
+  },
+  {
+    id: 'time-weather',
+    title: 'Time & Weather',
+    summary: 'Add Time & Weather from the Module Tray in Arrange. The Tall size shows seven days of conditions, highs, and lows side by side. Tap the tile to open Weather. Check the configured forecast location in Server Setup.',
   },
   {
     id: 'clock',
@@ -73,7 +88,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'arrange',
     title: 'Arrange and resize',
-    summary: 'Press and hold any module to enter Arrange. Drag cards to reorder or drag an icon from the Module Tray to add it. Tap Done if there are no edits, or use Apply or Discard to finish. With a keyboard, focus a module and press F2.',
+    summary: 'Press and hold a module to enter Arrange. Choose Narrow for one column, Wide for two columns, or Tall for two rows. Drag cards to reorder or add one from the Module Tray. Tap Done, Apply, or Discard to finish. With a keyboard, focus a module and press F2.',
   },
   {
     id: 'hidden-modules',
@@ -93,6 +108,6 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'demo-modules',
     title: 'Demo modules',
-    summary: 'Weather and Home controls use sample data. The Calendar tile shows samples until iCloud is configured.',
+    summary: 'Home controls use sample data. The Calendar tile shows samples until iCloud is configured. The Module Lab uses sample weather.',
   },
 ];

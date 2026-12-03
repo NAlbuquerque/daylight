@@ -1,5 +1,6 @@
-import { CalendarDays, CloudSun, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import useEmblaCarousel from 'embla-carousel-react';
+import { ArrowLeft, CalendarDays, CloudSun, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
 import { useAppTrayOrder } from './useAppTrayOrder';
@@ -15,16 +16,30 @@ const apps = [
 export type WallApp = (typeof apps)[number]['id'];
 const defaultOrder = apps.map(({ id }) => id);
 
-type Swipe = {
-  pointer: number;
-  x: number;
-  y: number;
-  started: number;
-  direction: number;
-  furthest: number;
-};
+function DashboardShortcut({ onBack }: { onBack: () => void }) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setVisible(false), 10_000);
+    return () => window.clearTimeout(timeout);
+  }, []);
 
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, status, keepDockOpen }: {
+  return visible ? (
+    <Button className="wall-dashboard-shortcut" aria-label="Back to Dashboard" onClick={onBack}>
+      <ArrowLeft size={18} aria-hidden="true" />
+      <LayoutDashboard size={23} aria-hidden="true" />
+    </Button>
+  ) : null;
+}
+
+function allowAppDrag(root: HTMLElement, event: MouseEvent | TouchEvent) {
+  const target = event.target;
+  return target instanceof Element
+    && !target.closest('input, select, textarea, label, summary, [contenteditable], [role="slider"], [data-wall-swipe="local"], .calendar-filters, .size-wide .weather-window')
+    && !root.querySelector('.wall-app-page[data-position="active"] :is(.arranging, [data-editing="true"], dialog[open])');
+}
+
+export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, status, keepDockOpen, trayEdge = 'top', overlayRef }: {
+  trayEdge?: 'top' | 'bottom';
   active: WallApp;
   onSwitch: (app: WallApp) => void;
   onSettings: () => void;
@@ -35,16 +50,17 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   sonos?: ReactNode;
   status?: ReactNode;
   keepDockOpen: boolean;
+  overlayRef?: Ref<HTMLDivElement>;
 }) {
   const [dockOpen, setDockOpen] = useState(true);
   const [dockActivity, setDockActivity] = useState(0);
   const dock = useRef<HTMLDivElement>(null);
   const lip = useRef<HTMLButtonElement>(null);
-  const gesture = useRef<Swipe | null>(null);
-  const dockSwipe = useRef<{ pointer: number; x: number; y: number; direction: 1 | -1; dragging: boolean } | null>(null);
+  const dockSwipe = useRef<{ pointer: number; x: number; y: number; action: 'hide' | 'show'; dragging: boolean } | null>(null);
   const ignoreLipClick = useRef(false);
   const tray = useAppTrayOrder(defaultOrder);
   const expanded = dockOpen || keepDockOpen;
+  const inward = trayEdge === 'top' ? 1 : -1;
 
   const hideDock = useCallback((restoreFocus = true) => {
     const focused = restoreFocus && dock.current?.contains(document.activeElement);
@@ -63,18 +79,19 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     setDockActivity((activity) => activity + 1);
   }
 
-  function startDockSwipe(event: PointerEvent<HTMLElement>, direction: 1 | -1) {
-    if (direction === 1) resetDockTimeout();
+  function startDockSwipe(event: PointerEvent<HTMLElement>, action: 'hide' | 'show') {
+    if (action === 'hide') resetDockTimeout();
     else ignoreLipClick.current = false;
     if (!event.isPrimary || event.button !== 0 || keepDockOpen || dockSwipe.current) return;
-    dockSwipe.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, direction, dragging: false };
+    dockSwipe.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, action, dragging: false };
   }
 
   function moveDockSwipe(event: PointerEvent<HTMLElement>) {
     if (tray.move(event)) return;
     const swipe = dockSwipe.current;
     if (!swipe || swipe.pointer !== event.pointerId) return;
-    const distance = (event.clientY - swipe.y) * swipe.direction;
+    const direction = swipe.action === 'show' ? inward : -inward;
+    const distance = (event.clientY - swipe.y) * direction;
     const across = Math.abs(event.clientX - swipe.x);
     const target = event.currentTarget;
     if (!swipe.dragging) {
@@ -82,9 +99,9 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
       swipe.dragging = true;
       target.setPointerCapture(event.pointerId);
       target.dataset.dragging = 'true';
-      if (swipe.direction === -1) ignoreLipClick.current = true;
+      if (swipe.action === 'show') ignoreLipClick.current = true;
     }
-    target.style.setProperty('--dock-swipe', `${Math.max(0, Math.min(28, distance)) * swipe.direction}px`);
+    target.style.setProperty('--dock-swipe', `${Math.max(0, Math.min(28, distance)) * direction}px`);
   }
 
   function finishDockSwipe(event: PointerEvent<HTMLElement>, canceled = false) {
@@ -93,9 +110,10 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     dockSwipe.current = null;
     delete event.currentTarget.dataset.dragging;
     event.currentTarget.style.removeProperty('--dock-swipe');
-    const distance = (event.clientY - swipe.y) * swipe.direction;
+    const direction = swipe.action === 'show' ? inward : -inward;
+    const distance = (event.clientY - swipe.y) * direction;
     if (canceled || keepDockOpen || !swipe.dragging || distance < 26) return;
-    if (swipe.direction === 1) hideDock();
+    if (swipe.action === 'hide') hideDock();
     else resetDockTimeout();
   }
 
@@ -126,90 +144,56 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   });
   const activeIndex = available.findIndex(({ id }) => id === active);
 
-  function start(event: PointerEvent<HTMLElement>) {
-    if (!event.isPrimary || event.button !== 0 || gesture.current) return;
-    const target = event.target as Element;
-    if (target.closest('button, a, input, select, textarea, label, summary, [contenteditable]')
-      || event.currentTarget.querySelector('.wall-app-page[data-position="active"] :is(.arranging, [data-editing="true"])')) return;
-    gesture.current = {
-      pointer: event.pointerId, x: event.clientX, y: event.clientY,
-      started: event.timeStamp, direction: 0, furthest: 0,
+  const appOrder = available.map(({ id }) => id).join(' ');
+  const previousOrder = useRef(appOrder);
+  const initialIndex = useRef(Math.max(0, activeIndex));
+  const [viewportRef, carousel] = useEmblaCarousel({
+    align: 'start',
+    containScroll: false,
+    startIndex: initialIndex.current,
+    watchSlides: false,
+    watchFocus: false,
+    watchDrag: (api, event) => allowAppDrag(api.rootNode(), event),
+    breakpoints: { '(prefers-reduced-motion: reduce)': { duration: 0 } },
+  });
+
+  useLayoutEffect(() => {
+    if (!carousel || activeIndex < 0) return;
+    if (previousOrder.current !== appOrder) {
+      previousOrder.current = appOrder;
+      carousel.reInit({ startIndex: activeIndex });
+    } else if (carousel.selectedScrollSnap() !== activeIndex) {
+      carousel.scrollTo(activeIndex);
+    }
+    const select = () => {
+      const next = available[carousel.selectedScrollSnap()];
+      if (next && next.id !== active) onSwitch(next.id);
     };
-  }
-
-  function move(event: PointerEvent<HTMLElement>) {
-    const swipe = gesture.current;
-    if (!swipe || swipe.pointer !== event.pointerId) return;
-    const horizontal = event.clientX - swipe.x;
-    const vertical = event.clientY - swipe.y;
-    const viewport = event.currentTarget;
-    if (!swipe.direction) {
-      const across = Math.abs(horizontal);
-      const down = Math.abs(vertical);
-      if (down >= 16 && down > across * 1.25) {
-        gesture.current = null;
-        return;
-      }
-      if (across < 10 || across < down) return;
-      swipe.direction = Math.sign(horizontal);
-      viewport.setPointerCapture(event.pointerId);
-      viewport.dataset.swiping = 'true';
-    }
-    const neighbor = available[activeIndex - swipe.direction];
-    swipe.furthest = Math.max(swipe.furthest, horizontal * swipe.direction);
-    const distance = neighbor && horizontal * swipe.direction > 0
-      ? Math.min(viewport.clientWidth, Math.abs(horizontal)) * swipe.direction
-      : Math.max(-28, Math.min(28, horizontal * 0.2));
-    viewport.style.setProperty('--app-swipe', `${distance}px`);
-  }
-
-  function finish(event: PointerEvent<HTMLElement>, canceled = false) {
-    const swipe = gesture.current;
-    if (!swipe || swipe.pointer !== event.pointerId) return;
-    gesture.current = null;
-    const viewport = event.currentTarget;
-    delete viewport.dataset.swiping;
-    viewport.style.removeProperty('--app-swipe');
-    if (canceled || !swipe.direction) return;
-    const neighbor = available[activeIndex - swipe.direction];
-    if (!neighbor) return;
-
-    const distance = (event.clientX - swipe.x) * swipe.direction;
-    const threshold = Math.max(32, Math.min(56, viewport.clientWidth * 0.08));
-    const easedBack = swipe.furthest - distance <= 14;
-    const crossedThreshold = swipe.furthest >= threshold && easedBack;
-    const flick = distance >= 24 && easedBack && event.timeStamp - swipe.started <= 260;
-    if (distance >= threshold || crossedThreshold || flick) {
-      onSwitch(neighbor.id);
-    }
-  }
+    carousel.on('select', select);
+    return () => { carousel.off('select', select); };
+  }, [carousel, activeIndex, active, appOrder, available, onSwitch]);
 
   return (
     <main className="app wall-view wall-app-shell">
-      <section className="wall-app-viewport" aria-label="App Canvas"
+      <section ref={viewportRef} className="wall-app-viewport" aria-label="App Canvas"
         onPointerDownCapture={(event) => {
           if (event.isPrimary && event.button === 0 && expanded && !keepDockOpen && !tray.dragging) hideDock(false);
-        }}
-        onPointerDown={start} onPointerMove={move}
-        onPointerUp={(event) => finish(event)}
-        onPointerLeave={(event) => { if (!gesture.current?.direction) finish(event, true); }}
-        onPointerCancel={(event) => finish(event, true)}
-        onLostPointerCapture={(event) => {
-          // A touch starts captured by the child it hit. Moving capture here
-          // sends a bubbling lostpointercapture from that child.
-          if (event.target === event.currentTarget) finish(event, true);
         }}>
-        {available.map(({ id }, index) => (
-          <div key={id} className="wall-app-page" data-position={id === active ? 'active' : index < activeIndex ? 'left' : 'right'}
-            style={{ '--app-position': `${(index - activeIndex) * 100}%` } as CSSProperties} inert={id !== active}>
-            {pages[id]}
-          </div>
-        ))}
+        <div className="wall-app-track" style={{ '--initial-app-position': `${-Math.max(0, activeIndex) * 100}%` } as CSSProperties}>
+          {available.map(({ id }, index) => (
+            <div key={id} className="wall-app-page" data-position={id === active ? 'active' : index < activeIndex ? 'left' : 'right'}
+              inert={id !== active}>
+              {pages[id]}
+            </div>
+          ))}
+        </div>
       </section>
+      {overlayRef && <div ref={overlayRef} />}
       {status && <div className="wall-edit-overlay wall-layout-status">{status}</div>}
-      <div className="wall-dock-layer" data-expanded={expanded} data-sonos={!!sonos} data-calendar={!!calendar}>
+      {active !== 'dashboard' && <DashboardShortcut key={active} onBack={() => onSwitch('dashboard')} />}
+      <div className="wall-dock-layer" data-edge={trayEdge} data-expanded={expanded} data-sonos={!!sonos} data-calendar={!!calendar}>
         <div ref={dock} className="wall-dock-controls" inert={!expanded}
-          {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, 1)}
+          {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, 'hide')}
           onKeyDown={resetDockTimeout}
           onFocus={(event) => { if ((event.target as Element).matches(':focus-visible')) resetDockTimeout(); }}>
           <Panel surface="overlay" className="wall-dock">
@@ -249,7 +233,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
         </div>
         <Button className="wall-dock-lip" variant="quiet" ref={lip} inert={expanded}
           aria-label="Show App Tray" aria-expanded={expanded} aria-controls="wall-dock-apps"
-          {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, -1)}
+          {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, 'show')}
           onClick={(event) => {
             if (event.detail > 0 && ignoreLipClick.current) return;
             resetDockTimeout();

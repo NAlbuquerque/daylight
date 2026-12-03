@@ -7,6 +7,7 @@ import { Button, Input } from '../ui/Controls';
 const sources: Record<ActivitySource, string> = {
   clock: moduleCatalog.clock.label,
   weather: moduleCatalog.weather.label,
+  'time-weather': moduleCatalog['time-weather'].label,
   agenda: moduleCatalog.agenda.label,
   home: moduleCatalog.home.label,
   countdown: 'Next up',

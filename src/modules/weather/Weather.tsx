@@ -1,29 +1,11 @@
-import { Cloud, CloudLightning, CloudRain, CloudSnow } from 'lucide-react';
 import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import type { RegionalPreferences } from '../../domain/dashboard';
 import { formatGreeting, formatTemperature, weatherHandoff } from '../../lib/format';
 import { useClockTime } from '../../lib/useClockTime';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
-
-const weatherConditions = {
-  sunny: { label: 'Sunny', Icon: null },
-  cloudy: { label: 'Cloudy', Icon: Cloud },
-  rain: { label: 'Rain', Icon: CloudRain },
-  snow: { label: 'Snow', Icon: CloudSnow },
-  storm: { label: 'Thunderstorms', Icon: CloudLightning },
-} as const;
-
-type DailyForecast = { condition: keyof typeof weatherConditions; high: number };
-
-export type WeatherData =
-  | { status: 'ready'; condition: keyof typeof weatherConditions; current: number; high: number; tomorrow?: DailyForecast }
-  | { status: 'offline' };
-
-const sampleWeather: WeatherData = {
-  status: 'ready', condition: 'sunny', current: 13, high: 16,
-  tomorrow: { condition: 'rain', high: 11 },
-};
+import { sampleWeather, weatherConditions, type DailyForecast, type WeatherData } from './forecast';
+export type { WeatherData } from './forecast';
 
 function ConditionIcon({ condition }: { condition: DailyForecast['condition'] }) {
   const { Icon } = weatherConditions[condition];

@@ -1,19 +1,22 @@
+import { Pencil } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { Button, Textarea } from '../../ui/Controls';
-import { boardLineLength, boardLineLimit, isBoardMessage } from './message';
+import { Button, Select, Textarea } from '../../ui/Controls';
+import { boardLineLength, boardLineLimit, isBoardMessage, type BoardStyle } from './message';
 import './letter-board.css';
 
 const trayLetters = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?♥★');
 
-export function LetterBoard({ as: Container = 'main', message, canEdit, onChange, onClose, status }: {
+export function LetterBoard({ as: Container = 'main', message, style = 'felt', canEdit, onChange, onClose, status }: {
   as?: 'main' | 'section';
   message: string;
+  style?: BoardStyle;
   canEdit: boolean;
-  onChange: (message: string) => void;
+  onChange: (message: string, style: BoardStyle) => void;
   onClose?: () => void;
   status?: ReactNode;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
+  const [draftStyle, setDraftStyle] = useState<BoardStyle>(style);
   const isEditing = editing !== null;
   const valid = editing !== null && isBoardMessage(editing);
   const lines = (valid ? editing : message).trim().split('\n');
@@ -28,23 +31,36 @@ export function LetterBoard({ as: Container = 'main', message, canEdit, onChange
   }
 
   return (
-    <Container className="letter-board-view" data-editing={isEditing} aria-label="Letter board">
+    <Container className="letter-board-view" data-editing={isEditing} data-board-style={isEditing ? draftStyle : style} aria-label="Letter board">
       <figure className="letter-board-frame" aria-label={lines.join(' ').trim() || 'Blank letter board'}>
         <span className="letter-board-rail rail-top" aria-hidden="true" />
         <span className="letter-board-rail rail-right" aria-hidden="true" />
         <span className="letter-board-rail rail-bottom" aria-hidden="true" />
         <span className="letter-board-rail rail-left" aria-hidden="true" />
-        <div className="letter-board-felt" style={{ '--board-columns': columns } as CSSProperties} aria-hidden="true">
+        <div className="letter-board-felt" style={{ '--board-columns': columns, '--board-rows': lines.length } as CSSProperties} aria-hidden="true">
           {lines.map((line, index) => <div className="letter-board-line" key={index}>{line || '\u00a0'}</div>)}
         </div>
+        {!isEditing && (
+          <Button className="letter-board-edit" aria-label="Edit message" title="Edit message"
+            disabled={!canEdit} onClick={() => { setDraftStyle(style); setEditing(message); }}>
+            <Pencil size={18} aria-hidden="true" />
+          </Button>
+        )}
       </figure>
       {isEditing ? (
         <form className="letter-board-editor" onSubmit={(event) => {
           event.preventDefault();
           if (!valid) return;
-          if (editing !== message) onChange(editing);
+          if (editing !== message || draftStyle !== style) onChange(editing, draftStyle);
           setEditing(null);
         }}>
+          <label className="letter-board-style">
+            Board style
+            <Select value={draftStyle} onChange={(event) => setDraftStyle(event.currentTarget.value === 'chalkboard' ? 'chalkboard' : 'felt')}>
+              <option value="felt">Felt letter board</option>
+              <option value="chalkboard">Chalkboard</option>
+            </Select>
+          </label>
           <label htmlFor="letter-board-message">Board message</label>
           <Textarea id="letter-board-message" value={editing} rows={4}
             aria-describedby="letter-board-limit" aria-invalid={!valid}
@@ -69,12 +85,11 @@ export function LetterBoard({ as: Container = 'main', message, canEdit, onChange
             <Button variant="primary" type="submit" disabled={!valid}>Done</Button>
           </div>
         </form>
-      ) : (
+      ) : onClose ? (
         <footer className="letter-board-actions">
-          {onClose ? <Button variant="quiet" onClick={onClose}>Dashboard</Button> : null}
-          <Button disabled={!canEdit} onClick={() => setEditing(message)}>Edit message</Button>
+          <Button variant="quiet" onClick={onClose}>Dashboard</Button>
         </footer>
-      )}
+      ) : null}
       {isEditing ? null : status}
     </Container>
   );

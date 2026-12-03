@@ -1,0 +1,149 @@
+import useEmblaCarousel from 'embla-carousel-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Music2 } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Button } from '../../ui/Controls';
+import { Panel } from '../../ui/Panel';
+import type { SonosFavorite, SonosFavorites } from './types';
+import './favorites.css';
+
+const galleryOptions = {
+  align: 'center',
+  containScroll: false,
+  watchFocus: false,
+  watchSlides: false,
+  breakpoints: { '(prefers-reduced-motion: reduce)': { duration: 0 } },
+} as const;
+const noFavorites: readonly SonosFavorite[] = [];
+
+export function Favorites({ list, pending, error, onOpen, onPlay }: {
+  list?: SonosFavorites;
+  pending: boolean;
+  error?: string;
+  onOpen?: () => void;
+  onPlay: (favorite: SonosFavorite, button: HTMLButtonElement) => void;
+}) {
+  const items = list?.status === 'ready' ? list.items : noFavorites;
+  const [selectedId, setSelectedId] = useState<string>();
+  const selectedIndex = Math.max(0, items.findIndex(({ id }) => id === selectedId));
+  const selected = items[selectedIndex];
+  const order = JSON.stringify(items.map(({ id }) => id));
+  const previousOrder = useRef(order);
+  const [galleryRef, gallery] = useEmblaCarousel({
+    ...galleryOptions,
+    watchDrag: (api, event) => {
+      // Embla listens to native drag starts. Claim this one before it reaches the app carousel.
+      event.stopPropagation();
+      return !api.rootNode().closest('[aria-busy="true"]');
+    },
+  });
+
+  useLayoutEffect(() => {
+    if (!gallery) return;
+    if (order !== previousOrder.current) {
+      previousOrder.current = order;
+      gallery.reInit({ startIndex: selectedIndex });
+    } else if (gallery.selectedScrollSnap() !== selectedIndex) {
+      gallery.scrollTo(selectedIndex, true);
+    }
+    const select = () => setSelectedId(items[gallery.selectedScrollSnap()]?.id);
+    gallery.on('select', select);
+    return () => { gallery.off('select', select); };
+  }, [gallery, items, order, selectedIndex]);
+
+  useLayoutEffect(() => {
+    if (!gallery) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const painted = new WeakMap<HTMLElement, number>();
+    const positionCovers = () => {
+      const slides = gallery.slideNodes();
+      const last = Math.max(0, slides.length - 1);
+      // The slides are equally wide, so progress maps directly to a fractional cover index.
+      const center = reducedMotion.matches ? gallery.selectedScrollSnap()
+        : Math.max(0, Math.min(last, gallery.scrollProgress() * last));
+      slides.forEach((slide, index) => {
+        const offset = Math.max(-4, Math.min(4, index - center));
+        if (painted.get(slide) === offset) return;
+        painted.set(slide, offset);
+        const distance = Math.abs(offset);
+        // The vinyl only emerges as its sleeve settles into the center.
+        const focus = Math.max(0, 1 - distance);
+        const tilt = Math.sign(offset) * Math.min(distance, 1);
+        slide.style.setProperty('--cover-turn', `${-54 * tilt}deg`);
+        slide.style.setProperty('--cover-scale', String(.84 + .16 * focus));
+        slide.style.setProperty('--cover-opacity', String(.72 + .28 * focus));
+        slide.style.setProperty('--cover-layer', String(Math.max(0, 20 - Math.round(distance * 5))));
+        slide.style.setProperty('--record-peek', `${1 + 25 * focus ** 3}%`);
+      });
+    };
+    positionCovers();
+    gallery.on('scroll', positionCovers).on('select', positionCovers).on('reInit', positionCovers).on('settle', positionCovers);
+    reducedMotion.addEventListener('change', positionCovers);
+    return () => {
+      gallery.off('scroll', positionCovers).off('select', positionCovers).off('reInit', positionCovers).off('settle', positionCovers);
+      reducedMotion.removeEventListener('change', positionCovers);
+    };
+  }, [gallery]);
+
+  function browse(index: number) {
+    if (pending || !items[index]) return;
+    if (gallery) gallery.scrollTo(index);
+    else setSelectedId(items[index].id);
+  }
+
+  const empty = !list ? 'Loading favorites…' : list.status === 'unavailable'
+    ? 'Favorites are unavailable.' : 'Save a favorite in the Sonos app to see it here.';
+
+  return (
+    <Panel as="article" className="module sonos-favorites" aria-label="Sonos Favorites" aria-busy={pending || !list} data-wall-swipe="local">
+      <header>
+        <h2>Favorites</h2>
+        <span className="sonos-wordmark" role="img" aria-label="Sonos" />
+        {onOpen && <Button variant="quiet" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
+      </header>
+      {error && <p role="alert">{error}</p>}
+      {selected ? <>
+        <div className="sonos-favorites-gallery" ref={galleryRef} role="group" aria-label="Favorite album covers">
+          <div className="sonos-favorites-track">
+            {items.map((favorite, index) => {
+              const active = index === selectedIndex;
+              const disabled = pending || (active && !favorite.playable);
+              return (
+                <div className="sonos-favorites-slide" key={favorite.id} inert={Math.abs(index - selectedIndex) > 1}
+                  data-position={active ? 'center' : index < selectedIndex ? 'before' : 'after'}>
+                  <Button variant="quiet" className="sonos-favorite" aria-current={active ? 'true' : undefined}
+                    aria-label={active ? favorite.playable ? `Play ${favorite.title}` : `${favorite.title} · Open in the Sonos app` : `Show ${favorite.title}`}
+                    aria-disabled={disabled} title={favorite.title} onClick={(event) => {
+                      if (disabled) return;
+                      if (active) onPlay(favorite, event.currentTarget);
+                      else browse(index);
+                    }}>
+                    <span className="sonos-favorite-jacket" aria-hidden="true">
+                      <span className="sonos-favorite-disc sonos-vinyl-record">
+                        {favorite.artwork && <img key={favorite.artwork} className="sonos-favorite-label" src={favorite.artwork} alt="" loading="lazy"
+                          referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />}
+                      </span>
+                      <span className="sonos-favorite-sleeve">
+                        <Music2 />
+                        {favorite.artwork && <img key={favorite.artwork} src={favorite.artwork} alt="" loading="lazy" referrerPolicy="no-referrer"
+                          onError={(event) => { event.currentTarget.hidden = true; }} />}
+                      </span>
+                    </span>
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="sonos-favorites-pagination">
+          <Button variant="soft" aria-label="Previous favorite" aria-disabled={pending || selectedIndex === 0} onClick={() => browse(selectedIndex - 1)}>
+            <ChevronLeft size={22} aria-hidden="true" />
+          </Button>
+          <span className="sonos-favorite-title" role="status" aria-label={`${selected.title}, ${selectedIndex + 1} of ${items.length}`}>{selected.title}</span>
+          <Button variant="soft" aria-label="Next favorite" aria-disabled={pending || selectedIndex === items.length - 1} onClick={() => browse(selectedIndex + 1)}>
+            <ChevronRight size={22} aria-hidden="true" />
+          </Button>
+        </div>
+      </> : <p role="status">{empty}</p>}
+    </Panel>
+  );
+}

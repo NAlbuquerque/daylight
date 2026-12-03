@@ -4,6 +4,7 @@ import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import { openCalendarRoute } from './server/calendar/route.ts';
 import { openLayout } from './server/layout.ts';
+import { openWeatherRoute } from './server/weather.ts';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'HOMECALENDAR_');
@@ -16,10 +17,12 @@ export default defineConfig(({ mode }) => {
           const layout = openLayout(env.HOMECALENDAR_DATA_DIR || '.homecalendar', env.HOMECALENDAR_PIN);
           const calendar = openCalendarRoute(env, layout.snapshot, layout.activity);
           const sonos = openSonosRoute(env.HOMECALENDAR_SONOS_IP);
-          const uiConfig = openUiConfigRoute(env.HOMECALENDAR_ARRANGE_HOLD_MS);
+          const uiConfig = openUiConfigRoute(env);
+          const weather = openWeatherRoute(env);
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
             if (path === '/api/ui-config') uiConfig(request, response);
+            else if (path === '/api/weather') void weather(request, response);
             else if (path === '/api/sonos') void sonos(request, response);
             else if (path === '/api/calendars' || path === '/api/calendar-travel') void calendar(request, response);
             else if (path === '/api/layout' || path === '/api/activity') layout.handle(request, response);

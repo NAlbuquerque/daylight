@@ -1,0 +1,34 @@
+import { useEffect, useState } from 'react';
+
+export function ServerSetup() {
+  const [rows, setRows] = useState<{ label: string; value: string }[] | null>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch('/api/ui-config', {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+        });
+        if (!response.ok) throw new Error('Server setup unavailable');
+        const { setup } = await response.json();
+        if (!Array.isArray(setup)) throw new Error('Server setup unavailable');
+        if (!controller.signal.aborted) setRows(setup);
+      } catch {
+        if (!controller.signal.aborted) setRows(null);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, []);
+
+  if (!rows) return <p role="status">{rows === null ? 'Server setup is unavailable.' : 'Loading server setup…'}</p>;
+  return (
+    <div className="server-setup">
+      <dl>
+        {rows.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+      <p>To change these settings, update the environment on the Daylight server and restart it.</p>
+    </div>
+  );
+}

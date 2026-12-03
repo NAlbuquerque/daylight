@@ -11,15 +11,28 @@ export function agendaLookAhead(now: Date, timeZone: string, data: TodayData, we
   const enabled = new Set(calendars.filter((calendar) => calendarPreference(calendar, settings).enabled).map(({ id }) => id));
   const events = week.events.filter((event) => enabled.has(event.calendar));
   const evening = local.hour >= 18;
-  const tomorrow = events.filter((event) => event.allDay
-    ? event.startsAt === week.fromDate
-    : Temporal.Instant.from(event.startsAt).toZonedDateTimeISO(timeZone).toPlainDate().toString() === week.fromDate);
+  const datedEvents = events.map((event) => ({
+    event,
+    day: event.allDay ? event.startsAt
+      : Temporal.Instant.from(event.startsAt).toZonedDateTimeISO(timeZone).toPlainDate().toString(),
+  }));
+  const tomorrow = datedEvents.filter(({ day }) => day === week.fromDate).map(({ event }) => event);
+  const todayCount = data.events.filter((event) => enabled.has(event.calendar)).length;
+  const displayedDayCount = evening ? tomorrow.length : todayCount;
+  const expand = displayedDayCount >= 1 && displayedDayCount <= 2;
+  const later = datedEvents.filter(({ day }) => day > week.fromDate);
+  const tomorrowPreview = evening || expand ? tomorrow.slice(0, settings.eventLimit) : [];
+  const previewLimit = evening ? settings.eventLimit : settings.eventLimit - tomorrowPreview.length;
   return {
     evening,
+    tomorrowDate: week.fromDate,
     tonight: evening ? visibleTodayEvents(data.events.filter((event) => !event.allDay
       && Date.parse(event.startsAt) >= now.getTime()), settings, calendars) : [],
-    tomorrow: tomorrow.slice(0, settings.eventLimit),
-    count: events.length,
+    tomorrow: tomorrowPreview,
+    preview: expand
+      ? later.sort((a, b) => a.day.localeCompare(b.day)).slice(0, previewLimit)
+      : [],
+    count: later.length,
     partial: !!week.unavailable?.some((id) => enabled.has(id)),
   };
 }

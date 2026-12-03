@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { SonosCard } from '../modules/sonos/Sonos';
-import type { SonosControls, SonosState } from '../modules/sonos/types';
+import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { CountdownPet } from '../modules/countdown/CountdownPet';
 import { Button } from '../ui/Controls';
@@ -8,6 +8,7 @@ import { Panel } from '../ui/Panel';
 import type { DashboardConfiguration, ModuleId, RegionalPreferences } from '../domain/dashboard';
 import { Weather, type WeatherData } from '../modules/weather/Weather';
 import { Clock } from './Clock';
+import { TimeWeather } from '../modules/weather/TimeWeather';
 import { TodayCard } from '../modules/today/TodayCard';
 import type { TravelEstimate } from '../modules/today/travel';
 import { calendarPreference, upcomingDays, upcomingEventLimit, type CalendarInfo, type TodayData, type UpcomingData, type WeekAhead } from '../modules/today/events';
@@ -52,14 +53,13 @@ function Countdown({ data, settings, preferences }: {
     : `No countdown events in the next ${upcomingDays} days.`;
   return (
     <Panel as="article" className="module countdown" aria-label="Next up">
-      <header className="countdown-heading"><h2>Next up</h2><CountdownPet eventType={events[0]?.eventType} timeZone={preferences.timeZone} sampleTime={data?.clock} /></header>
       {events.length ? (
         <ul className="countdown-events" id={eventListId} role="list">
           {events.map((event, index) => (
             <li key={event.id} className={index === 0 ? 'countdown-featured' : undefined}>
               <div className="countdown-title">
-                <b>{event.title}</b>
-                {event.eventType && event.eventType !== event.title ? <small>{event.eventType}</small> : null}
+                <b title={event.title}>{event.title}</b>
+                {!showDates && event.eventType && event.eventType !== event.title ? <small>{event.eventType}</small> : null}
                 {showDates && (
                   <time dateTime={event.startsAt}>
                     {(event.startsAt.length === 10 ? allDayFormat : dateFormat).format(new Date(event.startsAt))}
@@ -67,10 +67,11 @@ function Countdown({ data, settings, preferences }: {
                 )}
               </div>
               <CountdownCounter key={event.days} days={event.days} format={countFormat} onTap={toggleDates} />
+              {index === 0 && <CountdownPet eventType={events[0]?.eventType} timeZone={preferences.timeZone} sampleTime={data?.clock} />}
             </li>
           ))}
         </ul>
-      ) : <p>{message}</p>}
+      ) : <div className="countdown-empty"><p>{message}</p><CountdownPet timeZone={preferences.timeZone} sampleTime={data?.clock} /></div>}
       {events.length > 0 && (
         <Button className="ui-module-trigger countdown-trigger" variant="quiet"
           aria-label={showDates ? 'Hide countdown event dates' : 'Show countdown event dates'}
@@ -80,20 +81,24 @@ function Countdown({ data, settings, preferences }: {
   );
 }
 
-export function DashboardModuleView({ id, preferences, data, moduleSettings, onOpenWeather, onOpenSonos, sonosControls }: {
+export function DashboardModuleView({ id, preferences, data, moduleSettings, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
   id: ModuleId;
   onOpenWeather?: () => void;
+  onOpenCalendar?: () => void;
   onOpenSonos?: () => void;
   sonosControls?: SonosControls;
+  sonosFavorites?: SonosFavoriteControls;
   preferences: RegionalPreferences;
   data?: DashboardModuleData;
-  moduleSettings?: Pick<DashboardConfiguration['moduleSettings'], 'agenda'>;
+  moduleSettings?: Pick<DashboardConfiguration['moduleSettings'], 'agenda' | 'sonos'>;
 }) {
   switch (id) {
-    case 'sonos': return <SonosCard state={data?.sonos} onOpen={onOpenSonos} controls={sonosControls} />;
+    case 'sonos': return <SonosCard state={data?.sonos} onOpen={onOpenSonos} controls={sonosControls}
+      favorites={sonosFavorites} layout={moduleSettings?.sonos?.layout} />;
     case 'clock': return <Clock preferences={preferences} sampleTime={data?.clock} />;
+    case 'time-weather': return <TimeWeather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
     case 'weather': return <Weather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
-    case 'agenda': return <TodayCard preferences={preferences} data={data?.agenda ?? todayFixtures.typical.data} calendars={data?.calendars} travel={data?.travel} previewTime={data?.clock} week={data?.week} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
+    case 'agenda': return <TodayCard preferences={preferences} data={data?.agenda ?? todayFixtures.typical.data} calendars={data?.calendars} travel={data?.travel} previewTime={data?.clock} week={data?.week} settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
     case 'home': return <Home />;
     case 'countdown': return <Countdown data={data} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
   }

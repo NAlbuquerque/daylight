@@ -5,6 +5,7 @@ import { createReadStream, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCalendarRoute } from './calendar/route.ts';
 import { openLayout } from './layout.ts';
+import { openWeatherRoute } from './weather.ts';
 
 const host = process.env.HOMECALENDAR_HOST || '127.0.0.1';
 const port = Number(process.env.HOMECALENDAR_PORT || '4173');
@@ -19,11 +20,13 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
 const calendar = openCalendarRoute(process.env, layout.snapshot, layout.activity);
 const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP);
-const uiConfig = openUiConfigRoute(process.env.HOMECALENDAR_ARRANGE_HOLD_MS);
+const uiConfig = openUiConfigRoute(process.env);
+const weather = openWeatherRoute(process.env);
 const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css)$/;
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
   if (path === '/api/ui-config') return uiConfig(request, response);
+  if (path === '/api/weather') return void weather(request, response);
   if (path === '/api/sonos') return void sonos(request, response);
   if (path === '/api/calendars' || path === '/api/calendar-travel') return void calendar(request, response);
   if (path === '/api/layout' || path === '/api/activity') return layout.handle(request, response);

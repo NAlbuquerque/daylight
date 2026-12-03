@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { defaultConfiguration, moveModuleTo, nextModuleSize, readDashboardConfiguration, sizeFromPull } from './dashboard';
+import { defaultConfiguration, moveModuleTo, readDashboardConfiguration } from './dashboard';
 
 describe('dashboard layout', () => {
+  it('preserves the saved Sonos layout and accepts layouts from before Sonos styling', () => {
+    expect(readDashboardConfiguration(defaultConfiguration)).toBe(defaultConfiguration);
+    const moduleSettings = { ...defaultConfiguration.moduleSettings, sonos: { layout: 'vinyl' } };
+    expect(readDashboardConfiguration({ ...defaultConfiguration, moduleSettings })?.moduleSettings.sonos?.layout).toBe('vinyl');
+    expect(readDashboardConfiguration({ ...defaultConfiguration, moduleSettings: { ...moduleSettings, sonos: { layout: 'unknown' } } })).toBeNull();
+  });
   it('moves a module to the target module position', () => {
     const reordered = moveModuleTo(defaultConfiguration.modules, 'countdown', { target: 'agenda', side: 'before' });
-    expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home', 'sonos']);
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home', 'sonos', 'time-weather']);
   });
 
   it('inserts after a target and keeps hidden slots in place', () => {
@@ -12,7 +18,7 @@ describe('dashboard layout', () => {
       module.id === 'agenda' ? { ...module, enabled: false } : module,
     );
     const reordered = moveModuleTo(modules, 'weather', { target: 'home', side: 'after' });
-    expect(reordered.map((module) => module.id)).toEqual(['clock', 'home', 'agenda', 'weather', 'countdown', 'sonos']);
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'home', 'agenda', 'weather', 'countdown', 'sonos', 'time-weather']);
     expect(reordered[2]).toBe(modules[2]);
     expect(moveModuleTo(reordered, 'weather', { target: 'home', side: 'after' })).toBe(reordered);
   });
@@ -25,12 +31,19 @@ describe('dashboard layout', () => {
       ...modules,
       { id: 'sonos', enabled: false, size: 'medium' },
     ]);
-    expect(readDashboardConfiguration({ ...legacy, modules: modules.slice(1) })).toBeNull();
+    expect(readDashboardConfiguration({ ...legacy, modules: modules.filter(({ id }) => id !== 'weather') })).toBeNull();
     const hiddenClock = {
       ...defaultConfiguration,
       modules: [...modules, { id: 'clock', enabled: false, size: 'small' }, { id: 'sonos', enabled: false, size: 'medium' }],
     };
     expect(readDashboardConfiguration(hiddenClock)).toBe(hiddenClock);
+  });
+
+  it('adds Time & Weather hidden to saved layouts without replacing Clock or Weather', () => {
+    const modules = defaultConfiguration.modules.filter(({ id }) => id !== 'time-weather');
+    expect(readDashboardConfiguration({ ...defaultConfiguration, modules })?.modules).toEqual([
+      ...modules, { id: 'time-weather', enabled: false, size: 'wide' },
+    ]);
   });
 
   it('adds Today defaults to v1 layouts that already have a customized Clock', () => {
@@ -65,19 +78,4 @@ describe('dashboard layout', () => {
     ]);
   });
 
-  it('cycles through the supported module sizes', () => {
-    expect(nextModuleSize('medium')).toBe('tall');
-    expect(nextModuleSize('wide')).toBe('small');
-  });
-
-  it('ignores jitter and snaps pulls to the matching direction', () => {
-    expect(sizeFromPull('medium', 10, 9)).toBe('medium');
-    expect(sizeFromPull('medium', 40, 10)).toBe('wide');
-    expect(sizeFromPull('wide', -35, 5)).toBe('medium');
-    expect(sizeFromPull('small', 5, 35)).toBe('medium');
-    expect(sizeFromPull('small', 5, 70)).toBe('tall');
-    expect(sizeFromPull('medium', 5, 35)).toBe('tall');
-    expect(sizeFromPull('tall', 5, -35)).toBe('medium');
-    expect(sizeFromPull('medium', 5, -35)).toBe('small');
-  });
 });

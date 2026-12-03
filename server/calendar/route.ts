@@ -35,7 +35,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   let nextRouteRequest = 0;
   let cached: { key: string; until: number; result: Promise<TodayData> } | undefined;
 
-  let rangeCache: { key: string; until: number; result: Promise<TodayData> } | undefined;
+  const rangeCache = new Map<string, { until: number; result: Promise<TodayData> }>();
   let weekCache: { key: string; until: number; result: Promise<WeekAhead | undefined> } | undefined;
   let upcomingCache: { key: string; until: number; result: Promise<UpcomingData> } | undefined;
 
@@ -200,13 +200,17 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
         const first = Temporal.PlainDate.from(weekOf ?? `${month}-01`);
         const length = weekOf !== null ? 7 : first.daysInMonth;
         const cacheKey = `${day.timeZone}/${first}/${length}`;
-        if (rangeCache?.key !== cacheKey || rangeCache.until <= Date.now()) {
+        let cachedRange = rangeCache.get(cacheKey);
+        if (!cachedRange || cachedRange.until <= now.getTime()) {
+          for (const [key, { until }] of rangeCache) if (until <= now.getTime()) rangeCache.delete(key);
           const offset = Temporal.PlainDate.from(day.date).until(first).days;
           const range = calendarDay(day.timeZone, now, offset, length);
           const result = load({ ...range, includeOngoing: true });
-          rangeCache = { key: cacheKey, until: Date.now() + 60_000, result };
+          cachedRange = { until: now.getTime() + 60_000, result };
+          rangeCache.set(cacheKey, cachedRange);
+          if (rangeCache.size > 12) rangeCache.delete(rangeCache.keys().next().value!);
         }
-        return send(await rangeCache.result);
+        return send(await cachedRange.result);
       }
     } catch {
       response.writeHead(400).end();

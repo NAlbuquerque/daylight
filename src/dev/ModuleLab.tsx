@@ -1,5 +1,5 @@
 import { Sonos } from '../modules/sonos/Sonos';
-import type { SonosControls } from '../modules/sonos/types';
+import type { SonosControls, SonosFavoriteControls, SonosLayout } from '../modules/sonos/types';
 import { AppearanceControl } from '../ui/AppearanceControl';
 import { Select } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
@@ -8,7 +8,7 @@ import { DashboardModuleView, type DashboardModuleData } from '../components/Das
 import { ModuleGrid, ModuleSlot } from '../components/ModuleLayout';
 import { defaultConfiguration, moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from '../domain/dashboard';
 import { LetterBoard } from '../modules/letter-board/LetterBoard';
-import { defaultBoardMessage } from '../modules/letter-board/message';
+import { defaultBoardMessage, type BoardStyle } from '../modules/letter-board/message';
 import type { CountdownEventType } from '../modules/countdown/eventTypes';
 import { sampleCalendars } from '../modules/today/events';
 import { todayFixtures } from '../modules/today/fixtures';
@@ -30,6 +30,10 @@ function countdownFixture(eventType: CountdownEventType, title: string, startsAt
 
 const fixtures: Record<ModuleId, Record<string, Fixture>> = {
   clock: { typical: { ...typical, data: { clock: new Date('2026-12-06T07:42:00-05:00') } } },
+  'time-weather': {
+    typical: { label: 'Sample forecast', data: { clock: new Date('2026-12-06T07:42:00-05:00') } },
+    offline: { label: 'Offline', data: { weather: { status: 'offline' } } },
+  },
   weather: {
     typical: { label: 'Sunny', data: { clock: new Date('2026-12-06T15:00:00-05:00') } },
     cloudy: { label: 'Cloudy', data: { weather: { status: 'ready', condition: 'cloudy', current: 14, high: 16 } } },
@@ -60,9 +64,13 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
   },
   home: { typical },
   sonos: {
+    favorites: { label: 'Favorites', data: { sonos: {
+      status: 'ready', rooms: ['Kitchen'], transport: 'STOPPED', title: '', artist: '', trackKey: 'sample-favorite',
+      progress: { elapsed: 0, duration: 255 },
+    } } },
     typical: { label: 'Playing', data: { sonos: {
       status: 'ready', rooms: ['Kitchen', 'Living Room'], transport: 'PLAYING', title: 'Sunday Morning', artist: 'Sample artist',
-      progress: { elapsed: 45, duration: 255 },
+      trackKey: 'sample-track', progress: { elapsed: 45, duration: 255 },
     } } },
     advertisement: { label: 'Advertisements', data: { sonos: {
       status: 'ready', rooms: ['Kitchen'], transport: 'PLAYING', title: 'Advertisements', artist: '',
@@ -72,13 +80,14 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
     } } },
     offline: { label: 'Unavailable', data: { sonos: { status: 'unavailable' } } },
   },
-  countdown: { typical: { label: 'Birthday and Christmas', data: {
+  countdown: { typical: { label: 'Birthday, Christmas, and New Year', data: {
     clock: new Date('2026-12-06T15:00:00-05:00'),
     agenda: { status: 'ready', events: [] },
     calendars: sampleCalendars,
     upcoming: { status: 'ready', events: [
-      { id: 'birthday', calendar: 'family', title: 'Alex’s birthday', eventType: 'Birthday', days: 7, startsAt: '2026-12-19' },
-      { id: 'christmas', calendar: 'family', title: 'Christmas', eventType: 'Christmas', days: 13, startsAt: '2026-12-25' },
+      { id: 'birthday', calendar: 'family', title: 'Alex’s birthday', eventType: 'Birthday', days: 13, startsAt: '2026-12-19' },
+      { id: 'christmas', calendar: 'family', title: 'Christmas', eventType: 'Christmas', days: 19, startsAt: '2026-12-25' },
+      { id: 'new-year', calendar: 'family', title: 'New Year’s Eve', eventType: 'New Year’s', days: 25, startsAt: '2026-12-31' },
     ] },
   } },
     sleepy: countdownFixture('Birthday', 'Alex’s birthday', '2026-12-19', new Date('2026-12-06T21:15:00-05:00'), '9:15 PM • Sleepy pet'),
@@ -97,23 +106,43 @@ export function ModuleLab() {
   const [scenario, setScenario] = useState('typical');
   const [previewWidth, setPreviewWidth] = useState('620');
   const [todaySettings, setTodaySettings] = useState(defaultTodaySettings);
-  const [boardMessage, setBoardMessage] = useState(defaultBoardMessage);
+  const [board, setBoard] = useState<{ message: string; style: BoardStyle }>({ message: defaultBoardMessage, style: 'felt' });
   const [sonosVolume, setSonosVolume] = useState(65);
+  const [sonosMuted, setSonosMuted] = useState(false);
   const [sonosPlaying, setSonosPlaying] = useState(true);
+  const [sampleFavorite, setSampleFavorite] = useState('');
+  const [sonosLayout, setSonosLayout] = useState<SonosLayout>('compact');
+  const [sonosPosition, setSonosPosition] = useState<number>();
   const moduleId = preview === 'letter-board' ? null : preview;
   const neighbors = moduleIds.filter((id) => id !== moduleId).slice(0, 2);
 
   const data = moduleId ? fixtures[moduleId][scenario].data : undefined;
   const sonos = data?.sonos;
   const previewSonos = sonos?.status === 'ready'
-    ? { ...sonos, volume: sonosVolume, transport: sonosPlaying ? 'PLAYING' : 'PAUSED_PLAYBACK' }
+    ? { ...sonos, volume: sonosVolume, muted: sonosMuted, title: sonos.transport === 'STOPPED' ? sampleFavorite : sonos.title,
+      transport: sonosPlaying && (sonos.transport !== 'STOPPED' || sampleFavorite) ? 'PLAYING' : 'PAUSED_PLAYBACK',
+      progress: sonos.progress && sonosPosition !== undefined ? { ...sonos.progress, elapsed: sonosPosition } : sonos.progress }
     : sonos;
   const sonosControls: SonosControls = {
     pending: false,
     error: '',
     async send(command) {
-      if (typeof command === 'object') setSonosVolume(command.volume);
+      if (typeof command === 'object') {
+        if ('volume' in command) setSonosVolume(command.volume);
+        else if ('mute' in command) setSonosMuted(command.mute);
+        else setSonosPosition(command.seek);
+      }
       if (command === 'Play' || command === 'Pause') setSonosPlaying(command === 'Play');
+    },
+  };
+  const favoriteControls: SonosFavoriteControls = {
+    list: { status: 'ready', items: ['Blue Hour', 'Sunday Soul', 'Morning Light', 'Soft Focus', 'Golden Hour', 'After Hours',
+      'High Desert', 'Kitchen Disco', 'Something Quiet', 'Bossa Cafe', 'Coastal Drive', 'Rain Check']
+      .map((title) => ({ id: title, title, playable: true })) },
+    async play(id) {
+      setSampleFavorite(id);
+      setSonosPlaying(true);
+      return true;
     },
   };
 
@@ -146,6 +175,12 @@ export function ModuleLab() {
             <option value="380">Compact (380 px)</option>
           </Select>
         </label>
+        {moduleId === 'sonos' && <label>Sonos layout
+          <Select value={sonosLayout} onChange={(event) => setSonosLayout(event.target.value === 'vinyl' ? 'vinyl' : 'compact')}>
+            <option value="compact">Compact</option>
+            <option value="vinyl">Vinyl</option>
+          </Select>
+        </label>}
       </div>
       {moduleId === 'agenda' ? (
         <Panel className="module-lab-settings">
@@ -154,7 +189,7 @@ export function ModuleLab() {
       ) : null}
       {moduleId === 'sonos' && <section aria-labelledby="lab-sonos-app">
         <h2 id="lab-sonos-app">Full Sonos player</h2>
-        <Sonos state={previewSonos} {...sonosControls} />
+        <Sonos state={previewSonos} {...sonosControls} favorites={scenario === 'favorites' ? favoriteControls : undefined} />
       </section>}
       {moduleId ? (
       <div className="module-lab-previews" data-preview-width={previewWidth}>
@@ -166,8 +201,9 @@ export function ModuleLab() {
                 <ModuleSlot size={size}>
                   <div className="module-content"><div>
                     <DashboardModuleView id={moduleId} preferences={regionalPreferences}
-                      data={moduleId === 'sonos' ? { sonos: previewSonos } : data} moduleSettings={{ agenda: todaySettings }}
-                      sonosControls={moduleId === 'sonos' ? sonosControls : undefined} />
+                      data={moduleId === 'sonos' ? { sonos: previewSonos } : data} moduleSettings={{ agenda: todaySettings, sonos: { layout: sonosLayout } }}
+                      sonosControls={moduleId === 'sonos' ? sonosControls : undefined}
+                      sonosFavorites={sonos?.status === 'ready' && sonos.transport === 'STOPPED' ? favoriteControls : undefined} />
                   </div></div>
                 </ModuleSlot>
                 {size === 'tall' ? neighbors.map((id) => (
@@ -184,7 +220,7 @@ export function ModuleLab() {
       </div>
       ) : (
         <div className="module-lab-previews module-lab-board" data-preview-width={previewWidth}>
-          <LetterBoard as="section" message={boardMessage} canEdit onChange={setBoardMessage} />
+          <LetterBoard as="section" {...board} canEdit onChange={(message, style) => setBoard({ message, style })} />
         </div>
       )}
     </main>

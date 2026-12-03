@@ -1,14 +1,13 @@
 import { defaultArrangeHoldMs } from '../domain/uiConfig';
-import type { SonosControls, SonosState } from '../modules/sonos/types';
+import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
 import { CalendarDays, Check, Clock, CloudSun, EyeOff, House, Music2, RectangleHorizontal, RectangleVertical, Square, Timer } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   moduleCatalog,
   moveModuleTo,
-  nextModuleSize,
-  sizeFromPull,
   type DashboardConfiguration,
   type DashboardModule,
   type ModuleId,
@@ -19,32 +18,33 @@ import type { TravelEstimate } from '../modules/today/travel';
 import type { CalendarSnapshot } from '../modules/today/events';
 import { DashboardModuleView } from './DashboardModuleView';
 import { ModuleGrid, ModuleSlot } from './ModuleLayout';
+import type { WeatherData } from '../modules/weather/forecast';
 
 interface Props {
+  weather?: WeatherData;
   configuration: DashboardConfiguration;
   calendar?: CalendarSnapshot;
   travel?: TravelEstimate | null;
   onChange: (configuration: DashboardConfiguration) => void;
   onOpenWeather?: () => void;
+  onOpenCalendar?: () => void;
   onOpenSonos?: () => void;
   sonos?: SonosState;
   sonosControls?: SonosControls;
-  hideSonos?: boolean;
+  sonosFavorites?: SonosFavoriteControls;
   layoutLocked: boolean;
   status?: ReactNode;
   onArrangeChange?: (active: boolean) => void;
   renderTrayActions?: (onFinish: () => void) => ReactNode;
   wall?: boolean;
   arrangeHoldMs?: number;
+  overlayHost?: HTMLElement | null;
 }
 
-type Gesture = { source: ModuleId; x: number; y: number } & (
-  | { kind: 'move' | 'add' }
-  | { kind: 'resize'; size: ModuleSize; card: DOMRect; gripX: number; gripY: number }
-);
+type Gesture = { source: ModuleId; x: number; y: number; kind: 'move' | 'add' };
 
 type DropPreview = ModuleDrop & { axis: 'horizontal' | 'vertical' };
-const moduleIcons = { clock: Clock, weather: CloudSun, agenda: CalendarDays, home: House, countdown: Timer, sonos: Music2 };
+const moduleIcons = { clock: Clock, weather: CloudSun, 'time-weather': CloudSun, agenda: CalendarDays, home: House, countdown: Timer, sonos: Music2 };
 const arrangeSizes = [
   { size: 'medium', label: 'Narrow', Icon: Square },
   { size: 'wide', label: 'Wide', Icon: RectangleHorizontal },
@@ -55,24 +55,11 @@ function arrangeSize(size: ModuleSize) {
   return size === 'small' ? 'medium' : size;
 }
 
-type ResizePreview = {
-  source: ModuleId;
-  size: ModuleSize;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  gripX: number;
-  gripY: number;
-};
-
-export function Dashboard({ configuration, calendar, travel, onChange, onOpenWeather, onOpenSonos, sonos, sonosControls, hideSonos, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs }: Props) {
+export function Dashboard({ configuration, calendar, travel, weather, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
   const [isArranging, setIsArranging] = useState(false);
-  const [showSonosDuringArrange, setShowSonosDuringArrange] = useState(false);
   const suppressAddClick = useRef(false);
   const placedModule = useRef<ModuleId | null>(null);
   const [drag, setDrag] = useState<{ source: ModuleId; drop: DropPreview | null; order?: DashboardModule[]; x: number; y: number } | null>(null);
-  const [resize, setResize] = useState<ResizePreview | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const arrangeHold = useRef<{ pointer: number; x: number; y: number; timer: number } | null>(null);
   const ignoreHoldClick = useRef(false);
@@ -163,50 +150,16 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
 
   function startGesture(event: PointerEvent<HTMLElement>, module: DashboardModule, kind: Gesture['kind']) {
     if (!event.isPrimary || event.button !== 0 || gesture.current) return;
-    const origin = { source: module.id, x: event.clientX, y: event.clientY };
     if (kind === 'add') suppressAddClick.current = false;
-    if (kind === 'resize') {
-      const card = event.currentTarget.closest('.module-content')?.getBoundingClientRect();
-      if (!card) return;
-      const handle = event.currentTarget.getBoundingClientRect();
-      gesture.current = {
-        ...origin,
-        kind,
-        size: module.size,
-        card,
-        gripX: handle.left + handle.width / 2,
-        gripY: handle.top + handle.height / 2,
-      };
-    } else {
-      gesture.current = { ...origin, kind };
-    }
+    gesture.current = { source: module.id, x: event.clientX, y: event.clientY, kind };
     // The source card can move in the DOM during preview, so capture on the stable grid.
     const capture = kind === 'move' ? grid.current : event.currentTarget;
     capture?.setPointerCapture(event.pointerId);
   }
 
-  function pullSize(event: PointerEvent<HTMLElement>, active: Extract<Gesture, { kind: 'resize' }>) {
-    return sizeFromPull(active.size, event.clientX - active.x, event.clientY - active.y);
-  }
-
   function moveGesture(event: PointerEvent<HTMLElement>) {
     const active = gesture.current;
     if (!active || !(event.target as HTMLElement).hasPointerCapture(event.pointerId)) return;
-    if (active.kind === 'resize') {
-      const horizontal = event.clientX - active.x;
-      const vertical = event.clientY - active.y;
-      setResize({
-        source: active.source,
-        size: pullSize(event, active),
-        left: active.card.left,
-        top: active.card.top,
-        width: Math.max(44, active.card.width + horizontal),
-        height: Math.max(44, active.card.height + vertical),
-        gripX: active.gripX + horizontal,
-        gripY: active.gripY + vertical,
-      });
-      return;
-    }
     const distance = Math.hypot(event.clientX - active.x, event.clientY - active.y);
     if (distance < 7 && !drag) return;
     const target = targetAt(event, active.source);
@@ -229,13 +182,11 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
     gesture.current = null;
     if (drag?.order && drag.order !== configuration.modules) rememberPositions();
     setDrag(null);
-    setResize(null);
   }
 
   function addModule(id: ModuleId, drop?: ModuleDrop | null) {
     rememberPositions();
     placedModule.current = id;
-    if (id === 'sonos') setShowSonosDuringArrange(true);
     if (!drop && configuration.modules.some((module) => module.id === id && module.enabled)) {
       requestAnimationFrame(() => modulePicker.current?.focus({ preventScroll: true }));
       return;
@@ -248,13 +199,7 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
   function finishGesture(event: PointerEvent<HTMLElement>) {
     const active = gesture.current;
     if (!active || !(event.target as HTMLElement).hasPointerCapture(event.pointerId)) return;
-    if (active.kind === 'resize') {
-      const size = pullSize(event, active);
-      if (size !== active.size) {
-        rememberPositions(active.source);
-        updateModule(active.source, { size });
-      }
-    } else if (active.kind === 'add') {
+    if (active.kind === 'add') {
       if (suppressAddClick.current || Math.hypot(event.clientX - active.x, event.clientY - active.y) >= 7) {
         suppressAddClick.current = true;
         const drop = targetAt(event, active.source);
@@ -277,7 +222,6 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
   }
 
   function enterArrange() {
-    setShowSonosDuringArrange(!hideSonos);
     setIsArranging(true);
     onArrangeChange?.(true);
   }
@@ -304,7 +248,7 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
     const target = event.target as HTMLElement;
     if (isArranging || layoutLocked || arrangeHold.current
       || (!target.closest('.module-content') && !target.closest('.dashboard-empty'))) return;
-    if (target.closest('input, select, textarea, [contenteditable]')) return;
+    if (target.closest('input, select, textarea, [contenteditable], [role="slider"], .sonos-favorites-gallery, .sonos-favorites-pagination')) return;
 
     const timer = window.setTimeout(() => {
       arrangeHold.current = null;
@@ -321,14 +265,15 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
     }
   }
 
-  const visibleModules = (drag?.order ?? configuration.modules).filter((module) => module.enabled
-    && (module.id !== 'sonos' || (isArranging ? showSonosDuringArrange : !hideSonos)));
+  const visibleModules = (drag?.order ?? configuration.modules).filter((module) => module.enabled);
   const DragIcon = drag ? moduleIcons[drag.source] : undefined;
-  const hiddenModules = configuration.modules.filter((module) => !module.enabled
-    || (module.id === 'sonos' && !showSonosDuringArrange));
+  const hiddenModules = configuration.modules.filter((module) => !module.enabled);
+  const overlay = isArranging ? (renderTrayActions ? 'status' : 'tray') : status ? 'status' : undefined;
+  // The carousel transforms its slide track. Keep fixed controls in wall coordinates.
+  const aboveSlide = (content: ReactNode) => overlayHost ? createPortal(content, overlayHost) : content;
 
   return (
-    <Panel as="section" surface="frame" className={`wall-preview ${isArranging ? 'arranging' : ''}`} aria-label="Portrait wall display preview"
+    <Panel as="section" surface="frame" className={`wall-preview ${isArranging ? 'arranging' : ''}`} aria-label="Portrait wall display preview" data-edit-overlay={overlay}
       onPointerDownCapture={startArrangeHold} onPointerMoveCapture={moveArrangeHold}
       onPointerMove={moveGesture} onPointerUp={finishGesture} onLostPointerCapture={clearGesture}
       onPointerCancel={clearGesture}
@@ -364,7 +309,6 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
             size={module.size}
             data-module-id={module.id}
             data-dragging={drag?.source === module.id}
-            data-resizing={resize?.source === module.id}
             data-drop={gesture.current?.kind === 'add' && drag?.drop?.target === module.id ? `${drag.drop.axis}-${drag.drop.side}` : undefined}
             key={module.id}
           >
@@ -378,9 +322,12 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
                 <DashboardModuleView
                   id={module.id}
                   onOpenWeather={onOpenWeather}
+                  onOpenCalendar={onOpenCalendar}
                   onOpenSonos={onOpenSonos}
                   sonosControls={sonosControls}
-                  data={module.id === 'sonos' ? { sonos } : (module.id === 'agenda' || module.id === 'countdown') && calendar
+                  sonosFavorites={sonosFavorites}
+                  data={module.id === 'weather' || module.id === 'time-weather' ? { weather }
+                    : module.id === 'sonos' ? { sonos } : (module.id === 'agenda' || module.id === 'countdown') && calendar
                     ? { agenda: calendar.data, calendars: calendar.calendars, travel, upcoming: calendar.upcoming, week: calendar.week } : undefined}
                   preferences={configuration.regionalPreferences}
                   moduleSettings={configuration.moduleSettings}
@@ -391,15 +338,14 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
                   <div className="module-size-group" role="group" aria-label={`${moduleCatalog[module.id].label} size`}>
                     {arrangeSizes.map(({ size, label, Icon }) => (
                       <Button key={size} variant="quiet"
-                        aria-label={label}
-                        title={label}
-                        aria-pressed={arrangeSize(resize?.source === module.id ? resize.size : module.size) === size}
+                        aria-pressed={arrangeSize(module.size) === size}
                         onClick={() => {
                           if (arrangeSize(module.size) === size) return;
                           rememberPositions(module.id);
                           updateModule(module.id, { size });
                         }}>
-                        <Icon size={19} aria-hidden="true" />
+                        <Icon size={16} aria-hidden="true" />
+                        <span>{label}</span>
                       </Button>
                     ))}
                   </div>
@@ -415,17 +361,6 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
                         updateModule(module.id, { enabled: false });
                       }}
                     ><EyeOff size={19} aria-hidden="true" /></Button>
-                    <Button
-                      variant="quiet"
-                      className="resize-handle"
-                      aria-label={`Resize ${moduleCatalog[module.id].label}, currently ${module.size}`}
-                      onPointerDown={(event) => startGesture(event, module, 'resize')}
-                      onClick={(event) => {
-                        if (event.detail !== 0) return;
-                        rememberPositions(module.id);
-                        updateModule(module.id, { size: nextModuleSize(module.size) });
-                      }}
-                    ><span aria-hidden="true" /></Button>
                   </div>
                 </Panel>
               ) : null}
@@ -433,15 +368,7 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
           </ModuleSlot>
         ))}
       </ModuleGrid>
-      {resize ? (
-        <div className="resize-preview" aria-hidden="true">
-          <div className="resize-outline" style={{
-            left: resize.left, top: resize.top, width: resize.width, height: resize.height,
-          }} />
-          <div className="resize-grip-preview" style={{ left: resize.gripX, top: resize.gripY }}><span /></div>
-        </div>
-      ) : null}
-      {drag ? (
+      {drag ? aboveSlide(
         <div className="drag-preview" style={{ '--drag-x': `${drag.x}px`, top: drag.y } as CSSProperties} aria-hidden="true">
           {DragIcon && <DragIcon size={20} />}
           <span className="drag-preview-label">{moduleCatalog[drag.source].label}</span>
@@ -450,7 +377,7 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
           )}
         </div>
       ) : null}
-      {(isArranging || status) && <div className={wall ? 'dashboard-edit-overlay wall-edit-overlay' : 'dashboard-edit-overlay'}>
+      {overlay && aboveSlide(<div className={wall ? 'dashboard-edit-overlay wall-edit-overlay' : 'dashboard-edit-overlay'}>
         {!isArranging && status}
         {isArranging && (
           <Panel surface="overlay" className="dashboard-module-tray" role="group" aria-label="Module Tray">
@@ -478,7 +405,7 @@ export function Dashboard({ configuration, calendar, travel, onChange, onOpenWea
             )}
           </Panel>
         )}
-      </div>}
+      </div>)}
     </Panel>
   );
 }

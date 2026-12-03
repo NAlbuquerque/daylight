@@ -15,6 +15,7 @@ import { nextTravelEvent } from './modules/today/travel';
 import { useTravelEstimate } from './modules/today/useTravelEstimate';
 import { useCalendar } from './modules/today/useCalendar';
 import { WeatherApp } from './modules/weather/Weather';
+import { useWeather } from './modules/weather/useWeather';
 import { LetterBoard } from './modules/letter-board/LetterBoard';
 import { loadConfiguration, saveConfiguration } from './lib/storage';
 
@@ -23,7 +24,9 @@ const wallView = initialView === 'wall' || initialView === 'board' || initialVie
 
 export function App() {
   const settingsDialog = useRef<HTMLDialogElement>(null);
+  const [wallOverlays, setWallOverlays] = useState<HTMLDivElement | null>(null);
   const [cached] = useState(loadConfiguration);
+  const weather = useWeather();
   const [saved, setSaved] = useState<LayoutSnapshot | null>(null);
   const [draft, setDraft] = useState<{ configuration: DashboardConfiguration; revision: number } | null>(null);
   const [connected, setConnected] = useState(false);
@@ -31,6 +34,10 @@ export function App() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [trayEdge, setTrayEdge] = useState<'top' | 'bottom'>(() => {
+    try { return localStorage.getItem('daylight.app-tray-edge') === 'bottom' ? 'bottom' : 'top'; }
+    catch { return 'top'; }
+  });
   const [arrangingDashboard, setArrangingDashboard] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'weather' || initialView === 'calendar' ? initialView : 'dashboard');
@@ -63,7 +70,7 @@ export function App() {
 
   const configuration = draft?.configuration ?? saved?.configuration ?? cached;
   const sonos = useSonos(sonosEnabled && (wallApp === 'sonos' || (wallApp === 'dashboard'
-    && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled))));
+    && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled))), wallApp === 'sonos');
   const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone, (settingsOpen || (!boardOpen && (!wallView || wallApp === 'dashboard'))),
     configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled),
     wallView && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled));
@@ -194,22 +201,25 @@ export function App() {
       as={wallView ? 'section' : 'main'}
       message={configuration.moduleSettings.letterBoard.message}
       canEdit={!layoutLocked}
-      onChange={(message) => edit({
+      style={configuration.moduleSettings.letterBoard.style}
+      onChange={(message, style) => edit({
         ...configuration,
-        moduleSettings: { ...configuration.moduleSettings, letterBoard: { message } },
+        moduleSettings: { ...configuration.moduleSettings, letterBoard: { message, style } },
       })}
       onClose={wallView ? undefined : () => setBoardOpen(false)}
       status={!wallView && showStatus ? layoutStatus : undefined}
     />
   );
   const dashboard = (
-    <Dashboard hideSonos={sonos.hideCard} sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
+    <Dashboard weather={weather} sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
+      sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
       sonosControls={sonosEnabled ? sonos : undefined}
       onOpenSonos={sonosEnabled ? () => switchWallApp('sonos') : undefined}
       configuration={configuration} calendar={calendar} travel={travel}
       onChange={edit}
       onOpenWeather={() => { if (wallView) switchWallApp('weather'); else window.location.assign('?view=weather'); }}
-      layoutLocked={layoutLocked} wall={wallView} arrangeHoldMs={arrangeHoldMs}
+      onOpenCalendar={() => { if (wallView) switchWallApp('calendar'); else window.location.assign('?view=calendar'); }}
+      layoutLocked={layoutLocked} wall={wallView} arrangeHoldMs={arrangeHoldMs} overlayHost={wallApp === 'dashboard' ? wallOverlays : null}
       onArrangeChange={setArrangingDashboard}
       renderTrayActions={draft ? renderLayoutStatus : undefined}
       status={wallView && wallApp === 'dashboard' && showStatus ? layoutStatus : undefined} />
@@ -218,13 +228,19 @@ export function App() {
   return (
     <>
       <SystemSettings preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
+        sonosLayout={configuration.moduleSettings.sonos?.layout ?? 'compact'}
+        onSonosLayoutChange={(layout) => edit({ ...configuration, moduleSettings: { ...configuration.moduleSettings, sonos: { layout } } })}
+        trayEdge={wallView ? trayEdge : undefined} onTrayEdgeChange={(edge) => {
+          setTrayEdge(edge);
+          try { localStorage.setItem('daylight.app-tray-edge', edge); } catch { /* Keep the current selection. */ }
+        }}
         onClose={() => setSettingsOpen(false)} calendars={calendar?.calendars} todaySettings={configuration.moduleSettings.agenda}
         layoutLocked={layoutLocked}
         onTodaySettingsChange={(agenda) => edit({ ...configuration, moduleSettings: { ...configuration.moduleSettings, agenda } })} />
       {wallView ? (
-        <WallApps active={wallApp} onSwitch={switchWallApp}
+        <WallApps active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
           onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
-          weather={<WeatherApp preferences={configuration.regionalPreferences} />}
+          weather={<WeatherApp preferences={configuration.regionalPreferences} data={weather} />}
           calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}
             settings={configuration.moduleSettings.agenda} />}
           sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}

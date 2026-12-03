@@ -8,6 +8,7 @@ export const moduleCatalog = {
   home: { label: 'Home controls', defaultSize: 'medium' },
   countdown: { label: 'Countdown', defaultSize: 'medium' },
   sonos: { label: 'Sonos', defaultSize: 'medium' },
+  'time-weather': { label: 'Time & Weather', defaultSize: 'wide' },
 } as const satisfies Record<string, { label: string; defaultSize: ModuleSize }>;
 
 export type ModuleId = keyof typeof moduleCatalog;

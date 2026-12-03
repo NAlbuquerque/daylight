@@ -1,0 +1,53 @@
+.wall-preview .module.time-weather {
+  display: grid;
+  align-content: safe center;
+  gap: clamp(8px, 4cqi, 30px);
+  padding: clamp(9px, 5cqi, 32px);
+  color: var(--clock-text);
+  background: linear-gradient(120deg, var(--clock-surface) 40%, color-mix(in srgb, var(--weather-light) 44%, var(--clock-surface)));
+}
+
+.time-weather-main {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: center;
+  gap: clamp(6px, 2cqi, 16px);
+}
+.time-weather-main > * { min-width: 0; overflow-wrap: anywhere; }
+.time-weather-main > :first-child { container-type: inline-size; }
+
+.time-weather p { margin: 0; font-size: calc(12px * var(--text-scale)); }
+.time-weather time {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 0 .12em;
+  font-size: min(31cqi, calc(25cqi * var(--device-text-scale)), 33cqh, calc(156px * var(--base-text-scale)));
+  font-weight: 650;
+  letter-spacing: -.06em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.time-weather time > span { white-space: nowrap; }
+.time-weather time small { font-size: .32em; letter-spacing: normal; white-space: nowrap; }
+.time-weather-now strong { display: block; white-space: nowrap; font-size: clamp(calc(14px * var(--base-text-scale)), calc(5.5cqi * var(--device-text-scale)), calc(58px * var(--base-text-scale))); }
+.time-weather-now svg { width: 1em; height: 1em; vertical-align: -.12em; }
+.time-weather .time-weather-source { color: var(--text-muted); }
+.time-weather:has(.time-weather-open) { cursor: pointer; }
+.time-weather-open.ui-button { pointer-events: none; }
+
+.time-weather-week { display: none; width: 100%; table-layout: fixed; border-collapse: collapse; }
+.size-tall .time-weather-week { display: table; }
+.size-tall .time-weather:has(.time-weather-week) .time-weather-tomorrow { display: none; }
+.time-weather-week caption { text-align: left; font-weight: 600; padding-block-end: 8px; }
+.time-weather-week :is(th, td) {
+  padding: 5px 0;
+  text-align: center;
+  font-size: clamp(calc(10px * var(--base-text-scale)), calc(3.8cqi * var(--device-text-scale)), calc(20px * var(--base-text-scale)));
+}
+.time-weather-week th { border-top: 1px solid var(--line); font-weight: 600; }
+.time-weather-week :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--line); }
+.time-weather-week td > * { display: block; margin-inline: auto; }
+.time-weather-week td svg { width: min(75%, 32px); height: auto; margin-block: 2px 6px; }
+.time-weather-week td strong { font-size: 1.18em; }
+.time-weather-week td span { color: var(--text-muted); }

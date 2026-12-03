@@ -1,3 +1,5 @@
+export type BoardStyle = 'felt' | 'chalkboard';
+
 export const defaultBoardMessage = 'MAKE\nTODAY\nWEIRD!';
 export const boardLineLimit = 4;
 export const boardLineLength = 20;

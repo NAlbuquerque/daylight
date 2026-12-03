@@ -1,5 +1,14 @@
 .app.wall-view.wall-app-shell {
-  padding-bottom: 0;
+  --display-scale: 1.6;
+  --wall-edge: clamp(4px, .65vw, 8px);
+  --wall-page-end: max(36px, calc(env(safe-area-inset-bottom) + 24px));
+  --wall-tray-inset: 24px;
+  --wall-tray-clearance: calc(env(safe-area-inset-bottom) + var(--wall-tray-inset) + 78px);
+  max-width: none;
+  padding: max(var(--wall-edge), env(safe-area-inset-top))
+    max(var(--wall-edge), env(safe-area-inset-right))
+    0
+    max(var(--wall-edge), env(safe-area-inset-left));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -23,52 +32,84 @@
   user-select: text;
 }
 
+.wall-app-track {
+  display: flex;
+  height: 100%;
+  touch-action: pan-y pinch-zoom;
+  transform: translateX(var(--initial-app-position, 0%));
+}
+
 .wall-app-page {
-  position: absolute;
-  inset: 0;
+  flex: 0 0 100%;
+  min-width: 0;
   overflow: hidden auto;
-  padding-bottom: 90px;
-  scroll-padding-bottom: 90px;
+  padding-bottom: var(--wall-page-end);
+  scroll-padding-bottom: var(--wall-page-end);
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
-  visibility: hidden;
-  transform: translateX(calc(var(--app-position) + var(--app-swipe, 0px)));
-  transition: transform 280ms cubic-bezier(.22, .73, .27, 1), visibility 0s 280ms;
 }
 
-.wall-app-page:has(.dashboard-edit-overlay) {
-  padding-bottom: 150px;
-  scroll-padding-bottom: 150px;
-}
-.wall-app-page:has(.dashboard-edit-overlay .layout-sync) {
-  padding-bottom: 220px;
-  scroll-padding-bottom: 220px;
+.wall-app-shell:has(.wall-dock-layer[data-edge="bottom"][data-expanded="true"]) {
+  --wall-page-end: var(--wall-tray-clearance);
 }
 
-.wall-app-page[data-position="left"] { --app-position: -100%; }
-.wall-app-page[data-position="right"] { --app-position: 100%; }
-.wall-app-page[data-position="active"] {
-  --app-position: 0%;
-  visibility: visible;
-  transform: none;
-  transition-delay: 0s;
+.wall-app-shell:has(.wall-dock-layer[data-edge="top"]) .wall-app-page {
+  padding-top: max(44px, calc(env(safe-area-inset-top) + 44px));
 }
 
-.wall-app-viewport[data-swiping] > .wall-app-page {
-  visibility: visible;
-  transform: translateX(calc(var(--app-position) + var(--app-swipe, 0px)));
-  transition: none;
+.wall-app-page:has([data-edit-overlay]) {
+  --wall-page-end: 150px;
+}
+.wall-app-page:has([data-edit-overlay="status"]) {
+  --wall-page-end: 220px;
+}
+
+.wall-dashboard-shortcut.ui-button {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: calc(env(safe-area-inset-top) + 12px);
+  inset-inline-start: max(12px, env(safe-area-inset-left));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--overlay);
+  box-shadow: 0 3px 14px var(--shadow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wall-dashboard-shortcut.ui-button {
+    animation: wall-dashboard-shortcut-in 260ms cubic-bezier(.22, .73, .27, 1) both;
+  }
+}
+
+@keyframes wall-dashboard-shortcut-in {
+  from { transform: translateX(calc(-100% - max(12px, env(safe-area-inset-left)))); }
+  to { transform: translateX(0); }
+}
+
+.wall-app-shell:has(.wall-dock-layer[data-edge="top"]) .wall-dashboard-shortcut {
+  inset-block-start: calc(env(safe-area-inset-top) + 48px);
+}
+
+.wall-app-shell:has(.wall-dock-layer[data-edge="top"][data-expanded="true"]) .wall-dashboard-shortcut {
+  inset-block-start: calc(env(safe-area-inset-top) + var(--wall-tray-inset) + 76px);
 }
 
 .wall-dock-layer {
-  --dock-inset: max(12px, env(safe-area-inset-bottom));
+  --dock-outward: 1;
   position: absolute;
   z-index: 5;
   inset-inline: 0;
-  bottom: var(--dock-inset);
+  bottom: calc(env(safe-area-inset-bottom) + var(--wall-tray-inset));
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.wall-dock-layer[data-edge="top"] {
+  --dock-outward: -1;
+  top: calc(env(safe-area-inset-top) + var(--wall-tray-inset));
+  bottom: auto;
 }
 
 .wall-dock-layer input {
@@ -94,7 +135,7 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(32px) scale(.96);
+  transform: translateY(calc(100% * var(--dock-outward)));
   transition-delay: 0s, 0s, 220ms;
 }
 
@@ -112,8 +153,8 @@
 }
 
 .wall-dock-lip.ui-button {
-  position: absolute;
-  bottom: calc(0px - var(--dock-inset));
+  position: fixed;
+  bottom: env(safe-area-inset-bottom);
   inset-inline: 0;
   display: grid;
   place-items: center;
@@ -123,6 +164,11 @@
   visibility: hidden;
   opacity: 0;
   transition: opacity 140ms ease, visibility 0s 140ms;
+}
+
+.wall-dock-layer[data-edge="top"] .wall-dock-lip.ui-button {
+  top: env(safe-area-inset-top);
+  bottom: auto;
 }
 
 .wall-dock-layer .ui-button[data-variant="quiet"]:hover:not(:disabled):not([aria-pressed="true"]) { background: transparent; }
@@ -137,13 +183,15 @@
 }
 
 .wall-dock-lip span {
-  width: 44px;
-  height: 8px;
+  width: 36px;
+  height: 4px;
   transform: translateY(var(--dock-swipe, 0px));
-  border: 1px solid #fff;
   border-radius: 999px;
-  background: #202632;
-  box-shadow: 0 0 0 1px #202632, 0 2px 5px #0005;
+  background: color-mix(in srgb, var(--text-muted) 50%, transparent);
+}
+.wall-dock-lip:is(:focus-visible, :active) span { background: var(--text-muted); }
+@media (forced-colors: active) {
+  .wall-dock-lip span { background: ButtonText; }
 }
 
 .wall-dock-items, .wall-dock-apps {
@@ -170,10 +218,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wall-app-page, .wall-dock-controls, .wall-dock-lip.ui-button { transition: none; }
+  .wall-dock-controls, .wall-dock-lip.ui-button { transition: none; }
   .wall-dock-controls[data-dragging], .wall-dock-lip span { transform: none; }
-  .wall-app-viewport[data-swiping] > .wall-app-page[data-position="active"] { transform: none; }
-  .wall-app-viewport[data-swiping] > .wall-app-page:not([data-position="active"]) { visibility: hidden; }
 }
 
 
@@ -205,3 +251,7 @@
 
 :root:not([data-text-size="standard"]) .wall-dock-apps { min-width: 0; }
 :root:not([data-text-size="standard"]) .wall-dock-items .ui-button { min-width: 0; white-space: normal; }
+
+@media (max-width: 700px) {
+  .app.wall-view.wall-app-shell { --display-scale: 1.25; }
+}

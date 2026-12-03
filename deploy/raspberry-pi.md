@@ -84,6 +84,8 @@ After reboot, Chromium opens the wall view as soon as Daylight responds. The ser
 
 Follow [Connect Apple Family Calendar](../README.md#connect-apple-family-calendar). Add the three iCloud settings to `/etc/daylight/daylight.env`, then run `sudo chmod 600 /etc/daylight/daylight.env` and `sudo systemctl restart daylight`. Calendar events appear on the Pi's local dashboard.
 
+For live weather during onboarding, [set the forecast location](../README.md#set-the-forecast-location) in the same environment file. Restart Daylight and confirm it under **Settings → Server Setup**.
+
 ### Optional Google Maps travel estimates
 
 Follow [Add Google Maps travel estimates](../README.md#add-google-maps-travel-estimates), using the same root-only environment file as the Apple Calendar setup. Restart the service to pick up the changes.

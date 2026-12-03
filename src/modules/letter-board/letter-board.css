@@ -64,14 +64,32 @@
 }
 .letter-board-line {
   font-family: ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
-  font-size: clamp(9px, min(13cqi, calc(104cqi / var(--board-columns))), 82px);
+  font-size: clamp(9px, min(calc(13cqi * var(--base-text-scale)), calc(104cqi / var(--board-columns))), 82px);
   font-weight: 680;
   letter-spacing: .12em;
   line-height: 1.15;
   text-indent: .12em;
   text-transform: uppercase;
   white-space: pre;
-  text-shadow: 0 1px #a69f90, 0 2px 1px #000, 1px 3px 4px #000c;
+  text-shadow:
+    -0.5px -1px #fffdf5,
+    0.7px 1px #d5c8ad,
+    1px 2px #9f8f72,
+    1px 3px #625642,
+    2px 5px 4px #000c;
+}
+
+.letter-board-edit.ui-button {
+  position: absolute;
+  inset-inline-end: max(6px, calc(var(--board-frame-depth) / 2));
+  inset-block-end: max(6px, calc(var(--board-frame-depth) / 2));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #0006;
 }
 
 .letter-board-editor { display: grid; gap: 8px; }
@@ -84,4 +102,78 @@
 .letter-board-view > .letter-board-actions { width: var(--board-width); margin: 0 auto; }
 @media (max-width: 450px) {
   .letter-board-view { --board-width: min(100%, 64dvh); }
+}
+
+@media (orientation: portrait) {
+  .wall-app-page:has(> .letter-board-view) {
+    --wall-page-end: var(--wall-tray-clearance);
+  }
+
+  .wall-app-page .letter-board-view {
+    --board-width: 100%;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    min-height: max(250px, 100%);
+    padding: 0;
+  }
+
+  .wall-app-page .letter-board-view[data-editing="true"] {
+    grid-template-rows: minmax(220px, 1fr) auto;
+    gap: 12px;
+  }
+
+  .wall-app-page .letter-board-editor textarea {
+    font-size: calc(clamp(17px, 2.7vw, 24px) * var(--text-scale));
+  }
+
+  .wall-app-page .letter-board-view .letter-board-frame {
+    width: 100%;
+    aspect-ratio: auto;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    margin: 0;
+  }
+
+  .wall-app-page .letter-board-felt {
+    container-type: size;
+    gap: 2%;
+  }
+
+  .wall-app-page .letter-board-line {
+    font-size: clamp(9px, min(calc(18cqi * var(--base-text-scale)), calc(104cqi / var(--board-columns)), calc(78cqh / var(--board-rows))), 150px);
+  }
+}
+
+.letter-board-style {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[data-board-style="chalkboard"] .letter-board-frame {
+  --board-wood-pale: #bea278;
+  --board-wood-mid: #967650;
+  --board-wood-edge: #5f4834;
+  --board-letter: #f3efe0;
+}
+
+[data-board-style="chalkboard"] .letter-board-felt {
+  background:
+    radial-gradient(ellipse at 26% 36%, #abb69714, transparent 65%),
+    radial-gradient(ellipse at 78% 71%, #cad3b511, transparent 45%),
+    repeating-linear-gradient(174deg, #d8e0cb06 0 1px, transparent 2px 7px),
+    #202c26;
+}
+
+[data-board-style="chalkboard"] .letter-board-line {
+  font-family: 'Chalkboard SE', 'Comic Sans MS', ui-rounded, system-ui, sans-serif;
+  font-weight: 600;
+  font-style: italic;
+  letter-spacing: .07em;
+  text-indent: .07em;
+  text-transform: none;
+  text-shadow: 0 0 .035em #e5e2d3aa;
+  mask-image: repeating-linear-gradient(116deg, black 0 2px, #000a 2.5px, black 3.5px 5px);
 }

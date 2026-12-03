@@ -2,6 +2,8 @@
 
 Local-first family hub for a portrait Raspberry Pi touchscreen.
 
+See the [Daylight design guide](DESIGN.md) for typography, layout, and interaction patterns.
+
 On the wall, tap **Dashboard**, **Letter Board**, **Weather**, or **Calendar** in the App Tray, or swipe sideways between them. Tap or swipe the App Canvas, or swipe down on the App Tray, to hide the tray. It also hides after 10 seconds of inactivity. Swipe up from the bottom edge or tap the pull tab to reopen it. Open **Settings** to change **Appearance** or **Text size** for this display, or to find **Help**. Press and hold a Dashboard module to arrange the cards. Drag an icon from the **Module Tray** to place it. Tap **Done** to exit without edits. After making changes, use **Apply** or **Discard** in the Module Tray.
 
 The Dashboard hold delay defaults to 650 ms. Set `HOMECALENDAR_ARRANGE_HOLD_MS` in `.env` or `/etc/daylight/daylight.env` on the kiosk and restart Daylight to change it.
@@ -25,12 +27,25 @@ For a new SD card and a wall display that starts automatically, follow the [Rasp
 Requires Node.js 24 LTS (24.12 or newer). Use the unpacked release or run `npm run build` in a source checkout. The released server uses Node's built-in SQLite and bundles its server dependencies.
 
 1. Copy `.env.example` to `.env`. Set `HOMECALENDAR_HOST=0.0.0.0` and choose a dedicated edit PIN of at least six digits in `HOMECALENDAR_PIN`.
-2. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/?view=wall` in Chromium kiosk mode.
-3. On a phone on the same trusted home network, open the Pi's LAN address on port 4173. Edit the layout, enter the PIN, and select **Apply**.
+2. For live weather, [set the forecast location](#set-the-forecast-location).
+3. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/?view=wall` in Chromium kiosk mode.
+4. On a phone on the same trusted home network, open the Pi's LAN address on port 4173. Edit the layout, enter the PIN, and select **Apply**.
 
 The server stores the shared layout in `.homecalendar/layout.sqlite` by default. Set `HOMECALENDAR_DATA_DIR` to an absolute persistent directory if you run from versioned release folders. Keep this directory across releases and reboots. For this HTTP demo, use a dedicated PIN and keep the app within the trusted LAN. Use HTTPS before sending credentials on an untrusted network.
 
 The service starts with the default shared layout. Saved layouts from the earlier browser-only demo serve as an offline fallback until the shared service first responds.
+
+## Set the forecast location
+
+During onboarding, add approximate coordinates for your ZIP code or city to the server environment. Use `.env` in a local checkout or `/etc/daylight/daylight.env` for the kiosk service. For example, ZIP 08857 in Old Bridge, NJ:
+
+```dotenv
+HOMECALENDAR_WEATHER_LATITUDE=40.39
+HOMECALENDAR_WEATHER_LONGITUDE=-74.33
+HOMECALENDAR_WEATHER_LOCATION="Old Bridge, NJ 08857"
+```
+
+Restart Daylight and confirm the location under **Settings → Server Setup**. Daylight fetches current conditions and a seven-day forecast from [Open-Meteo](https://open-meteo.com/). The free noncommercial service requires no API key. If the service is unavailable, the clock and dashboard continue to work.
 
 ## Connect Apple Family Calendar
 
@@ -102,4 +117,4 @@ Provider credentials belong in the local service. Home Assistant can supply devi
 2. Set `HOMECALENDAR_SONOS_IP` in `.env`, or in `/etc/daylight/daylight.env` on the kiosk, and restart Daylight.
 3. Open the wall through `http://127.0.0.1:4173/?view=wall` on the Pi and tap **Sonos** in the App Tray. In development, use Vite's loopback URL.
 
-Tap the Sonos dashboard tile to reveal playback and group volume controls, or open Sonos in the App Tray for the full player. Daylight shows the rooms grouped with that speaker and controls the group's current playback. Start music and change room grouping from the Sonos app. The Daylight controls are available on the kiosk's loopback address.
+Use Previous and Next in the Sonos Favorites gallery on the dashboard, then tap the centered sleeve to start playback. Open Sonos in the App Tray to see Now Playing and Favorites together. Use Playing on to switch groups, Group rooms to add or remove rooms, and the group and room volume sliders to adjust levels. The dashboard prefers the configured speaker’s group when it is playing and checks other groups when it is idle. Save and manage your favorites in the Sonos app. Daylight’s Sonos controls are available on the kiosk’s loopback address.

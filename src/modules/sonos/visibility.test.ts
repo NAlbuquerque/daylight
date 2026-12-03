@@ -1,17 +1,18 @@
 import { expect, it } from 'vitest';
-import { sonosCardVisibility } from './visibility';
+import { isSonosPlaying } from './visibility';
 
-it('hides after three continuous minutes stopped and resets on playback, pause, or connection loss', () => {
-  const stopped = { status: 'ready' as const, rooms: [], title: 'Last track', artist: '', transport: 'STOPPED' };
-  const start = sonosCardVisibility(stopped, 1_000);
-  expect(start).toEqual({ idleSince: 1_000, hideCard: false });
-  expect(sonosCardVisibility(stopped, 180_999, start.idleSince).hideCard).toBe(false);
-  expect(sonosCardVisibility(stopped, 181_000, start.idleSince).hideCard).toBe(true);
-  expect(sonosCardVisibility({ ...stopped, transport: 'NO_MEDIA_PRESENT' }, 181_000, start.idleSince).hideCard).toBe(true);
-  for (const transport of ['PLAYING', 'PAUSED_PLAYBACK']) {
-    expect(sonosCardVisibility({ ...stopped, transport }, 190_000, start.idleSince))
-      .toEqual({ idleSince: undefined, hideCard: false });
-  }
-  expect(sonosCardVisibility({ status: 'unavailable' }, 190_000, start.idleSince))
-    .toEqual({ idleSince: undefined, hideCard: false });
+const track = { status: 'ready' as const, rooms: ['Kitchen'], title: 'Track', artist: '' };
+
+it.each(['STOPPED', 'NO_MEDIA_PRESENT', 'PAUSED_PLAYBACK', 'TRANSITIONING'])('does not report active playback during %s', (transport) => {
+  expect(isSonosPlaying({ ...track, transport })).toBe(false);
+});
+
+it('recognizes playback even when track metadata is missing', () => {
+  expect(isSonosPlaying({ ...track, transport: 'PLAYING', title: '' })).toBe(true);
+});
+
+it('reports no active playback while connecting or when Sonos is unavailable', () => {
+  expect(isSonosPlaying()).toBe(false);
+  expect(isSonosPlaying({ status: 'disabled' })).toBe(false);
+  expect(isSonosPlaying({ status: 'unavailable' })).toBe(false);
 });

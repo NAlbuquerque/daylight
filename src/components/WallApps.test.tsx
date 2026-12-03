@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultConfiguration } from '../domain/dashboard';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
+import { SonosCard } from '../modules/sonos/Sonos';
+import { Favorites } from '../modules/sonos/Favorites';
 import { Dashboard } from './Dashboard';
 import { WallApps, type WallApp } from './WallApps';
 
@@ -13,6 +15,13 @@ let root: Root;
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  class LayoutObserver {
+    observe() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', LayoutObserver);
+  vi.stubGlobal('IntersectionObserver', LayoutObserver);
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -21,20 +30,18 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-function renderApps(active: WallApp = 'dashboard', keepDockOpen = true) {
+function renderApps(active: WallApp = 'dashboard', keepDockOpen = true, trayEdge: 'top' | 'bottom' = 'top',
+  dashboard = <p>Dashboard sample</p>) {
   const onSwitch = vi.fn();
   act(() => root.render(
-    <WallApps active={active} dashboard={<p>Dashboard sample</p>} letterBoard={<p>Board sample</p>}
-      onSwitch={onSwitch} onSettings={() => {}} keepDockOpen={keepDockOpen} />,
+    <WallApps active={active} dashboard={dashboard} letterBoard={<p>Board sample</p>}
+      onSwitch={onSwitch} onSettings={() => {}} keepDockOpen={keepDockOpen} trayEdge={trayEdge} />,
   ));
   const viewport = container.querySelector<HTMLDivElement>('.wall-app-viewport')!;
-  Object.defineProperties(viewport, {
-    clientWidth: { value: 700 },
-    setPointerCapture: { value: vi.fn() },
-  });
   const content = viewport.querySelector('[data-position="active"] p')!;
   return { viewport, content, onSwitch };
 }
@@ -50,87 +57,232 @@ function touch(target: Element, type: string, x: number, y: number, time: number
   act(() => { target.dispatchEvent(event); });
 }
 
+it('keeps the selected favorite on the turntable when paused until Favorites is opened', async () => {
+  const track = { status: 'ready' as const, transport: 'STOPPED', rooms: ['Kitchen'], title: 'Blue Hour', artist: '' };
+  const play = vi.fn(async () => true);
+  const send = vi.fn(async () => {});
+  const render = (transport: string) => act(() => root.render(<SonosCard state={{ ...track, transport }} layout="compact"
+    favorites={{ list: { status: 'ready', items: [{ id: 'blue', title: 'Blue Hour', playable: true }] }, play }}
+    controls={{ pending: false, error: '', send }} />));
+  const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  render('STOPPED');
+  await act(async () => button('Play Blue Hour').click());
+  expect(play).toHaveBeenCalledWith('blue');
+  render('PLAYING');
+  expect(container.querySelector('.sonos-vinyl')).not.toBeNull();
+
+  await act(async () => button('Pause').click());
+  expect(send).toHaveBeenLastCalledWith('Pause');
+  render('PAUSED_PLAYBACK');
+  expect(container.querySelector('.sonos-vinyl')).not.toBeNull();
+  expect(container.querySelector('.sonos-favorites-view')?.hasAttribute('inert')).toBe(true);
+  const resume = container.querySelector<HTMLButtonElement>('.sonos-vinyl-quick-playback')!;
+  expect(resume.getAttribute('aria-label')).toBe('Play');
+  await act(async () => resume.click());
+  expect(send).toHaveBeenLastCalledWith('Play');
+
+  act(() => button('Browse Sonos Favorites').click());
+  expect(container.querySelector('.sonos-vinyl')).toBeNull();
+  expect(container.querySelector('.sonos-favorites-view')?.hasAttribute('inert')).toBe(false);
+  expect(document.activeElement).toBe(button('Play Blue Hour'));
+});
+
+it('fills the Vinyl label while artwork is missing, loading, or unavailable', () => {
+  const track = { status: 'ready' as const, transport: 'PAUSED_PLAYBACK', rooms: ['Kitchen'], title: 'Track', artist: 'Artist',
+    trackKey: 'track', progress: { elapsed: 0, duration: 240 } };
+  const render = (artwork?: string) => act(() => root.render(<SonosCard layout="vinyl" state={{ ...track, artwork }} />));
+  const label = () => container.querySelector('.sonos-record-label')!;
+  render();
+  expect(label().textContent).toBe('No artwork');
+  render('https://example.test/cover.jpg');
+  expect(label().textContent).toBe('Loading artwork');
+  act(() => { label().querySelector('img')!.dispatchEvent(new Event('load')); });
+  expect(label().getAttribute('data-artwork-loaded')).toBe('true');
+  expect(label().textContent).toBe('');
+  render('https://example.test/missing.jpg');
+  act(() => { label().querySelector('img')!.dispatchEvent(new Event('error')); });
+  expect(label().textContent).toBe('Artwork unavailable');
+});
+
+it('keeps the same Vinyl record when pausing or resuming temporarily drops track details', () => {
+  const track = { status: 'ready' as const, transport: 'PLAYING', rooms: ['Kitchen'], title: 'Track', artist: 'Artist',
+    trackKey: 'track', progress: { elapsed: 20, duration: 240 }, artwork: 'https://example.test/cover.jpg' };
+  const render = (changes: Partial<typeof track>) => act(() => root.render(<SonosCard layout="vinyl" state={{ ...track, ...changes }} />));
+  render({});
+  const disc = container.querySelector('.sonos-vinyl-disc');
+  render({ transport: 'PAUSED_PLAYBACK', progress: undefined, artwork: undefined });
+  render({ transport: 'TRANSITIONING', trackKey: undefined, title: '', progress: undefined, artwork: undefined });
+  expect(container.querySelector('.sonos-vinyl-disc')).toBe(disc);
+  expect(disc?.querySelector('img')?.getAttribute('src')).toBe(track.artwork);
+  render({});
+  expect(container.querySelector('.sonos-vinyl-disc')).toBe(disc);
+  expect(container.querySelector('.sonos-vinyl-out')).toBeNull();
+  render({ trackKey: 'next-track', title: 'Next song' });
+  expect(container.querySelector('.sonos-vinyl-out')).not.toBeNull();
+});
+
+it('previews a Vinyl needle drag and sends one seek only when released', () => {
+  const send = vi.fn(async () => {});
+  act(() => root.render(<SonosCard layout="vinyl" state={{
+    status: 'ready', transport: 'PAUSED_PLAYBACK', rooms: ['Kitchen'], title: 'Track', artist: 'Artist',
+    trackKey: 'track', progress: { elapsed: 0, duration: 240 }, volume: 45,
+  }} controls={{ send, pending: false, error: '' }} />));
+  const deck = container.querySelector<HTMLDivElement>('.sonos-vinyl-deck')!;
+  deck.querySelector<HTMLDivElement>('.sonos-vinyl-mechanism')!.getBoundingClientRect = () => new DOMRect(0, 0, 400, 400);
+  const needle = deck.querySelector<HTMLButtonElement>('[role="slider"]')!;
+  needle.setPointerCapture = vi.fn();
+  function point(type: string, angle: number) {
+    const radians = angle * Math.PI / 180;
+    touch(needle, type, 380 - 136 * Math.sin(radians), 144 + 136 * Math.cos(radians), 0);
+  }
+  expect(deck.querySelector('.sonos-vinyl-controls')?.hasAttribute('inert')).toBe(true);
+  point('pointerdown', 52);
+  point('pointerup', 52);
+  expect(send).not.toHaveBeenCalled();
+  point('pointerdown', 52);
+  point('pointermove', 32.5);
+  expect(deck.querySelector('output')?.textContent).toBe('2:00');
+  expect(send).not.toHaveBeenCalled();
+  point('pointercancel', 32.5);
+  expect(deck.querySelector('output')).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+  point('pointerdown', 52);
+  point('pointermove', 32.5);
+  point('pointerup', 32.5);
+  expect(send).toHaveBeenCalledExactlyOnceWith({ seek: 120, trackKey: 'track' });
+  expect(needle.getAttribute('aria-valuenow')).toBe('50');
+  expect(deck.dataset.seekPending).toBe('true');
+  point('pointerdown', 52);
+  point('pointermove', 13);
+  expect(deck.querySelector('output')?.textContent).toBe('3:55');
+  point('pointerup', 13);
+  expect(send).toHaveBeenLastCalledWith({ seek: 235, trackKey: 'track' });
+});
+
 describe('wall app swipes', () => {
-  it('continues after touch capture moves from the content to the viewport', () => {
-    const { viewport, content, onSwitch } = renderApps();
-    touch(content, 'pointerdown', 170, 100, 0);
-    touch(content, 'pointermove', 145, 102, 60);
-    expect(viewport.setPointerCapture).toHaveBeenCalledWith(1);
-    touch(content, 'lostpointercapture', 145, 102, 60);
-    touch(viewport, 'pointermove', 100, 112, 160);
-    touch(viewport, 'pointerup', 100, 112, 340);
+  beforeEach(() => {
+    // Give the carousel measurable slides in jsdom, which has no layout engine.
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.matches('.wall-app-track, .sonos-favorites-track') ? this.parentElement : null;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.matches('.sonos-favorites-track')) return 500;
+      if (this.matches('.sonos-favorites-slide')) return 230;
+      return this.matches('.wall-app-track, .wall-app-page') ? 700 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      const width = this.matches('.wall-app-page') ? 700 : this.matches('.sonos-favorites-slide') ? 230 : 0;
+      return width ? width * Array.from(this.parentElement!.children).indexOf(this) : 0;
+    });
+  });
+
+  function drag(target: Element, moves: [number, number][]) {
+    const dispatch = (type: string, coordinates: [number, number], timestamp: number) => {
+      const [clientX, clientY] = coordinates;
+      const event = new TouchEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        touches: type === 'touchend' ? [] : [{ clientX, clientY } as Touch],
+      });
+      Object.defineProperty(event, 'timeStamp', { value: timestamp });
+      target.dispatchEvent(event);
+    };
+    act(() => {
+      dispatch('touchstart', moves[0], 0);
+      moves.slice(1).forEach((move, index) => dispatch('touchmove', move, (index + 1) * 65));
+      dispatch('touchend', moves.at(-1)!, moves.length * 65);
+    });
+  }
+
+  it.each([['dashboard', -1, 'letter-board'], ['letter-board', 1, 'dashboard']] as const)(
+    'pages from %s to its adjacent app', (active, direction, destination) => {
+      const { content, onSwitch } = renderApps(active);
+      drag(content, [[350, 100], [350 + 80 * direction, 122], [350 + 220 * direction, 126]]);
+      expect(onSwitch).toHaveBeenCalledExactlyOnceWith(destination);
+    },
+  );
+
+  it('keeps the current app when a drag reaches the first edge', () => {
+    const { content, onSwitch } = renderApps();
+    drag(content, [[100, 100], [225, 112], [425, 116]]);
+    expect(onSwitch).not.toHaveBeenCalled();
+  });
+
+  it('keeps vertical scroll gestures and form interactions in the current app', () => {
+    const { viewport, content, onSwitch } = renderApps('dashboard', true, 'top', <><p>Dashboard</p><input aria-label="Edit a field" /></>);
+    drag(content, [[500, 100], [495, 145], [420, 280]]);
+    drag(viewport.querySelector('input')!, [[500, 100], [420, 103], [280, 106]]);
+    expect(onSwitch).not.toHaveBeenCalled();
+  });
+
+  it('allows a swipe to start on an event button without activating it', () => {
+    const onClick = vi.fn();
+    const { viewport, onSwitch } = renderApps('dashboard', true, 'top', <><p>Dashboard</p><button onClick={onClick}>Event</button></>);
+    const button = viewport.querySelector('button')!;
+    drag(button, [[500, 100], [420, 104], [280, 107]]);
+    act(() => button.click());
+    expect(onSwitch).toHaveBeenCalledExactlyOnceWith('letter-board');
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('keeps swipes in the vinyl gallery, even at the last sleeve', () => {
+    const play = vi.fn();
+    const { viewport, content, onSwitch } = renderApps('dashboard', true, 'top', <><p>Dashboard</p>
+      <Favorites pending={false} onPlay={play} list={{ status: 'ready', items: [
+        { id: 'first', title: 'First record', playable: true }, { id: 'second', title: 'Second record', playable: true },
+      ] }} />
+    </>);
+    const target = () => viewport.querySelector<HTMLButtonElement>('.sonos-favorite[aria-current="true"]')!;
+    const swipe: [number, number][] = [[500, 100], [420, 104], [280, 107]];
+    drag(target(), swipe);
+    expect(target().getAttribute('aria-label')).toBe('Play Second record');
+    drag(target(), swipe);
+    expect(target().getAttribute('aria-label')).toBe('Play Second record');
+    expect(onSwitch).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
+
+    drag(content, swipe);
     expect(onSwitch).toHaveBeenCalledExactlyOnceWith('letter-board');
   });
+});
 
-  it('keeps a committed swipe when the finger drifts slightly before release', () => {
-    const { viewport, content, onSwitch } = renderApps('letter-board');
-    touch(content, 'pointerdown', 100, 100, 0);
-    touch(content, 'pointermove', 120, 100, 60);
-    touch(viewport, 'pointermove', 160, 111, 220);
-    touch(viewport, 'pointerup', 149, 143, 360);
-    expect(onSwitch).toHaveBeenCalledExactlyOnceWith('dashboard');
-  });
-
-  it('stays put after a deliberate reversal or loss of viewport capture', () => {
-    const { viewport, content, onSwitch } = renderApps();
-    touch(content, 'pointerdown', 170, 100, 0);
-    touch(content, 'pointermove', 100, 100, 130);
-    touch(viewport, 'pointerup', 145, 100, 220);
-
-    touch(content, 'pointerdown', 170, 100, 400);
-    touch(content, 'pointermove', 105, 100, 520);
-    touch(viewport, 'lostpointercapture', 105, 100, 550);
-    touch(viewport, 'pointerup', 100, 100, 580);
-    expect(onSwitch).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['dashboard', -1, 'letter-board'],
-    ['letter-board', 1, 'dashboard'],
-  ] as const)('recognizes a diagonal swipe from %s after a small vertical start', (active, direction, destination) => {
-    const { viewport, content, onSwitch } = renderApps(active);
-    touch(content, 'pointerdown', 100, 100, 0);
-    touch(content, 'pointermove', 100 + 8 * direction, 112, 40);
-    expect(viewport.setPointerCapture).not.toHaveBeenCalled();
-    touch(content, 'pointermove', 100 + 22 * direction, 120, 100);
-    expect(viewport.setPointerCapture).toHaveBeenCalledWith(1);
-    touch(viewport, 'pointermove', 100 + 62 * direction, 158, 240);
-    touch(viewport, 'pointerup', 100 + 62 * direction, 158, 380);
-    expect(onSwitch).toHaveBeenCalledExactlyOnceWith(destination);
-  });
-
-  it('keeps a vertical scroll from turning into an app swipe', () => {
-    const { viewport, content, onSwitch } = renderApps();
-    touch(content, 'pointerdown', 170, 100, 0);
-    touch(content, 'pointermove', 165, 135, 80);
-    touch(viewport, 'pointermove', 105, 150, 160);
-    touch(viewport, 'pointerup', 100, 150, 220);
-    expect(onSwitch).not.toHaveBeenCalled();
+describe('Dashboard shortcut', () => {
+  it('returns to Dashboard and disappears after ten seconds on an app', () => {
+    vi.useFakeTimers();
+    try {
+      const { onSwitch } = renderApps('letter-board');
+      const shortcut = () => container.querySelector<HTMLButtonElement>('.wall-dashboard-shortcut');
+      act(() => { vi.advanceTimersByTime(9_999); });
+      act(() => { shortcut()?.click(); });
+      expect(onSwitch).toHaveBeenCalledExactlyOnceWith('dashboard');
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(shortcut()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe('dock dismissal', () => {
   it.each([false, true])('dismisses on canvas touch when the tray is unpinned (pinned: %s)', (pinned) => {
-    const { content, viewport, onSwitch } = renderApps('dashboard', pinned);
+    const { content } = renderApps('dashboard', pinned);
     const tray = container.querySelector('.wall-dock-controls')!;
     touch(content, 'pointerdown', 170, 100, 0);
     expect(tray.hasAttribute('inert')).toBe(!pinned);
-    touch(content, 'pointermove', 145, 100, 60);
-    touch(viewport, 'pointerup', 100, 100, 160);
-    expect(onSwitch).toHaveBeenCalledWith('letter-board');
   });
 
-  it('hides from a swipe starting on an app button and reopens from the lip', () => {
-    const { onSwitch } = renderApps('dashboard', false);
+  it.each(['top', 'bottom'] as const)('dismisses toward the %s edge and opens from its handle', (edge) => {
+    const { onSwitch } = renderApps('dashboard', false, edge);
+    const direction = edge === 'top' ? -1 : 1;
     const dock = container.querySelector<HTMLDivElement>('.wall-dock-controls')!;
     const appButton = dock.querySelector('button')!;
     Object.defineProperty(dock, 'setPointerCapture', { value: vi.fn() });
 
     touch(appButton, 'pointerdown', 110, 100, 0);
-    touch(appButton, 'pointermove', 112, 111, 50);
+    touch(appButton, 'pointermove', 112, 100 + 11 * direction, 50);
     expect(dock.setPointerCapture).toHaveBeenCalledWith(1);
     touch(appButton, 'lostpointercapture', 112, 111, 50);
-    touch(dock, 'pointerup', 115, 135, 200);
+    touch(dock, 'pointerup', 115, 100 + 35 * direction, 200);
     expect(dock.hasAttribute('inert')).toBe(true);
     expect(onSwitch).not.toHaveBeenCalled();
 
@@ -139,25 +291,27 @@ describe('dock dismissal', () => {
     expect(dock.hasAttribute('inert')).toBe(false);
   });
 
-  it('reveals a hidden dock on an upward swipe from the lip', () => {
+  it.each(['top', 'bottom'] as const)('reveals a hidden dock on an inward swipe from the %s handle', (edge) => {
     vi.useFakeTimers();
     try {
-      renderApps('letter-board', false);
+      renderApps('letter-board', false, edge);
+      const start = edge === 'top' ? 0 : 700;
+      const inward = edge === 'top' ? 1 : -1;
       const dock = container.querySelector('.wall-dock-controls')!;
       const lip = container.querySelector<HTMLButtonElement>('.wall-dock-lip')!;
       Object.defineProperty(lip, 'setPointerCapture', { value: vi.fn() });
       act(() => { vi.advanceTimersByTime(10_000); });
       expect(dock.hasAttribute('inert')).toBe(true);
 
-      touch(lip, 'pointerdown', 35, 150, 0);
-      touch(lip, 'pointermove', 35, 140, 60);
-      touch(lip, 'pointerup', 36, 132, 110);
+      touch(lip, 'pointerdown', 35, start, 0);
+      touch(lip, 'pointermove', 35, start + 10 * inward, 60);
+      touch(lip, 'pointerup', 36, start + 18 * inward, 110);
       act(() => { lip.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
       expect(dock.hasAttribute('inert')).toBe(true);
 
-      touch(lip, 'pointerdown', 35, 150, 200);
-      touch(lip, 'pointermove', 36, 130, 260);
-      touch(lip, 'pointerup', 36, 110, 320);
+      touch(lip, 'pointerdown', 35, start, 200);
+      touch(lip, 'pointermove', 36, start + 20 * inward, 260);
+      touch(lip, 'pointerup', 36, start + 40 * inward, 320);
       expect(dock.hasAttribute('inert')).toBe(false);
     } finally {
       vi.useRealTimers();

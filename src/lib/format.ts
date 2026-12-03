@@ -18,6 +18,10 @@ export function formatTime(date: Date, preferences: RegionalPreferences): string
   return timeFormatter(preferences).format(date);
 }
 
+export function formatTimeRange(start: Date, end: Date, preferences: RegionalPreferences): string {
+  return timeFormatter(preferences).formatRange(start, end);
+}
+
 export function formatClock(date: Date, preferences: RegionalPreferences) {
   const formatter = timeFormatter(preferences);
   const parts = formatter.formatToParts(date);
