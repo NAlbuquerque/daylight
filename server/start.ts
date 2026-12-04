@@ -3,7 +3,7 @@ import { openUiConfigRoute } from './ui-config.ts';
 import { openSonosRoute } from './sonos.ts';
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { openCalendarRoute } from './calendar/route.ts';
 import { openLayout } from './layout.ts';
 import { openWeatherRoute } from './weather.ts';
@@ -24,7 +24,10 @@ const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP);
 const homeAssistant = openHomeAssistantRoute(process.env);
 const uiConfig = openUiConfigRoute(process.env);
 const weather = openWeatherRoute(process.env);
-const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css)$/;
+const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?)$/;
+const assetTypes: Record<string, string> = {
+  '.css': 'text/css', '.js': 'text/javascript', '.woff': 'font/woff', '.woff2': 'font/woff2',
+};
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
   if (path === '/api/ui-config') return uiConfig(request, response);
@@ -44,7 +47,7 @@ const server = createServer((request, response) => {
     return;
   }
   response.writeHead(200, {
-    'Content-Type': path === '/' ? 'text/html; charset=utf-8' : path.endsWith('.css') ? 'text/css' : 'text/javascript',
+    'Content-Type': path === '/' ? 'text/html; charset=utf-8' : assetTypes[extname(path)],
     'Content-Length': file.size,
     'X-Content-Type-Options': 'nosniff',
   });

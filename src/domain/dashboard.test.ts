@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { defaultConfiguration, moveModuleTo, readDashboardConfiguration } from './dashboard';
 
 describe('dashboard layout', () => {
+  it('preserves Letter Board appearance and validates its optional controls', () => {
+    const letterBoard = { message: 'Hello', style: 'chalkboard', fontSize: 120, borderWidth: 0, borderFinish: 'dark' };
+    const withBoard = (board: Record<string, unknown>) => ({
+      ...defaultConfiguration, moduleSettings: { ...defaultConfiguration.moduleSettings, letterBoard: board },
+    });
+    expect(readDashboardConfiguration(withBoard({ message: 'Old board' }))?.moduleSettings.letterBoard).toEqual({ message: 'Old board' });
+    expect(readDashboardConfiguration(withBoard(letterBoard))?.moduleSettings.letterBoard).toEqual(letterBoard);
+    for (const invalid of [{ fontSize: 141 }, { fontSize: 80.5 }, { borderWidth: -1 }, { borderFinish: 'invalid' }]) {
+      expect(readDashboardConfiguration(withBoard({ ...letterBoard, ...invalid }))).toBeNull();
+    }
+  });
+
   it('preserves the saved Sonos layout and accepts layouts from before Sonos styling', () => {
     expect(readDashboardConfiguration(defaultConfiguration)).toBe(defaultConfiguration);
     const moduleSettings = { ...defaultConfiguration.moduleSettings, sonos: { layout: 'vinyl' } };

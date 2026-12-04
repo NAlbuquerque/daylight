@@ -21,9 +21,10 @@ export function FrontDoor({ ringing, onClose }: { ringing: boolean; onClose: () 
   useEffect(() => {
     const player = video.current;
     if (snapshot || !player) return;
-    const source = endpoint + '?camera-feed=hls';
+    const source = endpoint + '?camera-feed=hls&segments=full';
     let active = true;
     let destroy: (() => void) | undefined;
+    let recoverDecoder: (() => void) | undefined;
     const fail = () => {
       if (active) setSnapshot(true);
     };
@@ -41,29 +42,45 @@ export function FrontDoor({ ringing, onClose }: { ringing: boolean; onClose: () 
     }, 1000);
     const onPlaying = () => setPlaying(true);
     player.addEventListener('playing', onPlaying);
-    player.addEventListener('error', fail);
+    const onError = () => {
+      if (player.error?.code === MediaError.MEDIA_ERR_DECODE && recoverDecoder) {
+        const recover = recoverDecoder;
+        recoverDecoder = undefined;
+        recover();
+      } else {
+        fail();
+      }
+    };
+    player.addEventListener('error', onError);
     player.addEventListener('ended', fail);
-    if (player.canPlayType('application/vnd.apple.mpegurl')) {
-      player.src = source;
-    } else {
-      void import('hls.js').then(({ default: Hls }) => {
-        if (!active) return;
-        if (!Hls.isSupported()) {
-          fail();
-          return;
-        }
-        const hls = new Hls({ lowLatencyMode: false });
-        destroy = () => hls.destroy();
-        hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) fail(); });
-        hls.loadSource(source);
-        hls.attachMedia(player);
-      }).catch(fail);
-    }
+    const startNative = () => {
+      if (!active) return;
+      if (player.canPlayType('application/vnd.apple.mpegurl')) player.src = source;
+      else fail();
+    };
+    void import('hls.js').then(({ default: Hls }) => {
+      if (!active) return;
+      if (!Hls.isSupported()) {
+        startNative();
+        return;
+      }
+      // Start at a complete segment boundary. Partial segments can fail to decode on this feed.
+      const hls = new Hls({
+        lowLatencyMode: false,
+        startOnSegmentBoundary: true,
+        liveSyncDurationCount: 2,
+      });
+      destroy = () => hls.destroy();
+      recoverDecoder = () => hls.recoverMediaError();
+      hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) fail(); });
+      hls.attachMedia(player);
+      hls.loadSource(source);
+    }).catch(startNative);
     return () => {
       active = false;
       window.clearInterval(watchdog);
       player.removeEventListener('playing', onPlaying);
-      player.removeEventListener('error', fail);
+      player.removeEventListener('error', onError);
       player.removeEventListener('ended', fail);
       destroy?.();
       player.removeAttribute('src');

@@ -6,6 +6,7 @@ import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { sampleWeather, weatherConditions, type DailyForecast, type WeatherData } from './forecast';
 export type { WeatherData } from './forecast';
+import { WeatherAlertBadge } from './WeatherAlerts';
 
 function ConditionIcon({ condition }: { condition: DailyForecast['condition'] }) {
   const { Icon } = weatherConditions[condition];
@@ -109,6 +110,7 @@ export function Weather({ preferences, data = sampleWeather, sampleTime, onOpen 
   if (data.status === 'offline') {
     return <Panel as="article" className="module weather" data-condition="offline" onClick={onOpen}>
       <h2>Weather</h2><p>Forecast unavailable.</p>
+      <WeatherAlertBadge alerts={data.alerts} />
       {onOpen ? <Button className="ui-module-trigger weather-open" variant="quiet" aria-label="Open Weather" /> : null}
     </Panel>;
   }
@@ -127,21 +129,8 @@ export function Weather({ preferences, data = sampleWeather, sampleTime, onOpen 
         current={data.current} hidden={!!tomorrow} sliding />
       {data.tomorrow ? <WeatherFace forecast={data.tomorrow} preferences={preferences} label="Tomorrow"
         tomorrow hidden={!tomorrow} sliding /> : null}
+      <WeatherAlertBadge alerts={data.alerts} />
       {onOpen ? <Button className="ui-module-trigger weather-open" variant="quiet" aria-label="Open Weather" /> : null}
     </Panel>
-  );
-}
-
-export function WeatherApp({ preferences, data = sampleWeather }: { preferences: RegionalPreferences; data?: WeatherData }) {
-  return (
-    <section className="weather-app" aria-labelledby="weather-app-title">
-      <h1 id="weather-app-title">Weather</h1>
-      {data.status === 'offline' ? <p>Forecast unavailable.</p> : (
-        <Panel className="weather-app-forecast">
-          <WeatherFace forecast={data} preferences={preferences} label="Today" current={data.current} hidden={false} />
-          {data.tomorrow ? <WeatherFace forecast={data.tomorrow} preferences={preferences} label="Tomorrow" tomorrow hidden={false} /> : null}
-        </Panel>
-      )}
-    </section>
   );
 }

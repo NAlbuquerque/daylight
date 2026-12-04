@@ -1,4 +1,25 @@
 export type BoardStyle = 'felt' | 'chalkboard';
+export const boardFinishes = ['original', 'natural', 'dark', 'black'] as const;
+export type BoardFinish = typeof boardFinishes[number];
+
+export type BoardSettings = {
+  message: string;
+  style?: BoardStyle;
+  fontSize?: number;
+  borderWidth?: number;
+  borderFinish?: BoardFinish;
+};
+
+export const boardFontSize = { min: 65, max: 140, defaultValue: 100 } as const;
+export const boardBorderWidth = { min: 0, max: 150, defaultValue: 100 } as const;
+
+export function isBoardAppearance(value: Record<string, unknown>) {
+  const validRange = (setting: unknown, { min, max }: { min: number; max: number }) => setting === undefined
+    || (typeof setting === 'number' && Number.isInteger(setting) && setting >= min && setting <= max);
+  return (value.style === undefined || value.style === 'felt' || value.style === 'chalkboard')
+    && validRange(value.fontSize, boardFontSize) && validRange(value.borderWidth, boardBorderWidth)
+    && (value.borderFinish === undefined || boardFinishes.some((finish) => finish === value.borderFinish));
+}
 
 export const defaultBoardMessage = 'MAKE\nTODAY\nWEIRD!';
 export const boardLineLimit = 4;

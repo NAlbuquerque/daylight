@@ -28,7 +28,7 @@ export function ServerSetup() {
       <dl>
         {rows.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
-      <p>To change these settings, update the environment on the Daylight server and restart it.</p>
+      <p>To change integration settings, update the environment on the Daylight server and restart it.</p>
     </div>
   );
 }

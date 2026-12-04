@@ -47,6 +47,8 @@ HOMECALENDAR_WEATHER_LOCATION="Old Bridge, NJ 08857"
 
 Restart Daylight and confirm the location under **Settings → Server Setup**. Daylight fetches current conditions and a seven-day forecast from [Open-Meteo](https://open-meteo.com/). The free noncommercial service requires no API key. If the service is unavailable, the clock and dashboard continue to work.
 
+The full Weather view shows hourly temperature, precipitation chance, and wind, plus station readings, daylight, and daily ranges. In the contiguous United States, play or scrub the last hour of NOAA radar. Active National Weather Service alerts for the configured location appear in the full view and on the Weather and Time & Weather tiles. Current or forecast snow adds flurries to the full Weather view. Reduced-motion mode shows stationary flakes.
+
 ## Connect Apple Family Calendar
 
 1. Sign in to iCloud Calendar and check the exact name of the shared calendar. Start with the Apple Account that can already see **Family**.

@@ -1,3 +1,6 @@
+/* Keep the calendar scrollable by touch, wheel, and keyboard without a visible track. */
+.wall-app-page:has(> .calendar-app) { scrollbar-width: none; }
+
 .calendar-app {
   --calendar-paper: color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
   --calendar-header: color-mix(in srgb, var(--surface) 70%, var(--surface-muted));

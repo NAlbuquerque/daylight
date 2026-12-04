@@ -13,7 +13,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'server-setup',
     title: 'Server Setup',
-    summary: 'Open Server Setup in Settings to see the weather location and which integrations are configured. Change server settings during installation or in the server environment.',
+    summary: 'Open Server Setup in Settings to see the weather location and which integrations are configured. On the wall, it also shows the Pi’s current LAN IPv4 address. Change server settings during installation or in the server environment.',
   },
   {
     id: 'dashboard-shortcut',
@@ -28,7 +28,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'letter-board',
     title: 'Letter Board',
-    summary: 'Open Letter Board to write a message. Use the keyboard or letter tray. Choose Felt letter board or Chalkboard in the editor, then tap Done and Apply.',
+    summary: 'Open Letter Board to write a message. Use the keyboard or letter tray. Choose Felt letter board or Chalkboard, adjust font size and border thickness or finish, then tap Done and Apply.',
   },
   {
     id: 'calendar-app',
@@ -38,7 +38,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-settings',
     title: 'Calendar settings',
-    summary: 'Open Settings and tap Calendar under Modules to choose calendars, colors, and the event limit. Changes save automatically. Enter the edit PIN if prompted.',
+    summary: 'Open Settings and tap Calendar under Modules to choose calendars, colors, and the event limit. Changes save automatically. If prompted for the edit PIN, use the keyboard or tap Keypad on the wall.',
   },
   {
     id: 'today-look-ahead',
@@ -68,7 +68,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'weather-app',
     title: 'Weather',
-    summary: 'Drag up to peek at tomorrow or down for today. On a wide card, drag left for tomorrow or right for today. Tap the tile to open the Weather app.',
+    summary: 'Drag up to peek at tomorrow or down for today. On a wide card, drag left for tomorrow or right for today. Tap the tile to open the Weather station. Switch the hourly chart between temperature, precipitation, and wind. Play or scrub local radar where available. Active NWS alerts appear in the station and on weather tiles.',
   },
   {
     id: 'indoor-home',

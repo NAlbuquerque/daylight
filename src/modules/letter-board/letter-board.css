@@ -10,8 +10,8 @@
   --board-wood-mid: #dcb884;
   --board-wood-edge: #9a724d;
   --board-letter: #fff9eb;
-  --board-frame-depth: clamp(11px, 4vw, 26px);
-  --board-rail: calc(var(--board-frame-depth) + 1px);
+  --board-frame-depth: calc(clamp(11px, 4vw, 26px) * var(--board-frame-scale, 1));
+  --board-rail: calc(var(--board-frame-depth) + 1px * var(--board-frame-scale, 1));
   position: relative;
   isolation: isolate;
   width: var(--board-width);
@@ -63,9 +63,9 @@
   color: var(--board-letter);
 }
 .letter-board-line {
-  font-family: ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
-  font-size: clamp(9px, min(calc(13cqi * var(--base-text-scale)), calc(104cqi / var(--board-columns))), 82px);
-  font-weight: 680;
+  font-family: 'Nunito', sans-serif;
+  font-size: clamp(9px, min(calc(13cqi * var(--base-text-scale) * var(--board-font-scale, 1)), calc(90cqi / var(--board-columns))), calc(82px * var(--board-font-scale, 1)));
+  font-weight: 700;
   letter-spacing: .12em;
   line-height: 1.15;
   text-indent: .12em;
@@ -134,7 +134,7 @@
   }
 
   .wall-app-page .letter-board-line {
-    font-size: clamp(9px, min(calc(18cqi * var(--base-text-scale)), calc(104cqi / var(--board-columns)), calc(78cqh / var(--board-rows))), 150px);
+    font-size: clamp(9px, min(calc(18cqi * var(--base-text-scale) * var(--board-font-scale, 1)), calc(90cqi / var(--board-columns)), calc(78cqh / var(--board-rows))), calc(150px * var(--board-font-scale, 1)));
   }
 }
 
@@ -162,12 +162,37 @@
 }
 
 [data-board-style="chalkboard"] .letter-board-line {
-  font-family: 'Chalkboard SE', 'Comic Sans MS', ui-rounded, system-ui, sans-serif;
-  font-weight: 600;
-  font-style: italic;
+  font-family: 'Kalam', cursive;
+  font-weight: 700;
   letter-spacing: .07em;
   text-indent: .07em;
   text-transform: none;
   text-shadow: 0 0 .035em #e5e2d3aa;
   mask-image: repeating-linear-gradient(116deg, black 0 2px, #000a 2.5px, black 3.5px 5px);
+}
+
+.letter-board-appearance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 8px 20px;
+}
+.letter-board-range { display: grid; gap: 2px; }
+.letter-board-range > span { display: flex; justify-content: space-between; gap: 8px; }
+.letter-board-range output { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.letter-board-range input[type="range"] { width: 100%; min-height: 44px; padding: 0; accent-color: var(--accent-fill); }
+
+[data-board-finish="natural"] .letter-board-frame {
+  --board-wood-pale: #f2d7a5;
+  --board-wood-mid: #dcb884;
+  --board-wood-edge: #9a724d;
+}
+[data-board-finish="dark"] .letter-board-frame {
+  --board-wood-pale: #b08e68;
+  --board-wood-mid: #866343;
+  --board-wood-edge: #513a29;
+}
+[data-board-finish="black"] .letter-board-frame {
+  --board-wood-pale: #45464a;
+  --board-wood-mid: #2b2c30;
+  --board-wood-edge: #17181b;
 }

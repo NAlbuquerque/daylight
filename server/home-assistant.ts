@@ -166,6 +166,7 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
 
   async function hlsFeed(connection: NonNullable<typeof config>, query: URLSearchParams, response: ServerResponse) {
     const asset = query.get('asset') ?? 'master_playlist.m3u8';
+    const fullSegments = query.get('segments') === 'full';
     if (!hlsAsset.test(asset)) {
       response.writeHead(404).end();
       return;
@@ -201,9 +202,13 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
         const rewrite = (uri: string) => {
           const path = uri.replace(/^\.\//, '');
           if (!hlsAsset.test(path)) throw new Error('Unsupported Home Assistant video asset');
-          return '/api/home-assistant?camera-feed=hls&asset=' + encodeURIComponent(path);
+          const mode = fullSegments && path.endsWith('.m3u8') ? '&segments=full' : '';
+          return '/api/home-assistant?camera-feed=hls&asset=' + encodeURIComponent(path) + mode;
         };
-        const manifest = (await source.text()).split(/\r?\n/).map((line) =>
+        const lines = (await source.text()).split(/\r?\n/);
+        const manifest = lines.filter((line) =>
+          !fullSegments || !/^#EXT-X-(?:PART(?:-INF)?|PRELOAD-HINT|SERVER-CONTROL|RENDITION-REPORT|START):/.test(line),
+        ).map((line) =>
           !line || line.startsWith('#')
             ? line.replace(/URI="([^"]+)"/g, (_, path: string) => 'URI="' + rewrite(path) + '"')
             : rewrite(line),

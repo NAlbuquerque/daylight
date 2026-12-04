@@ -1,0 +1,34 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { expect, it } from 'vitest';
+import { openUiConfigRoute } from './ui-config';
+
+it('shows current IPv4 addresses on the wall and omits them for network requests', async () => {
+  let address = '192.168.7.50';
+  const ipv4 = { address: '127.0.0.1', family: 'IPv4', internal: true, netmask: '255.0.0.0', mac: '00:00:00:00:00:00', cidr: null } as const;
+  const server = createServer(openUiConfigRoute({}, () => ({
+    lo: [ipv4],
+    eth0: [{ ...ipv4, address, internal: false }],
+    wlan0: [{ ...ipv4, address, internal: false }],
+  }))).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const endpoint = server.address();
+    if (!endpoint || typeof endpoint === 'string') throw new Error('Expected a TCP address');
+    const url = `http://127.0.0.1:${endpoint.port}/api/ui-config`;
+    async function getRows(headers?: Record<string, string>) {
+      const response = await fetch(url, { headers });
+      expect(response.ok).toBe(true);
+      const body = await response.json() as { setup: { label: string; value: string }[] };
+      return body.setup;
+    }
+    expect(await getRows()).toContainEqual({ label: 'LAN IPv4 address', value: address });
+    address = '192.168.7.51';
+    expect(await getRows()).toContainEqual({ label: 'LAN IPv4 address', value: address });
+    const networkRows = await getRows({ 'X-Forwarded-For': '192.168.7.10' });
+    expect(networkRows).not.toContainEqual(expect.objectContaining({ label: 'LAN IPv4 address' }));
+    expect(networkRows).toContainEqual({ label: 'Home Assistant', value: 'Not configured' });
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

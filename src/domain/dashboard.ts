@@ -1,6 +1,6 @@
 import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
 import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
-import { defaultBoardMessage, isBoardMessage, type BoardStyle } from '../modules/letter-board/message.ts';
+import { defaultBoardMessage, isBoardAppearance, isBoardMessage, type BoardSettings } from '../modules/letter-board/message.ts';
 import { isHomeSettings, type HomeSettings } from '../modules/home/settings.ts';
 import type { SonosLayout } from '../modules/sonos/types.ts';
 
@@ -23,7 +23,7 @@ export interface DashboardConfiguration {
   schemaVersion: 3;
   modules: DashboardModule[];
   regionalPreferences: RegionalPreferences;
-  moduleSettings: { agenda: TodaySettings; letterBoard: { message: string; style?: BoardStyle }; sonos?: { layout: SonosLayout }; home?: HomeSettings };
+  moduleSettings: { agenda: TodaySettings; letterBoard: BoardSettings; sonos?: { layout: SonosLayout }; home?: HomeSettings };
 }
 
 export interface LayoutSnapshot {
@@ -53,10 +53,9 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
     || !record(value.moduleSettings) || !isTodaySettings(value.moduleSettings.agenda)
     || !record(value.moduleSettings.letterBoard) || !isBoardMessage(value.moduleSettings.letterBoard.message)) return false;
   if (value.moduleSettings.home !== undefined && !isHomeSettings(value.moduleSettings.home)) return false;
-  const boardStyle = value.moduleSettings.letterBoard.style;
+  if (!isBoardAppearance(value.moduleSettings.letterBoard)) return false;
   const sonos = value.moduleSettings.sonos;
   if (sonos !== undefined && (!record(sonos) || (sonos.layout !== 'compact' && sonos.layout !== 'vinyl'))) return false;
-  if (boardStyle !== undefined && boardStyle !== 'felt' && boardStyle !== 'chalkboard') return false;
   if (value.modules.length !== moduleIds.length) return false;
   const remaining = new Set<string>(moduleIds);
   for (const module of value.modules) {

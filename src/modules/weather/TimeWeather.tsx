@@ -5,6 +5,7 @@ import { useClockTime } from '../../lib/useClockTime';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { sampleWeather, weatherConditions, type WeatherData } from './forecast';
+import { WeatherAlertBadge } from './WeatherAlerts';
 import './time-weather.css';
 
 export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onOpen }: {
@@ -42,6 +43,7 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
           </div>
         ) : <p>Weather unavailable</p>}
       </div>
+      <WeatherAlertBadge alerts={data.alerts} />
       {data.status === 'ready' && data.tomorrow && (
         <p className="time-weather-tomorrow">Tomorrow · {weatherConditions[data.tomorrow.condition].label} · {temp(data.tomorrow.high)}</p>
       )}

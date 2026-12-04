@@ -71,7 +71,8 @@ describe('Home Assistant route', () => {
         const asset = new URL(String(url)).pathname;
         if (asset.endsWith('/master_playlist.m3u8')) return new Response('#EXTM3U\r\nplaylist.m3u8\r\n');
         if (asset.endsWith('/playlist.m3u8')) return new Response(
-          '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXT-X-PART:URI="./segment/3.0.m4s"\n./segment/3.m4s\n',
+          '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES\n'
+          + '#EXT-X-START:TIME-OFFSET=-2\n#EXT-X-PART:URI="./segment/3.0.m4s"\n./segment/3.m4s\n',
         );
         return new Response('video');
       });
@@ -79,12 +80,27 @@ describe('Home Assistant route', () => {
       const get = (url: string) => fetch(url, { headers: { 'Sec-Fetch-Site': 'same-origin' } });
       const master = await (await get(route + '?camera-feed=hls')).text();
       expect(master).not.toContain('abcdef');
-      const playlist = await (await get(origin + master.split('\n')[1])).text();
+      const reload = new URL(master.split('\n')[1], origin);
+      reload.searchParams.set('_HLS_msn', '3');
+      reload.searchParams.set('_HLS_part', '0');
+      const playlist = await (await get(reload.href)).text();
+      expect(String(provider.mock.calls[1][0])).toBe(home + '/api/hls/abcdef/playlist.m3u8?_HLS_msn=3&_HLS_part=0');
       expect(playlist).toContain('URI="/api/home-assistant?camera-feed=hls&asset=segment%2F3.0.m4s"');
       expect(playlist).toContain('URI="/api/home-assistant?camera-feed=hls&asset=init.mp4"');
-      expect(await (await get(origin + playlist.split('\n')[3])).text()).toBe('video');
+      expect(await (await get(origin + '/api/home-assistant?camera-feed=hls&asset=segment%2F3.0.m4s')).text()).toBe('video');
+      expect(String(provider.mock.calls[2][0])).toBe(home + '/api/hls/abcdef/segment/3.0.m4s');
+      const completeSegment = '/api/home-assistant?camera-feed=hls&asset=segment%2F3.m4s';
+      expect(playlist.split('\n')).toContain(completeSegment);
+      expect(await (await get(origin + completeSegment)).text()).toBe('video');
       expect((await get(route + '?camera-feed=hls&asset=../secret')).status).toBe(404);
-      expect(provider).toHaveBeenCalledTimes(3);
+      const fullMaster = await (await get(route + '?camera-feed=hls&segments=full')).text();
+      const fullPlaylistUrl = new URL(fullMaster.split('\n')[1], origin);
+      expect(fullPlaylistUrl.searchParams.get('segments')).toBe('full');
+      const fullPlaylist = await (await get(fullPlaylistUrl.href)).text();
+      expect(fullPlaylist).not.toMatch(/EXT-X-(PART|SERVER-CONTROL|START)/);
+      expect(fullPlaylist).toContain('asset=segment%2F3.m4s');
+      expect(fullPlaylist).toContain('URI="/api/home-assistant?camera-feed=hls&asset=init.mp4"');
+      expect(provider).toHaveBeenCalledTimes(6);
     } finally {
       vi.unstubAllGlobals();
     }

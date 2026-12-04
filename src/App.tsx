@@ -9,7 +9,8 @@ import { Sonos } from './modules/sonos/Sonos';
 import { Settings } from 'lucide-react';
 import { WallApps, type WallApp } from './components/WallApps';
 import { SystemSettings } from './components/SystemSettings';
-import { Button, Input } from './ui/Controls';
+import { Button } from './ui/Controls';
+import { EditPinField } from './components/EditPinField';
 import { useEffect, useRef, useState } from 'react';
 import { Dashboard } from './components/Dashboard';
 import { DashboardEditor } from './components/DashboardEditor';
@@ -18,7 +19,7 @@ import { visibleTodayEvents } from './modules/today/events';
 import { nextTravelEvent } from './modules/today/travel';
 import { useTravelEstimate } from './modules/today/useTravelEstimate';
 import { useCalendar } from './modules/today/useCalendar';
-import { WeatherApp } from './modules/weather/Weather';
+import { WeatherStationApp } from './modules/weather/WeatherStation';
 import { useWeather } from './modules/weather/useWeather';
 import { LetterBoard } from './modules/letter-board/LetterBoard';
 import { loadConfiguration, saveConfiguration } from './lib/storage';
@@ -274,8 +275,7 @@ export function App() {
             setPinEntry('');
             setSettingsError('');
           }}>
-            <label>Edit PIN <Input type="password" inputMode="numeric" autoComplete="off" required
-              value={pinEntry} onChange={(event) => setPinEntry(event.target.value)} /></label>
+            <EditPinField value={pinEntry} onChange={setPinEntry} touch={wallView} autoFocus />
             <Button variant="primary" type="submit" disabled={!connected}>Unlock</Button>
           </form>
         )}
@@ -296,7 +296,7 @@ export function App() {
             if (await apply()) onFinish?.();
           }}>
             {saved?.requiresPin && !conflict ? (
-              <label>Edit PIN <Input type="password" inputMode="numeric" autoComplete="off" required value={pin} onChange={(event) => setPin(event.target.value)} /></label>
+              <EditPinField value={pin} onChange={setPin} touch={wallView} />
             ) : null}
             <Button type="button" disabled={saving} onClick={() => { discard(); onFinish?.(); }}>Discard</Button>
             <Button variant="primary" type="submit" disabled={!connected || saving || conflict || !!settingsDraft}>{saving ? 'Applying…' : 'Apply'}</Button>
@@ -312,12 +312,11 @@ export function App() {
   const letterBoard = (
     <LetterBoard
       as={wallView ? 'section' : 'main'}
-      message={configuration.moduleSettings.letterBoard.message}
+      settings={configuration.moduleSettings.letterBoard}
       canEdit={!layoutLocked}
-      style={configuration.moduleSettings.letterBoard.style}
-      onChange={(message, style) => edit({
+      onChange={(letterBoard) => edit({
         ...configuration,
-        moduleSettings: { ...configuration.moduleSettings, letterBoard: { message, style } },
+        moduleSettings: { ...configuration.moduleSettings, letterBoard },
       })}
       onClose={wallView ? undefined : () => setBoardOpen(false)}
       status={!wallView && showStatus ? layoutStatus : undefined}
@@ -360,7 +359,7 @@ export function App() {
       {wallView ? (
         <WallApps active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
           onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
-          weather={<WeatherApp preferences={configuration.regionalPreferences} data={weather} />}
+          weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallApp === 'weather'} />}
           calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}
             settings={configuration.moduleSettings.agenda} />}
           home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} controls={home} preferences={configuration.regionalPreferences} />}

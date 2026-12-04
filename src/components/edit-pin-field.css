@@ -1,0 +1,17 @@
+.edit-pin-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.edit-pin-keypad:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(44px, 1fr));
+  flex: 0 0 100%;
+  gap: 4px;
+}
+
+.edit-pin-field .ui-button {
+  min-height: 44px;
+}

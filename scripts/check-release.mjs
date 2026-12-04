@@ -50,6 +50,20 @@ try {
   assert.match(script.headers.get('content-type') ?? '', /javascript/);
   await script.body?.cancel();
 
+  const stylePath = /href="(\/assets\/[^"]+\.css)"/.exec(html)?.[1];
+  assert.ok(stylePath, 'Wall view should reference a packaged stylesheet');
+  const styleResponse = await fetch(base + stylePath, { signal: AbortSignal.timeout(5000) });
+  assert.equal(styleResponse.status, 200);
+  const css = await styleResponse.text();
+  for (const name of ['nunito', 'kalam']) {
+    const path = new RegExp(`/assets/${name}-latin-700-normal-[a-zA-Z0-9_-]+[.]woff2`).exec(css)?.[0];
+    assert.ok(path, `Expected bundled ${name} font`);
+    const font = await fetch(base + path, { signal: AbortSignal.timeout(5000) });
+    assert.equal(font.status, 200);
+    assert.equal(font.headers.get('content-type'), 'font/woff2');
+    assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString(), 'wOF2');
+  }
+
   const layout = await fetch(`${base}/api/layout`, { signal: AbortSignal.timeout(5000) });
   assert.equal(layout.status, 200);
   const snapshot = await layout.json();
@@ -59,7 +73,7 @@ try {
   const calendars = await fetch(`${base}/api/calendars`, { signal: AbortSignal.timeout(5000) });
   assert.equal(calendars.status, 200);
   assert.deepEqual(await calendars.json(), { calendars: [], data: { status: 'demo' } });
-  console.log('Pi archive verified: wall view, browser bundle, SQLite layout API, and calendar API.');
+  console.log('Pi archive verified: wall view, browser bundle and Letter Board fonts, SQLite layout API, and calendar API.');
 } finally {
   if (server && server.exitCode === null && server.signalCode === null) {
     const exited = once(server, 'exit');

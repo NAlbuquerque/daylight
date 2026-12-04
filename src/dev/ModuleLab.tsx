@@ -8,7 +8,7 @@ import { DashboardModuleView, type DashboardModuleData } from '../components/Das
 import { ModuleGrid, ModuleSlot } from '../components/ModuleLayout';
 import { defaultConfiguration, moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from '../domain/dashboard';
 import { LetterBoard } from '../modules/letter-board/LetterBoard';
-import { defaultBoardMessage, type BoardStyle } from '../modules/letter-board/message';
+import { defaultBoardMessage, type BoardSettings } from '../modules/letter-board/message';
 import type { CountdownEventType } from '../modules/countdown/eventTypes';
 import { sampleCalendars } from '../modules/today/events';
 import { todayFixtures } from '../modules/today/fixtures';
@@ -120,7 +120,7 @@ export function ModuleLab() {
   const [scenario, setScenario] = useState('typical');
   const [previewWidth, setPreviewWidth] = useState('620');
   const [todaySettings, setTodaySettings] = useState(defaultTodaySettings);
-  const [board, setBoard] = useState<{ message: string; style: BoardStyle }>({ message: defaultBoardMessage, style: 'felt' });
+  const [board, setBoard] = useState<BoardSettings>({ message: defaultBoardMessage, style: 'felt' });
   const [sonosVolume, setSonosVolume] = useState(65);
   const [sonosMuted, setSonosMuted] = useState(false);
   const [sonosPlaying, setSonosPlaying] = useState(true);
@@ -234,7 +234,7 @@ export function ModuleLab() {
       </div>
       ) : (
         <div className="module-lab-previews module-lab-board" data-preview-width={previewWidth}>
-          <LetterBoard as="section" {...board} canEdit onChange={(message, style) => setBoard({ message, style })} />
+          <LetterBoard as="section" settings={board} canEdit onChange={setBoard} />
         </div>
       )}
     </main>

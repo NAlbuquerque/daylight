@@ -455,10 +455,6 @@
   transition: transform 350ms cubic-bezier(.22, .73, .27, 1);
 }
 .weather-open.ui-button { pointer-events: none; z-index: 2; }
-.weather-app { max-width: 840px; margin: 0 auto; padding: 8px 0; }
-.weather-app h1 { margin: 0 0 14px; font-size: calc(clamp(28px, 5vw, 42px) * var(--text-scale)); }
-.weather-app-forecast { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; padding: 12px; }
-.weather-app-forecast > .weather-face { grid-area: auto; transform: none; border-radius: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .weather-window[data-peekable="true"]:not([data-peeking="true"]) .weather-face { transition: none; }
 }

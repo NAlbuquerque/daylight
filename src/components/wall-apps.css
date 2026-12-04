@@ -142,14 +142,8 @@
 .wall-dock.ui-panel[data-surface="overlay"] {
   padding: 6px;
   border-radius: 19px;
-  border-color: light-dark(#fff9, #75839b66);
-  background: light-dark(rgb(249 251 255 / 67%), rgb(34 43 55 / 72%));
-  backdrop-filter: blur(12px) saturate(1.25);
+  background: var(--surface-muted);
   box-shadow: 0 5px 20px var(--shadow);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .wall-dock.ui-panel[data-surface="overlay"] { background: var(--surface); }
 }
 
 .wall-dock-lip.ui-button {

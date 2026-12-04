@@ -10,9 +10,49 @@ export const weatherConditions = {
 
 export type DailyForecast = { condition: keyof typeof weatherConditions; high: number; low?: number };
 
-export type WeatherData =
-  | { status: 'ready'; condition: keyof typeof weatherConditions; current: number; high: number; low?: number; tomorrow?: DailyForecast; week?: readonly DailyForecast[] }
-  | { status: 'offline' };
+export type WeatherAlert = {
+  id: string;
+  event: string;
+  severity: 'Extreme' | 'Severe' | 'Moderate' | 'Minor' | 'Unknown';
+  headline?: string;
+  description?: string;
+  instruction?: string;
+  endsAt?: number;
+};
+
+export type HourlyWeather = {
+  time: number;
+  temperature?: number;
+  precipitation?: number;
+  wind?: number;
+  snowfall?: number;
+};
+
+export type WeatherStation = {
+  feelsLike?: number;
+  humidity?: number;
+  dewPoint?: number;
+  pressure?: number;
+  visibility?: number;
+  wind?: number;
+  direction?: number;
+  gusts?: number;
+  uvIndex?: number;
+  sunrise?: number;
+  sunset?: number;
+  snowfall?: number;
+  hourly: HourlyWeather[];
+};
+
+export type WeatherData = (
+  | { status: 'ready'; condition: keyof typeof weatherConditions; current: number; high: number; low?: number; tomorrow?: DailyForecast; week?: readonly DailyForecast[]; station?: WeatherStation }
+  | { status: 'offline' }
+) & {
+  location?: string;
+  alerts?: WeatherAlert[];
+  alertsUnavailable?: boolean;
+  forecastStale?: boolean;
+};
 
 export const sampleWeather: WeatherData = {
   status: 'ready', condition: 'sunny', current: 13, high: 16, low: 5,

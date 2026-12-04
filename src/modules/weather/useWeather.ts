@@ -18,7 +18,7 @@ export function useWeather() {
       } catch { /* Keep the dashboard available without weather. */ }
       if (controller.signal.aborted) return;
       setWeather(data);
-      timer = setTimeout(refresh, data.status === 'ready' ? 15 * 60_000 : 60_000);
+      timer = setTimeout(refresh, data.status === 'ready' ? 2 * 60_000 : 60_000);
     }
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
