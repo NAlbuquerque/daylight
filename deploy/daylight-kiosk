@@ -23,7 +23,7 @@ if [[ ${ready:-false} != true ]]; then
 fi
 
 for attempt in {1..3}; do
-  if chromium --kiosk --no-first-run --noerrdialogs \
+  if chromium --kiosk --no-first-run --noerrdialogs --password-store=basic \
     --user-data-dir="$profile" "$base_url/"; then
     exit 0
   fi
