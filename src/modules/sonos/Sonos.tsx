@@ -291,7 +291,7 @@ const playerPivot = { x: .923, y: .215 };
 function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardProps & { quickPlayback?: boolean; deckOnly?: boolean }) {
   const tonearmPivot = deckOnly ? playerPivot : modulePivot;
   const outerAngle = deckOnly ? 21 : 26;
-  const innerAngle = deckOnly ? 50 : 55;
+  const innerAngle = deckOnly ? 50 : 40;
   const angleAt = (fraction: number) => outerAngle + (innerAngle - outerAngle) * fraction;
   const ready = state?.status === 'ready' ? state : undefined;
   const trackKey = ready?.trackKey;
