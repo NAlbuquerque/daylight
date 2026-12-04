@@ -105,7 +105,7 @@
 .home-settings-fields fieldset input { flex: none; width: 20px; height: 20px; }
 
 .home-front-door { margin-block-end: 16px; }
-.front-door-view { width: min(850px, calc(100% - 24px)); padding: 16px; }
+.front-door-view { width: min(960px, calc(100% - 24px)); padding: 16px; }
 .front-door-view::backdrop { background: var(--scrim); }
 .front-door-view :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .front-door-view h2 { margin: 0; font-size: var(--type-section-title); }

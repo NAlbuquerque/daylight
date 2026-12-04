@@ -64,6 +64,6 @@ sudo install -d -m 700 /etc/daylight
 sudoedit /etc/daylight/daylight.env
 ```
 
-Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated PIN of at least six digits. Then run `sudo chmod 600 /etc/daylight/daylight.env` and `sudo systemctl restart daylight`. Open `http://daylight.local:4173/?view=edit` on your phone on the same trusted network. Use the Pi’s LAN IP address if its hostname does not resolve. Keep port 4173 off the public internet.
+Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated PIN of at least six digits. Then run `sudo chmod 600 /etc/daylight/daylight.env` and `sudo systemctl restart daylight`. On the Pi wall, open **Settings → Administration** and scan the **Phone editor** QR code with your phone on the same trusted network. You can also open `http://daylight.local:4173/?view=edit` directly. Use the Pi’s LAN IP address if its hostname does not resolve. Keep port 4173 off the public internet.
 
 Check startup with `systemctl status daylight` and `journalctl -u daylight -b`. To return to the regular desktop on the next login, remove the `daylight-kiosk` line from the kiosk user’s `labwc/autostart` file.

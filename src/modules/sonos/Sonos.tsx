@@ -4,6 +4,7 @@ import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { Favorites } from './Favorites';
 import { GroupVolume } from './GroupVolume';
+import { SonosQueue } from './SonosQueue';
 import { SonosRooms } from './SonosRooms';
 import { transferFavoriteArtwork, transferFavoriteRecord } from './favoriteTransition';
 import { isSonosPlaying } from './visibility';
@@ -101,9 +102,8 @@ function TrackProgress({ elapsed, duration }: NonNullable<ReadySonos['progress']
   );
 }
 
-function PlaybackControls({ state, pending, send, showProgress, verticalVolume, showVolume = true, onBrowseFavorites }: Pick<SonosControls, 'pending' | 'send'> & {
+function PlaybackControls({ state, pending, send, verticalVolume, showVolume = true, onBrowseFavorites }: Pick<SonosControls, 'pending' | 'send'> & {
   state: ReadySonos;
-  showProgress?: boolean;
   verticalVolume?: boolean;
   showVolume?: boolean;
   onBrowseFavorites?: () => void;
@@ -111,7 +111,6 @@ function PlaybackControls({ state, pending, send, showProgress, verticalVolume, 
   const playing = state.transport === 'PLAYING';
   return (
     <div className="sonos-playback">
-      {showProgress && state.progress && <TrackProgress {...state.progress} />}
       <div className="sonos-controls" role="group" aria-label="Sonos playback">
         {!onBrowseFavorites && <Button variant="quiet" shape="circle" aria-label="Previous track" disabled={pending}
           onClick={() => void send('Previous')}><SkipBack aria-hidden="true" /></Button>}
@@ -286,11 +285,14 @@ function CompactCard({ state, onOpen, controls, onBrowseFavorites }: CardProps &
   );
 }
 
-const innerAngle = 52;
-const outerAngle = 13;
-const angleAt = (fraction: number) => innerAngle + (outerAngle - innerAngle) * fraction;
+const modulePivot = { x: .817, y: .24 };
+const playerPivot = { x: .923, y: .215 };
 
-function VinylCard({ state, controls, onOpen, quickPlayback }: CardProps & { quickPlayback?: boolean }) {
+function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardProps & { quickPlayback?: boolean; deckOnly?: boolean }) {
+  const tonearmPivot = deckOnly ? playerPivot : modulePivot;
+  const outerAngle = deckOnly ? 21 : 26;
+  const innerAngle = deckOnly ? 50 : 55;
+  const angleAt = (fraction: number) => outerAngle + (innerAngle - outerAngle) * fraction;
   const ready = state?.status === 'ready' ? state : undefined;
   const trackKey = ready?.trackKey;
   const artwork = ready?.artwork;
@@ -332,6 +334,8 @@ function VinylCard({ state, controls, onOpen, quickPlayback }: CardProps & { qui
   const fraction = displayDuration ? Math.min(1, position / displayDuration) : 0;
   const canSeek = !!controls && !!trackKey && duration > 1
     && (playing || ready?.transport === 'PAUSED_PLAYBACK');
+  const parked = !ready || ready.transport === 'STOPPED' || ready.transport === 'NO_MEDIA_PRESENT';
+  const armAngle = parked ? 0 : angleAt(fraction);
   const [record, setRecord] = useState({ key: trackKey ?? fallbackKey, trackKey, artwork,
     previous: undefined as { key: string; artwork?: string } | undefined });
   const recordKey = trackKey ?? record.trackKey ?? (fallbackKey || record.key);
@@ -344,8 +348,8 @@ function VinylCard({ state, controls, onOpen, quickPlayback }: CardProps & { qui
 
   function pointerAngle(event: PointerEvent) {
     const box = mechanism.current!.getBoundingClientRect();
-    return Math.atan2(box.left + box.width * .95 - event.clientX,
-      event.clientY - box.top - box.height * .36) * 180 / Math.PI;
+    return Math.atan2(box.left + box.width * tonearmPivot.x - event.clientX,
+      event.clientY - box.top - box.height * tonearmPivot.y) * 180 / Math.PI;
   }
 
   function seek(seconds: number) {
@@ -363,12 +367,13 @@ function VinylCard({ state, controls, onOpen, quickPlayback }: CardProps & { qui
     if (commit && active.moved && active.key === trackKey) seek(active.position);
   }
 
-  return (
-    <Panel as="article" className="module sonos-vinyl" aria-label="Sonos">
-      <div className="sonos-vinyl-deck" data-playing={playing} data-seeking={seeking} data-seek-pending={!!target}
-        data-record-changing={!!record.previous}>
-        <span className="sonos-wordmark" role="img" aria-label="Sonos" />
-        <div className="sonos-vinyl-mechanism" ref={mechanism}>
+  const deck = (
+    <div className="sonos-vinyl-deck" data-playing={playing} data-seeking={seeking} data-seek-pending={!!target}
+      data-record-changing={!!record.previous} data-parked={parked}>
+      {!deckOnly && <span className="sonos-wordmark" role="img" aria-label="Sonos" />}
+      <div className="sonos-vinyl-mechanism" ref={mechanism} style={{
+        '--tonearm-x': `${tonearmPivot.x * 100}%`, '--tonearm-y': `${tonearmPivot.y * 100}%`,
+      } as CSSProperties}>
         <div className="sonos-vinyl-platter">
           {record.previous && <div key={`out-${record.previous.key}`} className="sonos-vinyl-disc sonos-vinyl-out" aria-hidden="true"
             onAnimationEnd={(event) => {
@@ -378,7 +383,9 @@ function VinylCard({ state, controls, onOpen, quickPlayback }: CardProps & { qui
             <div className="sonos-vinyl-record"><RecordLabel key={record.artwork} url={record.artwork} /></div>
           </div>
         </div>
-        <div className="sonos-vinyl-arm" style={{ '--needle-angle': `${angleAt(fraction)}deg` } as CSSProperties}>
+        <span className="sonos-vinyl-arm-base" aria-hidden="true" />
+        <div className="sonos-vinyl-arm" style={{ '--needle-angle': `${armAngle}deg` } as CSSProperties}>
+          <span className="sonos-vinyl-arm-shadow" aria-hidden="true" />
           <button type="button" className="sonos-vinyl-needle" role="slider" aria-label="Seek track"
             aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)}
             aria-valuetext={`${clockTime(position)} of ${clockTime(displayDuration)}`}
@@ -395,7 +402,7 @@ function VinylCard({ state, controls, onOpen, quickPlayback }: CardProps & { qui
               if (!active || active.id !== event.pointerId || active.key !== trackKey) return;
               if (!active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) < 4) return;
               active.moved = true;
-              const fraction = (pointerAngle(event) + active.offset - innerAngle) / (outerAngle - innerAngle);
+              const fraction = (pointerAngle(event) + active.offset - outerAngle) / (innerAngle - outerAngle);
               active.position = Math.min(lastSeekSecond, Math.round(Math.max(0, Math.min(1, fraction)) * duration));
               setPreview({ key: active.key, position: active.position });
             }}
@@ -411,15 +418,20 @@ function VinylCard({ state, controls, onOpen, quickPlayback }: CardProps & { qui
             }} />
         </div>
         {seeking && <output className="sonos-vinyl-position">{clockTime(position)}</output>}
-        </div>
-        {controls && <Button variant="quiet" className="ui-module-trigger sonos-vinyl-reveal"
-          aria-label={expanded ? 'Hide Sonos controls' : 'Show Sonos controls'} aria-expanded={expanded}
-          aria-controls={controlId} onClick={() => setExpanded(!expanded)} />}
-        <div id={controlId} className="sonos-vinyl-controls" inert={!expanded || !controls || !ready}>
-          {controls && ready && <PlaybackControls state={ready} {...controls} verticalVolume />}
-          {onOpen && <Button variant="quiet" shape="circle" className="sonos-vinyl-full" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
-        </div>
       </div>
+      {!deckOnly && controls && <Button variant="quiet" className="ui-module-trigger sonos-vinyl-reveal"
+        aria-label={expanded ? 'Hide Sonos controls' : 'Show Sonos controls'} aria-expanded={expanded}
+        aria-controls={controlId} onClick={() => setExpanded(!expanded)} />}
+      {!deckOnly && <div id={controlId} className="sonos-vinyl-controls" inert={!expanded || !controls || !ready}>
+        {controls && ready && <PlaybackControls state={ready} {...controls} verticalVolume />}
+        {onOpen && <Button variant="quiet" shape="circle" className="sonos-vinyl-full" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
+      </div>}
+    </div>
+  );
+  if (deckOnly) return deck;
+  return (
+    <Panel as="article" className="module sonos-vinyl" aria-label="Sonos">
+      {deck}
       <div className="sonos-vinyl-copy">
         <h2>{ready ? playbackTitle(ready) : state?.status === 'disabled' ? 'Available on the configured wall' : 'Sonos unavailable'}</h2>
         {ready && playbackSubtitle(ready) && <p className="sonos-vinyl-artist" title={playbackSubtitle(ready)}>{playbackSubtitle(ready)}</p>}
@@ -465,30 +477,33 @@ export function Sonos({ state, pending, error, send, favorites, roomControls }: 
 
   return (
     <section className="sonos-app" aria-labelledby="sonos-heading">
-      <h1 id="sonos-heading"><span className="sonos-wordmark" role="img" aria-label="Sonos" /></h1>
-      {error && <p className="sonos-app-error" role="alert">{error}</p>}
-      <div className="sonos-app-grid">
-        <Panel as="section" className="sonos-player" aria-labelledby="sonos-now-heading">
-          <h2 id="sonos-now-heading">Now Playing</h2>
-          <div className="sonos-player-current">
-            <Artwork key={stopped ? undefined : ready?.artwork} url={stopped ? undefined : ready?.artwork} />
+      <section className="sonos-player" aria-labelledby="sonos-now-heading">
+        <div className="sonos-player-console">
+          <div className="sonos-player-head">
+            <h1 id="sonos-heading"><span className="sonos-wordmark" role="img" aria-label="Sonos" /></h1>
             <div className="sonos-track">
+              <h2 id="sonos-now-heading">{ready ? stopped ? 'Nothing playing' : playbackTitle(ready) : 'Now playing'}</h2>
               {ready ? <>
-                <h3>{stopped ? 'Nothing playing' : playbackTitle(ready)}</h3>
                 {!stopped && playbackSubtitle(ready) && <p>{playbackSubtitle(ready)}</p>}
                 {!stopped && <PlaybackSource context={ready.playbackContext} />}
                 <PlayingRooms rooms={ready.rooms} transport={ready.transport} />
               </> : <p role="status">{!state ? 'Connecting to Sonos…' : 'Sonos is unavailable. Check that the speakers are on your home network.'}</p>}
+              {error && <p className="sonos-app-error" role="alert">{error}</p>}
             </div>
           </div>
-          {ready && <PlaybackControls state={ready} pending={pending} send={send} showProgress showVolume={false} />}
-          {ready?.volume !== undefined && <div className="sonos-group-volume">
-            <h3>Group volume</h3>
-            <GroupVolume volume={ready.volume} pending={pending} send={send} />
+          <VinylCard deckOnly state={state} controls={{ pending, error, send }} />
+          {ready && <div className="sonos-player-controls">
+            <PlaybackControls state={ready} pending={pending} send={send} showVolume={false} />
+            {ready.volume !== undefined && <GroupVolume volume={ready.volume} pending={pending} send={send} muted={ready.muted} />}
           </div>}
-        </Panel>
-        {favorites && <Favorites list={favorites.list} pending={pending || !ready || !!starting} startingId={starting?.id} error={startError}
+        </div>
+        {ready?.progress && !stopped && <TrackProgress {...ready.progress} />}
+      </section>
+      <div className="sonos-app-grid">
+        {favorites && <Favorites crate list={favorites.list} pending={pending || !ready || !!starting} startingId={starting?.id} error={startError}
           onPlay={(favorite) => void playFavorite(favorite.id)} />}
+        {ready?.system?.selected && <SonosQueue key={ready.system.selected} target={ready.system.selected}
+          trackKey={ready.trackKey} pending={pending} send={send} />}
         {roomControls && <SonosRooms roomControls={roomControls} current={ready?.system} pending={pending} send={send} />}
       </div>
     </section>

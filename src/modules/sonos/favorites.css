@@ -165,3 +165,52 @@
 @media (prefers-reduced-motion: no-preference) {
   .sonos-favorite-loading::before { animation: sonos-vinyl-spin 850ms linear infinite; }
 }
+
+
+.sonos-app .sonos-favorites[data-crate] {
+  --crate-sleeve: clamp(118px, 21cqi, 212px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.sonos-favorites[data-crate] > header { align-items: center; }
+.sonos-favorites[data-crate] .sonos-favorites-pagination {
+  display: flex;
+  gap: 6px;
+}
+.sonos-favorites[data-crate] .sonos-favorites-gallery {
+  height: calc(var(--crate-sleeve) + 47px);
+}
+.sonos-favorites[data-crate] .sonos-favorites-slide {
+  flex-basis: var(--crate-sleeve);
+  perspective: none;
+}
+.sonos-favorites[data-crate] .sonos-favorite.ui-button {
+  grid-template-rows: auto minmax(2.35em, auto);
+  gap: 6px;
+  padding: 6px 10px 4px 3px;
+  align-self: start;
+}
+.sonos-favorites[data-crate] .sonos-favorite-jacket {
+  width: 100%;
+  transform: none;
+  opacity: 1;
+  --record-peek: 8%;
+}
+.sonos-favorites[data-crate] .sonos-favorite-sleeve {
+  box-shadow: inset 1px 0 0 #fff3, 0 2px 5px #0003;
+}
+.sonos-crate-title {
+  display: -webkit-box;
+  align-self: start;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font-size: clamp(12px, 1.6cqi, 19px);
+  line-height: 1.18;
+  font-weight: 600;
+}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PhoneEditorAccess } from './PhoneEditorAccess';
 import { Button } from '../ui/Controls';
 
 export type AdminControls = {
@@ -14,6 +15,9 @@ type UpdateInfo = { current?: string; latest?: string; available?: boolean; enab
 
 export function AdminSettings({ admin }: { admin: AdminControls }) {
   const [info, setInfo] = useState<UpdateInfo>();
+  const [checking, setChecking] = useState(true);
+  const [checkCount, setCheckCount] = useState(0);
+  const forceNextCheck = useRef(false);
   const [error, setError] = useState('');
   const [installing, setInstalling] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -23,7 +27,9 @@ export function AdminSettings({ admin }: { admin: AdminControls }) {
     let timer: ReturnType<typeof setTimeout>;
     async function check() {
       try {
-        const response = await fetch('/api/update', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+        const url = forceNextCheck.current ? '/api/update?refresh=1' : '/api/update';
+        forceNextCheck.current = false;
+        const response = await fetch(url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
         if (!response.ok) throw new Error('Update check unavailable.');
         const result = await response.json() as UpdateInfo;
         if (!controller.signal.aborted) {
@@ -37,11 +43,14 @@ export function AdminSettings({ admin }: { admin: AdminControls }) {
       } catch {
         if (!controller.signal.aborted && !installing) setInfo({ error: 'Update check unavailable.' });
       }
-      if (!controller.signal.aborted) timer = setTimeout(check, installing ? 2500 : 60_000);
+      if (!controller.signal.aborted) {
+        setChecking(false);
+        timer = setTimeout(check, installing ? 2500 : 60_000);
+      }
     }
     void check();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [installing]);
+  }, [installing, checkCount]);
 
   async function install() {
     setError('');
@@ -67,12 +76,21 @@ export function AdminSettings({ admin }: { admin: AdminControls }) {
     {admin.error && <p role="alert">{admin.error}</p>}
     <h4>Software update</h4>
     <p>{info?.current ? `Installed ${info.current}` : 'Installed version unavailable'}{info?.latest ? ` · Latest ${info.latest}` : ''}</p>
-    <p role="status">{installing ? info?.status || 'Installing the update. Daylight may restart.' : error || info?.error || info?.status
+    <p role="status">{installing ? info?.status || 'Installing the update. Daylight may restart.' : checking ? 'Checking GitHub for updates…' : error || info?.error || info?.status
       || (info?.available ? 'An update is available.' : info?.latest ? 'Daylight is up to date.' : 'Checking GitHub for updates…')}</p>
-    {info?.available && info.enabled && !installing && (confirm ? <div className="admin-update-actions">
+    <Button disabled={checking || installing} onClick={() => {
+      setChecking(true);
+      setError('');
+      forceNextCheck.current = true;
+      setCheckCount((count) => count + 1);
+    }}>Check for updates</Button>
+    {info?.available && info.enabled && !installing && !checking && (confirm ? <div className="admin-update-actions">
       <Button onClick={() => setConfirm(false)}>Cancel</Button>
       <Button variant="primary" onClick={() => admin.authorize(() => void install())}>Install and restart</Button>
     </div> : <Button onClick={() => setConfirm(true)} disabled={!admin.configured}>Update Daylight</Button>)}
     {info?.available && !info.enabled && <p>Run the Pi installer once to enable updates from Settings.</p>}
+    <PhoneEditorAccess />
+    <h4>Browser</h4>
+    <Button disabled={installing} onClick={() => window.location.reload()}>Reload browser</Button>
   </div>;
 }

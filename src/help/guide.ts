@@ -18,7 +18,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'administration',
     title: 'Unlock and update Daylight',
-    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration. On the Pi wall, Administration also checks GitHub for software updates.',
+    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration. In Administration, tap Check for updates for a fresh GitHub check or Reload browser to refresh the current page. Install updates from the Pi wall. Scan the Phone editor QR code there to open the editor on the same network.',
   },
   {
     id: 'server-setup',
@@ -38,7 +38,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'letter-board',
     title: 'Letter Board',
-    summary: 'Open Letter Board to write a message. Use the keyboard or letter tray. Choose Felt letter board or Chalkboard, adjust font size and border thickness or finish, then tap Done and Apply.',
+    summary: 'Open Letter Board to write a message. Use the touch keyboard or type in the message field. Open Board appearance to change the style, font size, or border. Tap Done to save.',
   },
   {
     id: 'calendar-app',
@@ -93,7 +93,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'sonos',
     title: 'Sonos',
-    summary: 'Use Previous and Next in the Sonos Favorites gallery, then tap the centered sleeve to play it. A spinning indicator stays on the sleeve while Sonos starts playback. Choose Compact in Sonos settings for an always-visible player with playback buttons, group volume below the speaker name, and a Favorites button. Vinyl shows Favorites when idle. Pausing keeps the current player visible. Use Browse Sonos Favorites from either player and the back arrow to return to playback. Open Sonos from the App Tray for Now Playing and speaker controls. The player shows playlist, service, and lossless information when Sonos provides it. Use Group rooms and Apply to change speakers, then adjust the group or individual room volume.',
+    summary: 'Use Previous and Next in the Sonos Favorites gallery, then tap the centered sleeve to play it. A spinning indicator stays on the sleeve while Sonos starts playback. Choose Compact in Sonos settings for an always-visible player with playback buttons, group volume below the speaker name, and a Favorites button. Vinyl shows Favorites when idle. Pausing keeps the current player visible. Use Browse Sonos Favorites from either player and the back arrow to return to playback. Open Sonos from the App Tray for playback and volume controls at the bottom right of the turntable. Flick through Favorites below it and tap any sleeve to play. Queue tracks and speaker controls are below Favorites. The player shows playlist, service, and lossless information when Sonos provides it. Use Group rooms and Apply to change speakers, then adjust the group or individual room volume.',
   },
   {
     id: 'time-weather',

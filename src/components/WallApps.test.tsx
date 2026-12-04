@@ -216,29 +216,29 @@ it('previews a Vinyl needle drag and sends one seek only when released', () => {
   needle.setPointerCapture = vi.fn();
   function point(type: string, angle: number) {
     const radians = angle * Math.PI / 180;
-    touch(needle, type, 380 - 136 * Math.sin(radians), 144 + 136 * Math.cos(radians), 0);
+    touch(needle, type, 326.8 - 248 * Math.sin(radians), 96 + 248 * Math.cos(radians), 0);
   }
   expect(deck.querySelector('.sonos-vinyl-controls')?.hasAttribute('inert')).toBe(true);
-  point('pointerdown', 52);
-  point('pointerup', 52);
+  point('pointerdown', 26);
+  point('pointerup', 26);
   expect(send).not.toHaveBeenCalled();
-  point('pointerdown', 52);
-  point('pointermove', 32.5);
+  point('pointerdown', 26);
+  point('pointermove', 40.5);
   expect(deck.querySelector('output')?.textContent).toBe('2:00');
   expect(send).not.toHaveBeenCalled();
-  point('pointercancel', 32.5);
+  point('pointercancel', 40.5);
   expect(deck.querySelector('output')).toBeNull();
   expect(send).not.toHaveBeenCalled();
-  point('pointerdown', 52);
-  point('pointermove', 32.5);
-  point('pointerup', 32.5);
+  point('pointerdown', 26);
+  point('pointermove', 40.5);
+  point('pointerup', 40.5);
   expect(send).toHaveBeenCalledExactlyOnceWith({ seek: 120, trackKey: 'track' });
   expect(needle.getAttribute('aria-valuenow')).toBe('50');
   expect(deck.dataset.seekPending).toBe('true');
-  point('pointerdown', 52);
-  point('pointermove', 13);
+  point('pointerdown', 40.5);
+  point('pointermove', 55);
   expect(deck.querySelector('output')?.textContent).toBe('3:55');
-  point('pointerup', 13);
+  point('pointerup', 55);
   expect(send).toHaveBeenLastCalledWith({ seek: 235, trackKey: 'track' });
 });
 
@@ -259,7 +259,7 @@ describe('wall app swipes', () => {
     });
   });
 
-  function drag(target: Element, moves: [number, number][]) {
+  function drag(target: Element, moves: [number, number][], interval = 65) {
     const dispatch = (type: string, coordinates: [number, number], timestamp: number) => {
       const [clientX, clientY] = coordinates;
       const event = new TouchEvent(type, {
@@ -272,8 +272,8 @@ describe('wall app swipes', () => {
     };
     act(() => {
       dispatch('touchstart', moves[0], 0);
-      moves.slice(1).forEach((move, index) => dispatch('touchmove', move, (index + 1) * 65));
-      dispatch('touchend', moves.at(-1)!, moves.length * 65);
+      moves.slice(1).forEach((move, index) => dispatch('touchmove', move, (index + 1) * interval));
+      dispatch('touchend', moves.at(-1)!, moves.length * interval);
     });
   }
 
@@ -345,6 +345,27 @@ describe('wall app swipes', () => {
     act(() => button.click());
     expect(onSwitch).toHaveBeenCalledExactlyOnceWith('letter-board');
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('throws the full-width crate past several sleeves and plays a visible album directly', () => {
+    const play = vi.fn();
+    const items = Array.from({ length: 10 }, (_, index) => ({
+      id: String(index), title: `Record ${index}`, playable: true,
+    }));
+    const { viewport, onSwitch } = renderApps('dashboard', true, 'top',
+      <Favorites crate pending={false} onPlay={play} list={{ status: 'ready', items }} />);
+    const covers = Array.from(viewport.querySelectorAll<HTMLButtonElement>('.sonos-favorite'));
+    drag(covers[0], [[480, 100], [400, 103], [275, 106]], 25);
+    expect(covers.findIndex((cover) => cover.getAttribute('aria-current') === 'true')).toBeGreaterThan(1);
+    expect(onSwitch).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
+
+    act(() => {
+      // Start a separate tap after Embla suppresses the drag's synthetic click.
+      covers[4].click();
+      covers[4].click();
+    });
+    expect(play).toHaveBeenCalledExactlyOnceWith(items[4], covers[4]);
   });
 
   it('keeps swipes in the vinyl gallery, even at the last sleeve', () => {

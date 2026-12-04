@@ -45,6 +45,13 @@ it('queues one verified GitHub update only when the wall browser is unlocked', a
     expect(existsSync(trigger)).toBe(true);
     expect(await (await fetch(endpoint)).json()).toMatchObject({ status: 'Installing update…' });
     expect(requestProvider).toHaveBeenCalledTimes(1);
+    requestProvider.mockResolvedValueOnce(Response.json({
+      tag_name: 'v0.1.5', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'b'.repeat(64) }],
+    }));
+    expect(await (await fetch(endpoint + '?refresh=1')).json()).toMatchObject({ latest: 'v0.1.5' });
+    expect(requestProvider).toHaveBeenLastCalledWith(expect.stringContaining('/latest?refresh='), expect.any(Object));
+    expect(await (await fetch(endpoint)).json()).toMatchObject({ latest: 'v0.1.5' });
+    expect(requestProvider).toHaveBeenCalledTimes(2);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(dir, { recursive: true, force: true });

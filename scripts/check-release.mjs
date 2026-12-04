@@ -64,6 +64,15 @@ try {
     assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString(), 'wOF2');
   }
 
+  for (const name of ['t1-walnut-plinth', 't1-tonearm-photo']) {
+    const path = new RegExp(`/assets/${name}-[a-zA-Z0-9_-]+[.]png`).exec(css)?.[0];
+    assert.ok(path, `Expected bundled ${name} PNG`);
+    const image = await fetch(base + path, { signal: AbortSignal.timeout(5000) });
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.equal(Buffer.from(await image.arrayBuffer()).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  }
+
   const layout = await fetch(`${base}/api/layout`, { signal: AbortSignal.timeout(5000) });
   assert.equal(layout.status, 200);
   const snapshot = await layout.json();
@@ -73,7 +82,7 @@ try {
   const calendars = await fetch(`${base}/api/calendars`, { signal: AbortSignal.timeout(5000) });
   assert.equal(calendars.status, 200);
   assert.deepEqual(await calendars.json(), { calendars: [], data: { status: 'demo' } });
-  console.log('Pi archive verified: wall view, browser bundle and Letter Board fonts, SQLite layout API, and calendar API.');
+  console.log('Pi archive verified: wall view, browser bundle, Letter Board fonts, Sonos graphics, SQLite layout API, and calendar API.');
 } finally {
   if (server && server.exitCode === null && server.signalCode === null) {
     const exited = once(server, 'exit');

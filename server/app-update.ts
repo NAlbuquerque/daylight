@@ -29,11 +29,12 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
   let latest: { tag?: string; expires: number } | undefined;
   let pending: Promise<void> | undefined;
 
-  async function refresh() {
+  async function refresh(force: boolean) {
     let tag: string | undefined;
     try {
-      const response = await requestProvider(latestUrl, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Daylight' },
+      const url = force ? `${latestUrl}?refresh=${Date.now()}` : latestUrl;
+      const response = await requestProvider(url, {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Daylight', 'Cache-Control': 'no-cache' },
         signal: AbortSignal.timeout(5000),
       });
       if (response.ok) {
@@ -55,7 +56,10 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       if (!enabled || !trigger || request.headers.origin !== `http://${request.headers.host}`) return send(403, { error: 'Updates are available on the Pi wall display.' });
       if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to install an update.' });
     } else if (request.method !== 'GET') return send(405, { error: 'Method unavailable.' });
-    if (!latest || latest.expires <= Date.now()) await (pending ??= refresh().finally(() => { pending = undefined; }));
+    const force = request.method === 'GET' && new URLSearchParams(request.url?.split('?')[1]).get('refresh') === '1';
+    if (force || !latest || latest.expires <= Date.now()) {
+      await (pending ??= refresh(force).finally(() => { pending = undefined; }));
+    }
     const tag = latest?.tag;
     const available = !!tag && isNewerRelease(current, tag);
     if (request.method === 'POST') {

@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIPv4 } from 'node:net';
 import { createHash } from 'node:crypto';
 import { SaxesParser } from 'saxes';
-import { sonosActions, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosState } from '../src/modules/sonos/types.ts';
+import { sonosActions, sonosQueuePageSize, type SonosQueue, type SonosQueueTrack, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosState } from '../src/modules/sonos/types.ts';
 
 const services = {
   ZoneGroupTopology: '/ZoneGroupTopology/Control',
@@ -210,7 +210,58 @@ export function createSonos(seed: string, request = fetch) {
     }
   }
 
+  async function queueIsActive({ ip, id }: Group) {
+    const media = await soap(ip, 'AVTransport', 'GetMediaInfo', instance);
+    return media.some(({ name, text }) => name === 'CurrentURI' && text.trim() === `x-rincon-queue:${id}#0`);
+  }
+
+  async function browseQueue({ ip, id }: Group, start: number, count: number) {
+    const page = await soap(ip, 'ContentDirectory', 'Browse', '<ObjectID>Q:0</ObjectID>'
+      + '<BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter>'
+      + `<StartingIndex>${start}</StartingIndex><RequestedCount>${count}</RequestedCount><SortCriteria/>`);
+    const result = page.find(({ name }) => name === 'Result')?.text.trim();
+    const total = Number(page.find(({ name }) => name === 'TotalMatches')?.text);
+    if (!Number.isSafeInteger(total) || total < 0) throw new Error('Sonos returned an invalid queue page.');
+    const tracks: SonosQueueTrack[] = [];
+    let fields: Record<string, string> | undefined;
+    function addTrack() {
+      if (!fields) return;
+      const number = start + tracks.length + 1;
+      const key = createHash('sha256').update(JSON.stringify([id, number, fields])).digest('hex');
+      tracks.push({ number, key, title: fields.title || 'Unknown track', artist: fields.creator || fields.artist });
+    }
+    for (const tag of result ? readXml(result) : []) {
+      if (tag.name === 'item' && tag.parent === 'DIDL-Lite') {
+        addTrack();
+        fields = { id: tag.attrs.id || '' };
+      } else if (fields && tag.parent === 'item' && ['title', 'creator', 'artist', 'res'].includes(tag.name)) {
+        fields[tag.name] ??= tag.text.trim();
+      }
+    }
+    addTrack();
+    return { tracks, total };
+  }
+
   return {
+    async queue(start: number, target?: string): Promise<SonosQueue> {
+      const group = await displayedGroup(target);
+      if (!await queueIsActive(group)) return { status: 'unsupported' };
+      const [page, position] = await Promise.all([
+        browseQueue(group, start, sonosQueuePageSize),
+        soap(group.ip, 'AVTransport', 'GetPositionInfo', instance),
+      ]);
+      const current = Number(position.find(({ name }) => name === 'Track')?.text);
+      return { status: 'ready', ...page, current: Number.isSafeInteger(current) && current > 0 ? current : undefined };
+    },
+    async playQueueTrack(number: number, key: string, target?: string) {
+      const group = await displayedGroup(target);
+      if (!await queueIsActive(group)) return false;
+      const { tracks } = await browseQueue(group, number - 1, 1);
+      if (tracks[0]?.key !== key) return false;
+      await soap(group.ip, 'AVTransport', 'Seek', instance + `<Unit>TRACK_NR</Unit><Target>${number}</Target>`);
+      await soap(group.ip, 'AVTransport', 'Play', instance + '<Speed>1</Speed>');
+      return true;
+    },
     async favorites() {
       return Array.from((await browseFavorites()).values(), ({ item }) => item);
     },
@@ -402,7 +453,7 @@ export function openSonosRoute(address?: string) {
   let writing = false;
 
   return async (request: IncomingMessage, response: ServerResponse) => {
-    function send(code: number, body: SonosState | SonosFavorites | { error: string } | { enabled: boolean } | { target: string }) {
+    function send(code: number, body: SonosState | SonosFavorites | SonosQueue | { error: string } | { enabled: boolean } | { target: string }) {
       response.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
     }
@@ -413,6 +464,12 @@ export function openSonosRoute(address?: string) {
 
     const query = new URL(request.url ?? '/', 'http://localhost').searchParams;
     const target = query.get('target') ?? undefined;
+    if (request.method === 'GET' && query.has('queue')) {
+      const start = query.get('queue') || '0';
+      if (!/^\d{1,8}$/.test(start)) return send(400, { error: 'Invalid queue page.' });
+      try { return send(200, await sonos.queue(Number(start), target)); }
+      catch { return send(503, { status: 'unavailable' }); }
+    }
     if (request.method === 'GET' && query.has('favorites')) {
       try {
         return send(200, { status: 'ready', items: await sonos.favorites() });
@@ -455,6 +512,11 @@ export function openSonosRoute(address?: string) {
       } else if (mute !== null) {
         if (mute !== '0' && mute !== '1') return send(400, { error: 'Invalid mute setting.' });
         await sonos.setMute(mute === '1', target);
+      } else if (query.has('queueTrack')) {
+        const number = query.get('queueTrack') ?? '';
+        const key = query.get('queueKey') ?? '';
+        if (!/^[1-9]\d{0,7}$/.test(number) || !/^[a-f0-9]{64}$/.test(key)) return send(400, { error: 'Invalid queue track.' });
+        if (!await sonos.playQueueTrack(Number(number), key, target)) return send(409, { error: 'The Sonos queue changed.' });
       } else if (seek !== null) {
         const trackKey = query.get('trackKey') ?? '';
         if (!/^\d{1,9}$/.test(seek) || !/^[a-f0-9]{64}$/.test(trackKey)) return send(400, { error: 'Invalid seek position.' });

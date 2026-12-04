@@ -16,6 +16,10 @@
   overflow: clip;
 }
 
+.app.wall-view.wall-app-shell:has(.wall-app-page[data-position="active"] > .sonos-app) {
+  padding-block-start: env(safe-area-inset-top, 0px);
+}
+
 .wall-app-viewport {
   position: relative;
   isolation: isolate;
@@ -46,10 +50,6 @@
 
 .wall-app-shell:has(.wall-dock-layer[data-edge="bottom"][data-expanded="true"]) {
   --wall-page-end: var(--wall-tray-clearance);
-}
-
-.wall-app-shell:has(.wall-dock-layer[data-edge="top"]) .wall-app-page {
-  padding-top: max(44px, calc(env(safe-area-inset-top) + 44px));
 }
 
 .wall-app-page:has([data-edit-overlay]) {
@@ -83,11 +83,8 @@
 }
 
 .wall-app-shell:has(.wall-dock-layer[data-edge="top"]) .wall-dashboard-shortcut {
-  inset-block-start: calc(env(safe-area-inset-top) + 48px);
-}
-
-.wall-app-shell:has(.wall-dock-layer[data-edge="top"][data-expanded="true"]) .wall-dashboard-shortcut {
-  inset-block-start: calc(env(safe-area-inset-top) + var(--wall-tray-inset) + 76px);
+  inset-block-start: auto;
+  inset-block-end: calc(env(safe-area-inset-bottom) + 12px);
 }
 
 .wall-dock-layer {
@@ -140,7 +137,8 @@
   inset-inline: 0;
   display: grid;
   place-items: center;
-  width: 100%;
+  width: min(112px, 28vi);
+  margin-inline: auto;
   touch-action: pan-x pinch-zoom;
   min-height: 44px;
   visibility: hidden;

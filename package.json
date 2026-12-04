@@ -26,6 +26,7 @@
     "hls.js": "^1.7.4",
     "lucide-react": "^1.83.0",
     "node-ical": "^0.27.7",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "saxes": "^6.0.0",

@@ -129,6 +129,14 @@ a { color: var(--accent); }
 }
 .ui-panel[data-surface="sheet"] { border-radius: 20px; }
 dialog.ui-panel:modal { box-shadow: var(--modal-shadow); }
+dialog.ui-panel:modal:not([data-maximized="true"]) {
+  --dialog-anchor: 34dvh;
+  --dialog-gutter: 12px;
+  inset-block: var(--dialog-anchor) auto;
+  margin-block: 0;
+  max-block-size: calc(100dvh - 2 * var(--dialog-gutter));
+  translate: 0 max(-50%, calc(var(--dialog-gutter) - var(--dialog-anchor)));
+}
 .ui-panel[data-surface="frame"] { border: 10px solid var(--bezel); border-radius: 37px; background: var(--wall); }
 .ui-panel[data-surface="overlay"] { background: var(--overlay); }
 .appearance-control {

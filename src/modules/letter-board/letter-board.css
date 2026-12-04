@@ -21,12 +21,12 @@
   overflow: hidden;
   box-shadow: 0 10px 22px var(--shadow);
 }
-.letter-board-view[data-editing="true"] .letter-board-frame { width: min(100%, 40dvh); }
+
 
 .letter-board-face {
   --board-frame-depth: calc(4.5cqi * var(--board-frame-scale, 1));
   --board-rail: calc(var(--board-frame-depth) + 1px * var(--board-frame-scale, 1));
-  --board-groove-pitch: max(9px, 3.2cqi);
+  --board-groove-pitch: clamp(8px, 1.65cqi, 20px);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -55,12 +55,12 @@
 .rail-left { clip-path: polygon(0 0, var(--board-rail) var(--board-rail), var(--board-rail) calc(100% - var(--board-rail)), 0 100%); }
 
 .letter-board-felt {
-  container-type: inline-size;
+  container-type: size;
   min-width: 0;
   display: flex;
   justify-content: center;
   flex-direction: column;
-  gap: clamp(8px, 3.2dvh, 28px);
+  gap: 2%;
   overflow: hidden;
   background:
     radial-gradient(ellipse at 40% 36%, #ffffff0b, transparent 74%),
@@ -71,15 +71,16 @@
       #080807 calc(var(--board-groove-pitch) * .87),
       #0b0b0a var(--board-groove-pitch));
   box-shadow: inset 0 0 max(8px, 1.6cqi) #000c;
-  padding: 7% 2%;
+  padding: 2%;
   text-align: center;
   color: var(--board-letter);
 }
 .letter-board-line {
   font-family: 'Nunito', sans-serif;
-  --board-fit-width: calc(78cqi / var(--board-columns) / var(--board-font-max-scale, 1));
-  --board-base-font: clamp(9px, min(calc(13cqi * var(--base-text-scale)), var(--board-fit-width)), 82px);
-  font-size: calc(var(--board-base-font) * var(--board-font-scale, 1));
+  --board-fit-width: calc(99cqi / var(--board-columns));
+  --board-fit-height: calc(76cqh / var(--board-rows));
+  --board-base-font: min(18cqi, calc(83cqi / var(--board-columns)), 150px);
+  font-size: min(calc(var(--board-base-font) * var(--board-font-scale, 1)), var(--board-fit-width), var(--board-fit-height));
   font-weight: 700;
   letter-spacing: .12em;
   line-height: 1.15;
@@ -101,57 +102,99 @@
   box-shadow: 0 2px 6px #0006;
 }
 
-.letter-board-editor { display: grid; gap: 8px; }
-.letter-board-editor textarea { padding: 10px; resize: vertical; }
+.letter-board-view[data-editing="true"] {
+  --editor-inset: clamp(10px, 2vi, 24px);
+  display: grid;
+  align-content: start;
+  gap: clamp(10px, 1.5dvh, 20px);
+  width: min(100%, 980px);
+  padding: var(--editor-inset);
+}
+.letter-board-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.letter-board-editor-header h1 { margin: 0; font-size: var(--type-section-title); }
+.letter-board-view[data-editing="true"] .letter-board-frame {
+  aspect-ratio: auto;
+  width: 100%;
+  height: clamp(150px, 29dvh, 460px);
+  margin: 0;
+}
+.letter-board-editor {
+  display: grid;
+  gap: 8px;
+  container-type: inline-size;
+}
+.letter-board-editor textarea {
+  width: 100%;
+  padding: 10px 14px;
+  resize: vertical;
+  font-size: clamp(16px, 2.8cqi, 29px);
+  line-height: 1.2;
+}
 .letter-board-editor small { color: var(--text-muted); }
-.letter-board-tray summary { min-height: 44px; padding: 12px 0; cursor: pointer; }
-.letter-board-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px; margin-bottom: 8px; }
-.letter-board-keys .ui-button { padding: 0; }
+.letter-board-keyboard {
+  --key-gap: clamp(3px, .8cqi, 9px);
+  display: grid;
+  gap: var(--key-gap);
+  padding: clamp(4px, 1cqi, 12px);
+  border-radius: 20px;
+  background: var(--surface-muted);
+}
+.letter-board-key-row { display: flex; justify-content: center; gap: var(--key-gap); }
+.letter-board-key-row .ui-button {
+  min-block-size: clamp(44px, 7.5cqi, 78px);
+  flex: 0 1 calc((100% - 9 * var(--key-gap)) / 10);
+  min-inline-size: 0;
+  padding: 0;
+  border-radius: clamp(8px, 1.7cqi, 18px);
+  background: var(--surface);
+  font-size: clamp(15px, 3.25cqi, 34px);
+}
+.letter-board-key-row .ui-button:active { background: var(--accent-soft); color: var(--accent); }
+.letter-board-key-actions .ui-button { flex-basis: 12%; }
+.letter-board-key-actions .letter-board-space { flex: 1; font-size: clamp(14px, 2.5cqi, 25px); }
+.letter-board-options {
+  padding-inline: 12px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 16px;
+}
+.letter-board-options summary {
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+}
+.letter-board-options[open] { padding-bottom: 12px; }
 .letter-board-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .letter-board-view > .letter-board-actions { width: var(--board-width); margin: 0 auto; }
 @media (max-width: 450px) {
   .letter-board-view { --board-width: min(100%, 64dvh); }
 }
 
+.wall-app-page:has(> .letter-board-view[data-editing="false"]) {
+  --wall-page-end: env(safe-area-inset-bottom, 0px);
+}
+
+.wall-app-page > .letter-board-view[data-editing="false"] {
+  --board-width: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  width: min(100%, 960px);
+  height: 100%;
+  padding: 0;
+}
+
+.wall-app-page > .letter-board-view[data-editing="false"] .letter-board-frame {
+  aspect-ratio: auto;
+  margin: 0;
+}
+
 @media (orientation: portrait) {
-  .wall-app-page:has(> .letter-board-view) {
-    --wall-page-end: var(--wall-tray-clearance);
-  }
-
-  .wall-app-page .letter-board-view {
-    --board-width: 100%;
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-    width: 100%;
-    min-height: max(250px, 100%);
-    padding: 0;
-  }
-
-  .wall-app-page .letter-board-view[data-editing="true"] {
-    grid-template-rows: minmax(220px, 1fr) auto;
-    gap: 12px;
-  }
-
-  .wall-app-page .letter-board-editor textarea {
-    font-size: calc(clamp(17px, 2.7vw, 24px) * var(--text-scale));
-  }
-
-  .wall-app-page .letter-board-view .letter-board-frame {
-    width: 100%;
-    aspect-ratio: auto;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    margin: 0;
-  }
-
-  .wall-app-page .letter-board-felt {
-    container-type: size;
-    gap: 2%;
-  }
-
-  .wall-app-page .letter-board-line {
-    --board-fit-height: calc(78cqh / var(--board-rows) / var(--board-font-max-scale, 1));
-    --board-base-font: clamp(9px, min(calc(18cqi * var(--base-text-scale)), var(--board-fit-width), var(--board-fit-height)), 150px);
-  }
+  .wall-app-page > .letter-board-view[data-editing="false"] { width: 100%; }
 }
 
 .letter-board-style {

@@ -1,6 +1,6 @@
 .system-settings {
-  width: min(820px, calc(100% - 24px));
-  height: min(640px, calc(100dvh - 24px));
+  width: min(980px, calc(100% - 24px));
+  height: min(clamp(640px, 76dvh, 960px), calc(100dvh - 24px));
   max-height: calc(100dvh - 24px);
   padding: 0;
 }
@@ -36,7 +36,7 @@
 .system-settings-cog { flex: none; }
 .system-settings-layout {
   display: grid;
-  grid-template-columns: clamp(90px, 26%, 210px) minmax(0, 1fr);
+  grid-template-columns: clamp(90px, 26%, 235px) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -132,3 +132,12 @@
 .security-dialog { max-width: calc(100% - 24px); width: 420px; padding: 18px; }
 .security-dialog form > :is(h2, .edit-pin-field, p) { flex-basis: 100%; margin: 0; }
 .security-dialog::backdrop { background: var(--scrim); }
+
+.phone-editor-access {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.phone-editor-access svg { width: clamp(136px, 18vi, 192px); height: auto; border-radius: 8px; }
+.phone-editor-access > div { flex: 1 1 180px; min-width: 0; display: grid; justify-items: start; gap: 8px; overflow-wrap: anywhere; }

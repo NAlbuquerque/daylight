@@ -24,13 +24,21 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
       return;
     }
     const rows = [...setup];
+    let phoneEditor: string[] | undefined;
     if (onThisDevice(request)) {
       const addresses = Object.values(readInterfaces()).flatMap((entries) =>
         (entries ?? []).filter(({ family, internal }) => family === 'IPv4' && !internal).map(({ address }) => address),
       );
-      rows.unshift({ label: 'LAN IPv4 address', value: [...new Set(addresses)].join(', ') || 'No IPv4 network connection' });
+      const uniqueAddresses = [...new Set(addresses)];
+      rows.unshift({ label: 'LAN IPv4 address', value: uniqueAddresses.join(', ') || 'No IPv4 network connection' });
+      const host = env.HOMECALENDAR_HOST || '127.0.0.1';
+      const port = env.HOMECALENDAR_PORT || '4173';
+      phoneEditor = /^\d{6,}$/.test(env.HOMECALENDAR_PIN?.trim() ?? '')
+        ? uniqueAddresses.filter((address) => host === '0.0.0.0' || host === '::' || host === address)
+            .map((address) => `http://${address}:${port}/?view=edit`)
+        : [];
     }
-    const body = JSON.stringify({ arrangeHoldMs, setup: rows });
+    const body = JSON.stringify({ arrangeHoldMs, setup: rows, phoneEditor });
     response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(body);
   };
 }

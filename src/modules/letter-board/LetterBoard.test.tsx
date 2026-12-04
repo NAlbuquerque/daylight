@@ -23,6 +23,14 @@ it('previews appearance without saving until Done and discards changes on Cancel
     act(() => button('Edit letter board').click());
     expect(container.querySelector<HTMLInputElement>('[aria-label="Font size"]')?.value).toBe('120');
     expect(container.querySelector<HTMLInputElement>('[aria-label="Border thickness"]')?.value).toBe('65');
+    const field = container.querySelector('textarea')!;
+    field.setSelectionRange(2, 6);
+    act(() => button('Q').click());
+    expect(field.value).toBe('A Q message');
+    act(() => button('Backspace').click());
+    expect(field.value).toBe('A  message');
+    act(() => button('New line').click());
+    expect(field.value).toBe('A \n message');
     choose('black');
     expect(board().getAttribute('data-board-finish')).toBe('black');
     expect(onChange).not.toHaveBeenCalled();

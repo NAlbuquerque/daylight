@@ -301,7 +301,7 @@
 .calendar-month .calendar-event.ui-button { padding-inline: clamp(2px, .65cqi, 8px); }
 .calendar-month .calendar-event strong { font-size: var(--type-supporting); }
 
-.calendar-detail { width: min(440px, calc(100% - 22px)); padding: clamp(14px, 3vw, 26px); }
+.calendar-detail { width: min(560px, calc(100% - 24px)); padding: clamp(14px, 3vw, 26px); }
 .calendar-detail > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .calendar-detail-source, .calendar-detail-location { display: flex; align-items: center; gap: 7px; color: var(--text-muted); }
 .calendar-detail h2 { font-size: var(--type-section-title); font-weight: 650; line-height: 1.14; margin-block: 6px 9px; overflow-wrap: anywhere; }

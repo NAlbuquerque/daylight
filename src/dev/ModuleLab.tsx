@@ -144,7 +144,7 @@ export function ModuleLab() {
       if (typeof command === 'object') {
         if ('volume' in command) setSonosVolume(command.volume);
         else if ('mute' in command) setSonosMuted(command.mute);
-        else setSonosPosition(command.seek);
+        else if ('seek' in command) setSonosPosition(command.seek);
       }
       if (command === 'Play' || command === 'Pause') setSonosPlaying(command === 'Play');
     },

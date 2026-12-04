@@ -26,9 +26,9 @@ const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP);
 const homeAssistant = openHomeAssistantRoute(process.env);
 const uiConfig = openUiConfigRoute(process.env);
 const weather = openWeatherRoute(process.env);
-const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?)$/;
+const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png)$/;
 const assetTypes: Record<string, string> = {
-  '.css': 'text/css', '.js': 'text/javascript', '.woff': 'font/woff', '.woff2': 'font/woff2',
+  '.png': 'image/png', '.css': 'text/css', '.js': 'text/javascript', '.woff': 'font/woff', '.woff2': 'font/woff2',
 };
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
