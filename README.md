@@ -63,7 +63,7 @@ HOMECALENDAR_ICLOUD_CALENDARS=Family
 
 To show more than one iCloud calendar, list the exact names separated by commas. If two calendars share the same name, give the one you want a unique name. Daylight reads events directly from iCloud and keeps event details on the Pi's local dashboard. The phone editor can see the configured calendar names and change which calendars the wall shows.
 
-Open **Settings** and tap **Calendar** under **Modules** on the wall or in the phone editor. Toggle each calendar or choose its color. Settings save automatically. If an edit PIN is configured, enter it once per Settings visit. If the Calendar tile shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
+Open **Settings** and tap **Calendar** under **Modules** on the wall or in the phone editor. Toggle each calendar or choose its color. Settings save automatically. If Daylight is locked, enter the edit PIN to unlock this browser. Use **Settings → Administration → Lock Daylight** when you are done. If the Calendar tile shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
 
 ## Browse the calendar
 

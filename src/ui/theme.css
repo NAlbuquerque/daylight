@@ -1,3 +1,13 @@
+body, dialog {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:is(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 :root {
   color-scheme: light dark;
   --base-text-scale: 1.1;

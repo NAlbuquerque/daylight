@@ -13,9 +13,10 @@
     "start": "node --env-file-if-exists=.env server/start.ts",
     "lint": "eslint .",
     "test": "vitest run",
-    "check": "npm run lint && npm run test && npm run build",
+    "check": "npm run lint && npm run test && npm run test:deploy && npm run build",
     "package:pi": "sh scripts/package-pi.sh",
-    "check:release": "node scripts/check-release.mjs"
+    "check:release": "node scripts/check-release.mjs",
+    "test:deploy": "node --test scripts/test-deploy.mjs"
   },
   "dependencies": {
     "@fontsource/kalam": "^5.3.0",

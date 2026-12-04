@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+function run(command, args, env = process.env) {
+  const result = spawnSync(command, args, { encoding: 'utf8', env });
+  if (result.error) throw result.error;
+  return result;
+}
+
+test('Pi installer checks the exact supported Node version range before requesting sudo', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'daylight-node-test-'));
+  try {
+    const node = join(dir, 'node');
+    writeFileSync(node, '#!/bin/sh\nprintf "%s\\n" "$TEST_NODE_VERSION"\n', { mode: 0o755 });
+    for (const [version, expected] of [['v24.12.0', 0], ['v24.22.3', 0], ['v24.11.9', 1], ['v25.0.0', 1], ['unknown', 1]]) {
+      const result = run('bash', ['deploy/setup-pi.sh', '--check-node', node], { ...process.env, TEST_NODE_VERSION: version });
+      assert.equal(result.status, expected, version);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('SD-card listing uses external disks and refuses a partition argument', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'daylight-sd-test-'));
+  try {
+    writeFileSync(join(dir, 'uname'), '#!/bin/sh\nprintf "Darwin\\n"\n', { mode: 0o755 });
+    writeFileSync(join(dir, 'diskutil'), '#!/bin/sh\nprintf "%s\\n" "$*"\n', { mode: 0o755 });
+    const env = { ...process.env, PATH: `${dir}:${process.env.PATH}` };
+    const list = run('bash', ['deploy/flash-sd.sh', '--list'], env);
+    assert.equal(list.status, 0);
+    assert.equal(list.stdout.trim(), 'list external physical');
+    const rejected = run('bash', ['deploy/flash-sd.sh', '/dev/disk2s1'], env);
+    assert.equal(rejected.status, 1);
+    assert.match(rejected.stderr, /Usage/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+for (const scenario of ['success', 'health failure', 'digest mismatch']) {
+  test(`Pi update helper handles ${scenario}`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'daylight-updater-test-'));
+    const root = join(dir, 'root');
+    const state = join(dir, 'state');
+    const trigger = join(dir, 'trigger');
+    const tools = join(dir, 'tools');
+    const launcher = join(dir, 'launcher');
+    const archive = join(dir, 'release.tar.gz');
+    const app = join(dir, 'next');
+    const installedVersion = join(root, 'app/deploy/release-version');
+    const metadata = join(dir, 'release.json');
+    const systemCalls = join(dir, 'systemctl.log');
+    try {
+      for (const path of [join(root, 'node/bin'), join(root, 'app/deploy'), state, tools, join(app, 'deploy'), join(app, 'server'), join(app, 'dist')]) {
+        mkdirSync(path, { recursive: true });
+      }
+      symlinkSync(process.execPath, join(root, 'node/bin/node'));
+      writeFileSync(installedVersion, 'v0.1.3\n');
+      writeFileSync(trigger, '');
+      writeFileSync(join(app, 'deploy/release-version'), 'v0.1.4\n');
+      writeFileSync(join(app, 'deploy/daylight-kiosk'), 'new launcher');
+      writeFileSync(join(app, 'server/start.ts'), 'server');
+      writeFileSync(join(app, 'dist/index.html'), 'html');
+      const packed = run('tar', ['-czf', archive, '-C', app, 'deploy', 'server', 'dist']);
+      assert.equal(packed.status, 0, packed.stderr);
+
+      const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
+      writeFileSync(metadata, JSON.stringify({
+        tag_name: 'v0.1.4', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + (scenario === 'digest mismatch' ? '0'.repeat(64) : digest) }],
+      }));
+      writeFileSync(join(tools, 'curl'), `#!/bin/bash
+case "$*" in
+  *api.github.com*) cat "$TEST_META";;
+  *github.com*) cp "$TEST_ARCHIVE" "\${@: -1}";;
+  *) [[ $TEST_HEALTH == yes ]];;
+esac
+`);
+      writeFileSync(join(tools, 'systemctl'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TEST_SYSTEM_CALLS"\n');
+      for (const name of ['curl', 'systemctl']) chmodSync(join(tools, name), 0o755);
+      writeFileSync(systemCalls, '');
+
+      const helper = join(dir, 'update.sh');
+      writeFileSync(helper, readFileSync('deploy/daylight-update', 'utf8')
+        .replace('root=/opt/daylight', `root="${root}"`)
+        .replace('state=/var/lib/daylight-updater', `state="${state}"`)
+        .replace('trigger=/var/lib/daylight/update-request', `trigger="${trigger}"`)
+        .replace('/usr/local/bin/daylight-kiosk', `"${launcher}"`));
+      const result = run('bash', [helper], {
+        ...process.env, PATH: `${tools}:${process.env.PATH}`, TEST_META: metadata, TEST_ARCHIVE: archive,
+        TEST_HEALTH: scenario === 'success' ? 'yes' : 'no', TEST_SYSTEM_CALLS: systemCalls,
+      });
+      assert.equal(result.status === 0, scenario === 'success', result.stderr);
+      assert.equal(readFileSync(installedVersion, 'utf8').trim(), scenario === 'success' ? 'v0.1.4' : 'v0.1.3');
+      assert.throws(() => readFileSync(trigger), { code: 'ENOENT' });
+      const status = readFileSync(join(state, 'status'), 'utf8');
+      assert.match(status, scenario === 'success' ? /^Updated to v0\.1\.4/ : /^Update failed/);
+      if (scenario === 'digest mismatch') assert.equal(readFileSync(systemCalls, 'utf8'), '');
+      else assert.match(readFileSync(systemCalls, 'utf8'), /restart daylight/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}

@@ -2,6 +2,7 @@ import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, CalendarDays, CloudSun, House, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button } from '../ui/Controls';
+import { scrollTargets } from '../ui/dragScroll';
 import { Panel } from '../ui/Panel';
 import { useAppTrayOrder } from './useAppTrayOrder';
 import './wall-apps.css';
@@ -36,6 +37,7 @@ function allowAppDrag(root: HTMLElement, event: MouseEvent | TouchEvent) {
   const target = event.target;
   return target instanceof Element
     && !target.closest('input, select, textarea, label, summary, [contenteditable], [role="slider"], [data-wall-swipe="local"], .calendar-filters, .size-wide .weather-window')
+    && !scrollTargets(target).horizontal
     && !root.querySelector('.wall-app-page[data-position="active"] :is(.arranging, [data-editing="true"], dialog[open])');
 }
 
@@ -184,7 +186,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
         }}>
         <div className="wall-app-track" style={{ '--initial-app-position': `${-Math.max(0, activeIndex) * 100}%` } as CSSProperties}>
           {available.map(({ id }, index) => (
-            <div key={id} className="wall-app-page" data-position={id === active ? 'active' : index < activeIndex ? 'left' : 'right'}
+            <div key={id} className="wall-app-page" data-touch-scroll={id === 'calendar' ? true : undefined} data-position={id === active ? 'active' : index < activeIndex ? 'left' : 'right'}
               inert={id !== active}>
               {pages[id]}
             </div>

@@ -44,19 +44,21 @@ export function LetterBoard({ as: Container = 'main', settings, canEdit, onChang
           '--board-font-max-scale': boardFontSize.max / 100,
           '--board-frame-scale': borderWidth / 100,
         } as CSSProperties} aria-label={lines.join(' ').trim() || 'Blank letter board'}>
-        <span className="letter-board-rail rail-top" aria-hidden="true" />
-        <span className="letter-board-rail rail-right" aria-hidden="true" />
-        <span className="letter-board-rail rail-bottom" aria-hidden="true" />
-        <span className="letter-board-rail rail-left" aria-hidden="true" />
-        <div className="letter-board-felt" style={{ '--board-columns': columns, '--board-rows': lines.length } as CSSProperties} aria-hidden="true">
-          {lines.map((line, index) => <div className="letter-board-line" key={index}>{line || '\u00a0'}</div>)}
+        <div className="letter-board-face">
+          <span className="letter-board-rail rail-top" aria-hidden="true" />
+          <span className="letter-board-rail rail-right" aria-hidden="true" />
+          <span className="letter-board-rail rail-bottom" aria-hidden="true" />
+          <span className="letter-board-rail rail-left" aria-hidden="true" />
+          <div className="letter-board-felt" style={{ '--board-columns': columns, '--board-rows': lines.length } as CSSProperties} aria-hidden="true">
+            {lines.map((line, index) => <div className="letter-board-line" key={index}>{line || '\u00a0'}</div>)}
+          </div>
+          {!isEditing && (
+            <Button shape="circle" className="letter-board-edit" aria-label="Edit letter board" title="Edit letter board"
+              disabled={!canEdit} onClick={() => setDraft(settings)}>
+              <Pencil size={18} aria-hidden="true" />
+            </Button>
+          )}
         </div>
-        {!isEditing && (
-          <Button shape="circle" className="letter-board-edit" aria-label="Edit letter board" title="Edit letter board"
-            disabled={!canEdit} onClick={() => setDraft(settings)}>
-            <Pencil size={18} aria-hidden="true" />
-          </Button>
-        )}
       </figure>
       {isEditing ? (
         <form className="letter-board-editor" onSubmit={(event) => {

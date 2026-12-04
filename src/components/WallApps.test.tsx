@@ -8,6 +8,7 @@ import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
 import { Sonos, SonosCard } from '../modules/sonos/Sonos';
 import { Favorites } from '../modules/sonos/Favorites';
+import { installDragScroll } from '../ui/dragScroll';
 import { Dashboard } from './Dashboard';
 import { WallApps, type WallApp } from './WallApps';
 
@@ -283,6 +284,45 @@ describe('wall app swipes', () => {
       expect(onSwitch).toHaveBeenCalledExactlyOnceWith(destination);
     },
   );
+
+  it.each([
+    { x: 220, y: 25, destination: 'letter-board', scrollTop: 0 },
+    { x: 100, y: 220, destination: undefined, scrollTop: 220 },
+  ])('routes mouse-emulating touch by direction ($x, $y)', ({ x, y, destination, scrollTop }) => {
+    const { content, onSwitch } = renderApps();
+    const page = content.closest<HTMLElement>('.wall-app-page')!;
+    page.style.overflowY = 'auto';
+    Object.defineProperties(page, {
+      scrollHeight: { value: 900 },
+      clientHeight: { value: 400 },
+    });
+    const cleanup = installDragScroll(document);
+    let timeStamp = 0;
+    function dispatch(action: string, fraction: number) {
+      timeStamp += 65;
+      const init = { bubbles: true, cancelable: true, buttons: action === 'up' ? 0 : 1, clientX: 500 - x * fraction, clientY: 300 - y * fraction };
+      const pointer = new MouseEvent('pointer' + action, init);
+      Object.assign(pointer, { isPrimary: true, pointerId: 1, pointerType: 'mouse' });
+      const mouse = new MouseEvent('mouse' + action, init);
+      Object.defineProperty(pointer, 'timeStamp', { value: timeStamp });
+      Object.defineProperty(mouse, 'timeStamp', { value: timeStamp });
+      content.dispatchEvent(pointer);
+      content.dispatchEvent(mouse);
+    }
+    try {
+      act(() => {
+        dispatch('down', 0);
+        dispatch('move', 0.5);
+        dispatch('move', 1);
+        dispatch('up', 1);
+      });
+      expect(page.scrollTop).toBe(scrollTop);
+      if (destination) expect(onSwitch).toHaveBeenCalledExactlyOnceWith(destination);
+      else expect(onSwitch).not.toHaveBeenCalled();
+    } finally {
+      cleanup();
+    }
+  });
 
   it('keeps the current app when a drag reaches the first edge', () => {
     const { content, onSwitch } = renderApps();

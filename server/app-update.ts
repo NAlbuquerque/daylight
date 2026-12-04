@@ -21,17 +21,18 @@ function read(path: string) {
   try { return readFileSync(path, 'utf8').trim(); } catch { return ''; }
 }
 
-export function openAppUpdate(root: string, stateDirectory: string | undefined, unlocked: (request: IncomingMessage) => boolean) {
+export function openAppUpdate(root: string, stateDirectory: string | undefined, unlocked: (request: IncomingMessage) => boolean, {
+  requestProvider = fetch, servicePath = '/etc/systemd/system/daylight-update.path', statusPath = '/var/lib/daylight-updater/status',
+} = {}) {
   const current = read(join(root, 'deploy/release-version'));
   const trigger = stateDirectory && join(stateDirectory, 'update-request');
-  const statusPath = '/var/lib/daylight-updater/status';
   let latest: { tag?: string; expires: number } | undefined;
   let pending: Promise<void> | undefined;
 
   async function refresh() {
     let tag: string | undefined;
     try {
-      const response = await fetch(latestUrl, {
+      const response = await requestProvider(latestUrl, {
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Daylight' },
         signal: AbortSignal.timeout(5000),
       });
@@ -49,7 +50,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     function send(code: number, value: unknown) {
       response.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(value));
     }
-    const enabled = !!trigger && !!current && existsSync('/etc/systemd/system/daylight-update.path') && onThisDevice(request);
+    const enabled = !!trigger && !!current && existsSync(servicePath) && onThisDevice(request);
     if (request.method === 'POST') {
       if (!enabled || !trigger || request.headers.origin !== `http://${request.headers.host}`) return send(403, { error: 'Updates are available on the Pi wall display.' });
       if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to install an update.' });

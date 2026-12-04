@@ -23,13 +23,6 @@
   min-height: 0;
   overflow: hidden;
   touch-action: pan-y pinch-zoom;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.wall-app-viewport :is(input, textarea, [contenteditable]:not([contenteditable="false"])) {
-  -webkit-user-select: text;
-  user-select: text;
 }
 
 .wall-app-track {
@@ -48,6 +41,8 @@
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
 }
+
+.wall-app-page[data-touch-scroll] { touch-action: pinch-zoom; }
 
 .wall-app-shell:has(.wall-dock-layer[data-edge="bottom"][data-expanded="true"]) {
   --wall-page-end: var(--wall-tray-clearance);
@@ -102,19 +97,12 @@
   inset-inline: 0;
   bottom: calc(env(safe-area-inset-bottom) + var(--wall-tray-inset));
   pointer-events: none;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .wall-dock-layer[data-edge="top"] {
   --dock-outward: -1;
   top: calc(env(safe-area-inset-top) + var(--wall-tray-inset));
   bottom: auto;
-}
-
-.wall-dock-layer input {
-  -webkit-user-select: text;
-  user-select: text;
 }
 
 .wall-dock-layer[data-sonos="true"] .wall-dock-items .ui-button { padding-inline: clamp(2px, 1.2vw, 9px); }

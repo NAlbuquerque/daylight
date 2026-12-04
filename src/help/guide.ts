@@ -11,6 +11,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Choose Top or Bottom under App Tray position in wall Settings. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it. Swipe sideways on the canvas to switch apps.',
   },
   {
+    id: 'scroll-panels',
+    title: 'Scroll panels',
+    summary: 'Swipe directly inside a scrollable panel, such as the Settings topic list or calendar, to see more.',
+  },
+  {
     id: 'administration',
     title: 'Unlock and update Daylight',
     summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration. On the Pi wall, Administration also checks GitHub for software updates.',

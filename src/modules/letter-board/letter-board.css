@@ -10,21 +10,29 @@
   --board-wood-mid: #dcb884;
   --board-wood-edge: #9a724d;
   --board-letter: #fff9eb;
-  --board-frame-depth: calc(clamp(11px, 4vw, 26px) * var(--board-frame-scale, 1));
-  --board-rail: calc(var(--board-frame-depth) + 1px * var(--board-frame-scale, 1));
-  position: relative;
-  isolation: isolate;
+  container-type: inline-size;
   width: var(--board-width);
   aspect-ratio: 3 / 4;
   margin: 0 auto 14px;
-  padding: var(--board-frame-depth);
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   background: var(--board-wood-mid);
   border-radius: 7px;
   overflow: hidden;
   box-shadow: 0 10px 22px var(--shadow);
 }
 .letter-board-view[data-editing="true"] .letter-board-frame { width: min(100%, 40dvh); }
+
+.letter-board-face {
+  --board-frame-depth: calc(4.5cqi * var(--board-frame-scale, 1));
+  --board-rail: calc(var(--board-frame-depth) + 1px * var(--board-frame-scale, 1));
+  --board-groove-pitch: max(9px, 3.2cqi);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: var(--board-frame-depth);
+}
 
 .letter-board-rail {
   position: absolute;
@@ -56,8 +64,13 @@
   overflow: hidden;
   background:
     radial-gradient(ellipse at 40% 36%, #ffffff0b, transparent 74%),
-    repeating-linear-gradient(to bottom, #242321 0, #161615 4px, #1c1b1a 11px, #080807 13px, #0b0b0a 15px);
-  box-shadow: inset 0 0 13px #000c;
+    repeating-linear-gradient(to bottom,
+      #2a2927 0,
+      #191817 calc(var(--board-groove-pitch) * .27),
+      #22211f calc(var(--board-groove-pitch) * .72),
+      #080807 calc(var(--board-groove-pitch) * .87),
+      #0b0b0a var(--board-groove-pitch));
+  box-shadow: inset 0 0 max(8px, 1.6cqi) #000c;
   padding: 7% 2%;
   text-align: center;
   color: var(--board-letter);
@@ -160,7 +173,7 @@
   background:
     radial-gradient(ellipse at 26% 36%, #abb69714, transparent 65%),
     radial-gradient(ellipse at 78% 71%, #cad3b511, transparent 45%),
-    repeating-linear-gradient(174deg, #d8e0cb06 0 1px, transparent 2px 7px),
+    repeating-linear-gradient(174deg, #d8e0cb06 0 .2cqi, transparent .4cqi 1.4cqi),
     #202c26;
 }
 
