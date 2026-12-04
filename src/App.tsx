@@ -23,7 +23,7 @@ import { useWeather } from './modules/weather/useWeather';
 import { LetterBoard } from './modules/letter-board/LetterBoard';
 import { loadConfiguration, saveConfiguration } from './lib/storage';
 
-const initialView = new URLSearchParams(window.location.search).get('view');
+const initialView = new URLSearchParams(window.location.search).get('view') ?? 'wall';
 const wallView = initialView === 'wall' || initialView === 'board' || initialView === 'weather' || initialView === 'sonos' || initialView === 'calendar' || initialView === 'home';
 
 type SettingsChanges = Partial<DashboardConfiguration['moduleSettings']>;
@@ -369,7 +369,7 @@ export function App() {
       ) : boardOpen ? letterBoard : (
         <main className="app">
           <header className="product">
-            <i />Daylight <a href="?view=wall">Open wall view</a>
+            <i />Daylight <a href="/">Open wall view</a>
             <Button variant="quiet" onClick={() => { setArrangingDashboard(false); setBoardOpen(true); }}>Letter Board</Button>
             <Button variant="quiet" onClick={openSettings}><Settings size={17} aria-hidden="true" /> Settings</Button>
             {import.meta.env.DEV ? <a href="?view=modules">Module lab</a> : null}

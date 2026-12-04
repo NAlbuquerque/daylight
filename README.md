@@ -16,7 +16,7 @@ npm ci
 npm run dev
 ```
 
-Open Vite's local URL. Open the same URL with `?view=wall` in a second tab for the wall display. Edit a module, then select **Apply**. The second tab updates automatically. **Discard** restores the shared layout in the current view.
+Open Vite's local URL for the wall dashboard. To try the editor, open the URL with `?view=edit` in a second tab. Edit a module, then select **Apply**. The second tab updates automatically. **Discard** restores the shared layout in the current view.
 
 Open **Module lab** or add `?view=modules` to compare modules at all four sizes or edit a sample letter board in portrait. The lab reuses the dashboard grid and module components at standard and compact widths. Lab edits stay in the preview. The lab is excluded from the Pi build.
 
@@ -28,8 +28,8 @@ Requires Node.js 24 LTS (24.12 or newer). Use the unpacked release or run `npm r
 
 1. Copy `.env.example` to `.env`. Set `HOMECALENDAR_HOST=0.0.0.0` and choose a dedicated edit PIN of at least six digits in `HOMECALENDAR_PIN`.
 2. For live weather, [set the forecast location](#set-the-forecast-location).
-3. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/?view=wall` in Chromium kiosk mode.
-4. On a phone on the same trusted home network, open the Pi's LAN address on port 4173. Edit the layout, enter the PIN, and select **Apply**.
+3. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/` in Chromium kiosk mode.
+4. On a phone on the same trusted home network, open the Pi's LAN address on port 4173 with `?view=edit`. Edit the layout, enter the PIN, and select **Apply**.
 
 The server stores the shared layout in `.homecalendar/layout.sqlite` by default. Set `HOMECALENDAR_DATA_DIR` to an absolute persistent directory if you run from versioned release folders. Keep this directory across releases and reboots. For this HTTP demo, use a dedicated PIN and keep the app within the trusted LAN. Use HTTPS before sending credentials on an untrusted network.
 
@@ -137,7 +137,7 @@ HOMECALENDAR_HOME_ASSISTANT_ENTITIES=sensor.indoor_temperature,sensor.indoor_hum
 
 Restart Daylight and check **Settings → Server Setup → Home Assistant**. On the Pi, run `sudo systemctl restart daylight`. Confirm the readings and lights appear in **Home**. Open **Home** in the wall App Tray to browse the configured devices by **Room** or **Type**. Thermostats show the current temperature, target, and reported heating or cooling status. Lights can be switched on or off. Rooms come from Home Assistant areas. Devices appear under **Unassigned** if they have no area or the token cannot access the area lookup. Temperature and humidity sensors use their corresponding Home Assistant device classes. [Home Assistant REST API](https://developers.home-assistant.io/docs/api/rest/)
 
-On the wall, open **Settings → Indoor climate & lights** to choose the dashboard reading and one or more lights. Daylight saves the selection automatically. The tile uses a single button for the selected lights, including a Home Assistant light group if you selected one. Until a dashboard selection is saved, Daylight shows the first thermostat (or climate sensor) and the first light in the configured list. Live controls and device selection are available on the kiosk’s loopback address, `http://127.0.0.1:4173/?view=wall`.
+On the wall, open **Settings → Indoor climate & lights** to choose the dashboard reading and one or more lights. Daylight saves the selection automatically. The tile uses a single button for the selected lights, including a Home Assistant light group if you selected one. Until a dashboard selection is saved, Daylight shows the first thermostat (or climate sensor) and the first light in the configured list. Live controls and device selection are available on the kiosk’s loopback address, `http://127.0.0.1:4173/`.
 
 ### Show the front-door camera
 
@@ -149,6 +149,6 @@ Restart Daylight. On the wall, open **Home → Front-door camera** for an on-dem
 
 1. Find the local IPv4 address of a Sonos speaker in your usual group. A DHCP reservation keeps the address stable.
 2. Set `HOMECALENDAR_SONOS_IP` in `.env`, or in `/etc/daylight/daylight.env` on the kiosk, and restart Daylight.
-3. Open the wall through `http://127.0.0.1:4173/?view=wall` on the Pi and tap **Sonos** in the App Tray. In development, use Vite's loopback URL.
+3. Open the wall through `http://127.0.0.1:4173/` on the Pi and tap **Sonos** in the App Tray. In development, use Vite's loopback URL.
 
 Use Previous and Next in the Sonos Favorites gallery on the dashboard, then tap the centered sleeve to start playback. Open Sonos in the App Tray to see Now Playing and Favorites together. Use Playing on to switch groups, Group rooms to add or remove rooms, and the group and room volume sliders to adjust levels. The dashboard prefers the configured speaker’s group when it is playing and checks other groups when it is idle. Save and manage your favorites in the Sonos app. Daylight’s Sonos controls are available on the kiosk’s loopback address.

@@ -18,7 +18,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'dashboard-shortcut',
     title: 'Quick return to Dashboard',
-    summary: 'When you open a wall app, tap the Dashboard shortcut to go back. The shortcut hides after 10 seconds.',
+    summary: 'The main Daylight address opens the wall dashboard. From a wall app, tap the Dashboard shortcut to go back. The shortcut hides after 10 seconds.',
   },
   {
     id: 'app-tray-order',

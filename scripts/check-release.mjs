@@ -39,7 +39,7 @@ try {
   const port = /Daylight is listening on 127\.0\.0\.1:(\d+)$/.exec(message)?.[1];
   assert.ok(port, `Unexpected startup message: ${message}`);
   const base = `http://127.0.0.1:${port}`;
-  const wall = await fetch(`${base}/?view=wall`, { signal: AbortSignal.timeout(5000) });
+  const wall = await fetch(`${base}/`, { signal: AbortSignal.timeout(5000) });
   assert.equal(wall.status, 200);
   const html = await wall.text();
   assert.match(html, /<title>Daylight<\/title>/);
