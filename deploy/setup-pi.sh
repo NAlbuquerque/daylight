@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+compatible_node() {
+  local version
+  [[ -x $1 ]] && version=$("$1" --version) &&
+    [[ $version =~ ^v24\.([0-9]+)\.[0-9]+$ ]] &&
+    (( 10#${BASH_REMATCH[1]} >= 12 ))
+}
+
+if [[ ${1:-} == --check-node ]]; then
+  compatible_node "${2:-/opt/daylight/node/bin/node}"
+  exit
+fi
+
 if [[ ${1:-} == --help ]]; then
   printf 'Usage: %s [daylight.tar.gz]\n' "${0##*/}"
   printf 'Install Daylight and optionally enable Chromium kiosk mode on Raspberry Pi OS.\n'
@@ -57,7 +69,7 @@ for file in server/start.ts dist/index.html deploy/daylight.service deploy/dayli
 done
 
 node=/opt/daylight/node/bin/node
-if [[ ! -x $node ]] || ! "$node" -e 'process.exit(Number(process.versions.node.split(".")[0]) !== 24 || Number(process.versions.node.split(".")[1]) < 12)'; then
+if ! compatible_node "$node"; then
   node_archive=node-v24.22.3-linux-arm64.tar.xz
   curl -fLSs "https://nodejs.org/dist/v24.22.3/$node_archive" -o "$staging/$node_archive"
   printf '%s  %s\n' '6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c' "$staging/$node_archive" | sha256sum -c -
