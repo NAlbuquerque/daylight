@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ActivitySnapshot, ActivitySource } from '../domain/activity';
 import type { RegionalPreferences } from '../domain/dashboard';
 import { moduleCatalog } from '../domain/moduleCatalog';
-import { Button, Input } from '../ui/Controls';
+import { Button } from '../ui/Controls';
 
 const sources: Record<ActivitySource, string> = {
   clock: moduleCatalog.clock.label,
@@ -16,10 +16,9 @@ const sources: Record<ActivitySource, string> = {
   system: 'System',
 };
 
-export function ActivityList({ mode, preferences }: { mode: 'events' | 'log'; preferences: RegionalPreferences }) {
+export function ActivityList({ mode, preferences, authorize }: { mode: 'events' | 'log'; preferences: RegionalPreferences; authorize: (action: () => void, force?: boolean) => void }) {
   const [snapshot, setSnapshot] = useState<ActivitySnapshot>();
   const [error, setError] = useState('');
-  const [pin, setPin] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
   const editing = useRef(false);
@@ -59,7 +58,12 @@ export function ActivityList({ mode, preferences }: { mode: 'events' | 'log'; pr
     if (editing.current) return;
     const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     if (!button) return;
-    const action = button.value === 'clear' ? 'clear' : 'dismiss';
+    const value = button.value;
+    authorize(() => void submit(value));
+  }
+
+  async function submit(value: string) {
+    const action = value === 'clear' ? 'clear' : 'dismiss';
     editing.current = true;
     version.current++;
     setBusy(true);
@@ -68,14 +72,14 @@ export function ActivityList({ mode, preferences }: { mode: 'events' | 'log'; pr
       const response = await fetch('/api/activity', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, id: action === 'dismiss' ? Number(button.value) : undefined, pin }),
+        body: JSON.stringify({ action, id: action === 'dismiss' ? Number(value) : undefined }),
         signal: AbortSignal.timeout(5000),
       });
+      if (response.status === 401) { authorize(() => void submit(value), true); return; }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not update events.');
       setSnapshot(data as ActivitySnapshot);
       setConfirmClear(false);
-      setPin('');
     } catch (error) {
       setError(error instanceof Error && error.name === 'Error' ? error.message : 'Could not update events.');
     } finally {
@@ -95,13 +99,11 @@ export function ActivityList({ mode, preferences }: { mode: 'events' | 'log'; pr
       {entries?.length === 0 ? <p>{mode === 'events' ? 'No events.' : 'No log entries.'}</p> : null}
       {mode === 'events' && !!snapshot?.events.length ? (
         <div className="activity-actions">
-          {snapshot.requiresPin ? <label>Edit PIN <Input type="password" inputMode="numeric" autoComplete="off"
-            value={pin} onChange={(event) => setPin(event.currentTarget.value)} /></label> : null}
           {confirmClear ? (
             <>
               <span>Clear all events?</span>
               <Button onClick={() => setConfirmClear(false)}>Cancel</Button>
-              <Button type="submit" value="clear" disabled={busy || (snapshot.requiresPin && !pin)}>Clear all</Button>
+              <Button type="submit" value="clear" disabled={busy}>Clear all</Button>
             </>
           ) : <Button onClick={() => setConfirmClear(true)}>Clear events</Button>}
         </div>
@@ -117,7 +119,7 @@ export function ActivityList({ mode, preferences }: { mode: 'events' | 'log'; pr
                   : entry.dismissedAt !== null ? 'Dismissed' : entry.lifetime === 'momentary' ? 'Momentary' : 'Permanent'}</small>
               </div>
               {'dismissedAt' in entry && entry.dismissedAt === null ? (
-                <Button type="submit" value={entry.id} disabled={busy || (snapshot?.requiresPin && !pin)}>Dismiss</Button>
+                <Button type="submit" value={entry.id} disabled={busy}>Dismiss</Button>
               ) : null}
             </li>
           ))}

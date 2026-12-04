@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
@@ -19,6 +19,20 @@ export function openLayout(dataDirectory: string, pin?: string) {
   const select = database.prepare('SELECT revision, configuration FROM layout WHERE id = 1');
   const update = database.prepare('UPDATE layout SET revision = revision + 1, configuration = ? WHERE id = 1 AND revision = ?');
   const pinHash = pin ? createHash('sha256').update(pin).digest() : null;
+  database.exec('CREATE TABLE IF NOT EXISTS admin_sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
+  const sessionLookup = database.prepare('SELECT 1 FROM admin_sessions WHERE token = ? AND expires > ?');
+  const forgetSession = database.prepare('DELETE FROM admin_sessions WHERE token = ?');
+  const rememberSession = database.prepare('INSERT INTO admin_sessions VALUES (?, ?)');
+  function sessionKey(token: string) {
+    return createHash('sha256').update(pinHash ?? '').update(token).digest('hex');
+  }
+  function session(request: IncomingMessage) {
+    return /(?:^|;\s*)daylight_admin=([a-f0-9]{64})(?:;|$)/.exec(request.headers.cookie ?? '')?.[1];
+  }
+  function unlocked(request: IncomingMessage) {
+    const token = session(request);
+    return !!token && !!pinHash && !!sessionLookup.get(sessionKey(token), Date.now());
+  }
   const activity = openActivity(database);
   const failures = new Map<string, { count: number; until: number }>();
 
@@ -38,10 +52,12 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
 
     const activityRequest = request.url === '/api/activity';
+    const accessRequest = request.url === '/api/access';
     function sendActivity() {
       return send(200, { ...activity.snapshot(), requiresPin: Boolean(pinHash) });
     }
-    if (request.method === 'GET') return activityRequest ? sendActivity() : send(200, snapshot());
+    if (request.method === 'GET') return accessRequest ? send(200, { configured: !!pinHash, unlocked: unlocked(request) })
+      : activityRequest ? sendActivity() : send(200, snapshot());
     if (request.method !== 'PUT') {
       response.setHeader('Allow', 'GET, PUT');
       return send(405, { error: 'Method unavailable.' });
@@ -77,7 +93,15 @@ export function openLayout(dataDirectory: string, pin?: string) {
       return send(400, { error: 'Invalid layout request.' });
     }
 
-    if (pinHash) {
+    if (accessRequest && payload.action === 'lock') {
+      const token = session(request);
+      if (token) forgetSession.run(sessionKey(token));
+      response.setHeader('Set-Cookie', 'daylight_admin=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
+      return send(200, { unlocked: false });
+    }
+    if (accessRequest && (payload.action !== 'unlock' || !pinHash)) return send(403, { error: 'Configure an edit PIN to unlock Daylight.' });
+    if (pinHash && (accessRequest || !unlocked(request))) {
+      if (!accessRequest && typeof payload.pin !== 'string') return send(401, { error: 'Unlock Daylight to continue.' });
       const now = Date.now();
       for (const [key, failure] of failures) {
         if (failure.until <= now) failures.delete(key);
@@ -90,6 +114,17 @@ export function openLayout(dataDirectory: string, pin?: string) {
         return send(401, { error: 'Incorrect edit PIN.' });
       }
       failures.delete(address);
+      if (accessRequest) {
+        const priorToken = session(request);
+        if (priorToken) forgetSession.run(sessionKey(priorToken));
+        const token = randomBytes(32).toString('hex');
+        const maxAge = 365 * 24 * 60 * 60;
+        database.prepare('DELETE FROM admin_sessions WHERE expires <= ?').run(now);
+        rememberSession.run(sessionKey(token), now + maxAge * 1000);
+        const secure = origin.startsWith('https:') ? '; Secure' : '';
+        response.setHeader('Set-Cookie', `daylight_admin=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`);
+        return send(200, { unlocked: true });
+      }
     }
     if (activityRequest) {
       if (payload.action === 'clear') activity.clearEvents();
@@ -135,6 +170,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
   return {
     snapshot,
     activity,
+    unlocked,
     handle(request: IncomingMessage, response: ServerResponse) {
       void handle(request, response).catch((error: unknown) => {
         console.error('Layout request failed', error);

@@ -1,3 +1,4 @@
+import { openAppUpdate } from './app-update.ts';
 import { openHomeAssistantRoute } from './home-assistant.ts';
 import { openUiConfigRoute } from './ui-config.ts';
 import { openSonosRoute } from './sonos.ts';
@@ -19,6 +20,7 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
   throw new Error('Build Daylight before starting the server.');
 }
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
+const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked);
 const calendar = openCalendarRoute(process.env, layout.snapshot, layout.activity);
 const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP);
 const homeAssistant = openHomeAssistantRoute(process.env);
@@ -30,12 +32,13 @@ const assetTypes: Record<string, string> = {
 };
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
+  if (path === '/api/update') return void appUpdate(request, response);
   if (path === '/api/ui-config') return uiConfig(request, response);
   if (path === '/api/weather') return void weather(request, response);
   if (path === '/api/home-assistant') return void homeAssistant(request, response);
   if (path === '/api/sonos') return void sonos(request, response);
   if (path === '/api/calendars' || path === '/api/calendar-travel') return void calendar(request, response);
-  if (path === '/api/layout' || path === '/api/activity') return layout.handle(request, response);
+  if (path === '/api/layout' || path === '/api/activity' || path === '/api/access') return layout.handle(request, response);
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {
     response.writeHead(404).end();
     return;

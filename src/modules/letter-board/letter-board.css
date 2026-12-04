@@ -64,7 +64,9 @@
 }
 .letter-board-line {
   font-family: 'Nunito', sans-serif;
-  font-size: clamp(9px, min(calc(13cqi * var(--base-text-scale) * var(--board-font-scale, 1)), calc(90cqi / var(--board-columns))), calc(82px * var(--board-font-scale, 1)));
+  --board-fit-width: calc(78cqi / var(--board-columns) / var(--board-font-max-scale, 1));
+  --board-base-font: clamp(9px, min(calc(13cqi * var(--base-text-scale)), var(--board-fit-width)), 82px);
+  font-size: calc(var(--board-base-font) * var(--board-font-scale, 1));
   font-weight: 700;
   letter-spacing: .12em;
   line-height: 1.15;
@@ -134,7 +136,8 @@
   }
 
   .wall-app-page .letter-board-line {
-    font-size: clamp(9px, min(calc(18cqi * var(--base-text-scale) * var(--board-font-scale, 1)), calc(90cqi / var(--board-columns)), calc(78cqh / var(--board-rows))), calc(150px * var(--board-font-scale, 1)));
+    --board-fit-height: calc(78cqh / var(--board-rows) / var(--board-font-max-scale, 1));
+    --board-base-font: clamp(9px, min(calc(18cqi * var(--base-text-scale)), var(--board-fit-width), var(--board-fit-height)), 150px);
   }
 }
 

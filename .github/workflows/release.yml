@@ -18,7 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npm run package:pi
+      - run: DAYLIGHT_RELEASE_TAG="$GITHUB_REF_NAME" npm run package:pi
       - run: npm run check:release -- daylight.tar.gz
       - name: Package interactive Pi installer
         run: |

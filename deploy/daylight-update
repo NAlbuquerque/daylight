@@ -1,0 +1,52 @@
+#!/bin/bash
+set -euo pipefail
+
+root=/opt/daylight
+state=/var/lib/daylight-updater
+trigger=/var/lib/daylight/update-request
+[[ -f $trigger ]] || exit 0
+staging=$(mktemp -d "$root/.update.XXXXXX")
+status() { printf '%s\n' "$1" > "$state/status"; }
+cleanup() {
+  local result=$?
+  if (( result )); then
+    if [[ -d $staging/previous ]]; then
+      if [[ -d $root/app ]]; then mv "$root/app" "$staging/failed"; fi
+      mv "$staging/previous" "$root/app"
+      systemctl reset-failed daylight || true
+      systemctl restart daylight || true
+    fi
+    status 'Update failed. The previous version was kept.'
+  fi
+  rm -f -- "$trigger"
+  rm -rf -- "$staging"
+}
+trap cleanup EXIT
+status 'Installing update…'
+
+curl -fsSL --max-time 20 https://api.github.com/repos/NAlbuquerque/daylight/releases/latest > "$staging/release.json"
+release=$("$root/node/bin/node" --input-type=module -e '
+ import { readFileSync } from "node:fs";
+ const { tag_name, assets } = JSON.parse(readFileSync(process.argv[1], "utf8"));
+ const digest = assets?.find(({ name }) => name === "daylight.tar.gz")?.digest;
+ if (!/^v\d+\.\d+\.\d+$/.test(tag_name) || !/^sha256:[a-f0-9]{64}$/.test(digest ?? "")) process.exit(1);
+ console.log(tag_name, digest.slice(7));
+' "$staging/release.json")
+read -r tag digest <<< "$release"
+current=$(cat "$root/app/deploy/release-version")
+if [[ $current == "$tag" || $(printf '%s\n' "$current" "$tag" | sort -V | tail -n 1) != "$tag" ]]; then
+  status 'Daylight is up to date.'
+  exit 0
+fi
+curl -fsSL --max-time 40 "https://github.com/NAlbuquerque/daylight/releases/download/$tag/daylight.tar.gz" -o "$staging/release.tar.gz"
+printf '%s  %s\n' "$digest" "$staging/release.tar.gz" | sha256sum -c -
+install -d "$staging/next"
+tar -xzf "$staging/release.tar.gz" --no-same-owner -C "$staging/next"
+[[ $(cat "$staging/next/deploy/release-version") == "$tag" ]]
+[[ -f $staging/next/server/start.ts && -f $staging/next/dist/index.html ]]
+mv "$root/app" "$staging/previous"
+mv "$staging/next" "$root/app"
+systemctl restart daylight
+curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 3 http://127.0.0.1:4173/api/layout >/dev/null
+install -m 755 "$root/app/deploy/daylight-kiosk" /usr/local/bin/daylight-kiosk
+status "Updated to $tag."

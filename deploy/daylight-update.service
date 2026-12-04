@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply the latest verified Daylight release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=daylight-updater
+StateDirectoryMode=0755
+ExecStart=/usr/local/sbin/daylight-update
+TimeoutStartSec=150

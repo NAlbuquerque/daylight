@@ -17,6 +17,10 @@ async function startTestServer(directory: string) {
   if (!address || typeof address === 'string') throw new Error('Expected a TCP port.');
   const origin = `http://127.0.0.1:${address.port}`;
   return {
+    access: (data: object, cookie?: string) => fetch(`${origin}/api/access`, {
+      method: 'PUT', headers: { Origin: origin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
+      body: JSON.stringify(data),
+    }),
     readActivity: () => fetch(`${origin}/api/activity`),
     writeActivity: (data: object) => fetch(`${origin}/api/activity`, {
       method: 'PUT',
@@ -24,9 +28,9 @@ async function startTestServer(directory: string) {
       body: JSON.stringify(data),
     }),
     read: () => fetch(`${origin}/api/layout`),
-    write: (data: object, requestOrigin = origin) => fetch(`${origin}/api/layout`, {
+    write: (data: object, requestOrigin = origin, cookie?: string) => fetch(`${origin}/api/layout`, {
       method: 'PUT',
-      headers: { Origin: requestOrigin, 'Content-Type': 'application/json' },
+      headers: { Origin: requestOrigin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
       body: JSON.stringify(data),
     }),
     async close() {
@@ -93,6 +97,29 @@ it('shares applied changes, rejects stale writes, and restores the layout after 
     expect(await dismissed.json()).toMatchObject({ events: [{ dismissedAt: expect.any(Number) }] });
     const cleared = await client.writeActivity({ action: 'clear', pin: '123456' });
     expect(await cleared.json()).toMatchObject({ events: [], logs: activity.logs });
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('keeps an admin browser unlocked through multiple actions and a restart, then revokes it when locked', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-access-'));
+  let client = await startTestServer(directory);
+  try {
+    expect((await client.write({ revision: 0, configuration: defaultConfiguration })).status).toBe(401);
+    const unlocked = await client.access({ action: 'unlock', pin: '123456' });
+    expect(unlocked.status).toBe(200);
+    const cookie = unlocked.headers.get('set-cookie')!;
+    expect(cookie).toContain('HttpOnly; SameSite=Strict');
+    const token = cookie.split(';')[0];
+    expect((await client.write({ revision: 0, configuration: defaultConfiguration }, undefined, token)).status).toBe(200);
+    expect((await client.write({ revision: 1, configuration: defaultConfiguration }, undefined, token)).status).toBe(200);
+    await client.close();
+    client = await startTestServer(directory);
+    expect((await client.write({ revision: 2, configuration: defaultConfiguration }, undefined, token)).status).toBe(200);
+    expect((await client.access({ action: 'lock' }, token)).status).toBe(200);
+    expect((await client.write({ revision: 3, configuration: defaultConfiguration }, undefined, token)).status).toBe(401);
   } finally {
     await client.close();
     rmSync(directory, { recursive: true, force: true });

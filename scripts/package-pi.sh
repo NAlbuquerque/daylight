@@ -23,5 +23,8 @@ for dependency in node-ical rrule-temporal sax temporal-polyfill temporal-spec t
   done
 done
 
+mkdir -p "$staging/deploy"
+printf '%s\n' "${DAYLIGHT_RELEASE_TAG:-dev}" > "$staging/deploy/release-version"
+
 tar -czf "$archive" -C "$staging" server licenses -C "$repo" \
-  dist package.json deploy README.md .env.example
+  dist package.json deploy README.md .env.example -C "$staging" deploy/release-version

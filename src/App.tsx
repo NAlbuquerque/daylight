@@ -1,3 +1,4 @@
+import { DialogPanel } from './ui/Panel';
 import { FrontDoor } from './modules/home/FrontDoor';
 import { useFrontDoor } from './modules/home/useFrontDoor';
 import { defaultArrangeHoldMs, readArrangeHoldMs } from './domain/uiConfig';
@@ -30,11 +31,11 @@ const wallView = initialView === 'wall' || initialView === 'board' || initialVie
 type SettingsChanges = Partial<DashboardConfiguration['moduleSettings']>;
 type LayoutChange = Pick<LayoutSnapshot, 'configuration' | 'revision'>;
 
-async function saveLayout(change: LayoutChange, pin: string) {
+async function saveLayout(change: LayoutChange) {
   const response = await fetch('/api/layout', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...change, pin }),
+    body: JSON.stringify(change),
     signal: AbortSignal.timeout(5000),
   });
   const result = await response.json();
@@ -52,13 +53,23 @@ export function App() {
   const [draft, setDraft] = useState<{ configuration: DashboardConfiguration; revision: number } | null>(null);
   const [connected, setConnected] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsDraft, setSettingsDraft] = useState<{ base: LayoutSnapshot; changes: SettingsChanges } | null>(null);
   const [settingsError, setSettingsError] = useState('');
-  const [settingsPin, setSettingsPin] = useState('');
   const [pinEntry, setPinEntry] = useState('');
+  const [unlocked, setUnlocked] = useState(false);
+  const [securityError, setSecurityError] = useState('');
+  const [securityBusy, setSecurityBusy] = useState(false);
+  const securityDialog = useRef<HTMLDialogElement>(null);
+  const pendingAdminAction = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/access', { signal: controller.signal }).then(async (response) => {
+      if (response.ok) setUnlocked((await response.json()).unlocked === true);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [trayEdge, setTrayEdge] = useState<'top' | 'bottom'>(() => {
     try { return localStorage.getItem('daylight.app-tray-edge') === 'bottom' ? 'bottom' : 'top'; }
     catch { return 'top'; }
@@ -98,7 +109,7 @@ export function App() {
     ? { ...baseConfiguration, moduleSettings: { ...baseConfiguration.moduleSettings, ...settingsDraft.changes } }
     : baseConfiguration;
   const moduleSettings = { ...(saved?.configuration ?? cached).moduleSettings, ...settingsDraft?.changes };
-  const needsSettingsPin = !!saved?.requiresPin && !settingsPin;
+  const needsSettingsPin = !!saved?.requiresPin && !unlocked;
   const frontDoor = useFrontDoor(wallView);
   const home = useHomeAssistant(wallView && (wallApp === 'home' || settingsOpen || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'home' && enabled))));
@@ -125,10 +136,45 @@ export function App() {
     setSettingsOpen(true);
   }
 
-  function closeSettings() {
-    setSettingsOpen(false);
+  function closeSettings() { setSettingsOpen(false); }
+
+  function promptUnlock(action?: () => void) {
+    pendingAdminAction.current = action;
+    setSecurityError('');
     setPinEntry('');
-    if (needsSettingsPin) setSettingsDraft(null);
+    if (!securityDialog.current?.open) securityDialog.current?.showModal();
+  }
+
+  function authorize(action: () => void, force = false) {
+    if (force) setUnlocked(false);
+    if (force || needsSettingsPin) promptUnlock(action);
+    else action();
+  }
+
+  async function changeAccess(action: 'unlock' | 'lock') {
+    setSecurityBusy(true);
+    setSecurityError('');
+    try {
+      const response = await fetch('/api/access', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(action === 'unlock' ? { action, pin: pinEntry } : { action }),
+        signal: AbortSignal.timeout(5000),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not change the lock.');
+      setUnlocked(result.unlocked === true);
+      if (action === 'unlock') {
+        const next = pendingAdminAction.current;
+        pendingAdminAction.current = undefined;
+        securityDialog.current?.close();
+        next?.();
+      }
+    } catch (error) {
+      setSecurityError(error instanceof Error ? error.message : 'Could not change the lock.');
+    } finally {
+      setPinEntry('');
+      setSecurityBusy(false);
+    }
   }
 
   function switchWallApp(app: WallApp) {
@@ -175,7 +221,6 @@ export function App() {
 
   function discard() {
     setDraft(null);
-    setPin('');
     setError('');
   }
 
@@ -183,13 +228,8 @@ export function App() {
     if (!saved || !connected) return;
     setSettingsError('');
     setSettingsDraft((current) => ({ base: current?.base ?? saved, changes: { ...current?.changes, ...changes } }));
+    if (needsSettingsPin) promptUnlock();
   }
-
-  useEffect(() => {
-    if (settingsOpen) return;
-    if (settingsDraft && needsSettingsPin) setSettingsDraft(null);
-    if (!settingsDraft) setSettingsPin('');
-  }, [settingsOpen, settingsDraft, needsSettingsPin]);
 
   useEffect(() => {
     if (!settingsDraft || !connected || saving || needsSettingsPin) return;
@@ -201,7 +241,7 @@ export function App() {
         const result = await saveLayout({
           revision: base.revision,
           configuration: { ...base.configuration, moduleSettings: { ...base.configuration.moduleSettings, ...changes } },
-        }, settingsPin);
+        });
         if (result.ok && result.latest) {
           const latest = result.latest;
           setSaved(latest);
@@ -219,8 +259,7 @@ export function App() {
             configuration: { ...current.configuration, moduleSettings: { ...current.configuration.moduleSettings, ...changes } },
           } : current);
         } else if (result.status === 401) {
-          setSettingsPin('');
-          setSettingsError(result.error || 'Incorrect edit PIN.');
+          setUnlocked(false);
         } else {
           if (result.latest) setSaved(result.latest);
           setSettingsDraft(null);
@@ -237,14 +276,15 @@ export function App() {
       }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [settingsDraft, connected, saving, needsSettingsPin, settingsPin]);
+  }, [settingsDraft, connected, saving, needsSettingsPin]);
 
   async function apply() {
     if (!draft || !connected || saving || conflict || settingsDraft) return;
     setSaving(true);
     setError('');
     try {
-      const result = await saveLayout(draft, pin);
+      const result = await saveLayout(draft);
+      if (result.status === 401) { setUnlocked(false); promptUnlock(); return; }
       if (result.ok && result.latest) {
         setSaved(result.latest);
         discard();
@@ -256,31 +296,16 @@ export function App() {
       setError('Could not confirm the save. Reconnecting to the dashboard.');
       setConnected(false);
     } finally {
-      setPin('');
-      setSaving(false);
+        setSaving(false);
     }
   }
 
   function renderSettingsStatus() {
-    const message = settingsError || (!connected ? 'Connecting to the shared layout…'
-      : settingsDraft && needsSettingsPin ? 'Enter the edit PIN to save settings.' : '');
-    if (!message) return undefined;
-    return (
-      <div className="layout-sync">
-        {message && <div role="status">{message}</div>}
-        {settingsDraft && needsSettingsPin && (
-          <form onSubmit={(event) => {
-            event.preventDefault();
-            setSettingsPin(pinEntry);
-            setPinEntry('');
-            setSettingsError('');
-          }}>
-            <EditPinField value={pinEntry} onChange={setPinEntry} touch={wallView} autoFocus />
-            <Button variant="primary" type="submit" disabled={!connected}>Unlock</Button>
-          </form>
-        )}
-      </div>
-    );
+    const message = settingsError || (!connected ? 'Connecting to the shared layout…' : '');
+    if (settingsDraft && needsSettingsPin) return <div className="layout-sync">
+      <Button onClick={() => promptUnlock()}>Unlock to save</Button>
+    </div>;
+    return message ? <div className="layout-sync" role="status">{message}</div> : undefined;
   }
 
   function renderLayoutStatus(onFinish?: () => void) {
@@ -293,11 +318,10 @@ export function App() {
         {draft && (
           <form onSubmit={async (event) => {
             event.preventDefault();
-            if (await apply()) onFinish?.();
+            const finish = async () => { if (await apply()) onFinish?.(); };
+            if (needsSettingsPin) promptUnlock(() => void finish());
+            else await finish();
           }}>
-            {saved?.requiresPin && !conflict ? (
-              <EditPinField value={pin} onChange={setPin} touch={wallView} />
-            ) : null}
             <Button type="button" disabled={saving} onClick={() => { discard(); onFinish?.(); }}>Discard</Button>
             <Button variant="primary" type="submit" disabled={!connected || saving || conflict || !!settingsDraft}>{saving ? 'Applying…' : 'Apply'}</Button>
           </form>
@@ -342,7 +366,20 @@ export function App() {
   return (
     <>
       {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
-      <SystemSettings preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
+      <DialogPanel ref={securityDialog} className="security-dialog" aria-labelledby="security-title"
+        onCancel={(event) => { if (securityBusy) event.preventDefault(); else setSettingsDraft(null); }}
+        onClose={() => { pendingAdminAction.current = undefined; setPinEntry(''); }}>
+        <form onSubmit={(event) => { event.preventDefault(); void changeAccess('unlock'); }}>
+          <h2 id="security-title">Unlock Daylight</h2>
+          <EditPinField value={pinEntry} onChange={setPinEntry} touch={wallView} autoFocus />
+          {securityError && <p role="alert">{securityError}</p>}
+          <Button onClick={() => { if (!securityBusy) { setSettingsDraft(null); securityDialog.current?.close(); } }}>Cancel</Button>
+          <Button variant="primary" type="submit" disabled={securityBusy}>Unlock</Button>
+        </form>
+      </DialogPanel>
+      <SystemSettings admin={{ configured: !!saved?.requiresPin, unlocked, requestUnlock: promptUnlock, authorize,
+        lock: () => void changeAccess('lock'), error: securityDialog.current?.open ? '' : securityError }}
+        preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
         layoutStatus={settingsOpen ? renderSettingsStatus() : undefined}
         savingSettings={settingsOpen && !!settingsDraft && !needsSettingsPin && connected}
         homeSnapshot={homeSnapshot} homeSettings={moduleSettings.home}

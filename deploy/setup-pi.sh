@@ -96,7 +96,12 @@ sudo install -d /opt/daylight/app
 sudo tar --no-same-owner -xzf "$archive" -C /opt/daylight/app
 sudo install -m 644 "$app/deploy/daylight.service" /etc/systemd/system/daylight.service
 sudo install -m 755 "$app/deploy/daylight-kiosk" /usr/local/bin/daylight-kiosk
+if [[ -f $app/deploy/daylight-update.path ]]; then
+  sudo install -m 755 "$app/deploy/daylight-update" /usr/local/sbin/daylight-update
+  sudo install -m 644 "$app/deploy/daylight-update.path" "$app/deploy/daylight-update.service" /etc/systemd/system/
+fi
 sudo systemctl daemon-reload
+if [[ -f $app/deploy/daylight-update.path ]]; then sudo systemctl enable --now daylight-update.path; fi
 sudo systemctl enable daylight
 sudo systemctl reset-failed daylight
 if ! sudo systemctl restart daylight ||

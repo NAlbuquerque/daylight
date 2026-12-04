@@ -39,7 +39,11 @@ export function LetterBoard({ as: Container = 'main', settings, canEdit, onChang
 
   return (
     <Container className="letter-board-view" data-editing={isEditing} data-board-style={style} data-board-finish={borderFinish} aria-label="Letter board">
-      <figure className="letter-board-frame" style={{ '--board-font-scale': fontSize / 100, '--board-frame-scale': borderWidth / 100 } as CSSProperties} aria-label={lines.join(' ').trim() || 'Blank letter board'}>
+      <figure className="letter-board-frame" style={{
+          '--board-font-scale': fontSize / 100,
+          '--board-font-max-scale': boardFontSize.max / 100,
+          '--board-frame-scale': borderWidth / 100,
+        } as CSSProperties} aria-label={lines.join(' ').trim() || 'Blank letter board'}>
         <span className="letter-board-rail rail-top" aria-hidden="true" />
         <span className="letter-board-rail rail-right" aria-hidden="true" />
         <span className="letter-board-rail rail-bottom" aria-hidden="true" />

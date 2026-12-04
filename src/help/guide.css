@@ -124,3 +124,11 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+.admin-settings { display: grid; justify-items: start; gap: 10px; padding: 0 16px 16px; }
+.admin-settings :is(h4, p) { margin: 0; }
+.admin-settings h4:not(:first-child) { margin-top: 12px; }
+.admin-update-actions, .security-dialog form { display: flex; flex-wrap: wrap; gap: 8px; }
+.security-dialog { max-width: calc(100% - 24px); width: 420px; padding: 18px; }
+.security-dialog form > :is(h2, .edit-pin-field, p) { flex-basis: 100%; margin: 0; }
+.security-dialog::backdrop { background: var(--scrim); }

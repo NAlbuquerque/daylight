@@ -11,6 +11,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Choose Top or Bottom under App Tray position in wall Settings. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it. Swipe sideways on the canvas to switch apps.',
   },
   {
+    id: 'administration',
+    title: 'Unlock and update Daylight',
+    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration. On the Pi wall, Administration also checks GitHub for software updates.',
+  },
+  {
     id: 'server-setup',
     title: 'Server Setup',
     summary: 'Open Server Setup in Settings to see the weather location and which integrations are configured. On the wall, it also shows the Pi’s current LAN IPv4 address. Change server settings during installation or in the server environment.',

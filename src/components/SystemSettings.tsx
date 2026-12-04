@@ -1,4 +1,5 @@
-import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Music2, Server, Settings } from 'lucide-react';
+import { AdminSettings, type AdminControls } from './AdminSettings';
+import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Music2, Server, Settings, Shield } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
@@ -32,13 +33,15 @@ const groups = [
   ] },
   { label: 'Support', items: [
     { id: 'setup', label: 'Server Setup', title: 'Server Setup', Icon: Server },
+    { id: 'admin', label: 'Administration', title: 'Administration', Icon: Shield },
     { id: 'help', label: 'Help', title: 'Features at a glance', Icon: CircleHelp },
   ] },
 ] as const;
 type SettingsPage = (typeof groups)[number]['items'][number]['id'];
 const topics = groups.flatMap(({ items }) => [...items]);
 
-export function SystemSettings({ dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
+export function SystemSettings({ admin, dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
+  admin: AdminControls;
   homeSnapshot?: HomeSnapshot;
   homeSettings?: HomeSettings;
   onHomeSettingsChange: (settings: HomeSettings) => void;
@@ -105,7 +108,8 @@ export function SystemSettings({ dialogRef, onClose, preferences, calendars, tod
               <h3>{title}</h3>
               {page === 'help' && <HelpGuide />}
               {page === 'setup' && <ServerSetup />}
-              {(page === 'events' || page === 'log') && <ActivityList mode={page} preferences={preferences} />}
+              {page === 'admin' && <AdminSettings admin={admin} />}
+              {(page === 'events' || page === 'log') && <ActivityList mode={page} preferences={preferences} authorize={admin.authorize} />}
               {page === 'agenda' && (
                 <fieldset className="system-module-fields" aria-label="Calendar options" disabled={layoutLocked}>
                   <TodaySettingsFields calendars={calendars} value={todaySettings} onChange={onTodaySettingsChange} />

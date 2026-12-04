@@ -1,3 +1,4 @@
+import { openAppUpdate } from './server/app-update.ts';
 import { openHomeAssistantRoute } from './server/home-assistant.ts';
 import { openUiConfigRoute } from './server/ui-config.ts';
 import { openSonosRoute } from './server/sonos.ts';
@@ -19,16 +20,18 @@ export default defineConfig(({ mode }) => {
           const calendar = openCalendarRoute(env, layout.snapshot, layout.activity);
           const sonos = openSonosRoute(env.HOMECALENDAR_SONOS_IP);
           const homeAssistant = openHomeAssistantRoute(env);
+          const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked);
           const uiConfig = openUiConfigRoute(env);
           const weather = openWeatherRoute(env);
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
-            if (path === '/api/ui-config') uiConfig(request, response);
+            if (path === '/api/update') void appUpdate(request, response);
+            else if (path === '/api/ui-config') uiConfig(request, response);
             else if (path === '/api/weather') void weather(request, response);
             else if (path === '/api/home-assistant') void homeAssistant(request, response);
             else if (path === '/api/sonos') void sonos(request, response);
             else if (path === '/api/calendars' || path === '/api/calendar-travel') void calendar(request, response);
-            else if (path === '/api/layout' || path === '/api/activity') layout.handle(request, response);
+            else if (path === '/api/layout' || path === '/api/activity' || path === '/api/access') layout.handle(request, response);
             else next();
           });
           server.httpServer?.once('close', layout.close);
