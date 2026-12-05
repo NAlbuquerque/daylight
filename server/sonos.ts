@@ -106,8 +106,11 @@ function readFavorites(xml: string, ip: string): FavoriteResource[] {
     let reference: ReturnType<typeof readXml> = [];
     // Some players truncate the nested metadata. Keep displaying the favorite.
     try { if (metadata.startsWith('<')) reference = readXml(metadata); } catch { /* Use the outer resource. */ }
-    const uri = fields.get('type') === 'shortcut' ? '' : fields.get('res')
-      ?? reference.find(({ name }) => name === 'res')?.text.trim() ?? '';
+    const source = fields.get('res') ?? reference.find(({ name }) => name === 'res')?.text.trim() ?? '';
+    const playlist = /^x-rincon-cpcontainer:/i.test(source)
+      || /^object\.container\.playlistContainer(?:\.|$)/.test(fields.get('class') ?? '')
+      || reference.some(({ name, text }) => name === 'class' && /^object\.container\.playlistContainer(?:\.|$)/.test(text.trim()));
+    const uri = fields.get('type') === 'shortcut' && !playlist ? '' : source;
     const direct = /^(?:x-sonosapi-(?:stream|radio|hls)|x-sonosprog-http|x-rincon-mp3radio|pndrradio|x-rincon-stream|x-sonos-htastream):/i.test(uri)
       || reference.some(({ name, text }) => name === 'class' && text.trim() === 'object.item.audioItem.audioBook');
     favorites.push({ item: { id, title, artwork: artworkUrl(fields.get('albumArtURI')
@@ -347,14 +350,14 @@ export function createSonos(seed: string, request = fetch) {
       const [favorites, { ip, id: groupId }] = await Promise.all([browseFavorites(), displayedGroup(target)]);
       const favorite = favorites.get(id);
       if (!favorite?.uri) return false;
-      const setSource = (uri: string, metadata = '') => soap(ip, 'AVTransport', 'SetAVTransportURI', instance
-        + `<CurrentURI>${xmlText(uri)}</CurrentURI><CurrentURIMetaData>${xmlText(metadata)}</CurrentURIMetaData>`);
+      const setSource = (uri: string, metadata = '', timeout?: number) => soap(ip, 'AVTransport', 'SetAVTransportURI', instance
+        + `<CurrentURI>${xmlText(uri)}</CurrentURI><CurrentURIMetaData>${xmlText(metadata)}</CurrentURIMetaData>`, timeout);
       if (favorite.direct) {
-        await setSource(favorite.uri, favorite.metadata);
+        await setSource(favorite.uri, favorite.metadata, 20_000);
       } else {
         const enqueued = await soap(ip, 'AVTransport', 'AddURIToQueue', instance + `<EnqueuedURI>${xmlText(favorite.uri)}</EnqueuedURI>`
           + `<EnqueuedURIMetaData>${xmlText(favorite.metadata)}</EnqueuedURIMetaData>`
-          + '<DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>');
+          + '<DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>', 20_000);
         const track = Number(enqueued.find(({ name }) => name === 'FirstTrackNumberEnqueued')?.text);
         if (!Number.isSafeInteger(track) || track < 1) throw new Error('Sonos did not return the queued track.');
         await setSource(`x-rincon-queue:${groupId}#0`);

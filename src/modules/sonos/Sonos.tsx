@@ -482,6 +482,7 @@ export function Sonos({ state, pending, error, send, favorites, roomControls, sp
     setStartError('');
     setStarting({ id, initial: state, confirmed: false });
     const played = await favorites.play(id);
+    if (!played) setStartError('Sonos could not start this favorite. Try again.');
     setStarting((current) => current?.id === id && played ? { ...current, confirmed: true } : undefined);
   }
 
@@ -510,7 +511,7 @@ export function Sonos({ state, pending, error, send, favorites, roomControls, sp
         {ready?.progress && !stopped && <TrackProgress {...ready.progress} />}
       </section>
       <div className="sonos-app-grid">
-        {favorites && <Favorites crate list={favorites.list} pending={pending || !ready || !!starting} startingId={starting?.id} error={startError}
+        {favorites && <Favorites crate list={favorites.list} pending={pending || !!starting} startingId={starting?.id} error={startError}
           onPlay={(favorite) => void playFavorite(favorite.id)} />}
         {ready?.system?.selected && <SonosQueue key={ready.system.selected} target={ready.system.selected}
           trackKey={ready.trackKey} pending={pending} send={send} />}

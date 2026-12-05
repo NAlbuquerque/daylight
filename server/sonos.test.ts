@@ -177,7 +177,7 @@ it('pages through favorites and plays radio and queue favorites on the coordinat
       if (!first) expect(body).toContain('<StartingIndex>1</StartingIndex>');
       const items = first
         ? '<item id="FV:2/1"><dc:title>Jazz &amp; Soul</dc:title><res>x-sonosapi-stream:test?x=1&amp;y=2</res><upnp:albumArtURI>/getaa?u=test</upnp:albumArtURI><r:resMD>&lt;DIDL-Lite/&gt;</r:resMD></item>'
-        : '<item id="FV:2/2"><dc:title>Morning Mix</dc:title><res>x-rincon-cpcontainer:mix</res></item>'
+        : '<item id="FV:2/2"><dc:title>Morning Mix</dc:title><r:type>shortcut</r:type><res>x-rincon-cpcontainer:mix</res></item>'
           + '<item id="FV:2/3"><dc:title>Artist shortcut</dc:title><r:type>shortcut</r:type></item>';
       return soap(`<Result><![CDATA[<DIDL-Lite>${items}</DIDL-Lite>]]></Result><NumberReturned>${first ? 1 : 2}</NumberReturned><TotalMatches>3</TotalMatches>`);
     }
