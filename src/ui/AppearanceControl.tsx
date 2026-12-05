@@ -1,7 +1,8 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from './Controls';
-import { appearanceKey, appearances, applyAppearance, readAppearance, saveAppearance, type Appearance } from './appearance';
+import { appearanceKey, applyAppearance, readAppearance, saveAppearance } from './appearance';
+import { appearances, type Appearance } from '../domain/wallAppearance';
 
 const options = {
   system: { label: 'System', Icon: Monitor },

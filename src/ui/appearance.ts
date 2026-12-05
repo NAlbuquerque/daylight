@@ -1,5 +1,4 @@
-export const appearances = ['system', 'light', 'dark'] as const;
-export type Appearance = (typeof appearances)[number];
+import { appearances, type Appearance } from '../domain/wallAppearance';
 
 export const appearanceKey = 'home-calendar.appearance';
 

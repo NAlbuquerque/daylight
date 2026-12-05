@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { openActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
+import { isWallAppearance } from '../src/domain/wallAppearance.ts';
 import { DatabaseSync } from 'node:sqlite';
 import {
   defaultConfiguration,
@@ -79,7 +80,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     const preferencesRequest = request.url === '/api/preferences';
     function preferencesSnapshot() {
       const { configuration, revision } = snapshot();
-      return { preferences: configuration.regionalPreferences, revision };
+      return { preferences: configuration.regionalPreferences, wallAppearance: configuration.wallAppearance, revision };
     }
     function sendActivity() {
       return send(200, { ...activity.snapshot(), requiresPin: Boolean(pinHash) });
@@ -117,7 +118,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
 
     let body = '';
-    let payload: { revision?: unknown; configuration?: unknown; preferences?: unknown; pin?: unknown; action?: unknown; id?: unknown };
+    let payload: { revision?: unknown; configuration?: unknown; preferences?: unknown; wallAppearance?: unknown; pin?: unknown; action?: unknown; id?: unknown };
     try {
       for await (const chunk of request.setEncoding('utf8').iterator({ destroyOnReturn: false })) {
         body += chunk;
@@ -178,9 +179,19 @@ export function openLayout(dataDirectory: string, pin?: string) {
     const previous = snapshot().configuration;
     let configuration = payload.configuration;
     if (preferencesRequest) {
-      if (!isRegionalPreferences(payload.preferences)) return send(400, { error: 'The regional settings are invalid.' });
-      const { locale, timeZone, timeFormat, temperatureUnit } = payload.preferences;
-      configuration = { ...previous, regionalPreferences: { locale, timeZone, timeFormat, temperatureUnit } };
+      const next = { ...previous };
+      if (payload.preferences !== undefined) {
+        if (!isRegionalPreferences(payload.preferences)) return send(400, { error: 'The regional settings are invalid.' });
+        const { locale, timeZone, timeFormat, temperatureUnit } = payload.preferences;
+        next.regionalPreferences = { locale, timeZone, timeFormat, temperatureUnit };
+      }
+      if (payload.wallAppearance !== undefined) {
+        if (!isWallAppearance(payload.wallAppearance)) return send(400, { error: 'The wall appearance settings are invalid.' });
+        const { theme, textSize } = payload.wallAppearance;
+        next.wallAppearance = theme || textSize ? { theme, textSize } : undefined;
+      }
+      if (payload.preferences === undefined && payload.wallAppearance === undefined) return send(400, { error: 'No system preferences were supplied.' });
+      configuration = next;
     }
     if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
       || !isDashboardConfiguration(configuration)) {
@@ -206,6 +217,10 @@ export function openLayout(dataDirectory: string, pin?: string) {
       }
       if (JSON.stringify(previous.regionalPreferences) !== JSON.stringify(configuration.regionalPreferences)) {
         activity.logger('system').log('info', 'Regional preferences saved.');
+      }
+      if (previous.wallAppearance?.theme !== configuration.wallAppearance?.theme
+        || previous.wallAppearance?.textSize !== configuration.wallAppearance?.textSize) {
+        activity.logger('system').log('info', 'Wall appearance settings saved.');
       }
     } catch {
       console.error('Daylight could not record layout activity.');

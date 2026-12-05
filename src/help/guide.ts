@@ -73,7 +73,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'appearance',
     title: 'Appearance',
-    summary: 'Open Settings to choose Light, Dark, or System. Choose Standard, Large, or Extra Large to adjust titles, labels, and controls on this device.',
+    summary: 'Choose the wall theme and text size in wall Settings → Appearance or phone console → Settings. Tap Save settings to apply them to the wall display.',
   },
   {
     id: 'weather-app',
@@ -118,7 +118,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'phone-console',
     title: 'Manage Daylight from your phone',
-    summary: 'Scan the Phone console QR code in Administration. Unlock with your edit PIN to restart Daylight, install an update, change regional settings, or review activity. Arrange dashboard cards on the wall.',
+    summary: 'Scan the Phone console QR code in Administration. Unlock with your edit PIN to restart Daylight, install an update, change wall appearance or regional settings, or review activity. Arrange dashboard cards on the wall.',
   },
   {
     id: 'regional-settings',

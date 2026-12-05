@@ -1,5 +1,5 @@
-export const textSizes = ['standard', 'large', 'extra-large'] as const;
-export type TextSize = (typeof textSizes)[number];
+import { textSizes, type TextSize } from '../domain/wallAppearance';
+
 export const textSizeKey = 'daylight.text-size';
 
 export function readTextSize(): TextSize {
@@ -13,9 +13,4 @@ export function readTextSize(): TextSize {
 
 export function applyTextSize(size: TextSize) {
   document.documentElement.dataset.textSize = size;
-}
-
-export function saveTextSize(size: TextSize) {
-  applyTextSize(size);
-  try { localStorage.setItem(textSizeKey, size); } catch { /* The current view still updates. */ }
 }

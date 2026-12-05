@@ -31,7 +31,7 @@ Requires Node.js 24 LTS (24.12 or newer). Use the unpacked release or run `npm r
 3. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/` in Chromium kiosk mode.
 4. On the wall, open **Settings → Administration** and scan the **Phone console** QR code. You can also open the Pi’s LAN address on port 4173 with `?view=manage`. Existing `?view=edit` bookmarks open the console.
 
-Use **Overview** for the installed version, uptime, software updates, and service restart. Use **Settings** to set the time zone, time format, and temperature unit, or inspect integration setup. Use **Activity** to review the general log and events. Unlock the console with the edit PIN to manage the Pi. Restart and updates are available with the packaged Pi installation.
+Use **Overview** for the installed version, uptime, software updates, and service restart. Use **Settings** to change the wall theme, text size, time zone, time format, and temperature unit, or inspect integration setup. Save settings to apply the changes to the wall display. Use **Activity** to review the general log and events. Unlock the console with the edit PIN to manage the Pi. Restart and updates are available with the packaged Pi installation.
 
 The server stores the shared layout in `.homecalendar/layout.sqlite` by default. Set `HOMECALENDAR_DATA_DIR` to an absolute persistent directory if you run from versioned release folders. Keep this directory across releases and reboots. For this HTTP demo, use a dedicated PIN and keep the app within the trusted LAN. Use HTTPS before sending credentials on an untrusted network.
 

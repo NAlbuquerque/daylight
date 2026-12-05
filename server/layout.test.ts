@@ -164,6 +164,16 @@ it('saves only regional preferences with the shared revision and protects LAN di
     const stale = await client.writePreferences(draft, cookie);
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ latest: { revision: 1, preferences } });
+    const wallAppearance = { theme: 'dark', textSize: 'extra-large' };
+    expect((await client.writePreferences({ revision: 1, wallAppearance })).status).toBe(401);
+    expect((await client.writePreferences({ revision: 1, wallAppearance: { theme: 'neon' } }, cookie)).status).toBe(400);
+    const appearance = await client.writePreferences({ revision: 1, wallAppearance }, cookie);
+    expect(await appearance.json()).toEqual({ revision: 2, preferences, wallAppearance });
+    expect((await client.read().then((response) => response.json()))).toMatchObject({
+      configuration: { ...defaultConfiguration, regionalPreferences: preferences, wallAppearance },
+    });
+    const cleared = await client.writePreferences({ revision: 2, wallAppearance: {} }, cookie);
+    expect(await cleared.json()).toEqual({ revision: 3, preferences });
   } finally {
     await client.close();
     rmSync(directory, { recursive: true, force: true });

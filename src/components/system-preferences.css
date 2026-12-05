@@ -1,0 +1,22 @@
+.system-preferences, .system-preferences-fields {
+  display: grid;
+  gap: 12px;
+}
+.system-preferences-fields {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.system-preferences-fields legend {
+  padding: 0 0 6px;
+  font-size: var(--type-list);
+  font-weight: 600;
+}
+.system-preferences-fields label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.system-preferences > .ui-button { justify-self: start; }
+.system-preferences > p { margin: 0; }

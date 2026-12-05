@@ -1,3 +1,4 @@
+import { isWallAppearance, type WallAppearance } from './wallAppearance.ts';
 import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
 import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
 import { defaultBoardMessage, isBoardAppearance, isBoardMessage, type BoardSettings } from '../modules/letter-board/message.ts';
@@ -23,6 +24,7 @@ export interface DashboardConfiguration {
   schemaVersion: 3;
   modules: DashboardModule[];
   regionalPreferences: RegionalPreferences;
+  wallAppearance?: WallAppearance;
   moduleSettings: { agenda: TodaySettings; letterBoard: BoardSettings; sonos?: { layout: SonosLayout }; home?: HomeSettings };
 }
 
@@ -63,7 +65,8 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
       || typeof module.enabled !== 'boolean'
       || !moduleSizes.some((size) => size === module.size)) return false;
   }
-  return isRegionalPreferences(value.regionalPreferences);
+  return isRegionalPreferences(value.regionalPreferences)
+    && (value.wallAppearance === undefined || isWallAppearance(value.wallAppearance));
 }
 
 export function isRegionalPreferences(value: unknown): value is RegionalPreferences {

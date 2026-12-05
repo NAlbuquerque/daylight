@@ -1,13 +1,11 @@
 import { Activity, Settings2, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { AppearanceControl } from '../ui/AppearanceControl';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
-import { TextSizeControl } from '../ui/TextSizeControl';
 import { ActivityList } from './ActivityList';
 import { ReleaseControls } from './AdminSettings';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
-import { RegionalSettings } from './RegionalSettings';
+import { SystemPreferences } from './SystemPreferences';
 import { ServerSetup } from './ServerSetup';
 import { useAdminAccess } from './useAdminAccess';
 import './phone-console.css';
@@ -155,18 +153,13 @@ export function PhoneConsole() {
       </>}
 
       {page === 'configuration' && <>
-        <Panel as="section" className="phone-console-panel" aria-labelledby="system-regional-heading">
-          <h2 id="system-regional-heading">Regional settings</h2>
-          {protectedSections ? <RegionalSettings admin={admin} /> : <p role="status">{accessMessage}</p>}
+        <Panel as="section" className="phone-console-panel" aria-labelledby="system-display-heading">
+          <h2 id="system-display-heading">Wall display</h2>
+          {protectedSections ? <SystemPreferences admin={admin} /> : <p role="status">{accessMessage}</p>}
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-setup-heading">
           <h2 id="system-setup-heading">Server setup</h2>
           {protectedSections ? <ServerSetup /> : <p role="status">{accessMessage}</p>}
-        </Panel>
-        <Panel as="section" className="phone-console-panel" aria-labelledby="system-appearance-heading">
-          <h2 id="system-appearance-heading">This browser</h2>
-          <AppearanceControl />
-          <TextSizeControl />
         </Panel>
       </>}
 

@@ -9,12 +9,12 @@ import './styles.css';
 installDragScroll(document);
 applyAppearance(readAppearance());
 applyTextSize(readTextSize());
-window.addEventListener('storage', ({ key }) => {
-  if (key === textSizeKey || key === null) applyTextSize(readTextSize());
-});
 const root = createRoot(document.getElementById('root')!);
 const view = new URLSearchParams(window.location.search).get('view');
 if (import.meta.env.DEV && view === 'modules') {
+  window.addEventListener('storage', ({ key }) => {
+    if (key === textSizeKey || key === null) applyTextSize(readTextSize());
+  });
   void import('./dev/ModuleLab').then(({ ModuleLab }) => {
     root.render(<StrictMode><ModuleLab /></StrictMode>);
   });

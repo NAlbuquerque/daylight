@@ -76,8 +76,6 @@
   border-block-start: 1px solid var(--line-subtle);
 }
 .phone-console-details dd { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.phone-console-fields { display: grid; gap: 12px; margin: 0; padding: 0; min-width: 0; border: 0; }
-.phone-console-fields label { display: grid; min-width: 0; gap: 4px; }
 .phone-console-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .phone-console :is(.server-setup, .activity-list) { padding: 0; }
 .phone-console-error { color: var(--orange); }

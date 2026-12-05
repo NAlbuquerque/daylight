@@ -11,6 +11,8 @@ import { SystemSettings } from './components/SystemSettings';
 import { AdminUnlockDialog } from './components/AdminUnlockDialog';
 import { useAdminAccess } from './components/useAdminAccess';
 import { Button } from './ui/Controls';
+import { appearanceKey, applyAppearance, readAppearance } from './ui/appearance';
+import { applyTextSize, readTextSize, textSizeKey } from './ui/textSize';
 import { useEffect, useRef, useState } from 'react';
 import { Dashboard } from './components/Dashboard';
 import { readLayoutSnapshot, type DashboardConfiguration, type LayoutSnapshot } from './domain/dashboard';
@@ -165,6 +167,20 @@ export function App() {
     if (saved) saveConfiguration(saved.configuration);
   }, [saved]);
 
+  const wallAppearance = (saved?.configuration ?? cached).wallAppearance;
+  useEffect(() => {
+    function apply() {
+      applyAppearance(wallAppearance?.theme ?? readAppearance());
+      applyTextSize(wallAppearance?.textSize ?? readTextSize());
+    }
+    function sync(event: StorageEvent) {
+      if (event.key === appearanceKey || event.key === textSizeKey || event.key === null) apply();
+    }
+    apply();
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [wallAppearance?.theme, wallAppearance?.textSize]);
+
   function edit(next: DashboardConfiguration) {
     if (saving || !saved) return;
     setError('');
@@ -316,7 +332,7 @@ export function App() {
     <>
       {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
       <AdminUnlockDialog prompt={prompt} touch onCancel={() => setSettingsDraft(null)} />
-      <SystemSettings admin={admin}
+      <SystemSettings admin={admin} open={settingsOpen}
         preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
         layoutStatus={settingsOpen ? renderSettingsStatus() : undefined}
         savingSettings={settingsOpen && !!settingsDraft && !needsSettingsPin && connected}

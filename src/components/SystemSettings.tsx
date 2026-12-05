@@ -8,8 +8,6 @@ import type { CalendarInfo } from '../modules/today/events';
 import type { TodaySettings } from '../modules/today/settings';
 import { TodaySettingsFields } from '../modules/today/TodaySettingsFields';
 import { HelpGuide } from '../help/HelpGuide';
-import { TextSizeControl } from '../ui/TextSizeControl';
-import { AppearanceControl } from '../ui/AppearanceControl';
 import { Button, DialogCloseButton, Select } from '../ui/Controls';
 import { HomeSettingsFields } from '../modules/home/HomeSettingsFields';
 import type { HomeSettings } from '../modules/home/settings';
@@ -18,6 +16,7 @@ import type { SonosLayout } from '../modules/sonos/types';
 import { DialogPanel } from '../ui/Panel';
 import { ActivityList } from './ActivityList';
 import { ServerSetup } from './ServerSetup';
+import { SystemPreferences } from './SystemPreferences';
 
 const groups = [
   { label: 'This device', items: [
@@ -41,8 +40,9 @@ const groups = [
 type SettingsPage = (typeof groups)[number]['items'][number]['id'];
 const topics = groups.flatMap(({ items }) => [...items]);
 
-export function SystemSettings({ admin, dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
+export function SystemSettings({ admin, open, dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
   admin: AdminControls;
+  open: boolean;
   homeSnapshot?: HomeSnapshot;
   homeSettings?: HomeSettings;
   onHomeSettingsChange: (settings: HomeSettings) => void;
@@ -137,8 +137,7 @@ export function SystemSettings({ admin, dialogRef, onClose, preferences, calenda
                 </fieldset>
               )}
               {page === 'appearance' && <div className="system-settings-rows">
-                <AppearanceControl />
-                <TextSizeControl />
+                {open && <SystemPreferences admin={admin} displayOnly />}
                 {trayEdge && <div className="appearance-control">
                   <span>App Tray position</span>
                   <div className="appearance-options system-settings-tray-options" role="group" aria-label="App Tray position">
