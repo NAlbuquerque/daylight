@@ -16,11 +16,11 @@ npm ci
 npm run dev
 ```
 
-Open Vite's local URL for the wall dashboard. To try the editor, open the URL with `?view=edit` in a second tab. Edit a module, then select **Apply**. The second tab updates automatically. **Discard** restores the shared layout in the current view.
+Open Vite’s local URL for the wall dashboard. Open `?view=manage` to try the phone console. On the wall, press and hold a module to arrange the dashboard, then select **Apply** or **Discard**.
 
 Open **Module lab** or add `?view=modules` to compare modules at all four sizes or edit a sample letter board in portrait. The lab reuses the dashboard grid and module components at standard and compact widths. Lab edits stay in the preview. The lab is excluded from the Pi build.
 
-## Run on the Pi and edit from your phone
+## Run on the Pi and manage it from your phone
 
 For a new SD card and a wall display that starts automatically, follow the [Raspberry Pi kiosk setup](deploy/raspberry-pi.md).
 
@@ -29,7 +29,9 @@ Requires Node.js 24 LTS (24.12 or newer). Use the unpacked release or run `npm r
 1. Copy `.env.example` to `.env`. Set `HOMECALENDAR_HOST=0.0.0.0` and choose a dedicated edit PIN of at least six digits in `HOMECALENDAR_PIN`.
 2. For live weather, [set the forecast location](#set-the-forecast-location).
 3. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/` in Chromium kiosk mode.
-4. On a phone on the same trusted home network, open the Pi's LAN address on port 4173 with `?view=edit`. Edit the layout, enter the PIN, and select **Apply**.
+4. On the wall, open **Settings → Administration** and scan the **Phone console** QR code. You can also open the Pi’s LAN address on port 4173 with `?view=manage`. Existing `?view=edit` bookmarks open the console.
+
+Use **Overview** for the installed version, uptime, software updates, and service restart. Use **Settings** to set the time zone, time format, and temperature unit, or inspect integration setup. Use **Activity** to review the general log and events. Unlock the console with the edit PIN to manage the Pi. Restart and updates are available with the packaged Pi installation.
 
 The server stores the shared layout in `.homecalendar/layout.sqlite` by default. Set `HOMECALENDAR_DATA_DIR` to an absolute persistent directory if you run from versioned release folders. Keep this directory across releases and reboots. For this HTTP demo, use a dedicated PIN and keep the app within the trusted LAN. Use HTTPS before sending credentials on an untrusted network.
 
@@ -61,9 +63,9 @@ HOMECALENDAR_ICLOUD_APP_PASSWORD=your-app-specific-password
 HOMECALENDAR_ICLOUD_CALENDARS=Family
 ```
 
-To show more than one iCloud calendar, list the exact names separated by commas. If two calendars share the same name, give the one you want a unique name. Daylight reads events directly from iCloud and keeps event details on the Pi's local dashboard. The phone editor can see the configured calendar names and change which calendars the wall shows.
+To show more than one iCloud calendar, list the exact names separated by commas. If two calendars share the same name, give the one you want a unique name. Daylight reads events directly from iCloud and keeps event details on the Pi's local dashboard.
 
-Open **Settings** and tap **Calendar** under **Modules** on the wall or in the phone editor. Toggle each calendar or choose its color. Settings save automatically. If Daylight is locked, enter the edit PIN to unlock this browser. Use **Settings → Administration → Lock Daylight** when you are done. If the Calendar tile shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
+Open **Settings** and tap **Calendar** under **Modules** on the wall. Toggle each calendar or choose its color. Settings save automatically. If Daylight is locked, enter the edit PIN to unlock this browser. Use **Settings → Administration → Lock Daylight** when you are done. If the Calendar tile shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
 
 ## Browse the calendar
 
@@ -92,7 +94,7 @@ Enabling travel sends the configured starting address and eligible event destina
 
 ## Events and general log
 
-Open **Settings → Events** on the wall or in the phone editor. Momentary events expire after one minute. Permanent events stay active until dismissed or resolved, and dismissed events remain in the list until cleared. **Clear events** leaves the general log intact.
+Open **Settings → Events** on the wall or **Activity → Events** in the phone console. Momentary events expire after one minute. Permanent events stay active until dismissed or resolved, and dismissed events remain in the list until cleared. **Clear events** leaves the general log intact.
 
 **Settings → General log** shows the latest 300 entries, each labeled by module. Daylight stores both lists in its local SQLite database. Dismissing or clearing events uses the same edit PIN as dashboard changes when one is configured.
 
@@ -109,7 +111,7 @@ The first command runs linting, tests, and the production build. The second boot
 
 - Pull requests and pushes to `main` verify the app.
 - Pushing a `v*` tag packages and tests the display and local layout server before creating a GitHub Release.
-- Pi deployment remains manual until rollback and device-update behavior are designed.
+- Install the Pi release once to enable updates with rollback from the wall or phone console.
 
 Provider credentials belong in the local service. Home Assistant can supply device state and automations through an adapter. Dashboard settings and layouts belong in the local SQLite store.
 
@@ -155,4 +157,4 @@ Restart Daylight. On the wall, open **Home → Front-door camera** for an on-dem
 2. Set `HOMECALENDAR_SONOS_IP` in `.env`, or in `/etc/daylight/daylight.env` on the kiosk, and restart Daylight.
 3. Open the wall through `http://127.0.0.1:4173/` on the Pi and tap **Sonos** in the App Tray. In development, use Vite's loopback URL.
 
-Use Previous and Next in the Sonos Favorites gallery on the dashboard, then tap the centered sleeve to start playback. Open Sonos in the App Tray to see Now Playing and Favorites together. Use Playing on to switch groups, Group rooms to add or remove rooms, and the group and room volume sliders to adjust levels. The dashboard prefers the configured speaker’s group when it is playing and checks other groups when it is idle. Save and manage your favorites in the Sonos app. Daylight’s Sonos controls are available on the kiosk’s loopback address.
+Use Previous and Next in the Sonos Favorites gallery on the dashboard, then tap the centered sleeve to start playback. Open Sonos in the App Tray to see Now Playing and Favorites together. Use Playing on to switch groups, Group rooms to add or remove rooms, and the group and room volume sliders to adjust levels. The queue shows album artwork when Sonos provides it. The dashboard prefers the configured speaker’s group when it is playing and checks other groups when it is idle. Save and manage your favorites in the Sonos app. Daylight’s Sonos controls are available on the kiosk’s loopback address.

@@ -1,4 +1,5 @@
-import { AdminSettings, type AdminControls } from './AdminSettings';
+import { AdminSettings } from './AdminSettings';
+import type { AdminControls } from './useAdminAccess';
 import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Music2, Server, Settings, Shield } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';

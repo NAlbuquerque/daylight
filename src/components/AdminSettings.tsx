@@ -1,58 +1,73 @@
 import { useEffect, useRef, useState } from 'react';
-import { PhoneEditorAccess } from './PhoneEditorAccess';
+import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { Button } from '../ui/Controls';
+import type { AdminControls } from './useAdminAccess';
 
-export type AdminControls = {
-  configured: boolean;
-  unlocked: boolean;
-  requestUnlock: (action?: () => void) => void;
-  authorize: (action: () => void, force?: boolean) => void;
-  lock: () => void;
-  error: string;
-};
+type UpdateInfo = { current?: string; latest?: string; available?: boolean; enabled?: boolean; updating?: boolean; error?: string; status?: string };
 
-type UpdateInfo = { current?: string; latest?: string; available?: boolean; enabled?: boolean; error?: string; status?: string };
-
-export function AdminSettings({ admin }: { admin: AdminControls }) {
+export function ReleaseControls({ admin, showInstalled = true, restarting = false, onUpdateBusyChange }: {
+  admin: AdminControls;
+  showInstalled?: boolean;
+  restarting?: boolean;
+  onUpdateBusyChange?: (busy: boolean) => void;
+}) {
   const [info, setInfo] = useState<UpdateInfo>();
   const [checking, setChecking] = useState(true);
   const [checkCount, setCheckCount] = useState(0);
   const forceNextCheck = useRef(false);
   const [error, setError] = useState('');
-  const [installing, setInstalling] = useState(false);
+  const [installation, setInstallation] = useState<{ previous?: string; deadline: number }>();
+  const [submitting, setSubmitting] = useState(false);
   const [confirm, setConfirm] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function check() {
+      let infoUpdating = false;
       try {
         const url = forceNextCheck.current ? '/api/update?refresh=1' : '/api/update';
         forceNextCheck.current = false;
         const response = await fetch(url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
         if (!response.ok) throw new Error('Update check unavailable.');
         const result = await response.json() as UpdateInfo;
+        infoUpdating = result.updating === true;
         if (!controller.signal.aborted) {
           setInfo(result);
-          if (installing && result.current && result.current === result.latest && !result.status?.startsWith('Installing')) {
+          if (installation && result.current && result.current !== installation.previous && !result.updating) {
             window.location.reload();
             return;
           }
-          if (result.status?.startsWith('Update failed')) setInstalling(false);
+          if (installation && !result.updating && result.status?.startsWith('Update failed')) {
+            setInstallation(undefined);
+            return;
+          }
         }
       } catch {
-        if (!controller.signal.aborted && !installing) setInfo({ error: 'Update check unavailable.' });
+        if (!controller.signal.aborted && !installation) setInfo((current) => ({ ...current, error: 'Update check unavailable.' }));
       }
       if (!controller.signal.aborted) {
         setChecking(false);
-        timer = setTimeout(check, installing ? 2500 : 60_000);
+        if (installation && Date.now() >= installation.deadline) {
+          setError('Could not confirm the update. Check the installed version when Daylight is back online.');
+          setInstallation(undefined);
+          return;
+        }
+        timer = setTimeout(check, installation || infoUpdating ? 2500 : 60_000);
       }
     }
     void check();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [installing, checkCount]);
+  }, [installation, checkCount]);
+
+  const installing = !!installation || !!info?.updating;
+
+  useEffect(() => {
+    onUpdateBusyChange?.(installing || submitting);
+  }, [installing, submitting, onUpdateBusyChange]);
 
   async function install() {
+    setSubmitting(true);
     setError('');
     try {
       const response = await fetch('/api/update', {
@@ -62,12 +77,35 @@ export function AdminSettings({ admin }: { admin: AdminControls }) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not start the update.');
       setConfirm(false);
-      setInstalling(true);
+      setInstallation({ previous: info?.current, deadline: Date.now() + 180_000 });
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not start the update.');
+    } finally {
+      setSubmitting(false);
     }
   }
 
+  return <>
+    {showInstalled
+      ? <p>{info?.current ? `Installed ${info.current}` : 'Installed version unavailable'}{info?.latest ? ` · Latest ${info.latest}` : ''}</p>
+      : info?.latest && <p>Latest release {info.latest}</p>}
+    <p role="status">{installing ? info?.updating ? info.status : 'Installing the update. Daylight may restart.' : checking ? 'Checking GitHub for updates…' : error || info?.error || info?.status
+      || (info?.available ? 'An update is available.' : info?.latest ? 'Daylight is up to date.' : 'Checking GitHub for updates…')}</p>
+    <Button disabled={checking || installing || submitting || restarting} onClick={() => {
+      setChecking(true);
+      setError('');
+      forceNextCheck.current = true;
+      setCheckCount((count) => count + 1);
+    }}>Check for updates</Button>
+    {info?.available && info.enabled && !installing && !checking && (confirm ? <div className="admin-update-actions">
+      <Button disabled={submitting} onClick={() => setConfirm(false)}>Cancel</Button>
+      <Button variant="primary" disabled={submitting || restarting} onClick={() => admin.authorize(() => void install())}>Install and restart</Button>
+    </div> : <Button onClick={() => setConfirm(true)} disabled={!admin.configured || restarting}>Update Daylight</Button>)}
+    {info?.available && !info.enabled && <p>Run the Pi installer once to enable updates from Settings.</p>}
+  </>;
+}
+
+export function AdminSettings({ admin }: { admin: AdminControls }) {
   return <div className="admin-settings">
     <h4>App lock</h4>
     <p>{admin.configured ? admin.unlocked ? 'Daylight is unlocked on this browser.' : 'Daylight is locked.' : 'Set an edit PIN on the server to enable the app lock.'}</p>
@@ -75,22 +113,9 @@ export function AdminSettings({ admin }: { admin: AdminControls }) {
       <Button onClick={() => admin.requestUnlock()}>Unlock Daylight</Button>)}
     {admin.error && <p role="alert">{admin.error}</p>}
     <h4>Software update</h4>
-    <p>{info?.current ? `Installed ${info.current}` : 'Installed version unavailable'}{info?.latest ? ` · Latest ${info.latest}` : ''}</p>
-    <p role="status">{installing ? info?.status || 'Installing the update. Daylight may restart.' : checking ? 'Checking GitHub for updates…' : error || info?.error || info?.status
-      || (info?.available ? 'An update is available.' : info?.latest ? 'Daylight is up to date.' : 'Checking GitHub for updates…')}</p>
-    <Button disabled={checking || installing} onClick={() => {
-      setChecking(true);
-      setError('');
-      forceNextCheck.current = true;
-      setCheckCount((count) => count + 1);
-    }}>Check for updates</Button>
-    {info?.available && info.enabled && !installing && !checking && (confirm ? <div className="admin-update-actions">
-      <Button onClick={() => setConfirm(false)}>Cancel</Button>
-      <Button variant="primary" onClick={() => admin.authorize(() => void install())}>Install and restart</Button>
-    </div> : <Button onClick={() => setConfirm(true)} disabled={!admin.configured}>Update Daylight</Button>)}
-    {info?.available && !info.enabled && <p>Run the Pi installer once to enable updates from Settings.</p>}
-    <PhoneEditorAccess />
+    <ReleaseControls admin={admin} />
+    <PhoneConsoleAccess />
     <h4>Browser</h4>
-    <Button disabled={installing} onClick={() => window.location.reload()}>Reload browser</Button>
+    <Button onClick={() => window.location.reload()}>Reload browser</Button>
   </div>;
 }

@@ -9,3 +9,9 @@ export function onThisDevice(request: IncomingMessage, header?: string) {
     && !request.headers.forwarded && !request.headers['x-forwarded-for']
     && (!header || request.headers[header] === '1');
 }
+
+export function sameDaylightOrigin(request: IncomingMessage) {
+  const { host, origin, 'sec-fetch-site': site } = request.headers;
+  return !!host && (origin === `http://${host}` || origin === `https://${host}`)
+    && (!site || site === 'same-origin');
+}

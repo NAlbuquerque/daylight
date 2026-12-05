@@ -1,4 +1,3 @@
-import { DialogPanel } from './ui/Panel';
 import { FrontDoor } from './modules/home/FrontDoor';
 import { useFrontDoor } from './modules/home/useFrontDoor';
 import { defaultArrangeHoldMs, readArrangeHoldMs } from './domain/uiConfig';
@@ -7,15 +6,14 @@ import { useHomeAssistant } from './modules/home/useHomeAssistant';
 import { CalendarApp } from './modules/calendar/CalendarApp';
 import { useSonos } from './modules/sonos/useSonos';
 import { Sonos } from './modules/sonos/Sonos';
-import { Settings } from 'lucide-react';
 import { WallApps, type WallApp } from './components/WallApps';
 import { SystemSettings } from './components/SystemSettings';
+import { AdminUnlockDialog } from './components/AdminUnlockDialog';
+import { useAdminAccess } from './components/useAdminAccess';
 import { Button } from './ui/Controls';
-import { EditPinField } from './components/EditPinField';
 import { useEffect, useRef, useState } from 'react';
 import { Dashboard } from './components/Dashboard';
-import { DashboardEditor } from './components/DashboardEditor';
-import { defaultConfiguration, readLayoutSnapshot, type DashboardConfiguration, type LayoutSnapshot } from './domain/dashboard';
+import { readLayoutSnapshot, type DashboardConfiguration, type LayoutSnapshot } from './domain/dashboard';
 import { visibleTodayEvents } from './modules/today/events';
 import { nextTravelEvent } from './modules/today/travel';
 import { useTravelEstimate } from './modules/today/useTravelEstimate';
@@ -26,7 +24,6 @@ import { LetterBoard } from './modules/letter-board/LetterBoard';
 import { loadConfiguration, saveConfiguration } from './lib/storage';
 
 const initialView = new URLSearchParams(window.location.search).get('view') ?? 'wall';
-const wallView = initialView === 'wall' || initialView === 'board' || initialView === 'weather' || initialView === 'sonos' || initialView === 'calendar' || initialView === 'home';
 
 type SettingsChanges = Partial<DashboardConfiguration['moduleSettings']>;
 type LayoutChange = Pick<LayoutSnapshot, 'configuration' | 'revision'>;
@@ -57,31 +54,17 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsDraft, setSettingsDraft] = useState<{ base: LayoutSnapshot; changes: SettingsChanges } | null>(null);
   const [settingsError, setSettingsError] = useState('');
-  const [pinEntry, setPinEntry] = useState('');
-  const [unlocked, setUnlocked] = useState(false);
-  const [securityError, setSecurityError] = useState('');
-  const [securityBusy, setSecurityBusy] = useState(false);
-  const securityDialog = useRef<HTMLDialogElement>(null);
-  const pendingAdminAction = useRef<(() => void) | undefined>(undefined);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch('/api/access', { signal: controller.signal }).then(async (response) => {
-      if (response.ok) setUnlocked((await response.json()).unlocked === true);
-    }).catch(() => {});
-    return () => controller.abort();
-  }, []);
+  const { admin, prompt, setUnlocked } = useAdminAccess(saved?.requiresPin);
+  const { requestUnlock: promptUnlock, unlocked } = admin;
   const [trayEdge, setTrayEdge] = useState<'top' | 'bottom'>(() => {
     try { return localStorage.getItem('daylight.app-tray-edge') === 'bottom' ? 'bottom' : 'top'; }
     catch { return 'top'; }
   });
-  const [arrangingDashboard, setArrangingDashboard] = useState(false);
-  const [boardOpen, setBoardOpen] = useState(false);
   const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'weather' || initialView === 'calendar' || initialView === 'home' ? initialView : 'dashboard');
 
   const [sonosEnabled, setSonosEnabled] = useState(false);
 
   useEffect(() => {
-    if (!wallView) return;
     const controller = new AbortController();
     void fetch('/api/sonos?config', { signal: controller.signal })
       .then(async (response) => response.ok && (await response.json()).enabled === true)
@@ -110,18 +93,18 @@ export function App() {
     : baseConfiguration;
   const moduleSettings = { ...(saved?.configuration ?? cached).moduleSettings, ...settingsDraft?.changes };
   const needsSettingsPin = !!saved?.requiresPin && !unlocked;
-  const frontDoor = useFrontDoor(wallView);
-  const home = useHomeAssistant(wallView && (wallApp === 'home' || settingsOpen || (wallApp === 'dashboard'
-    && configuration.modules.some(({ id, enabled }) => id === 'home' && enabled))));
-  const homeSnapshot = wallView ? home.snapshot : { status: 'wall-only' as const };
+  const frontDoor = useFrontDoor(true);
+  const home = useHomeAssistant(wallApp === 'home' || settingsOpen || (wallApp === 'dashboard'
+    && configuration.modules.some(({ id, enabled }) => id === 'home' && enabled)));
+  const homeSnapshot = home.snapshot;
   const sonos = useSonos(sonosEnabled && (wallApp === 'sonos' || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled))), wallApp === 'sonos');
-  const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone, (settingsOpen || (!boardOpen && (!wallView || wallApp === 'dashboard'))),
+  const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone, settingsOpen || wallApp === 'dashboard',
     configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled),
-    wallView && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled));
+    configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled));
   const calendar = calendarSnapshot?.data.status === 'demo' ? undefined
     : calendarSnapshot ?? { calendars: [], data: { status: 'loading' as const } };
-  const travelEvent = wallView && wallApp === 'dashboard' && !draft && saved && calendar?.data.status === 'ready'
+  const travelEvent = wallApp === 'dashboard' && !draft && saved && calendar?.data.status === 'ready'
     && configuration.moduleSettings.agenda.showTravelEstimates !== false
     && calendar.travelCalendars && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled)
     ? nextTravelEvent(visibleTodayEvents(calendar.data.events, configuration.moduleSettings.agenda, calendar.calendars),
@@ -137,45 +120,6 @@ export function App() {
   }
 
   function closeSettings() { setSettingsOpen(false); }
-
-  function promptUnlock(action?: () => void) {
-    pendingAdminAction.current = action;
-    setSecurityError('');
-    setPinEntry('');
-    if (!securityDialog.current?.open) securityDialog.current?.showModal();
-  }
-
-  function authorize(action: () => void, force = false) {
-    if (force) setUnlocked(false);
-    if (force || needsSettingsPin) promptUnlock(action);
-    else action();
-  }
-
-  async function changeAccess(action: 'unlock' | 'lock') {
-    setSecurityBusy(true);
-    setSecurityError('');
-    try {
-      const response = await fetch('/api/access', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action === 'unlock' ? { action, pin: pinEntry } : { action }),
-        signal: AbortSignal.timeout(5000),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not change the lock.');
-      setUnlocked(result.unlocked === true);
-      if (action === 'unlock') {
-        const next = pendingAdminAction.current;
-        pendingAdminAction.current = undefined;
-        securityDialog.current?.close();
-        next?.();
-      }
-    } catch (error) {
-      setSecurityError(error instanceof Error ? error.message : 'Could not change the lock.');
-    } finally {
-      setPinEntry('');
-      setSecurityBusy(false);
-    }
-  }
 
   function switchWallApp(app: WallApp) {
     const url = new URL(window.location.href);
@@ -284,7 +228,7 @@ export function App() {
       }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [settingsDraft, connected, saving, needsSettingsPin]);
+  }, [settingsDraft, connected, saving, needsSettingsPin, setUnlocked]);
 
   async function apply() {
     if (!draft || !connected || saving || conflict || settingsDraft) return;
@@ -343,50 +287,36 @@ export function App() {
   const showStatus = !settingsOpen && hasLayoutStatus;
   const letterBoard = (
     <LetterBoard
-      as={wallView ? 'section' : 'main'}
+      as="section"
       settings={configuration.moduleSettings.letterBoard}
       canEdit={!layoutLocked}
       onChange={(letterBoard) => edit({
         ...configuration,
         moduleSettings: { ...configuration.moduleSettings, letterBoard },
       })}
-      onClose={wallView ? undefined : () => setBoardOpen(false)}
-      status={!wallView && showStatus ? layoutStatus : undefined}
     />
   );
   const dashboard = (
-    <Dashboard weather={weather} home={homeSnapshot} homeControls={wallView ? home : undefined}
-      onOpenHome={wallView ? () => switchWallApp('home') : undefined}
+    <Dashboard weather={weather} home={homeSnapshot} homeControls={home}
+      onOpenHome={() => switchWallApp('home')}
       sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
       sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
       sonosControls={sonosEnabled ? sonos : undefined}
       onOpenSonos={sonosEnabled ? () => switchWallApp('sonos') : undefined}
       configuration={configuration} calendar={calendar} travel={travel}
       onChange={edit}
-      onOpenWeather={() => { if (wallView) switchWallApp('weather'); else window.location.assign('?view=weather'); }}
-      onOpenCalendar={() => { if (wallView) switchWallApp('calendar'); else window.location.assign('?view=calendar'); }}
-      layoutLocked={layoutLocked} wall={wallView} arrangeHoldMs={arrangeHoldMs} overlayHost={wallApp === 'dashboard' ? wallOverlays : null}
-      onArrangeChange={setArrangingDashboard}
+      onOpenWeather={() => switchWallApp('weather')}
+      onOpenCalendar={() => switchWallApp('calendar')}
+      layoutLocked={layoutLocked} wall arrangeHoldMs={arrangeHoldMs} overlayHost={wallApp === 'dashboard' ? wallOverlays : null}
       renderTrayActions={draft && !settingsOpen ? renderLayoutStatus : undefined}
-      status={wallView && wallApp === 'dashboard' && showStatus ? layoutStatus : undefined} />
+      status={wallApp === 'dashboard' && showStatus ? layoutStatus : undefined} />
   );
 
   return (
     <>
       {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
-      <DialogPanel ref={securityDialog} className="security-dialog" aria-labelledby="security-title"
-        onCancel={(event) => { if (securityBusy) event.preventDefault(); else setSettingsDraft(null); }}
-        onClose={() => { pendingAdminAction.current = undefined; setPinEntry(''); }}>
-        <form onSubmit={(event) => { event.preventDefault(); void changeAccess('unlock'); }}>
-          <h2 id="security-title">Unlock Daylight</h2>
-          <EditPinField value={pinEntry} onChange={setPinEntry} touch={wallView} autoFocus />
-          {securityError && <p role="alert">{securityError}</p>}
-          <Button onClick={() => { if (!securityBusy) { setSettingsDraft(null); securityDialog.current?.close(); } }}>Cancel</Button>
-          <Button variant="primary" type="submit" disabled={securityBusy}>Unlock</Button>
-        </form>
-      </DialogPanel>
-      <SystemSettings admin={{ configured: !!saved?.requiresPin, unlocked, requestUnlock: promptUnlock, authorize,
-        lock: () => void changeAccess('lock'), error: securityDialog.current?.open ? '' : securityError }}
+      <AdminUnlockDialog prompt={prompt} touch onCancel={() => setSettingsDraft(null)} />
+      <SystemSettings admin={admin}
         preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
         layoutStatus={settingsOpen ? renderSettingsStatus() : undefined}
         savingSettings={settingsOpen && !!settingsDraft && !needsSettingsPin && connected}
@@ -394,37 +324,21 @@ export function App() {
         onHomeSettingsChange={(home) => editSettings({ home })}
         sonosLayout={moduleSettings.sonos?.layout}
         onSonosLayoutChange={(layout) => editSettings({ sonos: layout ? { layout } : undefined })}
-        trayEdge={wallView ? trayEdge : undefined} onTrayEdgeChange={(edge) => {
+        trayEdge={trayEdge} onTrayEdgeChange={(edge) => {
           setTrayEdge(edge);
           try { localStorage.setItem('daylight.app-tray-edge', edge); } catch { /* Keep the current selection. */ }
         }}
         onClose={closeSettings} calendars={calendar?.calendars} todaySettings={moduleSettings.agenda}
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
-      {wallView ? (
-        <WallApps active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
-          onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
-          weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallApp === 'weather'} />}
-          calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}
-            settings={configuration.moduleSettings.agenda} />}
-          home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} controls={home} preferences={configuration.regionalPreferences} />}
-          sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
-          status={showStatus && wallApp !== 'dashboard' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
-      ) : boardOpen ? letterBoard : (
-        <main className="app">
-          <header className="product">
-            <i />Daylight <a href="/">Open wall view</a>
-            <Button variant="quiet" onClick={() => { setArrangingDashboard(false); setBoardOpen(true); }}>Letter Board</Button>
-            <Button variant="quiet" onClick={openSettings}><Settings size={17} aria-hidden="true" /> Settings</Button>
-            {import.meta.env.DEV ? <a href="?view=modules">Module lab</a> : null}
-          </header>
-          {!arrangingDashboard && !settingsOpen && layoutStatus}
-          <div className="demo" inert={layoutLocked}>
-            {dashboard}
-            <DashboardEditor configuration={configuration} onChange={edit} onReset={() => edit(defaultConfiguration)} />
-          </div>
-        </main>
-      )}
+      <WallApps active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
+        onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
+        weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallApp === 'weather'} />}
+        calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}
+          settings={configuration.moduleSettings.agenda} />}
+        home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} controls={home} preferences={configuration.regionalPreferences} />}
+        sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
+        status={showStatus && wallApp !== 'dashboard' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
     </>
   );
 }

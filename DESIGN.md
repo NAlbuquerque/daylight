@@ -1,6 +1,6 @@
 # Daylight Design Guide
 
-Daylight is a shared family display for a 24.5-inch portrait touchscreen and an editor people can use from a phone. Design the wall view to be read at a glance and operated with a finger. Give each screen a clear title, one main surface, and only the controls needed for the task at hand.
+Daylight is a shared family display for a 24.5-inch portrait touchscreen and a phone console for system administration. Design the wall view to be read at a glance and operated with a finger. Give each screen a clear title, one main surface, and only the controls needed for the task at hand.
 
 ## Typography
 

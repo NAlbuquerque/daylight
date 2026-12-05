@@ -25,13 +25,13 @@ export default defineConfig(({ mode }) => {
           const weather = openWeatherRoute(env);
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
-            if (path === '/api/update') void appUpdate(request, response);
+            if (path === '/api/update' || path === '/api/restart' || path === '/api/system') void appUpdate(request, response);
             else if (path === '/api/ui-config') uiConfig(request, response);
             else if (path === '/api/weather') void weather(request, response);
             else if (path === '/api/home-assistant') void homeAssistant(request, response);
             else if (path === '/api/sonos') void sonos(request, response);
             else if (path === '/api/calendars' || path === '/api/calendar-travel') void calendar(request, response);
-            else if (path === '/api/layout' || path === '/api/activity' || path === '/api/access') layout.handle(request, response);
+            else if (path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences') layout.handle(request, response);
             else next();
           });
           server.httpServer?.once('close', layout.close);

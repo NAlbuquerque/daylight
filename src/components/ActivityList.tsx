@@ -16,7 +16,7 @@ const sources: Record<ActivitySource, string> = {
   system: 'System',
 };
 
-export function ActivityList({ mode, preferences, authorize }: { mode: 'events' | 'log'; preferences: RegionalPreferences; authorize: (action: () => void, force?: boolean) => void }) {
+export function ActivityList({ mode, preferences, authorize }: { mode: 'events' | 'log'; preferences?: RegionalPreferences; authorize: (action: () => void, force?: boolean) => void }) {
   const [snapshot, setSnapshot] = useState<ActivitySnapshot>();
   const [error, setError] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
@@ -88,8 +88,8 @@ export function ActivityList({ mode, preferences, authorize }: { mode: 'events' 
     }
   }
 
-  const formatter = new Intl.DateTimeFormat(preferences.locale, {
-    dateStyle: 'medium', timeStyle: 'short', timeZone: preferences.timeZone, hour12: preferences.timeFormat === '12h',
+  const formatter = new Intl.DateTimeFormat(preferences?.locale, {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: preferences?.timeZone, hour12: preferences && preferences.timeFormat === '12h',
   });
   const entries = mode === 'events' ? snapshot?.events : snapshot?.logs;
   return (

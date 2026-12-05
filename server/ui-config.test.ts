@@ -19,14 +19,14 @@ it('shows current IPv4 addresses on the wall and omits them for network requests
     async function getConfig(headers?: Record<string, string>) {
       const response = await fetch(url, { headers });
       expect(response.ok).toBe(true);
-      return await response.json() as { setup: { label: string; value: string }[]; phoneEditor?: string[] };
+      return await response.json() as { setup: { label: string; value: string }[]; phoneConsole?: string[] };
     }
     expect((await getConfig()).setup).toContainEqual({ label: 'LAN IPv4 address', value: address });
     address = '192.168.7.51';
     expect((await getConfig()).setup).toContainEqual({ label: 'LAN IPv4 address', value: address });
-    expect((await getConfig()).phoneEditor).toEqual([`http://${address}:4190/?view=edit`]);
+    expect((await getConfig()).phoneConsole).toEqual([`http://${address}:4190/?view=manage`]);
     const network = await getConfig({ 'X-Forwarded-For': '192.168.7.10' });
-    expect(network.phoneEditor).toBeUndefined();
+    expect(network.phoneConsole).toBeUndefined();
     const networkRows = network.setup;
     expect(networkRows).not.toContainEqual(expect.objectContaining({ label: 'LAN IPv4 address' }));
     expect(networkRows).toContainEqual({ label: 'Home Assistant', value: 'Not configured' });

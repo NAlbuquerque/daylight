@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { onThisDevice } from './device-access.ts';
+import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 
 const latestUrl = 'https://api.github.com/repos/NAlbuquerque/daylight/releases/latest';
 const tagPattern = /^v\d+\.\d+\.\d+$/;
@@ -23,11 +23,15 @@ function read(path: string) {
 
 export function openAppUpdate(root: string, stateDirectory: string | undefined, unlocked: (request: IncomingMessage) => boolean, {
   requestProvider = fetch, servicePath = '/etc/systemd/system/daylight-update.path', statusPath = '/var/lib/daylight-updater/status',
-} = {}) {
+  restart,
+}: { requestProvider?: typeof fetch; servicePath?: string; statusPath?: string; restart?: () => void } = {}) {
   const current = read(join(root, 'deploy/release-version'));
   const trigger = stateDirectory && join(stateDirectory, 'update-request');
   let latest: { tag?: string; expires: number } | undefined;
   let pending: Promise<void> | undefined;
+  const startedAt = Math.round(Date.now() - process.uptime() * 1000);
+  const restartEnabled = !!restart && !!current && !!stateDirectory;
+  let restartQueued = false;
 
   async function refresh(force: boolean) {
     let tag: string | undefined;
@@ -51,10 +55,37 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     function send(code: number, value: unknown) {
       response.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(value));
     }
-    const enabled = !!trigger && !!current && existsSync(servicePath) && onThisDevice(request);
+    const path = request.url?.split('?')[0];
+    if (path === '/api/system') {
+      if (request.method !== 'GET') return send(405, { error: 'Method unavailable.' });
+      const diagnostics = onThisDevice(request) || unlocked(request);
+      return send(200, {
+        version: current || undefined,
+        startedAt,
+        restartEnabled,
+        ...(diagnostics && {
+          nodeVersion: process.version, platform: process.platform, architecture: process.arch,
+          residentBytes: process.memoryUsage.rss(),
+        }),
+      });
+    }
+    if (path === '/api/restart') {
+      if (request.method !== 'POST') return send(405, { error: 'Method unavailable.' });
+      if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });
+      if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to restart it.' });
+      if (!restartEnabled || !restart) return send(503, { error: 'Restart is available on a packaged Pi installation.' });
+      if (restartQueued || (trigger && existsSync(trigger))) return send(409, { error: 'Daylight is already restarting or updating.' });
+      restartQueued = true;
+      response.once('finish', restart);
+      response.once('close', () => { if (!response.writableFinished) restartQueued = false; });
+      return send(202, { startedAt });
+    }
+
+    const enabled = !!trigger && !!current && existsSync(servicePath);
     if (request.method === 'POST') {
-      if (!enabled || !trigger || request.headers.origin !== `http://${request.headers.host}`) return send(403, { error: 'Updates are available on the Pi wall display.' });
+      if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });
       if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to install an update.' });
+      if (!enabled) return send(503, { error: 'Run the Pi installer to enable updates from Settings.' });
     } else if (request.method !== 'GET') return send(405, { error: 'Method unavailable.' });
     const force = request.method === 'GET' && new URLSearchParams(request.url?.split('?')[1]).get('refresh') === '1';
     if (force || !latest || latest.expires <= Date.now()) {
@@ -63,6 +94,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     const tag = latest?.tag;
     const available = !!tag && isNewerRelease(current, tag);
     if (request.method === 'POST') {
+      if (restartQueued) return send(409, { error: 'Daylight is restarting. Try again when it is back online.' });
       if (!available || !trigger) return send(409, { error: 'No newer verified release is available.' });
       try {
         writeFileSync(trigger, '', { flag: 'wx', mode: 0o600 });
@@ -71,7 +103,8 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       }
       return send(202, { status: 'Installing update…' });
     }
-    const status = enabled && trigger && existsSync(trigger) ? 'Installing update…' : enabled ? read(statusPath) : '';
-    return send(200, { current: current || undefined, latest: tag, available, enabled, status, error: tag ? undefined : 'GitHub release information is unavailable.' });
+    const updating = enabled && !!trigger && existsSync(trigger);
+    const status = updating ? 'Installing update…' : enabled ? read(statusPath) : '';
+    return send(200, { current: current || undefined, latest: tag, available, enabled, updating, status, error: tag ? undefined : 'GitHub release information is unavailable.' });
   };
 }

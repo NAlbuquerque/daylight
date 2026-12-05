@@ -133,11 +133,11 @@
 .security-dialog form > :is(h2, .edit-pin-field, p) { flex-basis: 100%; margin: 0; }
 .security-dialog::backdrop { background: var(--scrim); }
 
-.phone-editor-access {
+.phone-console-access {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 18px;
 }
-.phone-editor-access svg { width: clamp(136px, 18vi, 192px); height: auto; border-radius: 8px; }
-.phone-editor-access > div { flex: 1 1 180px; min-width: 0; display: grid; justify-items: start; gap: 8px; overflow-wrap: anywhere; }
+.phone-console-access svg { width: clamp(136px, 18vi, 192px); height: auto; border-radius: 8px; }
+.phone-console-access > div { flex: 1 1 180px; min-width: 0; display: grid; justify-items: start; gap: 8px; overflow-wrap: anywhere; }

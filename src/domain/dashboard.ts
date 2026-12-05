@@ -63,12 +63,15 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
       || typeof module.enabled !== 'boolean'
       || !moduleSizes.some((size) => size === module.size)) return false;
   }
-  const preferences = value.regionalPreferences;
-  if (!record(preferences) || typeof preferences.locale !== 'string' || typeof preferences.timeZone !== 'string'
-    || (preferences.temperatureUnit !== 'F' && preferences.temperatureUnit !== 'C')
-    || (preferences.timeFormat !== '12h' && preferences.timeFormat !== '24h')) return false;
+  return isRegionalPreferences(value.regionalPreferences);
+}
+
+export function isRegionalPreferences(value: unknown): value is RegionalPreferences {
+  if (!record(value) || typeof value.locale !== 'string' || typeof value.timeZone !== 'string'
+    || (value.temperatureUnit !== 'F' && value.temperatureUnit !== 'C')
+    || (value.timeFormat !== '12h' && value.timeFormat !== '24h')) return false;
   try {
-    new Intl.DateTimeFormat(preferences.locale, { timeZone: preferences.timeZone });
+    new Intl.DateTimeFormat(value.locale, { timeZone: value.timeZone });
     return true;
   } catch {
     return false;

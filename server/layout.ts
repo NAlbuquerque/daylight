@@ -3,10 +3,12 @@ import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { openActivity } from './activity.ts';
+import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 import { DatabaseSync } from 'node:sqlite';
 import {
   defaultConfiguration,
   isDashboardConfiguration,
+  isRegionalPreferences,
   readDashboardConfiguration,
 } from '../src/domain/dashboard.ts';
 
@@ -74,12 +76,21 @@ export function openLayout(dataDirectory: string, pin?: string) {
 
     const activityRequest = request.url === '/api/activity';
     const accessRequest = request.url === '/api/access';
+    const preferencesRequest = request.url === '/api/preferences';
+    function preferencesSnapshot() {
+      const { configuration, revision } = snapshot();
+      return { preferences: configuration.regionalPreferences, revision };
+    }
     function sendActivity() {
       return send(200, { ...activity.snapshot(), requiresPin: Boolean(pinHash) });
     }
     if (request.method === 'GET') {
       if (accessRequest) return send(200, { configured: !!pinHash, unlocked: unlocked(request) });
+      if ((activityRequest || preferencesRequest) && !onThisDevice(request) && !unlocked(request)) {
+        return send(401, { error: 'Unlock Daylight to continue.' });
+      }
       if (activityRequest) return sendActivity();
+      if (preferencesRequest) return send(200, preferencesSnapshot());
       const { body, etag } = readLayout();
       response.setHeader('ETag', etag);
       response.setHeader('Cache-Control', 'no-store');
@@ -92,8 +103,8 @@ export function openLayout(dataDirectory: string, pin?: string) {
       return send(405, { error: 'Method unavailable.' });
     }
     const origin = request.headers.origin;
-    if (origin !== `http://${request.headers.host}` && origin !== `https://${request.headers.host}`) {
-      return send(403, { error: 'Open the editor from the same Daylight address.' });
+    if (!origin || !sameDaylightOrigin(request)) {
+      return send(403, { error: 'Open settings from the same Daylight address.' });
     }
     if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
       return send(415, { error: 'Expected a JSON layout.' });
@@ -106,7 +117,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
 
     let body = '';
-    let payload: { revision?: unknown; configuration?: unknown; pin?: unknown; action?: unknown; id?: unknown };
+    let payload: { revision?: unknown; configuration?: unknown; preferences?: unknown; pin?: unknown; action?: unknown; id?: unknown };
     try {
       for await (const chunk of request.setEncoding('utf8').iterator({ destroyOnReturn: false })) {
         body += chunk;
@@ -164,13 +175,19 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
 
     const { revision } = payload;
-    const { configuration } = payload;
+    const previous = snapshot().configuration;
+    let configuration = payload.configuration;
+    if (preferencesRequest) {
+      if (!isRegionalPreferences(payload.preferences)) return send(400, { error: 'The regional settings are invalid.' });
+      const { locale, timeZone, timeFormat, temperatureUnit } = payload.preferences;
+      configuration = { ...previous, regionalPreferences: { locale, timeZone, timeFormat, temperatureUnit } };
+    }
     if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
       || !isDashboardConfiguration(configuration)) {
       return send(400, { error: 'The layout has invalid settings.' });
     }
-    const previous = snapshot().configuration;
     if (!update.run(JSON.stringify(configuration), revision).changes) {
+      if (preferencesRequest) return send(409, { error: 'Settings changed on another screen. Review the latest values and try again.', latest: preferencesSnapshot() });
       return send(409, { error: 'Another screen saved a newer layout.', latest: snapshot() });
     }
     try {
@@ -193,7 +210,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     } catch {
       console.error('Daylight could not record layout activity.');
     }
-    return send(200, snapshot());
+    return send(200, preferencesRequest ? preferencesSnapshot() : snapshot());
   }
 
   return {

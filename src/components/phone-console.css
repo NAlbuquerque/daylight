@@ -1,0 +1,83 @@
+.phone-console {
+  width: min(100%, 640px);
+  margin-inline: auto;
+  display: grid;
+  gap: 12px;
+  padding: max(18px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  font-size: var(--type-body);
+}
+
+.phone-console-header, .phone-console-panel > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.phone-console-header h1 {
+  margin: 0;
+  font-size: var(--type-app-title);
+  font-weight: var(--type-heading-weight);
+  line-height: 1.05;
+  letter-spacing: -.04em;
+}
+.phone-console-header p { margin: 4px 0 0; color: var(--text-muted); }
+.phone-console-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line-subtle);
+  border-radius: 16px;
+}
+.phone-console-nav .ui-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  padding-inline: 3px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .phone-console-nav .ui-button { flex-direction: column; }
+}
+.phone-console-panel {
+  display: grid;
+  gap: 12px;
+  padding: clamp(12px, 4vw, 22px);
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+.phone-console-panel :is(h2, p, dl, dd) { margin: 0; }
+.phone-console-panel h2 {
+  font-size: var(--type-section-title);
+  font-weight: var(--type-heading-weight);
+  line-height: 1.15;
+}
+.phone-console-panel > .ui-button, .phone-console-fields > .ui-button { justify-self: start; }
+.phone-console-status {
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  font-size: var(--type-supporting);
+}
+.phone-console-status[data-online="true"] { color: var(--accent); background: var(--accent-soft); }
+.phone-console-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--line-subtle);
+}
+.phone-console-details dd { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.phone-console-fields { display: grid; gap: 12px; margin: 0; padding: 0; min-width: 0; border: 0; }
+.phone-console-fields label { display: grid; min-width: 0; gap: 4px; }
+.phone-console-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-console :is(.server-setup, .activity-list) { padding: 0; }
+.phone-console-error { color: var(--orange); }

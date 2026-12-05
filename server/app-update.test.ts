@@ -14,7 +14,7 @@ it('compares release tags numerically and rejects unsupported tags', () => {
   expect(isNewerRelease('v0.1.9', 'v0.2.0-beta')).toBe(false);
 });
 
-it('queues one verified GitHub update only when the wall browser is unlocked', async () => {
+it('queues one verified GitHub update from the same origin after unlocking, including LAN requests', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'daylight-update-route-'));
   mkdirSync(join(dir, 'deploy'));
   writeFileSync(join(dir, 'deploy/release-version'), 'v0.1.3\n');
@@ -34,7 +34,7 @@ it('queues one verified GitHub update only when the wall browser is unlocked', a
     const endpoint = origin + '/api/update';
     const trigger = join(dir, 'update-request');
     const queue = (requestOrigin = origin, cookie?: string) => fetch(endpoint, {
-      method: 'POST', headers: { Origin: requestOrigin, ...(cookie && { Cookie: cookie }) },
+      method: 'POST', headers: { Origin: requestOrigin, 'X-Forwarded-For': '192.168.1.10', ...(cookie && { Cookie: cookie }) },
     });
     expect(await (await fetch(endpoint)).json()).toMatchObject({ current: 'v0.1.3', latest: 'v0.1.4', available: true, enabled: true });
     expect((await queue()).status).toBe(401);
@@ -52,6 +52,53 @@ it('queues one verified GitHub update only when the wall browser is unlocked', a
     expect(requestProvider).toHaveBeenLastCalledWith(expect.stringContaining('/latest?refresh='), expect.any(Object));
     expect(await (await fetch(endpoint)).json()).toMatchObject({ latest: 'v0.1.5' });
     expect(requestProvider).toHaveBeenCalledTimes(2);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('exposes protected diagnostics and queues a single authenticated restart without racing an update', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'daylight-restart-route-'));
+  mkdirSync(join(dir, 'deploy'));
+  writeFileSync(join(dir, 'deploy/release-version'), 'v0.1.9\n');
+  const trigger = join(dir, 'update-request');
+  const restart = vi.fn();
+  const handler = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test', {
+    restart, servicePath: join(dir, 'deploy/release-version'),
+    requestProvider: vi.fn(async () => Response.json({
+      tag_name: 'v0.1.10', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'a'.repeat(64) }],
+    })),
+  });
+  const server = createServer((request, response) => void handler(request, response)).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected a TCP address');
+    const origin = `http://127.0.0.1:${address.port}`;
+    const network = { 'X-Forwarded-For': '192.168.1.10' };
+    const authorized = { ...network, Cookie: 'admin=test', Origin: origin };
+    const get = (headers: Record<string, string>) => fetch(origin + '/api/system', { headers }).then((response) => response.json());
+    const request = (path: string, headers: Record<string, string>) => fetch(origin + path, { method: 'POST', headers });
+
+    const summary = await get(network) as { startedAt: number; nodeVersion?: string };
+    expect(summary).toMatchObject({ version: 'v0.1.9', restartEnabled: true, startedAt: expect.any(Number) });
+    expect(summary.nodeVersion).toBeUndefined();
+    expect(await get(authorized)).toMatchObject({ nodeVersion: process.version, residentBytes: expect.any(Number) });
+    expect((await request('/api/restart', { ...network, Origin: origin })).status).toBe(401);
+    expect((await request('/api/restart', { ...authorized, Origin: 'https://unrelated.test' })).status).toBe(403);
+    writeFileSync(trigger, '');
+    expect((await request('/api/restart', authorized)).status).toBe(409);
+    expect(restart).not.toHaveBeenCalled();
+    rmSync(trigger);
+
+    const accepted = await request('/api/restart', authorized);
+    expect(accepted.status).toBe(202);
+    expect(await accepted.json()).toEqual({ startedAt: summary.startedAt });
+    expect(restart).toHaveBeenCalledTimes(1);
+    expect((await request('/api/restart', authorized)).status).toBe(409);
+    expect((await request('/api/update', authorized)).status).toBe(409);
+    expect(existsSync(trigger)).toBe(false);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(dir, { recursive: true, force: true });

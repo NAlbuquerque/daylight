@@ -1,5 +1,4 @@
 import { guideTopics } from './guide';
-import './guide.css';
 
 export function HelpGuide() {
   return (

@@ -52,7 +52,7 @@ Priority describes delivery order, not value. Modules remain independently optio
 
 - Provide a configurable dashboard where modules can be rearranged and sized to occupy different areas of the screen.
 - Provide a configurable App Tray for switching modules/apps. Family-authorized users can reorder and manage the App Tray.
-- Provide a mobile and web control view for settings, module enablement/configuration, photo uploads, calendar configuration, and a responsive quick-view representation of the dashboard on phones, tablets, and computers.
+- Arrange and configure the dashboard on the wall. Provide a phone console for service status, regional settings, restart, software updates, integration setup, and diagnostics.
 - Support an on-screen keyboard where needed; the system keyboard is acceptable.
 
 #### Time, weather, and display state

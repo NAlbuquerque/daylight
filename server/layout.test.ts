@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { openLayout } from './layout.ts';
-import { defaultConfiguration } from '../src/domain/dashboard.ts';
+import { defaultConfiguration, type LayoutSnapshot, type RegionalPreferences } from '../src/domain/dashboard.ts';
 
 async function startTestServer(directory: string) {
   const layout = openLayout(directory, '123456');
@@ -21,7 +21,13 @@ async function startTestServer(directory: string) {
       method: 'PUT', headers: { Origin: origin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
       body: JSON.stringify(data),
     }),
-    readActivity: () => fetch(`${origin}/api/activity`),
+    readActivity: (headers?: Record<string, string>) => fetch(`${origin}/api/activity`, { headers }),
+    readPreferences: (headers?: Record<string, string>) => fetch(`${origin}/api/preferences`, { headers }),
+    writePreferences: (data: object, cookie?: string) => fetch(`${origin}/api/preferences`, {
+      method: 'PUT',
+      headers: { Origin: origin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
+      body: JSON.stringify(data),
+    }),
     writeActivity: (data: object) => fetch(`${origin}/api/activity`, {
       method: 'PUT',
       headers: { Origin: origin, 'Content-Type': 'application/json' },
@@ -127,6 +133,37 @@ it('keeps an admin browser unlocked through multiple actions and a restart, then
     expect((await client.write({ revision: 2, configuration: defaultConfiguration }, undefined, token)).status).toBe(200);
     expect((await client.access({ action: 'lock' }, token)).status).toBe(200);
     expect((await client.write({ revision: 3, configuration: defaultConfiguration }, undefined, token)).status).toBe(401);
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('saves only regional preferences with the shared revision and protects LAN diagnostics', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-preferences-'));
+  const client = await startTestServer(directory);
+  try {
+    const network = { 'X-Forwarded-For': '192.168.1.10' };
+    expect((await client.readActivity(network)).status).toBe(401);
+    expect((await client.readPreferences(network)).status).toBe(401);
+    const unlocked = await client.access({ action: 'unlock', pin: '123456' });
+    const cookie = unlocked.headers.get('Set-Cookie')?.split(';')[0];
+    expect(cookie).toBeTruthy();
+    expect((await client.readActivity({ ...network, Cookie: cookie! })).status).toBe(200);
+    const initial = await (await client.readPreferences({ ...network, Cookie: cookie! })).json() as { preferences: RegionalPreferences; revision: number };
+    expect(initial).toEqual({ revision: 0, preferences: defaultConfiguration.regionalPreferences });
+    const preferences = { ...initial.preferences, temperatureUnit: 'C', timeZone: 'Europe/Lisbon', timeFormat: '24h' };
+    const draft = { revision: 0, preferences, configuration: { ...defaultConfiguration, modules: [] } };
+    expect((await client.writePreferences(draft)).status).toBe(401);
+    expect((await client.writePreferences({ ...draft, preferences: { ...preferences, timeZone: 'Invalid/Zone' } }, cookie)).status).toBe(400);
+    const saved = await client.writePreferences(draft, cookie);
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ revision: 1, preferences });
+    const layout = await (await client.read()).json() as LayoutSnapshot;
+    expect(layout.configuration).toEqual({ ...defaultConfiguration, regionalPreferences: preferences });
+    const stale = await client.writePreferences(draft, cookie);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ latest: { revision: 1, preferences } });
   } finally {
     await client.close();
     rmSync(directory, { recursive: true, force: true });

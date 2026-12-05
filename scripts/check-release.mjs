@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -28,6 +28,7 @@ try {
       HOMECALENDAR_PORT: '0',
       HOMECALENDAR_DATA_DIR: join(temporary, 'state'),
       HOMECALENDAR_PIN: '',
+      INVOCATION_ID: '',
       HOMECALENDAR_ICLOUD_ACCOUNT: '',
       HOMECALENDAR_ICLOUD_APP_PASSWORD: '',
       HOMECALENDAR_ICLOUD_CALENDARS: '',
@@ -50,11 +51,18 @@ try {
   assert.match(script.headers.get('content-type') ?? '', /javascript/);
   await script.body?.cancel();
 
-  const stylePath = /href="(\/assets\/[^"]+\.css)"/.exec(html)?.[1];
-  assert.ok(stylePath, 'Wall view should reference a packaged stylesheet');
-  const styleResponse = await fetch(base + stylePath, { signal: AbortSignal.timeout(5000) });
-  assert.equal(styleResponse.status, 200);
-  const css = await styleResponse.text();
+  const assets = await readdir(join(unpacked, 'dist', 'assets'));
+  const css = (await Promise.all(assets.filter((name) => name.endsWith('.css')).map(async (name) => {
+    const response = await fetch(`${base}/assets/${name}`, { signal: AbortSignal.timeout(5000) });
+    assert.equal(response.status, 200);
+    return await response.text();
+  }))).join('\n');
+  const consoleEntry = assets.find((name) => /^PhoneConsole-.+\.js$/.test(name));
+  assert.ok(consoleEntry, 'Expected a bundled phone console');
+  const consoleScript = await fetch(`${base}/assets/${consoleEntry}`, { signal: AbortSignal.timeout(5000) });
+  assert.equal(consoleScript.status, 200);
+  await consoleScript.body?.cancel();
+
   for (const name of ['nunito', 'kalam']) {
     const path = new RegExp(`/assets/${name}-latin-700-normal-[a-zA-Z0-9_-]+[.]woff2`).exec(css)?.[0];
     assert.ok(path, `Expected bundled ${name} font`);
@@ -79,10 +87,16 @@ try {
   assert.equal(snapshot.revision, 0);
   assert.ok(snapshot.configuration.modules.some((module) => module.id === 'clock'));
   assert.equal(snapshot.configuration.moduleSettings.agenda.eventLimit, 3);
+  const system = await fetch(`${base}/api/system`, { signal: AbortSignal.timeout(5000) });
+  assert.equal(system.status, 200);
+  const systemInfo = await system.json();
+  assert.equal(systemInfo.nodeVersion, process.version);
+  assert.equal(systemInfo.restartEnabled, false);
+  assert.equal((await fetch(`${base}/api/preferences`)).status, 200);
   const calendars = await fetch(`${base}/api/calendars`, { signal: AbortSignal.timeout(5000) });
   assert.equal(calendars.status, 200);
   assert.deepEqual(await calendars.json(), { calendars: [], data: { status: 'demo' } });
-  console.log('Pi archive verified: wall view, browser bundle, Letter Board fonts, Sonos graphics, SQLite layout API, and calendar API.');
+  console.log('Pi archive verified: wall view, browser bundle, Letter Board fonts, Sonos graphics, SQLite layout API, calendar API, and phone system console.');
 } finally {
   if (server && server.exitCode === null && server.signalCode === null) {
     const exited = once(server, 'exit');

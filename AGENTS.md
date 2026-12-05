@@ -1,6 +1,6 @@
 # Daylight — Project Guidance
 
-Daylight is a local-first family hub for a 24.5-inch portrait Raspberry Pi 5 kiosk, with dashboard editing from the phone and wall. See `HomeCalendar.revised.md` for scope and roadmap.
+Daylight is a local-first family hub for a 24.5-inch portrait Raspberry Pi 5 kiosk, with wall dashboard editing and a phone console for system administration. See `HomeCalendar.revised.md` for scope and roadmap.
 
 ## Project Map
 

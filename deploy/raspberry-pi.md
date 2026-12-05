@@ -43,7 +43,7 @@ bash deploy/setup-pi.sh "$PWD/daylight.tar.gz"
 
 ### Update from Daylight
 
-After running the Pi installer, open **Settings → Administration** on the wall to check GitHub for a newer release. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service.
+After running the Pi installer, open **Settings → Administration** on the wall or **Overview** in the phone console to check GitHub for a newer release. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service.
 
 ### Optional Apple Family Calendar
 
@@ -55,15 +55,15 @@ For live weather during onboarding, [set the forecast location](../README.md#set
 
 Follow [Add Google Maps travel estimates](../README.md#add-google-maps-travel-estimates), using the same root-only environment file as the Apple Calendar setup. Restart the service to pick up the changes.
 
-### Optional phone editing
+### Optional phone administration
 
-Daylight listens on the Pi alone by default. To enable the phone editor, create a root-only configuration file:
+Daylight listens on the Pi alone by default. To enable the phone console, create a root-only configuration file:
 
 ```sh
 sudo install -d -m 700 /etc/daylight
 sudoedit /etc/daylight/daylight.env
 ```
 
-Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated PIN of at least six digits. Then run `sudo chmod 600 /etc/daylight/daylight.env` and `sudo systemctl restart daylight`. On the Pi wall, open **Settings → Administration** and scan the **Phone editor** QR code with your phone on the same trusted network. You can also open `http://daylight.local:4173/?view=edit` directly. Use the Pi’s LAN IP address if its hostname does not resolve. Keep port 4173 off the public internet.
+Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated PIN of at least six digits. Then run `sudo chmod 600 /etc/daylight/daylight.env` and `sudo systemctl restart daylight`. On the Pi wall, open **Settings → Administration** and scan the **Phone console** QR code with your phone on the same trusted network. You can also open `http://daylight.local:4173/?view=manage` directly. Use the Pi’s LAN IP address if its hostname does not resolve. Keep port 4173 off the public internet. The console can restart the Daylight service on the Pi, install releases, show logs, and edit regional settings. Arrange the dashboard on the wall.
 
 Check startup with `systemctl status daylight` and `journalctl -u daylight -b`. To return to the regular desktop on the next login, remove the `daylight-kiosk` line from the kiosk user’s `labwc/autostart` file.
