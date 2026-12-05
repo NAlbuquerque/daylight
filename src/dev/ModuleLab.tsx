@@ -52,6 +52,19 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
       data: { agenda: fixture.data, travel: travel?.estimate, clock: travel?.clock },
     }];
   })),
+    week: { label: 'Typical day · Upcoming events', data: {
+      agenda: todayFixtures.typical.data,
+      clock: new Date('2026-12-06T12:00:00-05:00'),
+      week: { fromDate: '2026-12-07', events: [
+        { id: 'week-monday', calendar: 'school', startsAt: '2026-12-07T08:00:00-05:00', title: 'School — B Day' },
+        { id: 'week-tuesday', calendar: 'family', startsAt: '2026-12-08T17:30:00-05:00', title: 'Dinner with family' },
+        { id: 'week-wednesday', calendar: 'sports', startsAt: '2026-12-09T16:00:00-05:00', title: 'Swim practice' },
+        { id: 'week-thursday', calendar: 'school', startsAt: '2026-12-10T14:30:00-05:00', title: 'Winter concert' },
+        { id: 'week-friday', calendar: 'family', startsAt: '2026-12-11T18:00:00-05:00', title: 'Movie night' },
+        { id: 'week-saturday', calendar: 'sports', startsAt: '2026-12-12T10:00:00-05:00', title: 'Softball practice' },
+        { id: 'week-sunday', calendar: 'family', startsAt: '2026-12-13', allDay: true, title: 'Family day' },
+      ] },
+    } },
     evening: { label: 'Evening · Tomorrow preview', data: {
       agenda: todayFixtures.typical.data,
       clock: new Date('2026-12-06T18:10:00-05:00'),
@@ -214,7 +227,7 @@ export function ModuleLab() {
               <ModuleGrid>
                 <ModuleSlot size={size}>
                   <div className="module-content"><div>
-                    <DashboardModuleView id={moduleId} preferences={regionalPreferences}
+                    <DashboardModuleView id={moduleId} size={size} preferences={regionalPreferences}
                       data={moduleId === 'sonos' ? { sonos: previewSonos } : data} moduleSettings={{ agenda: todaySettings, sonos: { layout: sonosLayout } }}
                       sonosControls={moduleId === 'sonos' ? sonosControls : undefined}
                       sonosFavorites={sonos?.status === 'ready' && sonos.transport === 'STOPPED' ? favoriteControls : undefined} />
@@ -223,7 +236,7 @@ export function ModuleLab() {
                 {size === 'tall' ? neighbors.map((id) => (
                   <ModuleSlot size="small" key={id}>
                     <div className="module-content" inert>
-                      <div><DashboardModuleView id={id} preferences={regionalPreferences} data={fixtures[id].typical.data} /></div>
+                      <div><DashboardModuleView id={id} size="small" preferences={regionalPreferences} data={fixtures[id].typical.data} /></div>
                     </div>
                   </ModuleSlot>
                 )) : null}

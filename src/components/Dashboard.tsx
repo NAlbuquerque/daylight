@@ -325,6 +325,7 @@ export function Dashboard({ configuration, calendar, travel, weather, home, home
               <div inert={isArranging}>
                 <DashboardModuleView
                   id={module.id}
+                  size={module.size}
                   homeControls={homeControls}
                   onOpenHome={onOpenHome}
                   onOpenWeather={onOpenWeather}

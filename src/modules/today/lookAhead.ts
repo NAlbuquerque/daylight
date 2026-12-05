@@ -3,7 +3,7 @@ import { calendarPreference, visibleTodayEvents, type CalendarInfo, type TodayDa
 import type { TodaySettings } from './settings';
 
 export function agendaLookAhead(now: Date, timeZone: string, data: TodayData, week: WeekAhead | undefined,
-  settings: TodaySettings, calendars: readonly CalendarInfo[]) {
+  settings: TodaySettings, calendars: readonly CalendarInfo[], fillUpcoming = false) {
   if (data.status !== 'ready' || !week) return;
   const local = Temporal.Instant.fromEpochMilliseconds(now.getTime()).toZonedDateTimeISO(timeZone);
   if (week.fromDate !== local.toPlainDate().add({ days: 1 }).toString()) return;
@@ -21,17 +21,16 @@ export function agendaLookAhead(now: Date, timeZone: string, data: TodayData, we
   const displayedDayCount = evening ? tomorrow.length : todayCount;
   const expand = displayedDayCount >= 1 && displayedDayCount <= 2;
   const later = datedEvents.filter(({ day }) => day > week.fromDate);
-  const tomorrowPreview = evening || expand ? tomorrow.slice(0, settings.eventLimit) : [];
+  const tomorrowPreview = fillUpcoming ? tomorrow : evening || expand ? tomorrow.slice(0, settings.eventLimit) : [];
   const previewLimit = evening ? settings.eventLimit : settings.eventLimit - tomorrowPreview.length;
+  if (fillUpcoming || expand) later.sort((a, b) => a.day.localeCompare(b.day));
   return {
     evening,
     tomorrowDate: week.fromDate,
     tonight: evening ? visibleTodayEvents(data.events.filter((event) => !event.allDay
       && Date.parse(event.startsAt) >= now.getTime()), settings, calendars) : [],
     tomorrow: tomorrowPreview,
-    preview: expand
-      ? later.sort((a, b) => a.day.localeCompare(b.day)).slice(0, previewLimit)
-      : [],
+    preview: fillUpcoming ? later : expand ? later.slice(0, previewLimit) : [],
     count: later.length,
     partial: !!week.unavailable?.some((id) => enabled.has(id)),
   };

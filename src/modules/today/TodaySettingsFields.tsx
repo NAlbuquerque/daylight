@@ -34,7 +34,7 @@ export function TodaySettingsFields({ value, onChange, calendars = sampleCalenda
         }) : <p>No calendars available.</p>}
       </fieldset>
       <label>
-        Maximum events
+        Maximum events for Today
         <Select value={value.eventLimit} onChange={(event) => {
           const limit = todayEventLimits.find((option) => String(option) === event.currentTarget.value);
           if (limit) onChange({ ...value, eventLimit: limit });

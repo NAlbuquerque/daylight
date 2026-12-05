@@ -7,6 +7,7 @@ import { defaultConfiguration } from '../domain/dashboard';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
 import { Sonos, SonosCard } from '../modules/sonos/Sonos';
+import { SonosQueue } from '../modules/sonos/SonosQueue';
 import { Favorites } from '../modules/sonos/Favorites';
 import { installDragScroll } from '../ui/dragScroll';
 import { Dashboard } from './Dashboard';
@@ -219,27 +220,64 @@ it('previews a Vinyl needle drag and sends one seek only when released', () => {
     touch(needle, type, 326.8 - 248 * Math.sin(radians), 96 + 248 * Math.cos(radians), 0);
   }
   expect(deck.querySelector('.sonos-vinyl-controls')?.hasAttribute('inert')).toBe(true);
-  point('pointerdown', 26);
-  point('pointerup', 26);
+  point('pointerdown', 22);
+  point('pointerup', 22);
   expect(send).not.toHaveBeenCalled();
-  point('pointerdown', 26);
-  point('pointermove', 33);
+  point('pointerdown', 22);
+  point('pointermove', 31.5);
   expect(deck.querySelector('output')?.textContent).toBe('2:00');
   expect(send).not.toHaveBeenCalled();
-  point('pointercancel', 33);
+  point('pointercancel', 31.5);
   expect(deck.querySelector('output')).toBeNull();
   expect(send).not.toHaveBeenCalled();
-  point('pointerdown', 26);
-  point('pointermove', 33);
-  point('pointerup', 33);
+  point('pointerdown', 22);
+  point('pointermove', 31.5);
+  point('pointerup', 31.5);
   expect(send).toHaveBeenCalledExactlyOnceWith({ seek: 120, trackKey: 'track' });
   expect(needle.getAttribute('aria-valuenow')).toBe('50');
   expect(deck.dataset.seekPending).toBe('true');
-  point('pointerdown', 33);
-  point('pointermove', 40);
+  point('pointerdown', 31.5);
+  point('pointermove', 41);
   expect(deck.querySelector('output')?.textContent).toBe('3:55');
-  point('pointerup', 40);
+  point('pointerup', 41);
   expect(send).toHaveBeenLastCalledWith({ seek: 235, trackKey: 'track' });
+});
+
+it('follows the playing queue track across pages and lets the user return after browsing', async () => {
+  let current = 38;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const start = Number(new URL(url, 'http://localhost').searchParams.get('queue'));
+    const tracks = Array.from({ length: Math.min(30, 75 - start) }, (_, index) => {
+      const number = start + index + 1;
+      return { number, key: String(number), title: `Track ${number}` };
+    });
+    return Response.json({ status: 'ready', current, total: 75, tracks });
+  }));
+  const send = vi.fn(async () => {});
+  const render = (trackKey: string) => act(async () => {
+    root.render(<SonosQueue target="kitchen" trackKey={trackKey} pending={false} send={send} />);
+  });
+  const page = () => container.querySelector('ol')?.start;
+  const playing = () => container.querySelector('[aria-current="true"]')?.textContent;
+
+  await render('track-38');
+  expect(page()).toBe(31);
+  expect(playing()).toContain('Track 38');
+
+  current = 64;
+  await render('track-64');
+  expect(page()).toBe(61);
+  expect(playing()).toContain('Track 64');
+
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Previous queue page"]')!.click());
+  expect(page()).toBe(31);
+  current = 65;
+  await render('track-65');
+  expect(page()).toBe(31);
+
+  await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Show current track')!.click());
+  expect(page()).toBe(61);
+  expect(playing()).toContain('Track 65');
 });
 
 describe('wall app swipes', () => {

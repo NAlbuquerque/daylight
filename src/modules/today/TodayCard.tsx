@@ -17,21 +17,31 @@ function fitAgenda(content: HTMLDivElement) {
   const more = content.querySelector<HTMLParagraphElement>('.agenda-more')!;
   const style = getComputedStyle(panel);
   const budget = panel.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  for (const item of [...rows, ...optional]) item.hidden = false;
-  more.hidden = true;
-  let hidden = 0;
-  while (content.offsetHeight > budget && rows.length > 1) {
-    rows.pop()!.hidden = true;
-    hidden++;
+  function showRows(visible: number) {
+    rows.forEach((row, index) => { row.hidden = index >= visible; });
     for (const section of optional) {
       section.hidden = !section.querySelector('[data-agenda-row]:not([hidden])');
     }
-    more.hidden = false;
-    more.textContent = `+${hidden} more in Calendar`;
+    const hidden = rows.length - visible;
+    more.hidden = hidden === 0;
+    more.textContent = hidden ? `… ${hidden} more ${hidden === 1 ? 'event' : 'events'}` : '';
   }
+  showRows(rows.length);
+  if (content.offsetHeight <= budget) return;
+
+  // Find the longest prefix that fits, including the overflow line.
+  let low = 0;
+  let high = rows.length;
+  while (low + 1 < high) {
+    const middle = Math.floor((low + high) / 2);
+    showRows(middle);
+    if (content.offsetHeight <= budget) low = middle;
+    else high = middle;
+  }
+  showRows(low);
 }
 
-export function TodayCard({ preferences, data, settings, calendars = sampleCalendars, travel, previewTime, week, onOpen }: {
+export function TodayCard({ preferences, data, settings, calendars = sampleCalendars, travel, previewTime, week, fillUpcoming, onOpen }: {
   preferences: RegionalPreferences;
   data: TodayData;
   calendars?: readonly CalendarInfo[];
@@ -39,6 +49,7 @@ export function TodayCard({ preferences, data, settings, calendars = sampleCalen
   travel?: TravelEstimate | null;
   previewTime?: Date;
   week?: WeekAhead;
+  fillUpcoming?: boolean;
   onOpen?: () => void;
 }) {
   const clock = useClockTime(previewTime);
@@ -57,7 +68,7 @@ export function TodayCard({ preferences, data, settings, calendars = sampleCalen
   const events = data.status === 'ready' ? visibleTodayEvents(data.events, settings, calendars) : [];
   const enabled = calendars.filter((calendar) => calendarPreference(calendar, settings).enabled);
   const partial = data.status === 'ready' && enabled.some(({ id }) => data.unavailable?.includes(id));
-  const lookAhead = agendaLookAhead(clock, preferences.timeZone, data, week, settings, calendars);
+  const lookAhead = agendaLookAhead(clock, preferences.timeZone, data, week, settings, calendars, fillUpcoming);
   const evening = lookAhead?.evening && enabled.length > 0;
   const todayEvents = evening ? lookAhead.tonight : events;
   const tomorrowFirst = evening && !todayEvents.length;
@@ -125,7 +136,7 @@ export function TodayCard({ preferences, data, settings, calendars = sampleCalen
         </section>
       )}
       {lookAhead && enabled.length > 0 && (lookAhead.count > 0 || lookAhead.partial) && (
-        <section>
+        <section data-agenda-optional={fillUpcoming && lookAhead.preview.length ? '' : undefined}>
           <h3>Coming up <span className="agenda-week">· {lookAhead.partial && !lookAhead.count
             ? 'Count unavailable'
             : `${lookAhead.partial ? 'At least ' : ''}${lookAhead.count} ${lookAhead.count === 1 ? 'event' : 'events'}`}</span></h3>

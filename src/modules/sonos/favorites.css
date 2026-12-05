@@ -101,7 +101,7 @@
   transform: translateX(var(--record-peek, 1%));
 }
 .sonos-favorite-disc .sonos-favorite-label {
-  width: 42%;
+  width: var(--record-label-size);
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 50%;

@@ -7,7 +7,7 @@ import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { CountdownPet } from '../modules/countdown/CountdownPet';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
-import type { DashboardConfiguration, ModuleId, RegionalPreferences } from '../domain/dashboard';
+import type { DashboardConfiguration, ModuleId, ModuleSize, RegionalPreferences } from '../domain/dashboard';
 import { Weather, type WeatherData } from '../modules/weather/Weather';
 import { Clock } from './Clock';
 import { TimeWeather } from '../modules/weather/TimeWeather';
@@ -80,8 +80,9 @@ function Countdown({ data, settings, preferences }: {
   );
 }
 
-export function DashboardModuleView({ id, preferences, data, moduleSettings, onOpenHome, homeControls, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
+export function DashboardModuleView({ id, size, preferences, data, moduleSettings, onOpenHome, homeControls, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
   id: ModuleId;
+  size: ModuleSize;
   onOpenHome?: () => void;
   homeControls?: HomeControls;
   onOpenWeather?: () => void;
@@ -99,7 +100,9 @@ export function DashboardModuleView({ id, preferences, data, moduleSettings, onO
     case 'clock': return <Clock preferences={preferences} sampleTime={data?.clock} />;
     case 'time-weather': return <TimeWeather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
     case 'weather': return <Weather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
-    case 'agenda': return <TodayCard preferences={preferences} data={data?.agenda ?? todayFixtures.typical.data} calendars={data?.calendars} travel={data?.travel} previewTime={data?.clock} week={data?.week} settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
+    case 'agenda': return <TodayCard preferences={preferences} data={data?.agenda ?? todayFixtures.typical.data} calendars={data?.calendars}
+      travel={data?.travel} previewTime={data?.clock} week={data?.week} fillUpcoming={size === 'tall'}
+      settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
     case 'home': return <HomeCard preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
       controls={homeControls} onOpen={onOpenHome} />;
     case 'countdown': return <Countdown data={data} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;

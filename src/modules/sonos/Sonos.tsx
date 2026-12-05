@@ -290,8 +290,9 @@ const playerPivot = { x: .923, y: .215 };
 
 function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardProps & { quickPlayback?: boolean; deckOnly?: boolean }) {
   const tonearmPivot = deckOnly ? playerPivot : modulePivot;
-  const outerAngle = deckOnly ? 21 : 26;
-  const innerAngle = deckOnly ? 50 : 40;
+  // The stylus travels from the outer lead-in to the smooth runout around the label.
+  const outerAngle = deckOnly ? 21 : 22;
+  const innerAngle = deckOnly ? 44 : 41;
   const angleAt = (fraction: number) => outerAngle + (innerAngle - outerAngle) * fraction;
   const ready = state?.status === 'ready' ? state : undefined;
   const trackKey = ready?.trackKey;
@@ -319,12 +320,12 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   const [preview, setPreview] = useState<{ key: string; position: number }>();
   const [seekTarget, setSeekTarget] = useState<{ key: string; position: number; duration: number; source: typeof progress }>();
   useEffect(() => {
-    if (!seekTarget) return;
+    if (!seekTarget || controls?.pending) return;
     const timeout = window.setTimeout(() => setSeekTarget(undefined), 8_000);
     return () => window.clearTimeout(timeout);
-  }, [seekTarget]);
+  }, [controls?.pending, seekTarget]);
   const targetSettled = seekTarget && (controls?.error || (trackKey && trackKey !== seekTarget.key)
-    || (progress && progress !== seekTarget.source && ready?.transport !== 'TRANSITIONING'
+    || (!controls?.pending && progress && progress !== seekTarget.source && ready?.transport !== 'TRANSITIONING'
       && Math.abs(progress.elapsed - seekTarget.position) <= 4));
   if (targetSettled) setSeekTarget(undefined);
   const target = targetSettled ? undefined : seekTarget;
@@ -378,9 +379,15 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
           {record.previous && <div key={`out-${record.previous.key}`} className="sonos-vinyl-disc sonos-vinyl-out" aria-hidden="true"
             onAnimationEnd={(event) => {
               if (event.target === event.currentTarget) setRecord((current) => ({ ...current, previous: undefined }));
-            }}><div className="sonos-vinyl-record"><RecordLabel url={record.previous.artwork} /></div></div>}
+            }}>
+            <div className="sonos-vinyl-record">
+              <div className="sonos-vinyl-rotation"><RecordLabel url={record.previous.artwork} /></div>
+            </div>
+          </div>}
           <div key={record.key} className={`sonos-vinyl-disc${record.previous ? ' sonos-vinyl-in' : ''}`}>
-            <div className="sonos-vinyl-record"><RecordLabel key={record.artwork} url={record.artwork} /></div>
+            <div className="sonos-vinyl-record">
+              <div className="sonos-vinyl-rotation"><RecordLabel key={record.artwork} url={record.artwork} /></div>
+            </div>
           </div>
         </div>
         <span className="sonos-vinyl-arm-base" aria-hidden="true" />

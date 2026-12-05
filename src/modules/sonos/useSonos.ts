@@ -90,7 +90,8 @@ export function useSonos(active: boolean, fullScreen = false) {
           : 'queueTrack' in command ? { queueTrack: String(command.queueTrack), queueKey: command.queueKey }
             : { seek: String(command.seek), trackKey: command.trackKey });
     if (typeof command === 'object' && 'volume' in command && command.room) query.set('room', command.room);
-    await run(query, 'Sonos could not complete that command. Try again.');
+    await run(query, query.has('seek') ? 'Sonos could not confirm the new playback position. Try again.'
+      : 'Sonos could not complete that command. Try again.');
   }
 
   function selectRoom(room: string) {

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIPv4 } from 'node:net';
 import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { SaxesParser } from 'saxes';
 import { sonosActions, sonosQueuePageSize, type SonosQueue, type SonosQueueTrack, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosState } from '../src/modules/sonos/types.ts';
 
@@ -426,6 +427,7 @@ export function createSonos(seed: string, request = fetch) {
       const { ip } = await displayedGroup(room);
       const position = await soap(ip, 'AVTransport', 'GetPositionInfo', instance);
       const duration = trackSeconds(position.find(({ name }) => name === 'TrackDuration')?.text);
+      const previousElapsed = trackSeconds(position.find(({ name }) => name === 'RelTime')?.text);
       if (!duration || !Number.isSafeInteger(seconds) || seconds < 0 || seconds >= duration || identifyTrack(ip, position) !== trackKey) {
         throw new Error('The track changed or cannot be seeked.');
       }
@@ -438,6 +440,19 @@ export function createSonos(seed: string, request = fetch) {
       seekHold = hold;
       try {
         await soap(ip, 'AVTransport', 'Seek', instance + `<Unit>REL_TIME</Unit><Target>${target}</Target>`);
+        const acknowledgedAt = Date.now();
+        for (const interval of [0, 250, 500, 1_000, 1_500]) {
+          if (interval) await delay(interval);
+          const observed = await soap(ip, 'AVTransport', 'GetPositionInfo', instance, 750).catch(() => []);
+          const observedKey = identifyTrack(ip, observed);
+          if (!observedKey) continue;
+          if (observedKey !== trackKey) throw new Error('The track changed while seeking.');
+          const elapsed = trackSeconds(observed.find(({ name }) => name === 'RelTime')?.text);
+          if (elapsed === undefined || (elapsed === previousElapsed && elapsed !== seconds)) continue;
+          const advance = Math.ceil((Date.now() - acknowledgedAt) / 1_000);
+          if (elapsed >= seconds - 1 && elapsed <= seconds + advance + 1) return;
+        }
+        throw new Error('Sonos did not confirm the new playback position.');
       } catch (error) {
         if (seekHold === hold) seekHold = undefined;
         throw error;

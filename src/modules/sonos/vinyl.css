@@ -41,7 +41,7 @@
   box-shadow:
     inset 0 0 0 1px #e8f9ed9c,
     inset 1px 3px 6px #fcfff670,
-    0 2px 0 1px #a5bfb2, 0 5px 0 1px #7c9b90,
+    0 1px 0 0 #677e73, 0 4px 0 0 #566c62,
     1px 7px 12px #0009;
 }
 .sonos-player .sonos-vinyl-platter {
@@ -50,8 +50,8 @@
   box-shadow:
     inset 0 0 0 1px #eefcf5b5,
     inset 0 3px 6px #fbfff47a,
-    0 2px 0 1px #bbd3c4, 0 5px 0 1px #90aba0,
-    0 8px 0 1px #688c7f, 1px 13px 14px #0009;
+    0 1px 0 0 #71857a, 0 4px 0 0 #5f766b,
+    0 7px 0 0 #4c695e, 1px 13px 14px #0009;
 }
 .sonos-vinyl-disc { position: absolute; inset: 0; }
 .sonos-player [data-parked="true"] .sonos-vinyl-disc { visibility: hidden; }
@@ -67,20 +67,27 @@
   box-shadow: 0 5px 0 4px #222b29, 0 8px 7px 5px #0007;
 }
 .sonos-vinyl-record {
+  --record-label-size: 39%;
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   aspect-ratio: 1;
   border-radius: 50%;
+  /* The wide runout and polished outer lead-in frame the recorded bands. */
   background:
-    radial-gradient(circle closest-side, #191a1d 0 46%, #191a1d80 48%, transparent 51%),
     radial-gradient(circle closest-side,
-      transparent 0 54%, #020204b0 54.5%, #b9c2c41b 55.1%, transparent 55.8% 67%,
-      #08080ad6 67.6%, #bcc5c92b 68.1%, transparent 69% 83%,
-      #07070ac7 83.5%, #8f999f2e 84.1%, transparent 84.7% 96%, #09090c8f 97%, #48494c 100%),
-    repeating-radial-gradient(circle closest-side, #18191b 0 .42%, #2b2d31 .5%, #151618 .76%);
-  box-shadow: inset 0 0 0 1px #93959a73;
+      #151415 0 40%, #272423 40.4%, #171617 41%, #1d1b1d 48.4%,
+      #322e2c 49%, #151415 49.5%, #201e20 53.8%, #121113 54.7%, transparent 55.5% 91%,
+      #100f10 92%, #222022 93.1%, #181719 95.5%, #1b191b 97.6%, #121112 99.4%, #2d2827 100%),
+    radial-gradient(circle closest-side,
+      transparent 0 60.7%, #080709b0 61.2%, transparent 61.5%, #b8aeaa16 61.7%, transparent 61.9% 70.4%,
+      #060507ba 71.2%, transparent 71.5%, #c4bab61b 71.7%, transparent 71.9% 79.4%,
+      #080709b8 80%, transparent 80.2%, #c4b6ae14 80.4%, transparent 80.6% 86.7%,
+      #070608a6 87.1%, transparent 87.3%, #c4b6ae17 87.5%, transparent 87.7%),
+    repeating-radial-gradient(circle closest-side,
+      #161517 0, #262427 .48%, #171618 .82%, #302c2f 1.04%, #19181a 1.37%, #161517 1.68%);
+  box-shadow: inset 0 0 0 1px #aaa29c16;
 }
 .sonos-vinyl-record::before {
   content: '';
@@ -88,22 +95,38 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: conic-gradient(from -16deg,
-    transparent 0 10%, #d7e5f11b 15%, #dce9f15c 19%, #a8b9ca22 23%, transparent 30% 56%,
-    #b5c6d828 61%, #dfe7f147 66%, #97a9bc19 71%, transparent 78% 100%);
-  mask-image: radial-gradient(circle closest-side, transparent 45%, #000 50% 99%, transparent 100%);
-  mix-blend-mode: screen;
+  background: conic-gradient(from 18deg,
+    transparent 0 8%, #e3d5ca13 12%, transparent 17%, #0006 38%,
+    transparent 56%, #d7deea0e 61%, transparent 67%, #0008 88%, transparent);
+}
+.sonos-vinyl-rotation {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+}
+.sonos-vinyl-rotation::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from 24deg,
+    transparent 0 4%, #f6e1c62d 5%, transparent 7% 52%, #cfdef11c 53%, transparent 55%);
+  mask-image: radial-gradient(circle closest-side, transparent 97%, #000 97.8%, transparent 98.6%);
 }
 .sonos-record-label {
   position: relative;
   display: grid;
   place-items: center;
-  width: 46%;
+  width: var(--record-label-size);
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
-  background: radial-gradient(circle, #56473e, #362e29);
-  color: #fff0d4;
+  background: radial-gradient(circle closest-side,
+    #f3e6ce 0 81%, #b69c76 83%, #f3e6ce 85% 96%, #d2b993 100%);
+  color: #493526;
   container-type: inline-size;
 }
 .sonos-record-label .sonos-art {
@@ -117,7 +140,7 @@
 .sonos-record-label-status {
   display: grid;
   justify-items: center;
-  gap: 12cqi;
+  gap: 10cqi;
   width: 76%;
   text-align: center;
   font-size: clamp(8px, 11cqi, 15px);
@@ -125,14 +148,24 @@
   font-weight: 650;
 }
 .sonos-record-label-status svg { width: clamp(11px, 16cqi, 24px); height: auto; }
+@container (width < 57px) {
+  .sonos-record-label-status svg { translate: 0 -55%; }
+  .sonos-record-label-status span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 .sonos-vinyl-record::after {
   content: '';
   position: absolute;
-  width: 3%;
+  width: 2.6%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #222128;
-  box-shadow: 0 0 0 1px #fff5;
+  background: linear-gradient(130deg, #e0d9cf, #7c7671 50%, #373333);
+  box-shadow: 0 0 0 1px #1814148c;
 }
 .sonos-vinyl-arm-base {
   position: absolute;
@@ -358,10 +391,10 @@
 .sonos-vinyl-error { color: var(--text-muted); overflow-wrap: anywhere; }
 .sonos-vinyl-out { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .sonos-record-label { animation: sonos-vinyl-spin 10s linear infinite paused; }
-  .sonos-record-label-status { animation: sonos-vinyl-spin 10s linear infinite reverse paused; }
-  .sonos-vinyl-deck[data-playing="true"][data-seeking="false"] .sonos-record-label { animation-play-state: running; }
-  .sonos-vinyl-deck[data-playing="true"][data-seeking="false"] .sonos-record-label-status { animation-play-state: running; }
+  .sonos-vinyl-rotation { --record-turn-duration: 14s; animation: sonos-vinyl-spin var(--record-turn-duration) linear infinite paused; }
+  .sonos-record-label-status { animation: sonos-vinyl-spin var(--record-turn-duration) linear infinite reverse paused; }
+  .sonos-vinyl-deck[data-playing="true"][data-seeking="false"]:not(.sonos-now-playing[inert] *) .sonos-vinyl-disc:not(.sonos-vinyl-out)
+    :is(.sonos-vinyl-rotation, .sonos-record-label-status) { animation-play-state: running; }
   .sonos-record-label-status[data-loading="true"] svg { animation: sonos-artwork-loading 1.3s ease-in-out infinite alternate; }
   .sonos-vinyl-arm-shadow { transition: transform 170ms ease, filter 170ms ease, opacity 170ms ease; }
   .sonos-vinyl-deck[data-seeking="false"][data-seek-pending="false"] .sonos-vinyl-arm {

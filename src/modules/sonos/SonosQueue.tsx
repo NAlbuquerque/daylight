@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { sonosQueuePageSize, type SonosControls, type SonosQueue as Queue } from './types';
@@ -9,8 +9,11 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
   trackKey?: string;
 }) {
   const [start, setStart] = useState(0);
+  const [following, setFollowing] = useState(true);
   const [snapshot, setSnapshot] = useState<{ start: number; queue: Queue }>();
   const queue = snapshot?.start === start ? snapshot.queue : undefined;
+  const listRef = useRef<HTMLOListElement>(null);
+  const current = queue?.status === 'ready' ? queue.current : undefined;
 
   useEffect(() => {
     if (pending) return;
@@ -26,31 +29,55 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
         if (response.ok) queue = await response.json() as Queue;
       } catch { /* Try again on the next refresh. */ }
       if (controller.signal.aborted) return;
-      if (queue.status === 'ready' && start > 0 && start >= queue.total) {
-        setStart(Math.floor(Math.max(0, queue.total - 1) / sonosQueuePageSize) * sonosQueuePageSize);
-        return;
+      if (queue.status === 'ready') {
+        const lastPage = Math.floor(Math.max(0, queue.total - 1) / sonosQueuePageSize) * sonosQueuePageSize;
+        const page = following && queue.current && queue.current <= queue.total
+          ? Math.floor((queue.current - 1) / sonosQueuePageSize) * sonosQueuePageSize
+          : Math.min(start, lastPage);
+        if (page !== start) {
+          setStart(page);
+          return;
+        }
       }
       setSnapshot({ start, queue });
       timer = setTimeout(load, 15_000);
     }
     void load();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [pending, start, target, trackKey]);
+  }, [following, pending, start, target, trackKey]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    const track = list?.querySelector('[aria-current="true"]');
+    if (!following || !list || !track) return;
+    const bounds = list.getBoundingClientRect();
+    const row = track.getBoundingClientRect();
+    if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
+    else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+  }, [current, following, start]);
+
+  function browse(page: number) {
+    setFollowing(false);
+    setStart(page);
+  }
 
   return <Panel as="section" className="sonos-queue" aria-label="Sonos queue">
     <header>
       <h2>Queue</h2>
-      {queue?.status === 'ready' && (start > 0 || queue.total > sonosQueuePageSize) && <div className="sonos-queue-pages">
-        <Button shape="circle" aria-label="Previous queue page" disabled={start === 0 || pending}
-          onClick={() => setStart(start - sonosQueuePageSize)}><ChevronLeft aria-hidden="true" /></Button>
-        <Button shape="circle" aria-label="Next queue page" disabled={start + sonosQueuePageSize >= queue.total || pending}
-          onClick={() => setStart(start + sonosQueuePageSize)}><ChevronRight aria-hidden="true" /></Button>
-      </div>}
+      <div className="sonos-queue-pages">
+        {!following && current !== undefined && <Button variant="quiet" onClick={() => setFollowing(true)}>Show current track</Button>}
+        {queue?.status === 'ready' && (start > 0 || queue.total > sonosQueuePageSize) && <>
+          <Button shape="circle" aria-label="Previous queue page" disabled={start === 0 || pending}
+            onClick={() => browse(start - sonosQueuePageSize)}><ChevronLeft aria-hidden="true" /></Button>
+          <Button shape="circle" aria-label="Next queue page" disabled={start + sonosQueuePageSize >= queue.total || pending}
+            onClick={() => browse(start + sonosQueuePageSize)}><ChevronRight aria-hidden="true" /></Button>
+        </>}
+      </div>
     </header>
-    {queue?.status === 'ready' && queue.tracks.length > 0 ? <ol className="sonos-queue-list" start={start + 1}>
+    {queue?.status === 'ready' && queue.tracks.length > 0 ? <ol className="sonos-queue-list" ref={listRef} start={start + 1}>
       {queue.tracks.map(({ number, key, title, artist }) => <li key={key}>
         <Button disabled={pending} aria-current={queue.current === number ? 'true' : undefined}
-          onClick={() => void send({ queueTrack: number, queueKey: key })}>
+          onClick={() => { setFollowing(true); void send({ queueTrack: number, queueKey: key }); }}>
           <span>{number}</span><span>{title}{artist && <small>{artist}</small>}</span><Play size={16} aria-hidden="true" />
         </Button>
       </li>)}

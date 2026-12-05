@@ -5,6 +5,10 @@ it('shows and controls a standalone speaker when the configured speaker is idle'
   let transport = 'PLAYING';
   let uri = 'sample-first';
   let muted = false;
+  let elapsed = '00:00:34';
+  let nextElapsed: string | undefined;
+  let staleRead = false;
+  let ignoreSeek = false;
   const seed = '192.168.1.10';
   const speaker = '192.168.1.12';
   const request = vi.fn<typeof fetch>(async (url, options) => {
@@ -22,7 +26,12 @@ it('shows and controls a standalone speaker when the configured speaker is idle'
     }
     expect(host).toBe(speaker);
     if (action === 'GetPositionInfo') {
-      return soap(`<Track>1</Track><TrackURI>${uri}</TrackURI><TrackDuration>00:04:00</TrackDuration><RelTime>00:00:34</RelTime>`);
+      if (nextElapsed && !staleRead) {
+        elapsed = nextElapsed;
+        nextElapsed = undefined;
+      }
+      staleRead = false;
+      return soap(`<Track>1</Track><TrackURI>${uri}</TrackURI><TrackDuration>00:04:00</TrackDuration><RelTime>${elapsed}</RelTime>`);
     }
     if (action === 'GetGroupMute') return soap(`<CurrentMute>${Number(muted)}</CurrentMute>`);
     if (action === 'SetGroupMute') {
@@ -30,7 +39,12 @@ it('shows and controls a standalone speaker when the configured speaker is idle'
       muted = true;
     }
     if (action === 'Seek') {
-      expect(options?.body).toContain('<Unit>REL_TIME</Unit><Target>00:02:00</Target>');
+      const requested = ignoreSeek ? '00:03:00' : '00:02:00';
+      expect(options?.body).toContain(`<Unit>REL_TIME</Unit><Target>${requested}</Target>`);
+      if (!ignoreSeek) {
+        nextElapsed = requested;
+        staleRead = true;
+      }
     }
     if (action === 'Pause') transport = 'PAUSED_PLAYBACK';
     return soap('<Result/>');
@@ -41,6 +55,7 @@ it('shows and controls a standalone speaker when the configured speaker is idle'
   expect(state).toMatchObject({ rooms: ['Office'], transport: 'PLAYING' });
   if (state.status !== 'ready' || !state.trackKey) throw new Error('Expected current track identity.');
   await sonos.seek(120, state.trackKey);
+  expect(elapsed).toBe('00:02:00');
   transport = 'STOPPED';
   await expect(sonos.state()).resolves.toMatchObject({
     rooms: ['Office'], transport: 'TRANSITIONING', trackKey: state.trackKey,
@@ -55,6 +70,11 @@ it('shows and controls a standalone speaker when the configured speaker is idle'
   await sonos.setVolume(30);
   await sonos.setMute(true);
   await expect(sonos.state()).resolves.toMatchObject({ rooms: ['Office'], muted: true });
+  const current = await sonos.state();
+  if (current.status !== 'ready' || !current.trackKey) throw new Error('Expected current track identity.');
+  ignoreSeek = true;
+  await expect(sonos.seek(180, current.trackKey)).rejects.toThrow('Sonos did not confirm the new playback position.');
+  await expect(sonos.state()).resolves.toMatchObject({ transport: 'PAUSED_PLAYBACK', progress: { elapsed: 120 } });
 });
 
 it.each([
