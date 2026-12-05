@@ -299,6 +299,7 @@ it('browses and plays only verified tracks in the active local queue', async () 
   const ip = '192.168.1.10';
   let source = 'x-rincon-queue:speaker#0';
   let title = 'Second track';
+  let artwork = '/getaa?u=cover';
   const commands: string[] = [];
   const request = vi.fn<typeof fetch>(async (_url, options) => {
     const action = new Headers(options?.headers).get('SOAPAction')?.split('#')[1]?.replace('"', '');
@@ -310,9 +311,9 @@ it('browses and plays only verified tracks in the active local queue', async () 
     if (action === 'GetPositionInfo') return soap('<Track>1</Track>');
     if (action === 'Browse') {
       expect(options?.body).toContain('<ObjectID>Q:0</ObjectID>');
-      const first = String(options?.body).includes('<StartingIndex>0</StartingIndex>') ? '<item id="Q:0/1"><title>First track</title></item>' : '';
+      const first = String(options?.body).includes('<StartingIndex>0</StartingIndex>') ? '<item id="Q:0/1"><title>First track</title><albumArtURI>http://other.test/cover</albumArtURI></item>' : '';
       return soap(`<TotalMatches>2</TotalMatches><Result><![CDATA[<DIDL-Lite>${first}<item id="Q:0/2">
-        <title>${title}</title><creator>Artist</creator><res>sample-uri</res>
+        <title>${title}</title><creator>Artist</creator><res>sample-uri</res><albumArtURI>${artwork}</albumArtURI>
       </item></DIDL-Lite>]]></Result>`);
     }
     if (action === 'Seek') expect(options?.body).toContain('<Unit>TRACK_NR</Unit><Target>2</Target>');
@@ -322,10 +323,12 @@ it('browses and plays only verified tracks in the active local queue', async () 
   const sonos = createSonos(ip, request);
   const queue = await sonos.queue(0, 'speaker');
   expect(queue).toMatchObject({ status: 'ready', total: 2, current: 1, tracks: [
-    { number: 1, title: 'First track' }, { number: 2, title: 'Second track', artist: 'Artist' },
+    { number: 1, title: 'First track' }, { number: 2, title: 'Second track', artist: 'Artist', artwork: `http://${ip}:1400/getaa?u=cover` },
   ] });
   if (queue.status !== 'ready') throw new Error('Expected a queue');
+  expect(queue.tracks[0].artwork).toBeUndefined();
   const key = queue.tracks[1].key;
+  artwork = 'https://example.test/new-cover.jpg';
   await expect(sonos.playQueueTrack(2, key, 'speaker')).resolves.toBe(true);
   title = 'Replaced track';
   await expect(sonos.playQueueTrack(2, key, 'speaker')).resolves.toBe(false);

@@ -16,7 +16,7 @@ export type SonosRoomControls = {
   selectRoom: (room: string) => void;
   applyRooms: (group: string, expected: string[], rooms: string[]) => Promise<boolean>;
 };
-export type SonosQueueTrack = { number: number; key: string; title: string; artist?: string };
+export type SonosQueueTrack = { number: number; key: string; title: string; artist?: string; artwork?: string };
 export type SonosQueue = { status: 'ready'; tracks: SonosQueueTrack[]; total: number; current?: number }
   | { status: 'unavailable' | 'unsupported' };
 export const sonosQueuePageSize = 30;

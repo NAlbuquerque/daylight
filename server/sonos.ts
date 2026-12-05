@@ -252,16 +252,20 @@ export function createSonos(seed: string, request = fetch) {
     if (!Number.isSafeInteger(total) || total < 0) throw new Error('Sonos returned an invalid queue page.');
     const tracks: SonosQueueTrack[] = [];
     let fields: Record<string, string> | undefined;
+    let artwork: string | undefined;
     function addTrack() {
       if (!fields) return;
       const number = start + tracks.length + 1;
       const key = createHash('sha256').update(JSON.stringify([id, number, fields])).digest('hex');
-      tracks.push({ number, key, title: fields.title || 'Unknown track', artist: fields.creator || fields.artist });
+      tracks.push({ number, key, title: fields.title || 'Unknown track', artist: fields.creator || fields.artist, artwork });
     }
     for (const tag of result ? readXml(result) : []) {
       if (tag.name === 'item' && tag.parent === 'DIDL-Lite') {
         addTrack();
         fields = { id: tag.attrs.id || '' };
+        artwork = undefined;
+      } else if (fields && tag.parent === 'item' && tag.name === 'albumArtURI') {
+        artwork ??= artworkUrl(tag.text.trim(), ip);
       } else if (fields && tag.parent === 'item' && ['title', 'creator', 'artist', 'res'].includes(tag.name)) {
         fields[tag.name] ??= tag.text.trim();
       }

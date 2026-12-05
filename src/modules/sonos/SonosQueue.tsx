@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Disc3, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
@@ -75,10 +75,16 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
       </div>
     </header>
     {queue?.status === 'ready' && queue.tracks.length > 0 ? <ol className="sonos-queue-list" ref={listRef} start={start + 1}>
-      {queue.tracks.map(({ number, key, title, artist }) => <li key={key}>
+      {queue.tracks.map(({ number, key, title, artist, artwork }) => <li key={key}>
         <Button disabled={pending} aria-current={queue.current === number ? 'true' : undefined}
           onClick={() => { setFollowing(true); void send({ queueTrack: number, queueKey: key }); }}>
-          <span>{number}</span><span>{title}{artist && <small>{artist}</small>}</span><Play size={16} aria-hidden="true" />
+          <span>{number}</span>
+          <span className="sonos-queue-artwork" aria-hidden="true">
+            <Disc3 size={18} />
+            {artwork && <img key={artwork} src={artwork} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+              onError={(event) => { event.currentTarget.hidden = true; }} />}
+          </span>
+          <span>{title}{artist && <small>{artist}</small>}</span><Play size={16} aria-hidden="true" />
         </Button>
       </li>)}
     </ol> : <p role="status">{!queue ? 'Loading queue…' : queue.status === 'unsupported' ? 'This source has no selectable Sonos queue.'
