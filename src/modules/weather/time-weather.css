@@ -16,10 +16,10 @@
 .time-weather-main > * { min-width: 0; overflow-wrap: anywhere; }
 .time-weather-clock { container-type: inline-size; }
 
-.time-weather p { margin: 0; font-size: calc(12px * var(--text-scale)); }
+.time-weather p { margin: 0; font-size: var(--type-supporting); }
 .time-weather .time-weather-date {
   grid-column: 1 / -1;
-  font-size: calc(clamp(14px, 4.8cqi, 28px) * var(--text-scale));
+  font-size: var(--type-module-title);
   font-weight: 650;
   line-height: 1.15;
 }
@@ -51,7 +51,7 @@
 .time-weather-week :is(th, td) {
   padding: 5px 0;
   text-align: center;
-  font-size: clamp(calc(10px * var(--base-text-scale)), calc(3.8cqi * var(--device-text-scale)), calc(20px * var(--base-text-scale)));
+  font-size: var(--type-compact);
 }
 .time-weather-week th { border-top: 1px solid var(--line); font-weight: 600; }
 .time-weather-week :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--line); }

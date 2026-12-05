@@ -193,7 +193,7 @@
   min-height: 54px;
   padding: 4px 9px;
   border-radius: 12px;
-  font-size: calc(12px * var(--text-scale));
+  font-size: var(--type-supporting);
   white-space: nowrap;
 }
 
@@ -217,7 +217,7 @@
 }
 @media (max-width: 370px) {
   .wall-dock-layer[data-calendar="true"] .wall-dock-items { gap: 2px; }
-  .wall-dock-layer[data-calendar="true"] .wall-dock-items .ui-button { font-size: calc(10px * var(--text-scale)); }
+  .wall-dock-layer[data-calendar="true"] .wall-dock-items .ui-button { font-size: var(--type-compact); }
 }
 
 .app-tray-slot { display: flex; position: relative; }

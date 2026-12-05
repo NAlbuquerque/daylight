@@ -269,7 +269,7 @@
   border-radius: 10px;
   padding: 6px 12px;
   background: #24232a;
-  font-size: calc(clamp(17px, 6cqi, 36px) * var(--text-scale));
+  font-size: var(--type-module-title);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -368,7 +368,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   margin: 0;
-  font-size: clamp(16px, calc(17px * var(--text-scale)), 27px);
+  font-size: var(--type-list);
   font-weight: 650;
   line-height: 1.16;
 }

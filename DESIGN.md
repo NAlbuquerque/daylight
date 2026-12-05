@@ -4,16 +4,20 @@ Daylight is a shared family display for a 24.5-inch portrait touchscreen and an 
 
 ## Typography
 
-Use the shared Inter-first system font stack. Give each app one `h1` and use `h2` for sections. Let the shape, placement, and weight of text establish the hierarchy across screens.
+Use the shared Inter-first system font stack. Pick a text role in `src/ui/theme.css` before styling a screen. The ranges below are CSS pixels at Standard size. Large multiplies them by 1.15 and Extra Large by 1.30.
 
-| Role | Style | Examples |
-| --- | --- | --- |
-| App title | `--type-app-title`, weight 650, tight line height | Calendar, Weather |
-| Section title | `--type-section-title`, weight 650 | Now Playing, Favorites |
-| Main content and controls | Inherited sans text, weight 400–500, with 600–650 for names users scan | Event titles, room names, buttons |
-| Supporting text | `--type-supporting` and `--text-muted` | Event times, sources, secondary details |
+| Role | Token | Standard range | Use |
+| --- | --- | --- | --- |
+| App title | `--type-app-title` | 30–48 | One `h1` per app |
+| Section title | `--type-section-title` | 20–26 | Speakers, Favorites, forecast panels |
+| Module title | `--type-module-title` | 16–22 | Dashboard cards |
+| Body | `--type-body` | 16–21 | Descriptions and status text |
+| List | `--type-list` | 15–18 | Event titles, room names, track rows |
+| Control | `--type-control` | 15–18 | Buttons, fields, and actionable labels |
+| Supporting | `--type-supporting` | 13–16 | Event times, sources, secondary details |
+| Compact | `--type-compact` | 12–14 | Chart axes, narrow calendar lanes, dense tray labels |
 
-Keep the device’s text-size preference in effect. Use tabular numerals for aligned times, dates, and changing readouts. Format dates, times, and temperatures with the existing regional preferences. Letter Board artwork and clock faces may keep typography that is part of their design. [Shared theme](src/ui/theme.css) · [Regional formatting](src/lib/format.ts)
+Use weight 650 for headings and semibold for names users scan. Use `--text-muted` for supporting text and tabular numerals for aligned times, dates, and live readings. Roomy layouts should reflow or show more content. For fixed-height modules, preserve the primary reading and fit fewer secondary rows when text grows. Keep viewport or container sizing for display values such as clock digits and temperature dials. Letter Board lettering follows its own appearance settings. Keep regional formatting for dates, times, and temperatures. [Shared theme](src/ui/theme.css) · [Regional formatting](src/lib/format.ts)
 
 ## Layout and navigation
 
@@ -26,12 +30,12 @@ Keep the device’s text-size preference in effect. Use tabular numerals for ali
 
 - Use `--canvas` or `--wall` for the background, `--surface` for content panels, `--line-subtle` for separators, and `--text` and `--text-muted` for content. Resolve light and dark through the shared theme.
 - Reserve `--accent-fill` for the main action or selected view. Use the calendar’s saved color for its events and the dot beside its name in the filter checklist. Pair color with a title, label, or other visible state.
-- Use shared `Button`, `Select`, `Panel`, and `DialogPanel` components. Use quiet buttons for navigation and secondary actions. Give icon-only controls an accessible name, a visible focus indicator, and a touch area of at least 44 by 44 px where the layout allows. [Shared controls](src/ui/Controls.tsx) · [Shared surfaces](src/ui/Panel.tsx)
+- Use shared `Button`, `Select`, `Panel`, and `DialogPanel` components. Use quiet buttons for navigation and secondary actions. Give icon-only controls an accessible name, a visible focus indicator, and a touch area of at least 44 × 44 CSS px. Shared controls use a 48 px minimum height on the portrait wall and 44 px on narrow screens. The calendar timeline uses a 44 px event minimum in its layout calculations. On narrow screens, dense calendar grids and the Letter Board keyboard can use narrower columns while retaining 44 px target height. Give neighboring targets room and wrap groups of controls when space runs out. [Shared controls](src/ui/Controls.tsx) · [Shared surfaces](src/ui/Panel.tsx)
 - Use pill buttons for actions with visible labels and `shape="circle"` for standalone icon buttons. Match grouped controls to the pill radius. Use rounded rectangles for apps in the App Tray. Let calendar events, album covers, and tappable dashboard cards follow the shape of their content.
 - Use motion for a change the user should follow, such as the Sonos record moving onto the platter. Honor the device’s reduced-motion setting and provide a clear end state.
 
 ## Before shipping a screen
 
 - Read it on the portrait wall and at a narrow phone width. For modules, check all four sizes in Module Lab.
-- Check light and dark, larger text, keyboard focus, touch targets, and reduced motion. Test long titles and busy or overlapping content as well as empty, loading, and unavailable states.
+- Check light and dark, Standard and Extra Large text, keyboard focus, touch targets, and reduced motion. Test long titles and busy or overlapping content as well as empty, loading, and unavailable states.
 - Exercise the main flow with representative data. Check that controls keep their place and focus when content refreshes. Update the in-app guide when the interaction changes.

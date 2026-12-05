@@ -101,7 +101,7 @@ function TemperatureChart({ data: { end, temperatures }, preferences }: {
 
   return <div className="home-thermostat-trend">
     <div className="home-thermostat-trend-heading">
-      <h4>Last 8 hours</h4>
+      <h4 aria-label="Last eight hours">8 hr</h4>
       <output aria-live="off">{value}</output>
     </div>
     <div className="home-thermostat-chart">

@@ -6,7 +6,7 @@ Daylight is a local-first family hub for a 24.5-inch portrait Raspberry Pi 5 kio
 
 - `src/domain/moduleCatalog.ts` defines module IDs, labels, and default sizes. `src/domain/dashboard.ts` validates and migrates saved layouts.
 - `src/modules/today/` is the reference for typed module settings, fixtures, and rendering. Use `?view=modules` to check all four sizes.
-- `src/ui/` owns shared controls, panels, and theme tokens. `src/help/guide.ts` lists shipped features in short, glanceable entries.
+- `src/ui/` owns shared controls, panels, and theme tokens. `DESIGN.md` defines typography and touch standards. `src/help/guide.ts` lists shipped features in short, glanceable entries.
 - `server/` owns local persistence and provider adapters. `deploy/raspberry-pi.md` covers hardware setup and kiosk operation.
 
 ## Rules

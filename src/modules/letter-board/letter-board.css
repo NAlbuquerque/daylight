@@ -117,7 +117,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.letter-board-editor-header h1 { margin: 0; font-size: var(--type-section-title); }
+.letter-board-editor-header h1 { margin: 0; font-size: var(--type-app-title); font-weight: var(--type-heading-weight); line-height: 1.06; }
 .letter-board-view[data-editing="true"] .letter-board-frame {
   aspect-ratio: auto;
   width: 100%;
@@ -128,15 +128,16 @@
   display: grid;
   gap: 8px;
   container-type: inline-size;
+  font-size: var(--type-body);
 }
 .letter-board-editor textarea {
   width: 100%;
   padding: 10px 14px;
   resize: vertical;
-  font-size: clamp(16px, 2.8cqi, 29px);
+  font-size: var(--type-body);
   line-height: 1.2;
 }
-.letter-board-editor small { color: var(--text-muted); }
+.letter-board-editor small { color: var(--text-muted); font-size: var(--type-supporting); }
 .letter-board-keyboard {
   --key-gap: clamp(3px, .8cqi, 9px);
   display: grid;
@@ -147,24 +148,25 @@
 }
 .letter-board-key-row { display: flex; justify-content: center; gap: var(--key-gap); }
 .letter-board-key-row .ui-button {
-  min-block-size: clamp(44px, 7.5cqi, 78px);
+  min-block-size: clamp(var(--touch-target), 7.5cqi, 78px);
   flex: 0 1 calc((100% - 9 * var(--key-gap)) / 10);
   min-inline-size: 0;
   padding: 0;
   border-radius: clamp(8px, 1.7cqi, 18px);
   background: var(--surface);
-  font-size: clamp(15px, 3.25cqi, 34px);
+  font-size: var(--type-control);
 }
 .letter-board-key-row .ui-button:active { background: var(--accent-soft); color: var(--accent); }
 .letter-board-key-actions .ui-button { flex-basis: 12%; }
-.letter-board-key-actions .letter-board-space { flex: 1; font-size: clamp(14px, 2.5cqi, 25px); }
+.letter-board-key-actions .letter-board-space { flex: 1; }
 .letter-board-options {
   padding-inline: 12px;
   border: 1px solid var(--line-subtle);
   border-radius: 16px;
 }
 .letter-board-options summary {
-  min-height: 44px;
+  min-height: var(--touch-target);
+  font-size: var(--type-control);
   padding-block: 12px;
   cursor: pointer;
 }

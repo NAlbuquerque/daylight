@@ -25,12 +25,12 @@
   border-bottom: 1px solid var(--line-subtle);
   background: var(--surface);
 }
-.system-settings-header h2 { margin: 0; font-size: calc(clamp(18px, 4vw, 24px) * var(--text-scale)); }
+.system-settings-header h2 { margin: 0; font-size: var(--type-section-title); }
 .help-guide-topics { list-style: none; margin: 0; padding: 2px 16px; line-height: 1.4; }
 .help-guide-topics li { padding: 10px 0; }
 .help-guide-topics li + li { border-top: 1px solid var(--line-subtle); }
-.help-guide-topics h3 { margin: 0; font-size: calc(16px * var(--text-scale)); }
-.help-guide-topics p { margin: 3px 0 0; color: var(--text-muted); font-size: calc(14px * var(--text-scale)); }
+.help-guide-topics h3 { margin: 0; font-size: var(--type-list); }
+.help-guide-topics p { margin: 3px 0 0; color: var(--text-muted); font-size: var(--type-body); }
 
 .system-settings-header h2 { flex: 1; }
 .system-settings-cog { flex: none; }
@@ -55,7 +55,7 @@
 .system-settings-detail > h3 {
   margin: 0;
   padding: 14px 16px 8px;
-  font-size: calc(18px * var(--text-scale));
+  font-size: var(--type-section-title);
 }
 .system-settings-rows { display: grid; gap: 16px; padding: 8px 16px 16px; }
 .system-settings-rows .appearance-control { justify-content: space-between; min-height: 56px; }
@@ -65,7 +65,7 @@
   display: block;
   margin: 0 8px 4px;
   color: var(--text-muted);
-  font-size: calc(11px * var(--text-scale));
+  font-size: var(--type-compact);
   font-weight: 600;
 }
 .system-settings-rail .ui-button {
@@ -76,7 +76,7 @@
   gap: 8px;
   text-align: start;
   overflow-wrap: anywhere;
-  font-size: calc(13px * var(--text-scale));
+  font-size: var(--type-supporting);
   color: var(--text);
 }
 .system-settings-rail .ui-button svg { flex: none; }

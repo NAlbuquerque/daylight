@@ -490,7 +490,7 @@ export function Sonos({ state, pending, error, send, favorites, roomControls, sp
       <section className="sonos-player" aria-labelledby="sonos-now-heading">
         <div className="sonos-player-console">
           <div className="sonos-player-head">
-            <h1 id="sonos-heading"><span className="sonos-wordmark" role="img" aria-label="Sonos" /></h1>
+            <h1 id="sonos-heading">Sonos</h1>
             <div className="sonos-track">
               <h2 id="sonos-now-heading">{ready ? stopped ? 'Nothing playing' : playbackTitle(ready) : 'Now playing'}</h2>
               {ready ? <>

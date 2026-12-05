@@ -15,9 +15,16 @@ body, dialog {
   --device-text-scale: calc(var(--base-text-scale) * var(--text-size-preference));
   --display-scale: 1;
   --text-scale: calc(var(--device-text-scale) * var(--display-scale));
-  --type-app-title: calc(clamp(30px, 5vi, 56px) * var(--text-size-preference));
-  --type-section-title: calc(clamp(18px, 2.6vi, 24px) * var(--text-size-preference));
-  --type-supporting: clamp(12px, .8rem, 16px);
+  --type-heading-weight: 650;
+  --type-app-title: calc(clamp(30px, 4.5vi, 48px) * var(--text-size-preference));
+  --type-section-title: calc(clamp(20px, 2.45vi, 26px) * var(--text-size-preference));
+  --type-module-title: calc(clamp(16px, 2.1vi, 22px) * var(--text-size-preference));
+  --type-body: calc(clamp(16px, 1.9vi, 21px) * var(--text-size-preference));
+  --type-list: calc(clamp(15px, 1.7vi, 18px) * var(--text-size-preference));
+  --type-control: calc(clamp(15px, 1.65vi, 18px) * var(--text-size-preference));
+  --type-supporting: calc(clamp(13px, 1.5vi, 16px) * var(--text-size-preference));
+  --type-compact: calc(clamp(12px, 1.25vi, 14px) * var(--text-size-preference));
+  --touch-target: 44px;
   --radius-pill: 999px;
   font-size: calc(100% * var(--text-scale));
   --canvas: light-dark(#f5f5f7, #000);
@@ -64,14 +71,20 @@ body, dialog {
 :root[data-appearance="dark"] { color-scheme: dark; }
 a { color: var(--accent); }
 
+@media (min-width: 701px) {
+  :root:has(.wall-app-shell) { --touch-target: 48px; }
+}
+
 .ui-button {
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: var(--touch-target);
+  padding: .3em 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
   font: inherit;
+  font-size: var(--type-control);
+  line-height: 1.2;
   cursor: pointer;
 }
 .ui-button[data-variant="quiet"] { border-color: transparent; background: transparent; color: var(--accent); }
@@ -80,8 +93,8 @@ a { color: var(--accent); }
 .ui-button[data-shape="circle"] {
   display: grid;
   place-items: center;
-  width: var(--button-size, 44px);
-  height: var(--button-size, 44px);
+  width: var(--button-size, var(--touch-target));
+  height: var(--button-size, var(--touch-target));
   flex: none;
   padding: 0;
 }
@@ -97,13 +110,14 @@ a { color: var(--accent); }
 
 .ui-field {
   min-width: 0;
-  min-height: 44px;
-  padding: 0 9px;
+  min-height: var(--touch-target);
+  padding: .3em 9px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface-muted);
   color: var(--text);
   font: inherit;
+  font-size: var(--type-control);
 }
 .ui-field[type="checkbox"] { min-height: 0; accent-color: var(--accent-fill); }
 .ui-select { position: relative; display: inline-grid; min-width: 0; }
@@ -145,7 +159,7 @@ dialog.ui-panel:modal:not([data-maximized="true"]) {
   align-items: center;
   gap: 7px 12px;
   color: var(--text-muted);
-  font-size: calc(13px * var(--text-scale));
+  font-size: var(--type-supporting);
 }
 .appearance-options {
   display: inline-grid;

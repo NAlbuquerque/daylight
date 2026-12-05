@@ -73,7 +73,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'appearance',
     title: 'Appearance',
-    summary: 'Open Settings to choose Light, Dark, or System and adjust text size for this device.',
+    summary: 'Open Settings to choose Light, Dark, or System. Choose Standard, Large, or Extra Large to adjust titles, labels, and controls on this device.',
   },
   {
     id: 'weather-app',
