@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { HomeSnapshot } from './types';
+import type { HomeSnapshot, ThermostatHistory } from './types';
 
 const endpoint = '/api/home-assistant';
 const headers = { 'X-Daylight-Home': '1' };
@@ -56,4 +56,34 @@ export function useHomeAssistant(active: boolean) {
   }
 
   return { snapshot, pending, error, setLights };
+}
+
+export function useThermostatHistory(id: string | undefined) {
+  const [history, setHistory] = useState<{ id: string; data: ThermostatHistory | null }>();
+
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ 'thermostat-history': id });
+    let timer: number | undefined;
+    async function refresh() {
+      let data: ThermostatHistory | null = null;
+      try {
+        const response = await fetch(`${endpoint}?${query}`, {
+          headers, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6_000)]),
+        });
+        if (response.ok) data = await response.json() as ThermostatHistory;
+      } catch { /* Retry on the next refresh. */ }
+      if (controller.signal.aborted || !id) return;
+      setHistory({ id, data });
+      timer = window.setTimeout(refresh, data ? 5 * 60_000 : 60_000);
+    }
+    void refresh();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [id]);
+
+  return history?.id === id ? history?.data : undefined;
 }

@@ -79,13 +79,17 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
     typical: { ...typical, data: { home: {
       status: 'ready',
       readings: [
-        { id: 'climate.hall', name: 'Heater', kind: 'thermostat', room: 'Hallway', value: 21.5, target: 22.5, mode: 'heating' },
+        { id: 'climate.hall', name: 'Hallway Nest', kind: 'thermostat', room: 'Hallway', value: 20.6, target: 21.1, mode: 'heating' },
         { id: 'sensor.hall_humidity', name: 'Hall humidity', kind: 'humidity', value: 46 },
       ],
       lights: [
         { id: 'light.living_room', name: 'Living room', on: true },
         { id: 'light.kitchen', name: 'Kitchen', on: false },
       ],
+    }, thermostatHistory: {
+      end: Date.parse('2026-12-05T10:00:00-05:00'),
+      temperatures: [68, 67.9, 67.7, 67.4, 67.4, 67.1, 66.8, 66.6, 66.5, 66.6, 67.2, 67.6, 68.2, 68.4, 68.3, 68.8, 69]
+        .map((fahrenheit) => (fahrenheit - 32) / 1.8),
     } } },
     offline: { label: 'Offline', data: { home: { status: 'offline' } } },
     unconfigured: { label: 'Not configured', data: { home: { status: 'unconfigured' } } },

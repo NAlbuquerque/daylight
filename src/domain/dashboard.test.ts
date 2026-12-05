@@ -25,11 +25,15 @@ describe('dashboard layout', () => {
     const home = { readingId: 'climate.hall', lightIds: ['light.kitchen', 'light.office'] };
     const withHome = { ...defaultConfiguration, moduleSettings: { ...defaultConfiguration.moduleSettings, home } };
     expect(readDashboardConfiguration(withHome)?.moduleSettings.home).toEqual(home);
+    const withHiddenGraph = { ...home, showThermostatHistory: false };
+    expect(readDashboardConfiguration({ ...withHome, moduleSettings: { ...withHome.moduleSettings, home: withHiddenGraph } })
+      ?.moduleSettings.home).toEqual(withHiddenGraph);
 
     for (const invalid of [
       { ...home, readingId: 'light.kitchen' },
       { ...home, lightIds: ['climate.hall'] },
       { ...home, lightIds: ['light.kitchen', 'light.kitchen'] },
+      { ...home, showThermostatHistory: 'false' },
     ]) {
       expect(readDashboardConfiguration({ ...withHome, moduleSettings: { ...withHome.moduleSettings, home: invalid } })).toBeNull();
     }

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { HomeCard } from '../modules/home/HomeCard';
-import type { HomeControls, HomeSnapshot } from '../modules/home/types';
+import type { HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
 import { SonosCard } from '../modules/sonos/Sonos';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
@@ -20,6 +20,7 @@ import { defaultTodaySettings } from '../modules/today/settings';
 export interface DashboardModuleData {
   clock?: Date;
   home?: HomeSnapshot;
+  thermostatHistory?: ThermostatHistory;
   sonos?: SonosState;
   weather?: WeatherData;
   agenda?: TodayData;
@@ -104,7 +105,7 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
       travel={data?.travel} previewTime={data?.clock} week={data?.week} fillUpcoming={size === 'tall'}
       settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
     case 'home': return <HomeCard preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
-      controls={homeControls} onOpen={onOpenHome} />;
+      controls={homeControls} onOpen={onOpenHome} sampleHistory={data?.thermostatHistory} />;
     case 'countdown': return <Countdown data={data} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
   }
 }

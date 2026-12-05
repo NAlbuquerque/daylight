@@ -1,6 +1,6 @@
 import { pipeline } from 'node:stream/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { HomeLight, HomeReading, HomeSnapshot } from '../src/modules/home/types.ts';
+import { thermostatHistoryMs, type HomeLight, type HomeReading, type HomeSnapshot, type ThermostatHistory } from '../src/modules/home/types.ts';
 import { onThisDevice } from './device-access.ts';
 
 const entityPattern = /^(sensor|climate|light)\.[a-z0-9_]+$/;
@@ -53,6 +53,28 @@ function celsius(value: unknown, unit: unknown) {
   return null;
 }
 
+function thermostatSamples(payload: unknown, id: string, unit: unknown, start: number, end: number) {
+  if (!Array.isArray(payload) || payload.some((series) => !Array.isArray(series))) throw new Error('Invalid thermostat history');
+  const states = payload.flatMap((series: unknown[]) => series).flatMap((entry: unknown) => {
+    const { entity_id, state, attributes, last_updated, last_changed } = object(entry);
+    const timestamp = last_updated ?? last_changed;
+    const at = typeof timestamp === 'string' ? Date.parse(timestamp) : NaN;
+    if (entity_id !== id || typeof state !== 'string' || !Number.isFinite(at) || at > end) return [];
+    const value = state === 'unknown' || state === 'unavailable' ? null : celsius(object(attributes).current_temperature, unit);
+    return [{ at, value }];
+  }).sort((left, right) => left.at - right.at);
+
+  // Sample the last reported temperature every five minutes, retaining unavailable readings as gaps.
+  const interval = 5 * 60_000;
+  let next = 0;
+  let value: number | null = null;
+  return Array.from({ length: (end - start) / interval + 1 }, (_, index) => {
+    const at = start + index * interval;
+    while (next < states.length && states[next].at <= at) value = states[next++].value;
+    return value;
+  });
+}
+
 function normalize(id: string, payload: unknown, climateUnit: unknown, room: unknown): HomeLight | HomeReading | undefined {
   const { state, attributes } = object(payload);
   const attrs = object(attributes);
@@ -84,6 +106,7 @@ function normalize(id: string, payload: unknown, climateUnit: unknown, room: unk
 export function openHomeAssistantRoute(env: Environment, requestProvider: typeof fetch = fetch) {
   const config = readConfig(env);
   const lightIds = new Set(config?.ids.filter((id) => id.startsWith('light.')));
+  const thermostatIds = new Set(config?.ids.filter((id) => id.startsWith('climate.')));
 
   async function request(path: string, init?: RequestInit) {
     if (!config) throw new Error('Home Assistant is not configured');
@@ -111,13 +134,30 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
     return lookup;
   }
 
+  async function readTemperatureUnit() {
+    return object(object(await (await request('config')).json()).unit_system).temperature;
+  }
+
+  const histories = new Map<string, { until: number; lookup: Promise<ThermostatHistory> }>();
+  function readThermostatHistory(id: string) {
+    const end = Date.now();
+    const cached = histories.get(id);
+    if (cached && cached.until > end) return cached.lookup;
+    const start = end - thermostatHistoryMs;
+    const query = new URLSearchParams({ filter_entity_id: id, end_time: new Date(end).toISOString(), significant_changes_only: '0' });
+    const lookup = Promise.all([
+      request(`history/period/${new Date(start).toISOString()}?${query}`).then((response) => response.json() as Promise<unknown>),
+      readTemperatureUnit(),
+    ]).then(([history, unit]) => ({ end, temperatures: thermostatSamples(history, id, unit, start, end) }));
+    histories.set(id, { until: end + 60_000, lookup });
+    return lookup;
+  }
+
   async function snapshot(): Promise<HomeSnapshot> {
     if (!config) return { status: 'unconfigured' };
     const [entities, climateUnit, areas] = await Promise.all([
       Promise.allSettled(config.ids.map(async (id) => (await request('states/' + id)).json() as Promise<unknown>)),
-      config.ids.some((id) => id.startsWith('climate.'))
-        ? request('config').then(async (response) => object(object(await response.json()).unit_system).temperature).catch(() => undefined)
-        : undefined,
+      thermostatIds.size ? readTemperatureUnit().catch(() => undefined) : undefined,
       readRooms(config.ids),
     ]);
     if (entities.length && entities.every((entity) => entity.status === 'rejected')) return { status: 'offline' };
@@ -276,7 +316,7 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
   }
 
   return async (incoming: IncomingMessage, response: ServerResponse) => {
-    function send(status: number, data: HomeSnapshot) {
+    function send(status: number, data: HomeSnapshot | ThermostatHistory) {
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
     }
 
@@ -297,6 +337,19 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
     }
 
     if (!onThisDevice(incoming, accessHeader)) return send(403, { status: 'wall-only' });
+    if (incoming.method === 'GET' && query.has('thermostat-history')) {
+      const id = query.get('thermostat-history') ?? '';
+      if (!thermostatIds.has(id)) {
+        response.writeHead(404, { 'Cache-Control': 'no-store' }).end();
+        return;
+      }
+      try {
+        send(200, await readThermostatHistory(id));
+      } catch {
+        send(502, { status: 'offline' });
+      }
+      return;
+    }
     if (incoming.method === 'GET' && query.has('camera-config')) {
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
         .end(JSON.stringify({ enabled: !!config?.cameraId, doorbell: !!config?.cameraId && !!config.bellId }));

@@ -83,7 +83,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'indoor-home',
     title: 'Indoor climate & lights',
-    summary: 'Open Home in the App Tray to browse devices by room or type. See thermostat status and switch lights on or off. In Settings, choose Indoor climate & lights to pick one dashboard climate reading and the lights to control together. Selections save automatically.',
+    summary: 'Open Home in the App Tray to browse devices by room or type. Tap the Climate & lights tile to reveal its Home shortcut. In Settings, choose Indoor climate & lights to pick a dashboard climate reading and the lights to control together. A thermostat shows its indoor temperature, setpoint, and eight-hour history. Drag across the graph to inspect a reading, or turn off Show eight-hour temperature graph in Settings. Selections save automatically.',
   },
   {
     id: 'front-door',
@@ -98,7 +98,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'time-weather',
     title: 'Time & Weather',
-    summary: 'Add Time & Weather from the Module Tray in Arrange. The Tall size shows seven days of conditions, highs, and lows side by side. Tap the tile to open Weather. Check the configured forecast location in Server Setup.',
+    summary: 'Add Time & Weather from the Module Tray in Arrange. The date sits above the clock. In Tall size, seven days of conditions, highs, and lows sit along the bottom. Tap the tile to open Weather. Check the configured forecast location in Server Setup.',
   },
   {
     id: 'clock',

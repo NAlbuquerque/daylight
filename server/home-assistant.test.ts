@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { once } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ThermostatHistory } from '../src/modules/home/types.ts';
 import { openHomeAssistantRoute } from './home-assistant';
 
 const home = 'http://homeassistant.test:8123';
@@ -176,6 +177,45 @@ describe('Home Assistant route', () => {
       [home + '/api/services/light/turn_on', { entity_id: 'light.kitchen' }],
       [home + '/api/services/light/turn_off', { entity_id: ['light.kitchen', 'light.office'] }],
     ]);
+  });
+
+  it('serves only the configured thermostat history on the wall and retains gaps in attribute readings', async () => {
+    const provider = vi.fn<typeof fetch>(async (input, options) => {
+      expect(new Headers(options?.headers).get('authorization')).toBe('Bearer example-token');
+      const url = new URL(String(input));
+      if (url.pathname === '/api/config') return Response.json({ unit_system: { temperature: '°F' } });
+      expect(url.searchParams.get('filter_entity_id')).toBe('climate.hall');
+      expect(url.searchParams.get('significant_changes_only')).toBe('0');
+      expect(url.searchParams.has('minimal_response')).toBe(false);
+      const start = Date.parse(url.pathname.split('/').at(-1)!);
+      const end = Date.parse(url.searchParams.get('end_time')!);
+      expect(end - start).toBe(8 * 60 * 60_000);
+      const hours = (offset: number) => new Date(start + offset * 60 * 60_000).toISOString();
+      return Response.json([[
+        { entity_id: 'climate.hall', state: 'heat', last_changed: hours(-6), last_updated: hours(-1), attributes: { current_temperature: 68 } },
+        { entity_id: 'climate.hall', state: 'heat', last_changed: hours(-6), last_updated: hours(1), attributes: { current_temperature: 71.6 } },
+        { entity_id: 'climate.hall', state: 'unavailable', last_updated: hours(2), attributes: { current_temperature: 80 } },
+        { entity_id: 'climate.unlisted', state: 'heat', last_updated: hours(3), attributes: { current_temperature: 75 } },
+        { entity_id: 'climate.hall', state: 'heat', last_updated: hours(6), attributes: { current_temperature: 69.8 } },
+      ]]);
+    });
+    const { route, headers } = await start(provider);
+    const history = route + '?thermostat-history=climate.hall';
+    expect((await fetch(history)).status).toBe(403);
+    expect((await fetch(history, { headers: { ...headers, 'Sec-Fetch-Site': 'cross-site' } })).status).toBe(403);
+    expect((await fetch(route + '?thermostat-history=climate.unlisted', { headers })).status).toBe(404);
+    expect((await fetch(route + '?thermostat-history=sensor.hall', { headers })).status).toBe(404);
+    expect(provider).not.toHaveBeenCalled();
+    const response = await fetch(history, { headers });
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const { temperatures } = await response.json() as ThermostatHistory;
+    expect(temperatures).toHaveLength(97);
+    expect(temperatures[0]).toBe(20);
+    expect(temperatures[12]).toBeCloseTo(22);
+    expect(temperatures.slice(24, 72).every((value: unknown) => value === null)).toBe(true);
+    expect(temperatures.at(-1)).toBeCloseTo(21);
+    expect((await fetch(history, { headers })).status).toBe(200);
+    expect(provider).toHaveBeenCalledTimes(2);
   });
 
   it('distinguishes missing configuration from an unreachable provider', async () => {

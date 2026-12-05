@@ -25,6 +25,11 @@ export function HomeSettingsFields({ snapshot, value, onChange }: {
           <option value={selected.readingId}>{selected.readingId} · Unavailable</option>}
       </Select>
     </label>
+    {selected.readingId.startsWith('climate.') && <label className="home-settings-history">
+      <Input type="checkbox" checked={selected.showThermostatHistory !== false} onChange={(event) =>
+        onChange({ ...selected, showThermostatHistory: event.currentTarget.checked })} />
+      Show eight-hour temperature graph
+    </label>}
     {!!choices.length && <fieldset>
       <legend>Dashboard lights</legend>
       <p>Select multiple lights to control them together.</p>

@@ -18,6 +18,11 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
   const clock = formatClock(date, preferences);
   const temp = (value: number) => formatTemperature(value, preferences);
   const weekday = new Intl.DateTimeFormat(preferences.locale, { weekday: 'short', timeZone: 'UTC' });
+  const dateParts = new Intl.DateTimeFormat(preferences.locale, {
+    month: 'long', day: 'numeric', year: 'numeric', timeZone: preferences.timeZone, calendar: 'gregory',
+  }).formatToParts(date);
+  const datePart = (type: 'month' | 'day' | 'year') => dateParts.find((entry) => entry.type === type)?.value;
+  const dateLabel = `${datePart('month')}, ${datePart('day')} ${datePart('year')}`;
   const localDate = new Intl.DateTimeFormat('en-US', {
     year: 'numeric', month: 'numeric', day: 'numeric', timeZone: preferences.timeZone,
   }).formatToParts(date);
@@ -28,8 +33,8 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
   return (
     <Panel as="article" className="module time-weather" aria-label="Time & Weather" onClick={onOpen}>
       <div className="time-weather-main">
-        <div>
-          <p>{clock.date}</p>
+        <p className="time-weather-date">{dateLabel}</p>
+        <div className="time-weather-clock">
           <time dateTime={date.toISOString()} aria-label={clock.label}>
             <span>{clock.time}</span>
             {clock.period && <small>{clock.period}</small>}
@@ -47,6 +52,7 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
       {data.status === 'ready' && data.tomorrow && (
         <p className="time-weather-tomorrow">Tomorrow · {weatherConditions[data.tomorrow.condition].label} · {temp(data.tomorrow.high)}</p>
       )}
+      {data === sampleWeather && <p className="time-weather-source">Sample weather</p>}
       {data.status === 'ready' && data.week?.length === 7 && (
         <table className="time-weather-week">
           <caption>7-day forecast</caption>
@@ -64,7 +70,6 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
           })}</tr></tbody>
         </table>
       )}
-      {data === sampleWeather && <p className="time-weather-source">Sample weather</p>}
       {onOpen && <Button className="ui-module-trigger time-weather-open" variant="quiet" aria-label="Open Weather" />}
     </Panel>
   );

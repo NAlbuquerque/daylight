@@ -1,0 +1,131 @@
+import { useId, useState, type CSSProperties } from 'react';
+import type { RegionalPreferences } from '../../domain/dashboard';
+import { formatTime } from '../../lib/format';
+import { formatReading, thermostatDialParts } from './presentation';
+import { thermostatHistoryMs, type HomeReading, type ThermostatHistory } from './types';
+import { useThermostatHistory } from './useHomeAssistant';
+
+export function ThermostatCard({ reading, preferences, showHistory, sample }: {
+  reading: HomeReading;
+  preferences: RegionalPreferences;
+  showHistory: boolean;
+  sample?: ThermostatHistory;
+}) {
+  const heading = useId();
+  const tone = reading.mode === 'heating' ? 'heat' : reading.mode === 'cooling' ? 'cool' : undefined;
+  const mode = reading.mode?.replaceAll('_', ' ').replace(/^./, (character) => character.toUpperCase());
+  const temperature = (degrees: number) => formatReading(degrees, 'thermostat', preferences);
+  const dial = reading.value === null ? undefined : thermostatDialParts(reading.value, preferences);
+  const dialDigits = dial?.filter(({ type }) => type !== 'unit' && type !== 'literal').map(({ value }) => value).join('').length ?? 0;
+
+  return <section className="home-thermostat" aria-labelledby={heading} data-tone={tone} data-history={showHistory}>
+    <header className="home-thermostat-header">
+      <h3 id={heading} title={reading.name}>{reading.name}</h3>
+      {mode && <span className="home-thermostat-mode">{mode}</span>}
+    </header>
+    <div className="home-thermostat-readings">
+      <div className="home-thermostat-present">
+        <div className="home-thermostat-dial">
+          <strong data-long-reading={dialDigits > 2}>{dial ? dial.map(({ type, value }, index) =>
+            <span key={index} className={type === 'unit' ? 'home-thermostat-unit' : undefined}>{value}</span>) : '—'}</strong>
+          <small>{reading.value === null ? 'Unavailable' : 'Indoor'}</small>
+        </div>
+        {reading.target != null && <small>Set to <b>{temperature(reading.target)}</b></small>}
+      </div>
+      {showHistory && <TemperatureTrend key={reading.id} id={reading.id} sample={sample} preferences={preferences} />}
+    </div>
+  </section>;
+}
+
+function TemperatureTrend({ id, sample, preferences }: {
+  id: string;
+  sample?: ThermostatHistory;
+  preferences: RegionalPreferences;
+}) {
+  const history = useThermostatHistory(sample ? undefined : id);
+  const data = sample ?? history;
+  if (!data || data.temperatures.length < 2 || !data.temperatures.some((value) => value !== null)) {
+    return <div className="home-thermostat-trend">
+      <h4>Last 8 hr</h4>
+      <p>{data === undefined ? 'Loading history…' : data === null ? 'History unavailable' : 'No recorded history'}</p>
+    </div>;
+  }
+  return <TemperatureChart data={data} preferences={preferences} />;
+}
+
+function TemperatureChart({ data: { end, temperatures }, preferences }: {
+  data: ThermostatHistory;
+  preferences: RegionalPreferences;
+}) {
+  const [selected, setSelected] = useState<number>();
+  const gradient = useId();
+  const last = temperatures.length - 1;
+  const index = Math.min(selected ?? last, last);
+  const reading = temperatures[index];
+  const time = formatTime(new Date(end - thermostatHistoryMs * (1 - index / last)), preferences);
+  const value = reading === null ? 'No reading' : formatReading(reading, 'thermostat', preferences, 1);
+  const displayUnit = (degrees: number) => preferences.temperatureUnit === 'F' ? degrees * 1.8 + 32 : degrees;
+  const values = temperatures.map((degrees) => degrees === null ? null : displayUnit(degrees));
+  const available = values.filter((degrees) => degrees !== null);
+  const bottom = Math.floor(Math.min(...available));
+  const top = Math.max(bottom + 2, Math.ceil(Math.max(...available)));
+  const x = (position: number) => position / last * 160;
+  const y = (degrees: number) => 52 - (degrees - bottom) / (top - bottom) * 48;
+  const segments: string[] = [];
+  const fills: string[] = [];
+  let startX = '';
+  let points: string[] = [];
+  function closeSegment() {
+    if (!points.length) return;
+    const segment = 'M' + points.join(' L');
+    segments.push(points.length === 1 ? `${segment} h0.1` : segment);
+    if (points.length > 1) fills.push(`${segment} V52 H${startX} Z`);
+    points = [];
+  }
+  values.forEach((degrees, position) => {
+    if (degrees === null) {
+      closeSegment();
+      return;
+    }
+    const positionX = x(position).toFixed(1);
+    if (!points.length) startX = positionX;
+    points.push(`${positionX} ${y(degrees).toFixed(1)}`);
+  });
+  closeSegment();
+  const chartValue = values[index];
+  const cursor = {
+    '--history-x': `${index / last * 100}%`,
+    '--history-y': chartValue === null ? undefined : `${y(chartValue) / 56 * 100}%`,
+  } as CSSProperties;
+  const axis = new Intl.NumberFormat(preferences.locale);
+
+  return <div className="home-thermostat-trend">
+    <div className="home-thermostat-trend-heading">
+      <h4>Last 8 hours</h4>
+      <output aria-live="off">{value}</output>
+    </div>
+    <div className="home-thermostat-chart">
+      <div className="home-thermostat-axis" aria-hidden="true"><span>{axis.format(top)}°</span><span>{axis.format(bottom)}°</span></div>
+      <div>
+        <div className="home-thermostat-plot" style={cursor}>
+          <svg viewBox="0 0 160 56" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id={gradient} x2="0%" y2="100%">
+              <stop offset="0%" stopColor="currentColor" stopOpacity=".18" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity=".02" />
+            </linearGradient></defs>
+            <path className="home-thermostat-grid" d="M0 4H160 M0 52H160" />
+            <path d={fills.join(' ')} fill={`url(#${gradient})`} />
+            <path className="home-thermostat-line" d={segments.join(' ')} />
+          </svg>
+          <span className="home-thermostat-cursor" aria-hidden="true" />
+          {chartValue !== null && <span className="home-thermostat-dot" aria-hidden="true" />}
+          <input type="range" min={0} max={last} value={index}
+            aria-label="Indoor temperature over the last eight hours" aria-valuetext={`${value}, ${time}`}
+            onChange={(event) => setSelected(event.currentTarget.valueAsNumber)}
+            onBlur={() => setSelected(undefined)} />
+        </div>
+        <div className="home-thermostat-hours" aria-hidden="true"><span>8 hr ago</span><span>{selected === undefined ? 'Now' : time}</span></div>
+      </div>
+    </div>
+  </div>;
+}

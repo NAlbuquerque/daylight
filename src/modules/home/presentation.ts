@@ -12,12 +12,25 @@ export function homeStatus(snapshot?: HomeSnapshot) {
     ? 'No supported devices selected.' : messages[snapshot.status];
 }
 
-export function formatReading(value: number, kind: HomeReading['kind'], { locale, temperatureUnit }: RegionalPreferences) {
-  if (kind === 'humidity') return new Intl.NumberFormat(locale, { style: 'percent' }).format(value / 100);
+function temperatureFormat(value: number, { locale, temperatureUnit }: RegionalPreferences, maximumFractionDigits: number) {
   const fahrenheit = temperatureUnit === 'F';
-  return new Intl.NumberFormat(locale, {
-    style: 'unit', unit: fahrenheit ? 'fahrenheit' : 'celsius', maximumFractionDigits: 0,
-  }).format(fahrenheit ? value * 1.8 + 32 : value);
+  return {
+    value: fahrenheit ? value * 1.8 + 32 : value,
+    formatter: new Intl.NumberFormat(locale, {
+      style: 'unit', unit: fahrenheit ? 'fahrenheit' : 'celsius', maximumFractionDigits,
+    }),
+  };
+}
+
+export function formatReading(value: number, kind: HomeReading['kind'], preferences: RegionalPreferences, maximumFractionDigits = 0) {
+  if (kind === 'humidity') return new Intl.NumberFormat(preferences.locale, { style: 'percent' }).format(value / 100);
+  const temperature = temperatureFormat(value, preferences, maximumFractionDigits);
+  return temperature.formatter.format(temperature.value);
+}
+
+export function thermostatDialParts(value: number, preferences: RegionalPreferences) {
+  const temperature = temperatureFormat(value, preferences, 0);
+  return temperature.formatter.formatToParts(temperature.value);
 }
 
 export function thermostatStatus(reading: HomeReading, preferences: RegionalPreferences) {

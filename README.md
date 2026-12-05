@@ -141,6 +141,8 @@ Restart Daylight and check **Settings → Server Setup → Home Assistant**. On 
 
 On the wall, open **Settings → Indoor climate & lights** to choose the dashboard reading and one or more lights. Daylight saves the selection automatically. The tile uses a single button for the selected lights, including a Home Assistant light group if you selected one. Until a dashboard selection is saved, Daylight shows the first thermostat (or climate sensor) and the first light in the configured list. Live controls and device selection are available on the kiosk’s loopback address, `http://127.0.0.1:4173/`.
 
+When the dashboard reading is a thermostat, the tile shows a dial and an eight-hour graph. Use **Show eight-hour temperature graph** in the same settings to hide or restore the graph. The selected thermostat needs to be included in Home Assistant’s Recorder for its history to appear. [Home Assistant History integration](https://www.home-assistant.io/integrations/history/)
+
 ### Show the front-door camera
 
 Add the camera entity ID as `HOMECALENDAR_FRONT_DOOR_CAMERA` in the same Daylight server environment file. For automatic display, set `HOMECALENDAR_DOORBELL_ENTITY` to the press entity you see change in **Developer Tools → States** when you ring the bell. Daylight accepts a `binary_sensor.*` entity that goes from off to on, or an `event.*` entity that reports a `ring` event. [Home Assistant doorbell events](https://www.home-assistant.io/integrations/event/)

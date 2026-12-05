@@ -11,12 +11,18 @@
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: center;
-  gap: clamp(6px, 2cqi, 16px);
+  gap: clamp(4px, 1.8cqi, 12px) clamp(6px, 2cqi, 16px);
 }
 .time-weather-main > * { min-width: 0; overflow-wrap: anywhere; }
-.time-weather-main > :first-child { container-type: inline-size; }
+.time-weather-clock { container-type: inline-size; }
 
 .time-weather p { margin: 0; font-size: calc(12px * var(--text-scale)); }
+.time-weather .time-weather-date {
+  grid-column: 1 / -1;
+  font-size: calc(clamp(14px, 4.8cqi, 28px) * var(--text-scale));
+  font-weight: 650;
+  line-height: 1.15;
+}
 .time-weather time {
   display: flex;
   flex-wrap: nowrap;
@@ -37,6 +43,8 @@
 .time-weather-open.ui-button { pointer-events: none; }
 
 .time-weather-week { display: none; width: 100%; table-layout: fixed; border-collapse: collapse; }
+.wall-preview .size-tall .module.time-weather:has(> .time-weather-week) { grid-template-rows: minmax(min-content, 1fr); align-content: normal; }
+.size-tall .time-weather:has(> .time-weather-week) > .time-weather-main { align-self: center; }
 .size-tall .time-weather-week { display: table; }
 .size-tall .time-weather:has(.time-weather-week) .time-weather-tomorrow { display: none; }
 .time-weather-week caption { text-align: left; font-weight: 600; padding-block-end: 8px; }
