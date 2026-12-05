@@ -266,7 +266,17 @@ it('controls selected rooms and transfers coordination while regrouping', async 
     system: { selected: office.id, groups: [{ id: kitchen.id, members: [kitchen.id, living.id] }, { id: office.id, members: [office.id, den.id] }],
       rooms: expect.arrayContaining([{ id: living.id, name: living.name, volume: 38 }]) },
   });
+  const soapCount = (action: string) => request.mock.calls.filter(([, options]) =>
+    new Headers(options?.headers).get('SOAPAction')?.endsWith(`#${action}"`)).length;
+  await sonos.state(office.id, true);
+  await expect(sonos.state(office.id, true, false)).resolves.toMatchObject({
+    system: { selected: office.id, rooms: expect.arrayContaining([{ id: office.id, name: office.name }]) },
+  });
+  expect(soapCount('GetZoneGroupState')).toBe(1);
+  expect(soapCount('GetVolume')).toBe(rooms.length);
   await sonos.setRoomVolume(living.id, 44);
+  await sonos.state(office.id, true);
+  expect(soapCount('GetVolume')).toBe(rooms.length * 2);
   await sonos.setVolume(32, office.id);
   await expect(sonos.setRooms(kitchen.id, [kitchen.id], [office.id])).rejects.toThrow('group changed');
   expect(writes.map(([id, action]) => [id, action])).toEqual([

@@ -393,9 +393,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .sonos-vinyl-rotation { --record-turn-duration: 14s; animation: sonos-vinyl-spin var(--record-turn-duration) linear infinite paused; }
   .sonos-record-label-status { animation: sonos-vinyl-spin var(--record-turn-duration) linear infinite reverse paused; }
-  .sonos-vinyl-deck[data-playing="true"][data-seeking="false"]:not(.sonos-now-playing[inert] *) .sonos-vinyl-disc:not(.sonos-vinyl-out)
+  .sonos-vinyl-deck[data-playing="true"][data-seeking="false"]:not(:where(.sonos-now-playing[inert] *, .wall-app-page[inert] *)) .sonos-vinyl-disc:not(.sonos-vinyl-out)
     :is(.sonos-vinyl-rotation, .sonos-record-label-status) { animation-play-state: running; }
-  .sonos-record-label-status[data-loading="true"] svg { animation: sonos-artwork-loading 1.3s ease-in-out infinite alternate; }
+  .sonos-record-label-status[data-loading="true"]:not(:where(.wall-app-page[inert] *)) svg { animation: sonos-artwork-loading 1.3s ease-in-out infinite alternate; }
   .sonos-vinyl-arm-shadow { transition: transform 170ms ease, filter 170ms ease, opacity 170ms ease; }
   .sonos-vinyl-deck[data-seeking="false"][data-seek-pending="false"] .sonos-vinyl-arm {
     transition: transform 650ms linear;

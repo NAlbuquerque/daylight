@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createDAVClient } from 'tsdav';
+import { createDAVClient, type DAVCalendar } from 'tsdav';
 import { readICalendar } from './ical.ts';
 import type { CalendarSource } from './source.ts';
 
@@ -21,26 +21,43 @@ export function iCloudCalendar(env: ICloudEnvironment): CalendarSource | undefin
     color: palette[index % palette.length],
   }));
 
+  type Discovery = { client: Awaited<ReturnType<typeof createDAVClient>>; discovered: DAVCalendar[] };
+  let cached: { until: number; lookup: Promise<Discovery> } | undefined;
+
+  async function discover(): Promise<Discovery> {
+    if (!username || !password) throw new Error('iCloud credentials are incomplete.');
+    const client = await createDAVClient({
+      serverUrl: appleURL,
+      credentials: { username, password },
+      authMethod: 'Basic',
+      defaultAccountType: 'caldav',
+      fetch: (input, init) => fetchICloud(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(12_000) }),
+    });
+    return { client, discovered: await client.fetchCalendars({ fetchOptions: { signal: AbortSignal.timeout(12_000) } }) };
+  }
+
   return {
     calendars,
     async readDay(day) {
-      if (!username || !password) throw new Error('iCloud credentials are incomplete.');
-      const signal = AbortSignal.timeout(12000);
-      const client = await createDAVClient({
-        serverUrl: appleURL,
-        credentials: { username, password },
-        authMethod: 'Basic',
-        defaultAccountType: 'caldav',
-        fetch: (input, init) => fetchICloud(input, { ...init, signal }),
-      });
-      const discovered = await client.fetchCalendars();
+      if (!cached || cached.until <= Date.now()) {
+        const lookup = discover();
+        cached = { until: Date.now() + 10 * 60_000, lookup };
+        void lookup.catch(() => { if (cached?.lookup === lookup) cached = undefined; });
+      }
+      const { lookup } = cached;
+      const { client, discovered } = await lookup;
+      const signal = AbortSignal.timeout(12_000);
       const results = await Promise.allSettled(calendars.map(async ({ id, label }) => {
         const matches = discovered.filter((calendar) => calendar.displayName === label);
-        if (matches.length !== 1) throw new Error('Configured iCloud calendar could not be matched.');
+        if (matches.length !== 1) return undefined;
         const objects = await client.fetchCalendarObjects({
           calendar: matches[0],
           timeRange: { start: day.queryStart.toISOString(), end: day.queryEnd.toISOString() },
           useMultiGet: false,
+          fetchOptions: { signal },
+        }).catch((error: unknown) => {
+          if (cached?.lookup === lookup) cached = undefined;
+          throw error;
         });
         return objects.flatMap(({ data }) => {
           if (typeof data !== 'string') throw new Error('Missing iCalendar data.');
@@ -48,8 +65,11 @@ export function iCloudCalendar(env: ICloudEnvironment): CalendarSource | undefin
         });
       }));
       return {
-        events: results.flatMap((result) => result.status === 'fulfilled' ? result.value : []),
-        unavailable: calendars.filter((_, index) => results[index].status === 'rejected').map(({ id }) => id),
+        events: results.flatMap((result) => result.status === 'fulfilled' ? result.value ?? [] : []),
+        unavailable: calendars.filter((_, index) => {
+          const result = results[index];
+          return result.status === 'rejected' || result.value === undefined;
+        }).map(({ id }) => id),
       };
     },
   };

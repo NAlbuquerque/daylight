@@ -9,6 +9,7 @@ import { SonosRooms } from './SonosRooms';
 import { transferFavoriteArtwork, transferFavoriteRecord } from './favoriteTransition';
 import { isSonosPlaying } from './visibility';
 import type { SonosControls, SonosFavorite, SonosFavoriteControls, SonosLayout, SonosPlaybackContext, SonosRoomControls, SonosState } from './types';
+import { useWallPageActive } from '../../lib/wallPageActivity';
 import './sonos.css';
 import './vinyl.css';
 
@@ -303,14 +304,15 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   const duration = progress?.duration ?? 0;
   const lastSeekSecond = Math.max(0, duration - Math.min(5, Math.max(1, Math.floor(duration / 20))));
   const [sample, setSample] = useState<{ source: typeof progress; offset: number }>();
+  const active = useWallPageActive();
   useEffect(() => {
-    if (!playing || !progress) return;
+    if (!active || !playing || !progress) return;
     const started = performance.now();
     const timer = window.setInterval(() => {
       setSample({ source: progress, offset: Math.floor((performance.now() - started) / 1_000) });
     }, 1_000);
     return () => window.clearInterval(timer);
-  }, [playing, progress]);
+  }, [active, playing, progress]);
   const elapsed = Math.min(duration, (progress?.elapsed ?? 0) + (playing && sample?.source === progress ? sample?.offset ?? 0 : 0));
 
   const [expanded, setExpanded] = useState(false);
@@ -456,8 +458,9 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   );
 }
 
-export function Sonos({ state, pending, error, send, favorites, roomControls }: SonosControls & {
+export function Sonos({ state, pending, error, send, favorites, roomControls, speakers }: SonosControls & {
   state?: SonosState; favorites?: SonosFavoriteControls; roomControls?: SonosRoomControls;
+  speakers?: React.Ref<HTMLDivElement>;
 }) {
   const ready = state?.status === 'ready' ? state : undefined;
   const stopped = ready?.transport === 'STOPPED' || ready?.transport === 'NO_MEDIA_PRESENT';
@@ -511,7 +514,9 @@ export function Sonos({ state, pending, error, send, favorites, roomControls }: 
           onPlay={(favorite) => void playFavorite(favorite.id)} />}
         {ready?.system?.selected && <SonosQueue key={ready.system.selected} target={ready.system.selected}
           trackKey={ready.trackKey} pending={pending} send={send} />}
-        {roomControls && <SonosRooms roomControls={roomControls} current={ready?.system} pending={pending} send={send} />}
+        {roomControls && <div className="sonos-speakers" ref={speakers}>
+          <SonosRooms roomControls={roomControls} current={ready?.system} pending={pending} send={send} />
+        </div>}
       </div>
     </section>
   );

@@ -10,6 +10,16 @@ export function useSonos(active: boolean, fullScreen = false) {
   const [refresh, setRefresh] = useState(0);
   const [list, setList] = useState<SonosFavorites>();
   const sending = useRef(false);
+  const speakers = useRef<HTMLDivElement>(null);
+  const [roomVolumesVisible, setRoomVolumesVisible] = useState(false);
+
+  useEffect(() => {
+    const target = speakers.current;
+    if (!active || !fullScreen || !target || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setRoomVolumesVisible(entry.isIntersecting));
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [active, fullScreen]);
   const target = fullScreen ? selectedRoom : undefined;
   const stateQuery = fullScreen ? new URLSearchParams({ rooms: '', ...(target && { target }) }).toString() : '';
   const state = snapshot?.query === stateQuery ? snapshot.state : undefined;
@@ -25,7 +35,9 @@ export function useSonos(active: boolean, fullScreen = false) {
     }
     async function poll() {
       try {
-        const response = await fetch(stateQuery ? `/api/sonos?${stateQuery}` : '/api/sonos', { signal: controller.signal });
+        const volumes = roomVolumesVisible || typeof IntersectionObserver === 'undefined';
+        const url = stateQuery ? `/api/sonos?${stateQuery}${volumes ? '' : '&volumes=0'}` : '/api/sonos';
+        const response = await fetch(url, { signal: controller.signal });
         const next = response.ok ? await response.json() as SonosState : { status: 'unavailable' } as const;
         observe(next);
       } catch {
@@ -36,7 +48,7 @@ export function useSonos(active: boolean, fullScreen = false) {
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [active, pending, refresh, stateQuery]);
+  }, [active, pending, refresh, roomVolumesVisible, stateQuery]);
 
   useEffect(() => {
     if (!active) return;
@@ -110,7 +122,7 @@ export function useSonos(active: boolean, fullScreen = false) {
     });
   }
 
-  return { state, pending, error, send, roomControls: { system, selectRoom, applyRooms }, favorites: { list, play: (id: string) => run(
+  return { state, pending, error, send, speakers, roomControls: { system, selectRoom, applyRooms }, favorites: { list, play: (id: string) => run(
     new URLSearchParams({ favorite: id }), 'Sonos could not play that favorite. Try again.',
   ) } };
 }

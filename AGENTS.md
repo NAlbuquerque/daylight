@@ -18,6 +18,13 @@ Daylight is a local-first family hub for a 24.5-inch portrait Raspberry Pi 5 kio
 - Use shared UI and theme tokens. Keep portrait touch targets large, support all four display sizes, and honor reduced motion. Use US English and locale-aware time, date, and temperature formatting.
 - Keep changes focused. Update the in-app guide when a feature ships or changes. Keep setup in the README or Pi guide and roadmap detail in the PRD.
 
+## Data and performance patterns
+
+- Keep provider credentials and requests in the Pi server adapter. Share one browser snapshot or query across consumers of the same data. Pass data and commands into modules. Use separate queries for data with different scope or cadence, such as visible calendar ranges, thermostat history, and camera media.
+- Share in-flight provider reads and bound caches by freshness and size. Cache slow-changing discovery and configuration separately from live state. Check provider state fresh when a command depends on it, then invalidate affected reads after the command. Keep stale data visibly marked when it is useful during an outage, and retain the existing access checks.
+- Poll only while a consumer needs the data. Carousel slides stay mounted for swipe transitions, so use `useWallPageActive` for slide-local polling and timers. Stop timers and cancel browser reads on deactivation. Keep wall-wide events, such as the doorbell, active when their app is offscreen. Match timer frequency to what the screen displays.
+- In new adapters, verify upstream request counts, cache invalidation after writes, and retry after a provider failure. When tuning the Pi, compare Chromium and Node CPU and memory for the same idle dashboard, app switches, and front-door camera session.
+
 ## Verify
 
 - `npm run check` runs lint, tests, and the production build.

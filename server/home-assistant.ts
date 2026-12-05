@@ -134,8 +134,13 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
     return lookup;
   }
 
-  async function readTemperatureUnit() {
-    return object(object(await (await request('config')).json()).unit_system).temperature;
+  let temperatureUnit: { until: number; lookup: Promise<unknown> } | undefined;
+  function readTemperatureUnit() {
+    if (temperatureUnit && temperatureUnit.until > Date.now()) return temperatureUnit.lookup;
+    const lookup = request('config').then(async (response) => object(object(await response.json()).unit_system).temperature);
+    temperatureUnit = { until: Date.now() + 5 * 60_000, lookup };
+    void lookup.catch(() => { if (temperatureUnit?.lookup === lookup) temperatureUnit = undefined; });
+    return lookup;
   }
 
   const histories = new Map<string, { until: number; lookup: Promise<ThermostatHistory> }>();
@@ -169,6 +174,17 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
       else if (item) readings.push(item);
     }
     return { status: 'ready', readings, lights };
+  }
+
+  let currentSnapshot: { lookup: Promise<HomeSnapshot>; until: number } | undefined;
+  function readSnapshot() {
+    if (currentSnapshot && currentSnapshot.until > Date.now()) return currentSnapshot.lookup;
+    const entry = { lookup: snapshot(), until: Infinity };
+    currentSnapshot = entry;
+    void entry.lookup.then((value) => {
+      entry.until = Date.now() + (value.status === 'ready' ? 3_000 : 0);
+    }, () => { if (currentSnapshot === entry) currentSnapshot = undefined; });
+    return entry.lookup;
   }
 
   let hlsRoot: string | undefined;
@@ -355,7 +371,7 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
         .end(JSON.stringify({ enabled: !!config?.cameraId, doorbell: !!config?.cameraId && !!config.bellId }));
       return;
     }
-    if (incoming.method === 'GET') return send(200, await snapshot());
+    if (incoming.method === 'GET') return send(200, await readSnapshot());
     if (incoming.method !== 'POST') {
       response.writeHead(405, { Allow: 'GET, POST' }).end();
       return;
@@ -373,8 +389,9 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
       const result = await request('services/light/turn_' + action, {
         method: 'POST', body: JSON.stringify({ entity_id: ids.length === 1 ? ids[0] : ids }),
       });
+      currentSnapshot = undefined;
       await result.body?.cancel();
-      send(200, await snapshot());
+      send(200, await readSnapshot());
     } catch {
       send(502, { status: 'offline' });
     }

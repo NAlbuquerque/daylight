@@ -176,6 +176,33 @@ export function createSonos(seed: string, request = fetch) {
   }
 
   type Group = Awaited<ReturnType<typeof groupsFromTopology>>[number];
+  let topologyCache: { until: number; lookup: Promise<Group[]> } | undefined;
+  let volumeCache: {
+    key: string;
+    until: number;
+    lookup: Promise<{ id: string; name: string; volume: number | undefined }[]>;
+  } | undefined;
+
+  function readTopology() {
+    if (topologyCache && topologyCache.until > Date.now()) return topologyCache.lookup;
+    const lookup = groupsFromTopology();
+    topologyCache = { until: Date.now() + 12_000, lookup };
+    void lookup.catch(() => { if (topologyCache?.lookup === lookup) topologyCache = undefined; });
+    return lookup;
+  }
+
+  function readRoomVolumes(groups: Group[]) {
+    const rooms = groups.flatMap(({ members }) => members);
+    const key = JSON.stringify(groups.map(({ id, members }) => [id, members]));
+    if (volumeCache?.key === key && volumeCache.until > Date.now()) return volumeCache.lookup;
+    const lookup = Promise.all(rooms.map(async (room) => ({
+      id: room.id, name: room.name,
+      volume: readVolume(await soap(room.ip, 'RenderingControl', 'GetVolume', instance + '<Channel>Master</Channel>').catch(() => [])),
+    })));
+    volumeCache = { key, until: Date.now() + 15_000, lookup };
+    return lookup;
+  }
+
   function roomGroup(groups: Group[], target: string) {
     const group = groups.find(({ id, members }) => id === target || members.some((room) => room.id === target));
     if (!group) throw new Error('The Sonos room is no longer available.');
@@ -243,6 +270,52 @@ export function createSonos(seed: string, request = fetch) {
     return { tracks, total };
   }
 
+  async function updateRooms(target: string, expected: string[], ids: string[]) {
+    const groups = await groupsFromTopology();
+    const group = roomGroup(groups, target);
+    const membership = new Set(group.members.map(({ id }) => id));
+    const desired = new Set(ids);
+    const rooms = groups.flatMap(({ members }) => members);
+    const additions = rooms.filter(({ id }) => desired.has(id) && !membership.has(id));
+    if (desired.size !== ids.length || !ids.length || ids.some((id) => !rooms.some((room) => room.id === id))) {
+      throw new Error('The selected Sonos rooms changed.');
+    }
+    if (expected.length !== membership.size || new Set(expected).size !== membership.size
+      || expected.some((id) => !membership.has(id))) throw new Error('The Sonos group changed.');
+
+    async function delegate(from: Group, to: string) {
+      await soap(from.ip, 'AVTransport', 'DelegateGroupCoordinationTo', instance
+        + `<NewCoordinator>${xmlText(to)}</NewCoordinator><RejoinGroup>0</RejoinGroup>`);
+    }
+    async function confirmGroup(room: string, matches: (group: Group) => boolean) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const groups = await groupsFromTopology();
+        const actual = groups.find(({ id, members }) => id === room || members.some(({ id }) => id === room));
+        if (actual && matches(actual)) return;
+        if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      throw new Error('Sonos did not confirm the new group.');
+    }
+    for (const room of additions) {
+      const from = roomGroup(await groupsFromTopology(), room.id);
+      const successor = from.members.find(({ id }) => id !== room.id);
+      if (from.id === room.id && successor) {
+        await delegate(from, successor.id);
+        await confirmGroup(room.id, ({ id, members }) => id === room.id && members.length === 1);
+      }
+      await soap(room.ip, 'AVTransport', 'SetAVTransportURI', instance
+        + `<CurrentURI>x-rincon:${xmlText(group.id)}</CurrentURI><CurrentURIMetaData/>`);
+      await confirmGroup(room.id, ({ id }) => id === group.id);
+    }
+    for (const { id, ip } of group.members) {
+      if (id !== group.id && !desired.has(id)) await soap(ip, 'AVTransport', 'BecomeCoordinatorOfStandaloneGroup', instance);
+    }
+    const anchor = desired.has(group.id) ? group.id : ids[0];
+    if (anchor !== group.id) await delegate(group, anchor);
+    await confirmGroup(anchor, ({ members }) => members.length === desired.size && members.every(({ id }) => desired.has(id)));
+    return anchor;
+  }
+
   return {
     async queue(start: number, target?: string): Promise<SonosQueue> {
       const group = await displayedGroup(target);
@@ -288,8 +361,8 @@ export function createSonos(seed: string, request = fetch) {
       displayedIp = ip;
       return true;
     },
-    async state(target?: string, includeRooms = false): Promise<SonosState> {
-      const [preferred, ...others] = await groupsFromTopology();
+    async state(target?: string, includeRooms = false, includeVolumes = includeRooms): Promise<SonosState> {
+      const [preferred, ...others] = await readTopology();
       if (!preferred) throw new Error('Sonos groups are unavailable.');
       const groups = [preferred, ...others.filter(({ members }) => members.length)];
       const hold = seekHold && seekHold.until > Date.now() ? seekHold : undefined;
@@ -321,10 +394,7 @@ export function createSonos(seed: string, request = fetch) {
         }),
         soap(ip, 'GroupRenderingControl', 'GetGroupVolume', instance).catch(() => []),
         soap(ip, 'GroupRenderingControl', 'GetGroupMute', instance).catch(() => []),
-        includeRooms ? Promise.all(groups.flatMap(({ members }) => members).map(async (room) => ({
-          id: room.id, name: room.name,
-          volume: readVolume(await soap(room.ip, 'RenderingControl', 'GetVolume', instance + '<Channel>Master</Channel>').catch(() => [])),
-        }))) : undefined,
+        includeVolumes ? readRoomVolumes(groups) : undefined,
         transport === 'PLAYING' || transport === 'PAUSED_PLAYBACK'
           ? soap(ip, 'AVTransport', 'GetMediaInfo', instance, 800).catch(() => [])
           : [],
@@ -349,7 +419,8 @@ export function createSonos(seed: string, request = fetch) {
         progress: progress || sameSeekTrack?.progress,
         ...(trackKey && { trackKey }),
         status: 'ready', rooms, volume,
-        ...(roomVolumes && { system: { selected: selected.id, rooms: roomVolumes,
+        ...(includeRooms && { system: { selected: selected.id, rooms: roomVolumes
+          ?? groups.flatMap(({ members }) => members.map(({ id, name }) => ({ id, name }))),
           groups: groups.filter(({ members }) => members.length).map(({ id, members }) => ({ id, members: members.map((room) => room.id) })) } }),
         ...(mute === '0' || mute === '1' ? { muted: mute === '1' } : {}),
         transport,
@@ -363,57 +434,28 @@ export function createSonos(seed: string, request = fetch) {
       const rooms = (await groupsFromTopology()).flatMap(({ members }) => members);
       const room = rooms.find((room) => room.id === id);
       if (!room) throw new Error('The Sonos room is no longer available.');
-      await soap(room.ip, 'RenderingControl', 'SetVolume', instance + `<Channel>Master</Channel><DesiredVolume>${volume}</DesiredVolume>`);
+      try {
+        await soap(room.ip, 'RenderingControl', 'SetVolume', instance + `<Channel>Master</Channel><DesiredVolume>${volume}</DesiredVolume>`);
+      } finally {
+        volumeCache = undefined;
+      }
     },
     async setRooms(target: string, expected: string[], ids: string[]) {
-      const groups = await groupsFromTopology();
-      const group = roomGroup(groups, target);
-      const membership = new Set(group.members.map(({ id }) => id));
-      const desired = new Set(ids);
-      const rooms = groups.flatMap(({ members }) => members);
-      const additions = rooms.filter(({ id }) => desired.has(id) && !membership.has(id));
-      if (desired.size !== ids.length || !ids.length || ids.some((id) => !rooms.some((room) => room.id === id))) {
-        throw new Error('The selected Sonos rooms changed.');
+      try {
+        return await updateRooms(target, expected, ids);
+      } finally {
+        topologyCache = undefined;
+        volumeCache = undefined;
       }
-      if (expected.length !== membership.size || new Set(expected).size !== membership.size
-        || expected.some((id) => !membership.has(id))) throw new Error('The Sonos group changed.');
-
-      async function delegate(from: Group, to: string) {
-        await soap(from.ip, 'AVTransport', 'DelegateGroupCoordinationTo', instance
-          + `<NewCoordinator>${xmlText(to)}</NewCoordinator><RejoinGroup>0</RejoinGroup>`);
-      }
-      async function confirmGroup(room: string, matches: (group: Group) => boolean) {
-        for (let attempt = 0; attempt < 5; attempt++) {
-          const groups = await groupsFromTopology();
-          const actual = groups.find(({ id, members }) => id === room || members.some(({ id }) => id === room));
-          if (actual && matches(actual)) return;
-          if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 200));
-        }
-        throw new Error('Sonos did not confirm the new group.');
-      }
-      for (const room of additions) {
-        const from = roomGroup(await groupsFromTopology(), room.id);
-        const successor = from.members.find(({ id }) => id !== room.id);
-        if (from.id === room.id && successor) {
-          await delegate(from, successor.id);
-          await confirmGroup(room.id, ({ id, members }) => id === room.id && members.length === 1);
-        }
-        await soap(room.ip, 'AVTransport', 'SetAVTransportURI', instance
-          + `<CurrentURI>x-rincon:${xmlText(group.id)}</CurrentURI><CurrentURIMetaData/>`);
-        await confirmGroup(room.id, ({ id }) => id === group.id);
-      }
-      for (const { id, ip } of group.members) {
-        if (id !== group.id && !desired.has(id)) await soap(ip, 'AVTransport', 'BecomeCoordinatorOfStandaloneGroup', instance);
-      }
-      const anchor = desired.has(group.id) ? group.id : ids[0];
-      if (anchor !== group.id) await delegate(group, anchor);
-      await confirmGroup(anchor, ({ members }) => members.length === desired.size && members.every(({ id }) => desired.has(id)));
-      return anchor;
     },
     async setVolume(volume: number, target?: string) {
       const { ip } = await displayedGroup(target);
       await soap(ip, 'GroupRenderingControl', 'SnapshotGroupVolume', instance);
-      await soap(ip, 'GroupRenderingControl', 'SetGroupVolume', instance + `<DesiredVolume>${volume}</DesiredVolume>`);
+      try {
+        await soap(ip, 'GroupRenderingControl', 'SetGroupVolume', instance + `<DesiredVolume>${volume}</DesiredVolume>`);
+      } finally {
+        volumeCache = undefined;
+      }
     },
     async setMute(mute: boolean, target?: string) {
       const { ip } = await displayedGroup(target);
@@ -493,7 +535,7 @@ export function openSonosRoute(address?: string) {
       }
     }
     if (request.method === 'GET') {
-      try { return send(200, await sonos.state(target, query.has('rooms'))); }
+      try { return send(200, await sonos.state(target, query.has('rooms'), query.has('rooms') && query.get('volumes') !== '0')); }
       catch { return send(503, { status: 'unavailable' }); }
     }
     if (request.method !== 'POST') return send(405, { error: 'Method not allowed.' });

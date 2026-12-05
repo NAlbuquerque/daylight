@@ -187,17 +187,25 @@ export function App() {
   useEffect(() => {
     if (saving) return;
     const controller = new AbortController();
+    let layoutTag: string | null = null;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
         const response = await fetch('/api/layout', {
+          headers: layoutTag ? { 'If-None-Match': layoutTag } : undefined,
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
         });
+        if (response.status === 304) {
+          if (!controller.signal.aborted) setConnected(true);
+          return;
+        }
         if (!response.ok) throw new Error('Layout is unavailable.');
         const latest = readLayoutSnapshot(await response.json());
         if (!latest) throw new Error('Layout response is invalid.');
         if (controller.signal.aborted) return;
-        setSaved((current) => current?.revision === latest.revision && current.requiresPin === latest.requiresPin ? current : latest);
+        layoutTag = response.headers.get('ETag');
+        setSaved((current) => !layoutTag && current?.revision === latest.revision
+          && current.requiresPin === latest.requiresPin ? current : latest);
         setConnected(true);
       } catch {
         if (!controller.signal.aborted) setConnected(false);

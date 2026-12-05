@@ -36,13 +36,34 @@ export function openLayout(dataDirectory: string, pin?: string) {
   const activity = openActivity(database);
   const failures = new Map<string, { count: number; until: number }>();
 
-  function snapshot() {
-    const row = select.get() as { revision: number; configuration: string };
+  let cachedLayout: {
+    revision: number;
+    source: string;
+    snapshot: ReturnType<typeof decodeLayout>;
+    body: string;
+    etag: string;
+  } | undefined;
+
+  function decodeLayout(revision: number, source: string) {
     return {
-      revision: row.revision,
-      configuration: readDashboardConfiguration(JSON.parse(row.configuration)) ?? defaultConfiguration,
+      revision,
+      configuration: readDashboardConfiguration(JSON.parse(source)) ?? defaultConfiguration,
       requiresPin: Boolean(pinHash),
     };
+  }
+
+  function readLayout() {
+    const row = select.get() as { revision: number; configuration: string };
+    if (cachedLayout?.revision === row.revision && cachedLayout.source === row.configuration) return cachedLayout;
+    const snapshot = decodeLayout(row.revision, row.configuration);
+    const body = JSON.stringify(snapshot);
+    const etag = '"' + createHash('sha256').update(body).digest('base64url') + '"';
+    cachedLayout = { revision: row.revision, source: row.configuration, snapshot, body, etag };
+    return cachedLayout;
+  }
+
+  function snapshot() {
+    return readLayout().snapshot;
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse) {
@@ -56,8 +77,16 @@ export function openLayout(dataDirectory: string, pin?: string) {
     function sendActivity() {
       return send(200, { ...activity.snapshot(), requiresPin: Boolean(pinHash) });
     }
-    if (request.method === 'GET') return accessRequest ? send(200, { configured: !!pinHash, unlocked: unlocked(request) })
-      : activityRequest ? sendActivity() : send(200, snapshot());
+    if (request.method === 'GET') {
+      if (accessRequest) return send(200, { configured: !!pinHash, unlocked: unlocked(request) });
+      if (activityRequest) return sendActivity();
+      const { body, etag } = readLayout();
+      response.setHeader('ETag', etag);
+      response.setHeader('Cache-Control', 'no-store');
+      const tags = request.headers['if-none-match']?.split(',').map((tag) => tag.trim().replace(/^W\//, ''));
+      if (tags?.some((tag) => tag === etag || tag === '*')) return response.writeHead(304).end();
+      return response.writeHead(200, { 'Content-Type': 'application/json' }).end(body);
+    }
     if (request.method !== 'PUT') {
       response.setHeader('Allow', 'GET, PUT');
       return send(405, { error: 'Method unavailable.' });

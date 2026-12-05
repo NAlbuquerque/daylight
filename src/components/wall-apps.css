@@ -46,6 +46,10 @@
   touch-action: pan-y pinch-zoom;
 }
 
+.wall-app-page[inert] .countdown-pet-zzz span {
+  animation-play-state: paused;
+}
+
 .wall-app-page[data-touch-scroll] { touch-action: pinch-zoom; }
 
 .wall-app-shell:has(.wall-dock-layer[data-edge="bottom"][data-expanded="true"]) {

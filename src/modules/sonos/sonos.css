@@ -128,7 +128,8 @@
 .sonos-track .sonos-room-names { white-space: normal; overflow-wrap: anywhere; }
 .sonos-app .sonos-favorites { grid-area: favorites; display: grid; gap: 10px; container-type: inline-size; }
 
-.sonos-room-panel { grid-area: rooms; display: grid; gap: 14px; }
+.sonos-speakers { grid-area: rooms; min-width: 0; }
+.sonos-room-panel { display: grid; gap: 14px; }
 .sonos-room-panel header, .sonos-room-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sonos-group-picker { display: grid; gap: 6px; min-width: 0; }
 .sonos-group-picker .ui-select { width: 100%; min-width: 0; }

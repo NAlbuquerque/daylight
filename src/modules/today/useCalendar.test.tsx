@@ -17,8 +17,8 @@ const later = 'weekOf=2026-12-09';
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
-function Range({ query }: { query: string }) {
-  const result = useCalendarSnapshot(query, true, { keepRanges: true });
+function Range({ query, active = true, fallbackKey }: { query: string; active?: boolean; fallbackKey?: string }) {
+  const result = useCalendarSnapshot(query, active, { keepRanges: true, fallbackKey });
   const data = result?.data;
   return <output>{data?.status === 'ready' ? data.events.map(({ title }) => title).join(',') : data?.status}
     {result?.refreshFailed && ' (refresh failed)'}</output>;
@@ -67,4 +67,17 @@ it('keeps the last events when refresh fails and replaces only calendars that re
   expect(host.textContent).toBe('New family plan,School play');
   await act(async () => vi.advanceTimersByTimeAsync(30_000));
   expect(host.textContent).toBe('');
+});
+
+it('shows a cached covering month while refreshing the visible week and stops when the app is hidden', async () => {
+  const month = 'month=2026-12';
+  request.mockResolvedValueOnce(respond(ready([event('Month appointment')])));
+  request.mockRejectedValueOnce(new Error('offline'));
+  await act(async () => root.render(<Range query={month} />));
+  await act(async () => root.render(<Range query={week} fallbackKey={month} />));
+  expect(host.textContent).toBe('Month appointment (refresh failed)');
+  expect(request.mock.calls.map(([url]) => url)).toEqual([`/api/calendars?${month}`, `/api/calendars?${week}`]);
+  await act(async () => root.render(<Range query={week} fallbackKey={month} active={false} />));
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(request).toHaveBeenCalledTimes(2);
 });

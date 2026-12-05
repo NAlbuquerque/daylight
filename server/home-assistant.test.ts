@@ -124,10 +124,11 @@ describe('Home Assistant route', () => {
     });
     const { route, headers } = await start(provider);
 
-    const response = await fetch(route, { headers });
+    const [response, concurrent] = await Promise.all([fetch(route, { headers }), fetch(route, { headers })]);
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     const payload = await response.json();
+    expect(await concurrent.json()).toEqual(payload);
     expect(payload).toEqual({
       status: 'ready',
       readings: [
@@ -167,12 +168,15 @@ describe('Home Assistant route', () => {
     }
     expect(provider).not.toHaveBeenCalled();
 
+    expect(await (await fetch(route, { headers })).json()).toMatchObject({ lights: [{ on: false }, { on: false }] });
     const changed = await fetch(kitchen, post);
     expect(changed.status).toBe(200);
     expect(await changed.json()).toMatchObject({ status: 'ready', lights: [{ id: 'light.kitchen', on: true }, { id: 'light.office', on: true }] });
 
     const group = route + '?light=light.kitchen&light=light.office&action=off';
     expect(await (await fetch(group, post)).json()).toMatchObject({ lights: [{ id: 'light.kitchen', on: false }, { id: 'light.office', on: false }] });
+    expect(await (await fetch(route, { headers })).json()).toMatchObject({ lights: [{ on: false }, { on: false }] });
+    expect(provider.mock.calls.filter(([url]) => String(url) === home + '/api/config')).toHaveLength(1);
     expect(actions).toEqual([
       [home + '/api/services/light/turn_on', { entity_id: 'light.kitchen' }],
       [home + '/api/services/light/turn_off', { entity_id: ['light.kitchen', 'light.office'] }],

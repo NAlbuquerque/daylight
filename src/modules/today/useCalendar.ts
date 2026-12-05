@@ -24,7 +24,7 @@ function keepUnavailableEvents(value: CalendarSnapshot, previous?: CalendarSnaps
   return { ...value, data: { ...value.data, events } };
 }
 
-export function useCalendarSnapshot(query: string, active: boolean, { snapshotKey = query, keepRanges = false } = {}): CachedSnapshot | undefined {
+export function useCalendarSnapshot(query: string, active: boolean, { snapshotKey = query, keepRanges = false, fallbackKey }: { snapshotKey?: string; keepRanges?: boolean; fallbackKey?: string } = {}): CachedSnapshot | undefined {
   const [snapshots, setSnapshots] = useState<{ entries: Map<string, CachedSnapshot>; calendars: CalendarSnapshot['calendars'] }>();
   useEffect(() => {
     if (!active) return;
@@ -64,5 +64,10 @@ export function useCalendarSnapshot(query: string, active: boolean, { snapshotKe
     return () => { controller.abort(); clearTimeout(timer); };
   }, [query, active, snapshotKey, keepRanges]);
 
-  return snapshots?.entries.get(snapshotKey) ?? (snapshots && { calendars: snapshots.calendars, data: { status: 'loading' } });
+  const current = snapshots?.entries.get(snapshotKey);
+  const fallback = fallbackKey ? snapshots?.entries.get(fallbackKey) : undefined;
+  if (current?.data.status !== 'ready' && fallback?.data.status === 'ready') {
+    return current?.data.status === 'offline' ? { ...fallback, refreshFailed: true } : fallback;
+  }
+  return current ?? (snapshots && { calendars: snapshots.calendars, data: { status: 'loading' } });
 }

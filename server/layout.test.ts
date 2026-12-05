@@ -27,7 +27,7 @@ async function startTestServer(directory: string) {
       headers: { Origin: origin, 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }),
-    read: () => fetch(`${origin}/api/layout`),
+    read: (etag?: string) => fetch(`${origin}/api/layout`, { headers: etag ? { 'If-None-Match': etag } : undefined }),
     write: (data: object, requestOrigin = origin, cookie?: string) => fetch(`${origin}/api/layout`, {
       method: 'PUT',
       headers: { Origin: requestOrigin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
@@ -55,9 +55,13 @@ it('shares applied changes, rejects stale writes, and restores the layout after 
     } finally {
       seed.close();
     }
-    expect(await (await client.read()).json()).toMatchObject({
-      revision: 0, requiresPin: true, configuration: defaultConfiguration,
-    });
+    const initial = await client.read();
+    expect(await initial.json()).toMatchObject({ revision: 0, requiresPin: true, configuration: defaultConfiguration });
+    const etag = initial.headers.get('ETag')!;
+    expect(etag).toBeTruthy();
+    const unchanged = await client.read(etag);
+    expect(unchanged.status).toBe(304);
+    expect(await unchanged.text()).toBe('');
     const configuration = {
       ...defaultConfiguration,
       modules: defaultConfiguration.modules.map((module) => {
@@ -78,7 +82,10 @@ it('shares applied changes, rejects stale writes, and restores the layout after 
     expect(applied.status).toBe(200);
     const saved = { revision: 1, configuration, requiresPin: true };
     expect(await applied.json()).toEqual(saved);
-    expect(await (await client.read()).json()).toEqual(saved);
+    const updated = await client.read(etag);
+    expect(updated.status).toBe(200);
+    expect(updated.headers.get('ETag')).not.toBe(etag);
+    expect(await updated.json()).toEqual(saved);
     const stale = await client.write(draft);
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ latest: saved });

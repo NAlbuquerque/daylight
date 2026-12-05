@@ -79,10 +79,16 @@ describe('calendar sources', () => {
 
     const source = iCloudCalendar(env)!;
     const day = calendarDay('America/New_York', now);
-    const result = await source.readDay(day);
+    const [result, week] = await Promise.all([
+      source.readDay(day),
+      source.readDay(calendarDay('America/New_York', now, 0, 7)),
+    ]);
+    expect(week.events.some(({ title }) => title === 'Brunch')).toBe(true);
+    expect(requests.filter((request) => request.endsWith('/.well-known/caldav'))).toHaveLength(1);
     expect(result.events.map(({ title }) => title)).toEqual(['Family trip', 'Brunch']);
     expect(result.unavailable).toEqual([source.calendars[1].id]);
     expect(requests.filter((request) => request.startsWith('REPORT'))).toEqual([
+      'REPORT p03-caldav.icloud.com/user/calendars/family/',
       'REPORT p03-caldav.icloud.com/user/calendars/family/',
     ]);
   });

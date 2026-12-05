@@ -5,6 +5,7 @@ import { Button } from '../ui/Controls';
 import { scrollTargets } from '../ui/dragScroll';
 import { Panel } from '../ui/Panel';
 import { useAppTrayOrder } from './useAppTrayOrder';
+import { WallPageActivity } from '../lib/wallPageActivity';
 import './wall-apps.css';
 
 const apps = [
@@ -188,7 +189,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
           {available.map(({ id }, index) => (
             <div key={id} className="wall-app-page" data-touch-scroll={id === 'calendar' ? true : undefined} data-position={id === active ? 'active' : index < activeIndex ? 'left' : 'right'}
               inert={id !== active}>
-              {pages[id]}
+              <WallPageActivity value={id === active}>{pages[id]}</WallPageActivity>
             </div>
           ))}
         </div>

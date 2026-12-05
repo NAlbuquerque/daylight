@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useWallPageActive } from '../../lib/wallPageActivity';
 import type { HomeSnapshot, ThermostatHistory } from './types';
 
 const endpoint = '/api/home-assistant';
@@ -60,9 +61,10 @@ export function useHomeAssistant(active: boolean) {
 
 export function useThermostatHistory(id: string | undefined) {
   const [history, setHistory] = useState<{ id: string; data: ThermostatHistory | null }>();
+  const active = useWallPageActive();
 
   useEffect(() => {
-    if (!id) return;
+    if (!active || !id) return;
     const controller = new AbortController();
     const query = new URLSearchParams({ 'thermostat-history': id });
     let timer: number | undefined;
@@ -83,7 +85,7 @@ export function useThermostatHistory(id: string | undefined) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [id]);
+  }, [active, id]);
 
   return history?.id === id ? history?.data : undefined;
 }

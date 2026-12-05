@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Clock3, ListFilter, MapPin } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import type { RegionalPreferences } from '../../domain/dashboard';
 import { formatTime } from '../../lib/format';
@@ -39,7 +39,7 @@ function eventDateLabel(event: TodayEvent, preferences: RegionalPreferences) {
   return Temporal.PlainDate.compare(last, start) > 0 ? `${label(start)} – ${label(last)}` : label(start);
 }
 
-export function CalendarApp({ active, preferences, settings }: {
+export const CalendarApp = memo(function CalendarApp({ active, preferences, settings }: {
   active: boolean;
   preferences: RegionalPreferences;
   settings: TodaySettings;
@@ -67,12 +67,10 @@ export function CalendarApp({ active, preferences, settings }: {
   const end = monthView ? first.add({ months: 1 }) : first.add({ days: dayCount });
   const daysQuery = new URLSearchParams({ timeZone, weekOf: selected.toString() }).toString();
   const monthQuery = new URLSearchParams({ timeZone, month: month.toString().slice(0, 7) }).toString();
-  const daysSnapshot = useCalendarSnapshot(daysQuery, active, { keepRanges: true });
-  const monthSnapshot = useCalendarSnapshot(monthQuery, active, { keepRanges: true });
-  // Month already contains every date in a timeline that ends within that month.
   const coveredByMonth = !monthView && Temporal.PlainDate.compare(end, month.add({ months: 1 })) <= 0;
-  const awaitingDays = !daysSnapshot || daysSnapshot.data.status === 'loading' || daysSnapshot.data.status === 'offline';
-  const value = monthView || (awaitingDays && coveredByMonth && monthSnapshot?.data.status === 'ready') ? monthSnapshot : daysSnapshot;
+  const value = useCalendarSnapshot(monthView ? monthQuery : daysQuery, active, {
+    keepRanges: true, fallbackKey: coveredByMonth ? monthQuery : undefined,
+  });
   const { data, calendars = [] } = value ?? {};
   const enabled = calendars.flatMap((calendar) => {
     const preference = calendarPreference(calendar, settings);
@@ -219,4 +217,4 @@ export function CalendarApp({ active, preferences, settings }: {
       </DialogPanel>
     </section>
   );
-}
+});
