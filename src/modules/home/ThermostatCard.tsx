@@ -16,7 +16,11 @@ export function ThermostatCard({ reading, preferences, showHistory, sample }: {
   const mode = reading.mode?.replaceAll('_', ' ').replace(/^./, (character) => character.toUpperCase());
   const temperature = (degrees: number) => formatReading(degrees, 'thermostat', preferences);
   const dial = reading.value === null ? undefined : thermostatDialParts(reading.value, preferences);
-  const dialDigits = dial?.filter(({ type }) => type !== 'unit' && type !== 'literal').map(({ value }) => value).join('').length ?? 0;
+  // Leave room for localized signs, separators, and units as well as the digits.
+  const dialTextWidth = dial?.reduce((width, { type, value }) => {
+    const characters = Array.from(value.replace(/\p{Cf}/gu, '')).length;
+    return width + characters * (type === 'unit' ? 0.35 : 0.68);
+  }, 0) ?? 1;
 
   return <section className="home-thermostat" aria-labelledby={heading} data-tone={tone} data-history={showHistory}>
     <header className="home-thermostat-header">
@@ -25,11 +29,11 @@ export function ThermostatCard({ reading, preferences, showHistory, sample }: {
     </header>
     <div className="home-thermostat-readings">
       <div className="home-thermostat-present">
-        <div className="home-thermostat-dial">
-          <strong data-long-reading={dialDigits > 2}>{dial ? dial.map(({ type, value }, index) =>
+        <div className="home-thermostat-dial" role="group" aria-label="Indoor temperature">
+          <strong style={{ '--thermostat-text-width': dialTextWidth } as CSSProperties}>{dial ? dial.map(({ type, value }, index) =>
             <span key={index} className={type === 'unit' ? 'home-thermostat-unit' : undefined}>{value}</span>) : '—'}</strong>
-          <small>{reading.value === null ? 'Unavailable' : 'Indoor'}</small>
         </div>
+        {!dial && <small>Unavailable</small>}
         {reading.target != null && <small>Set to <b>{temperature(reading.target)}</b></small>}
       </div>
       {showHistory && <TemperatureTrend key={reading.id} id={reading.id} sample={sample} preferences={preferences} />}

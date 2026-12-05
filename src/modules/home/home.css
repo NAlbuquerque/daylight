@@ -59,7 +59,8 @@
 }
 .home-thermostat {
   --thermostat-tone: var(--accent);
-  --thermostat-dial-size: clamp(64px, min(26cqi, calc(100cqh - var(--thermostat-surrounding-height, 120px))), 118px);
+  --thermostat-dial-space: calc(100cqh - var(--thermostat-surrounding-height, 120px));
+  --thermostat-dial-size: clamp(64px, min(26cqi, var(--thermostat-dial-space)), 118px);
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -75,7 +76,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--type-list);
+  color: var(--text-muted);
+  font-size: var(--type-compact);
+  font-weight: 500;
   line-height: 1.2;
 }
 .home-thermostat-header .home-thermostat-mode {
@@ -108,35 +111,25 @@
 }
 .home-thermostat-present b { color: var(--text); }
 .home-thermostat-dial {
-  position: relative;
   container-type: inline-size;
   display: grid;
   place-content: center;
-  justify-items: center;
-  gap: 1px;
   width: min(100%, var(--thermostat-dial-size));
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle closest-side, var(--surface) 0 86%, transparent 87%);
+  background: var(--surface);
 }
-.home-thermostat-dial::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: conic-gradient(from -132deg, var(--dial-arc, var(--line)) 0 58%, var(--line) 58% 73%, transparent 73%);
-  mask-image: radial-gradient(closest-side, transparent 88%, #000 89%);
+.home-thermostat[data-tone] .home-thermostat-dial {
+  background: color-mix(in srgb, var(--thermostat-tone) 22%, var(--surface));
 }
-.home-thermostat[data-tone] .home-thermostat-dial { --dial-arc: var(--thermostat-tone); }
 .home-thermostat-dial strong {
-  font-size: min(calc(39cqi * var(--text-scale)), 46cqi);
+  font-size: min(calc(38cqi * var(--text-size-preference)), calc(78cqi / var(--thermostat-text-width)));
   font-variant-numeric: tabular-nums;
-  letter-spacing: -.07em;
-  line-height: 1.06;
+  letter-spacing: -.05em;
+  line-height: 1;
   white-space: nowrap;
 }
 .home-thermostat-unit { font-size: .52em; vertical-align: super; letter-spacing: 0; }
-.home-thermostat-dial strong[data-long-reading="true"] { font-size: min(calc(34cqi * var(--text-scale)), 38cqi); }
 .home-thermostat-trend {
   container-type: inline-size;
   min-width: 0;
@@ -201,40 +194,59 @@
 @container (max-height: 365px) {
   .indoor-home-summary[data-thermostat="true"] { margin-block: 0 auto; }
 }
+@container (max-height: 300px) {
+  .indoor-home-summary[data-thermostat="true"] { --thermostat-surrounding-height: 164px; }
+  .indoor-home-summary[data-thermostat="true"]:not(:has(.indoor-home-lights)) {
+    flex: 1;
+    align-items: stretch;
+    margin-block: 0;
+  }
+  .indoor-home-summary[data-thermostat="true"]:not(:has(.indoor-home-lights)) .home-thermostat {
+    grid-template-rows: auto 1fr;
+  }
+  .indoor-home-summary[data-thermostat="true"]:has(.indoor-home-lights) { --thermostat-surrounding-height: 190px; }
+  .home-thermostat {
+    /* Reserve room for the tile header, setpoint, and bottom inset as text grows. */
+    --thermostat-dial-space: calc(100cqh - var(--thermostat-surrounding-height) - 50px * (var(--text-size-preference) - 1));
+    padding-block: 8px;
+    gap: 4px;
+  }
+}
 @container (max-height: 240px) {
   .wall-preview .module.indoor-home:has(.home-thermostat) { padding-block: 8px; gap: 4px; }
   .indoor-home-summary[data-thermostat="true"] { gap: 4px; }
-  .home-thermostat { padding-block: 7px; gap: 4px; }
 }
-@container (min-width: 370px) and (max-height: 240px) {
+@container (min-width: 370px) and (max-height: 300px) {
   .indoor-home-summary[data-thermostat="true"]:has(.indoor-home-lights) {
-    --thermostat-surrounding-height: 120px;
+    --thermostat-surrounding-height: 164px;
     grid-template-columns: minmax(0, 1fr) max-content;
     align-items: center;
     gap: 14px;
   }
   .indoor-home-summary[data-thermostat="true"] .indoor-home-lights { display: grid; }
 }
-@container (min-width: 290px) and (max-height: 240px) {
+@container (min-width: 290px) and (max-height: 300px) {
   :root:is([data-text-size="large"], [data-text-size="extra-large"]) .indoor-home-summary[data-thermostat="true"]:has(.indoor-home-lights) {
-    --thermostat-surrounding-height: 120px;
+    --thermostat-surrounding-height: 164px;
     grid-template-columns: minmax(0, 1fr) max-content;
     align-items: center;
     gap: 8px;
   }
   :root:is([data-text-size="large"], [data-text-size="extra-large"]) .indoor-home-summary[data-thermostat="true"] .indoor-home-lights { display: grid; }
 }
-@container (max-width: 225px) and (max-height: 240px) {
+@container (max-width: 289px) and (max-height: 240px) {
   .module.indoor-home:has(.home-thermostat) > header h2 { font-size: var(--type-supporting); }
   .indoor-home-summary[data-thermostat="true"]:has(.indoor-home-lights) .home-thermostat {
     --thermostat-dial-size: 57px;
     padding-block: 5px;
   }
   .home-thermostat-readings:has(.home-thermostat-trend) { grid-template-columns: minmax(70px, 1.15fr) minmax(0, 1fr); }
-  .home-thermostat-header h3 { font-size: var(--type-supporting); }
   .home-thermostat-present > small { white-space: nowrap; }
   .home-thermostat-hours { display: none; }
   .home-thermostat-chart { --plot-height: 44px; }
+}
+@container (max-width: 175px) and (max-height: 240px) {
+  .module.indoor-home:has(.home-thermostat) > header h2 { font-size: var(--type-compact); }
 }
 @container (max-width: 112px) {
   .home-thermostat-chart { grid-template-columns: minmax(0, 1fr); }
