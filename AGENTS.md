@@ -29,3 +29,9 @@ Daylight is a local-first family hub for a 24.5-inch portrait Raspberry Pi 5 kio
 
 - `npm run check` runs lint, tests, and the production build.
 - `npm run check:release` boots the packaged Pi release after the build. Add focused tests for settings, migrations, and adapter logic.
+
+## Pushes and releases
+
+- For a push request, push the requested commits to the branch’s configured upstream. Create a release only when requested.
+- For a release, run `npm run release -- <major.minor.patch>` from a clean `main` checkout. It commits the version update in `package.json` and `package-lock.json`, then pushes `main` and the annotated `v<major.minor.patch>` tag together to `origin`. The tag triggers the GitHub Actions release workflow.
+- If the push fails, resolve the error and rerun the same command from the tagged commit. Test the command with a temporary Git remote to avoid publishing a test release.
