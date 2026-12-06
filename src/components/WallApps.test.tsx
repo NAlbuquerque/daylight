@@ -205,6 +205,35 @@ it('keeps the same Vinyl record when pausing or resuming temporarily drops track
   expect(container.querySelector('.sonos-vinyl-out')).not.toBeNull();
 });
 
+it('swaps the Vinyl record once when an automatic track change settles', () => {
+  const track = { status: 'ready' as const, transport: 'PLAYING', rooms: ['Kitchen'], title: 'First song', artist: 'Artist',
+    trackKey: 'first', artwork: 'https://example.test/first.jpg' };
+  const render = (changes: Partial<typeof track> = {}) => act(() => root.render(<SonosCard layout="vinyl" state={{ ...track, ...changes }} />));
+  const disc = () => container.querySelector('.sonos-vinyl-disc:not(.sonos-vinyl-out)');
+  const outgoing = () => container.querySelector('.sonos-vinyl-out');
+
+  render();
+  const firstDisc = disc();
+  render({ transport: 'TRANSITIONING', trackKey: 'loading', title: '', artwork: undefined });
+  expect(disc()).toBe(firstDisc);
+  expect(outgoing()).toBeNull();
+
+  render({ trackKey: undefined, title: 'Second song', artwork: undefined });
+  const secondDisc = disc();
+  expect(secondDisc).not.toBe(firstDisc);
+  expect(outgoing()?.querySelector('img')?.getAttribute('src')).toBe(track.artwork);
+  act(() => { outgoing()?.dispatchEvent(new Event('animationend', { bubbles: true })); });
+  expect(outgoing()).toBeNull();
+
+  render({ trackKey: 'second', title: 'Second song', artwork: 'https://example.test/second.jpg' });
+  expect(disc()).toBe(secondDisc);
+  expect(disc()?.querySelector('img')?.getAttribute('src')).toBe('https://example.test/second.jpg');
+  expect(outgoing()).toBeNull();
+
+  render({ trackKey: 'third', title: 'Third song' });
+  expect(outgoing()).not.toBeNull();
+});
+
 it('previews a Vinyl needle drag and sends one seek only when released', () => {
   const send = vi.fn(async () => {});
   act(() => root.render(<SonosCard layout="vinyl" state={{

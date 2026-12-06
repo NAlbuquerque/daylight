@@ -297,9 +297,8 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   const angleAt = (fraction: number) => outerAngle + (innerAngle - outerAngle) * fraction;
   const ready = state?.status === 'ready' ? state : undefined;
   const trackKey = ready?.trackKey;
-  const artwork = ready?.artwork;
-  const fallbackKey = ready?.title ? JSON.stringify([ready.title, ready.artist]) : '';
   const playing = ready?.transport === 'PLAYING';
+  const paused = ready?.transport === 'PAUSED_PLAYBACK';
   const progress = ready?.progress;
   const duration = progress?.duration ?? 0;
   const lastSeekSecond = Math.max(0, duration - Math.min(5, Math.max(1, Math.floor(duration / 20))));
@@ -335,18 +334,29 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   const position = seeking ? preview.position : target?.position ?? elapsed;
   const displayDuration = duration || target?.duration || 0;
   const fraction = displayDuration ? Math.min(1, position / displayDuration) : 0;
-  const canSeek = !!controls && !!trackKey && duration > 1
-    && (playing || ready?.transport === 'PAUSED_PLAYBACK');
+  const canSeek = !!controls && !!trackKey && duration > 1 && (playing || paused);
   const parked = !ready || ready.transport === 'STOPPED' || ready.transport === 'NO_MEDIA_PRESENT';
   const armAngle = parked ? 0 : angleAt(fraction);
-  const [record, setRecord] = useState({ key: trackKey ?? fallbackKey, trackKey, artwork,
-    previous: undefined as { key: string; artwork?: string } | undefined });
-  const recordKey = trackKey ?? record.trackKey ?? (fallbackKey || record.key);
-  if (record.key !== recordKey) {
-    setRecord({ key: recordKey, trackKey, artwork, previous: ready && record.key && record.key !== fallbackKey
-      ? { key: record.key, artwork: record.artwork } : undefined });
-  } else if (artwork && artwork !== record.artwork) {
-    setRecord({ ...record, artwork });
+  // Sonos can report a temporary URI during a track change and fill in details once playback settles.
+  const settled = playing || paused ? ready : undefined;
+  const [record, setRecord] = useState(() => ({ id: 0, trackKey: settled?.trackKey,
+    title: settled?.title, artist: settled?.artist, artwork: settled?.artwork,
+    previous: undefined as { id: number; artwork?: string } | undefined }));
+  if (settled) {
+    const { title, artist, artwork } = settled;
+    const changed = trackKey && record.trackKey ? trackKey !== record.trackKey
+      : !!title && !!record.title && (title !== record.title || (!!artist && !!record.artist && artist !== record.artist));
+    if (changed) {
+      setRecord({ id: record.id + 1, trackKey, title, artist, artwork,
+        previous: { id: record.id, artwork: record.artwork } });
+    } else {
+      const details = { trackKey: trackKey ?? record.trackKey, title: title || record.title,
+        artist: artist || record.artist, artwork: artwork || record.artwork };
+      if (details.trackKey !== record.trackKey || details.title !== record.title
+        || details.artist !== record.artist || details.artwork !== record.artwork) {
+        setRecord({ ...record, ...details });
+      }
+    }
   }
 
   function pointerAngle(event: PointerEvent) {
@@ -378,15 +388,17 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
         '--tonearm-x': `${tonearmPivot.x * 100}%`, '--tonearm-y': `${tonearmPivot.y * 100}%`,
       } as CSSProperties}>
         <div className="sonos-vinyl-platter">
-          {record.previous && <div key={`out-${record.previous.key}`} className="sonos-vinyl-disc sonos-vinyl-out" aria-hidden="true"
+          {record.previous && <div key={`out-${record.previous.id}`} className="sonos-vinyl-disc sonos-vinyl-out" aria-hidden="true"
             onAnimationEnd={(event) => {
-              if (event.target === event.currentTarget) setRecord((current) => ({ ...current, previous: undefined }));
+              if (event.target === event.currentTarget) {
+                setRecord((current) => current.id === record.id ? { ...current, previous: undefined } : current);
+              }
             }}>
             <div className="sonos-vinyl-record">
               <div className="sonos-vinyl-rotation"><RecordLabel url={record.previous.artwork} /></div>
             </div>
           </div>}
-          <div key={record.key} className={`sonos-vinyl-disc${record.previous ? ' sonos-vinyl-in' : ''}`}>
+          <div key={record.id} className={`sonos-vinyl-disc${record.previous ? ' sonos-vinyl-in' : ''}`}>
             <div className="sonos-vinyl-record">
               <div className="sonos-vinyl-rotation"><RecordLabel key={record.artwork} url={record.artwork} /></div>
             </div>
