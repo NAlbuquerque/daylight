@@ -111,6 +111,7 @@ The first command runs linting, tests, and the production build. The second boot
 
 - Pull requests and pushes to `main` verify the app.
 - From a clean `main` checkout, run `npm run release -- 0.1.13` with the version you want to publish. The command commits the version update in `package.json` and `package-lock.json`, creates an annotated `v0.1.13` tag, and pushes `main` and the tag together to `origin`. The tag sets the Pi release version.
+- Add `--notes /path/to/release-notes.md` to publish a Markdown summary of user-facing changes. The annotated tag stores the notes. GitHub generates notes automatically when the tag has no notes.
 - GitHub Actions packages and tests the app before publishing the release. If the push fails, run the same command again from the tagged commit after resolving the error.
 - Install the Pi release once to enable updates with rollback from the wall or phone console.
 

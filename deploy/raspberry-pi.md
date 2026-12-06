@@ -45,7 +45,7 @@ bash deploy/setup-pi.sh "$PWD/daylight.tar.gz"
 
 ### Update from Daylight
 
-After running the Pi installer, open **Settings → Administration** on the wall or **Overview** in the phone console to check GitHub for a newer release. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service.
+After running the Pi installer, open **Settings → Administration** on the wall or **Overview** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service.
 
 ### Optional Apple Family Calendar
 

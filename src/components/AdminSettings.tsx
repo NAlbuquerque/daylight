@@ -1,10 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { Button } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
+import './release-notes.css';
 
-type UpdateInfo = { current?: string; latest?: string; available?: boolean; enabled?: boolean; updating?: boolean; error?: string; status?: string };
+const Markdown = lazy(() => import('react-markdown'));
+
+type UpdateInfo = {
+  current?: string;
+  latest?: string;
+  available?: boolean;
+  enabled?: boolean;
+  updating?: boolean;
+  error?: string;
+  status?: string;
+  releaseNotes?: string;
+};
 
 export function ReleaseControls({ admin, showInstalled = true, restarting = false, onUpdateBusyChange }: {
   admin: AdminControls;
@@ -92,6 +104,17 @@ export function ReleaseControls({ admin, showInstalled = true, restarting = fals
       : info?.latest && <p>Latest release {info.latest}</p>}
     <p role="status">{installing ? info?.updating ? info.status : 'Installing the update. Daylight may restart.' : checking ? 'Checking GitHub for updates…' : error || info?.error || info?.status
       || (info?.available ? 'An update is available.' : info?.latest ? 'Daylight is up to date.' : 'Checking GitHub for updates…')}</p>
+    {info?.available && (info.releaseNotes ? <details key={info.latest} className="release-notes">
+      <summary>What’s new in {info.latest}</summary>
+      <div className="release-notes-content">
+        <Suspense fallback={<p>Loading release notes…</p>}>
+          <Markdown skipHtml disallowedElements={['img']} urlTransform={(url) => url.startsWith('https://') ? url : undefined}
+            components={{ a: ({ href, children }) => href ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <>{children}</> }}>
+            {info.releaseNotes}
+          </Markdown>
+        </Suspense>
+      </div>
+    </details> : <p>Release notes are unavailable.</p>)}
     <Button disabled={checking || installing || submitting || restarting} onClick={() => {
       setChecking(true);
       setError('');

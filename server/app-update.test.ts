@@ -22,6 +22,7 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
   writeFileSync(servicePath, '');
   const requestProvider = vi.fn<typeof fetch>(async () => Response.json({
     tag_name: 'v0.1.4', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'a'.repeat(64) }],
+    body: '\n## What’s new\n\n- See upcoming changes.\n',
   }));
   const handler = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test',
     { requestProvider, servicePath, statusPath: join(dir, 'status') });
@@ -36,7 +37,10 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
     const queue = (requestOrigin = origin, cookie?: string) => fetch(endpoint, {
       method: 'POST', headers: { Origin: requestOrigin, 'X-Forwarded-For': '192.168.1.10', ...(cookie && { Cookie: cookie }) },
     });
-    expect(await (await fetch(endpoint)).json()).toMatchObject({ current: 'v0.1.3', latest: 'v0.1.4', available: true, enabled: true });
+    expect(await (await fetch(endpoint)).json()).toMatchObject({
+      current: 'v0.1.3', latest: 'v0.1.4', available: true, enabled: true,
+      releaseNotes: '## What’s new\n\n- See upcoming changes.',
+    });
     expect((await queue()).status).toBe(401);
     expect((await queue('https://unrelated.test', 'admin=test')).status).toBe(403);
     expect(existsSync(trigger)).toBe(false);
@@ -48,10 +52,18 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
     requestProvider.mockResolvedValueOnce(Response.json({
       tag_name: 'v0.1.5', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'b'.repeat(64) }],
     }));
-    expect(await (await fetch(endpoint + '?refresh=1')).json()).toMatchObject({ latest: 'v0.1.5' });
+    const refreshed = await (await fetch(endpoint + '?refresh=1')).json();
+    expect(refreshed).toMatchObject({ latest: 'v0.1.5', available: true });
+    expect(refreshed).not.toHaveProperty('releaseNotes');
     expect(requestProvider).toHaveBeenLastCalledWith(expect.stringContaining('/latest?refresh='), expect.any(Object));
     expect(await (await fetch(endpoint)).json()).toMatchObject({ latest: 'v0.1.5' });
     expect(requestProvider).toHaveBeenCalledTimes(2);
+    requestProvider.mockResolvedValueOnce(Response.json({
+      tag_name: 'v0.1.6', body: 'Pending release', assets: [{ name: 'daylight.tar.gz' }],
+    }));
+    const unverified = await (await fetch(endpoint + '?refresh=1')).json();
+    expect(unverified).toMatchObject({ available: false });
+    expect(unverified).not.toHaveProperty('releaseNotes');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(dir, { recursive: true, force: true });

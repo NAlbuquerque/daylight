@@ -30,6 +30,7 @@
     "qrcode-generator": "^2.0.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "react-markdown": "^10.1.0",
     "saxes": "^6.0.0",
     "temporal-polyfill": "^1.0.8",
     "tsdav": "^2.5.2",

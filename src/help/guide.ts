@@ -18,12 +18,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'administration',
     title: 'Unlock and update Daylight',
-    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration. In Administration, tap Check for updates for a fresh GitHub check or Reload browser to refresh the current page. Scan the Phone console QR code to open the console on the same network. Install updates from the wall or phone.',
+    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration. Tap Check for updates for a fresh GitHub check. When an update is available, open What’s new to read its release notes before installing from the wall or phone console. In Administration, tap Reload browser to refresh the current page or scan the Phone console QR code to open the console on the same network.',
   },
   {
     id: 'kiosk-mode',
     title: 'Exit or enter kiosk mode',
-    summary: 'On the Pi, open Settings → Administration. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. In that window, return to Administration and tap Enter kiosk mode.',
+    summary: 'On the Pi, open Settings → Administration. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. Return to Administration and tap Enter kiosk mode to go full screen. If the launcher is unavailable after an update, log out of the Pi desktop and back in.',
   },
   {
     id: 'server-setup',

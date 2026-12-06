@@ -26,9 +26,21 @@ jobs:
           chmod +x daylight-pi.run
           ./daylight-pi.run --help
           ./daylight-pi.run --check-node "$(command -v node)"
+      - name: Read release notes from the annotated tag
+        id: notes
+        run: |
+          ref="refs/tags/$GITHUB_REF_NAME"
+          notes="$RUNNER_TEMP/daylight-release-notes.md"
+          if [ "$(git cat-file -t "$ref")" = tag ]; then
+            git for-each-ref --format='%(contents:body)' "$ref" > "$notes"
+            if grep -q '[^[:space:]]' "$notes"; then
+              printf 'body_path=%s\n' "$notes" >> "$GITHUB_OUTPUT"
+            fi
+          fi
       - uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: ${{ steps.notes.outputs.body_path }}
+          generate_release_notes: ${{ steps.notes.outputs.body_path == '' }}
           files: |
             daylight.tar.gz
             daylight-pi.run

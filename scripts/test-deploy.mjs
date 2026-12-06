@@ -6,11 +6,57 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-function run(command, args, env = process.env) {
-  const result = spawnSync(command, args, { encoding: 'utf8', env });
+function run(command, args, env = process.env, cwd) {
+  const result = spawnSync(command, args, { encoding: 'utf8', env, cwd });
   if (result.error) throw result.error;
   return result;
 }
+
+test('release notes travel with the annotated tag through a failed push and retry', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'daylight-release-test-'));
+  const checkout = join(dir, 'checkout');
+  const remote = join(dir, 'remote.git');
+  const notes = join(dir, 'notes with spaces.md');
+  const script = join(process.cwd(), 'scripts/release.sh');
+  const contents = '## Changes\n\n- Show **release notes** in Daylight.\n- Keep the update in Settings.';
+  const git = (...args) => {
+    const result = run('git', args, process.env, checkout);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trimEnd();
+  };
+  try {
+    mkdirSync(checkout);
+    git('init', '-b', 'main');
+    git('config', 'user.name', 'Daylight Test');
+    git('config', 'user.email', 'daylight@example.test');
+    git('config', 'commit.gpgsign', 'false');
+    git('config', 'tag.gpgsign', 'false');
+    writeFileSync(join(checkout, 'package.json'), '{"name":"daylight","version":"0.1.3"}\n');
+    writeFileSync(join(checkout, 'package-lock.json'), '{"name":"daylight","version":"0.1.3","lockfileVersion":3}\n');
+    git('add', 'package.json', 'package-lock.json');
+    git('commit', '-m', 'Initial release');
+    git('remote', 'add', 'origin', remote);
+    writeFileSync(notes, contents + '\n');
+    const first = run('sh', [script, '0.1.4', '--notes', notes], process.env, checkout);
+    assert.notEqual(first.status, 0);
+    assert.equal(git('for-each-ref', '--format=%(contents:body)', 'refs/tags/v0.1.4'), contents);
+    const tag = git('rev-parse', 'v0.1.4');
+    assert.equal(git('rev-parse', 'v0.1.4^{commit}'), git('rev-parse', 'main'));
+
+    rmSync(notes);
+    git('init', '--bare', remote);
+    const retried = run('sh', [script, '0.1.4'], process.env, checkout);
+    assert.equal(retried.status, 0, retried.stderr);
+    assert.equal(git('--git-dir', remote, 'rev-parse', 'v0.1.4'), tag);
+    assert.equal(git('--git-dir', remote, 'rev-parse', 'main'), git('rev-parse', 'main'));
+
+    const generated = run('sh', [script, '0.1.5'], process.env, checkout);
+    assert.equal(generated.status, 0, generated.stderr);
+    assert.equal(git('--git-dir', remote, 'for-each-ref', '--format=%(contents:body)', 'refs/tags/v0.1.5'), '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('Pi installer checks the exact supported Node version range before requesting sudo', () => {
   const dir = mkdtempSync(join(tmpdir(), 'daylight-node-test-'));

@@ -27,7 +27,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
 }: { requestProvider?: typeof fetch; servicePath?: string; statusPath?: string; restart?: () => void } = {}) {
   const current = read(join(root, 'deploy/release-version'));
   const trigger = stateDirectory && join(stateDirectory, 'update-request');
-  let latest: { tag?: string; expires: number } | undefined;
+  let latest: { tag?: string; notes?: string; expires: number } | undefined;
   let pending: Promise<void> | undefined;
   const startedAt = Math.round(Date.now() - process.uptime() * 1000);
   const restartEnabled = !!restart && !!current && !!stateDirectory;
@@ -35,6 +35,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
 
   async function refresh(force: boolean) {
     let tag: string | undefined;
+    let notes: string | undefined;
     try {
       const url = force ? `${latestUrl}?refresh=${Date.now()}` : latestUrl;
       const response = await requestProvider(url, {
@@ -42,13 +43,16 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
         signal: AbortSignal.timeout(5000),
       });
       if (response.ok) {
-        const release = await response.json() as { tag_name?: string; assets?: { name: string; digest?: string }[] };
+        const release = await response.json() as { tag_name?: string; body?: unknown; assets?: { name: string; digest?: string }[] };
         if (release.tag_name && tagPattern.test(release.tag_name) && release.assets?.some(
           ({ name, digest }) => name === 'daylight.tar.gz' && /^sha256:[a-f0-9]{64}$/.test(digest ?? ''),
-        )) tag = release.tag_name;
+        )) {
+          tag = release.tag_name;
+          if (typeof release.body === 'string') notes = release.body.trim() || undefined;
+        }
       }
     } catch { /* Settings can still show the installed version. */ }
-    latest = { tag, expires: Date.now() + (tag ? 5 * 60_000 : 45_000) };
+    latest = { tag, notes, expires: Date.now() + (tag ? 5 * 60_000 : 45_000) };
   }
 
   return async (request: IncomingMessage, response: ServerResponse) => {
@@ -105,6 +109,10 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     }
     const updating = enabled && !!trigger && existsSync(trigger);
     const status = updating ? 'Installing update…' : enabled ? read(statusPath) : '';
-    return send(200, { current: current || undefined, latest: tag, available, enabled, updating, status, error: tag ? undefined : 'GitHub release information is unavailable.' });
+    return send(200, {
+      current: current || undefined, latest: tag, available, enabled, updating, status,
+      releaseNotes: available ? latest?.notes : undefined,
+      error: tag ? undefined : 'GitHub release information is unavailable.',
+    });
   };
 }

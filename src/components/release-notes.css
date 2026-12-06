@@ -1,0 +1,28 @@
+.release-notes {
+  width: 100%;
+  min-width: 0;
+  border-block: 1px solid var(--line-subtle);
+}
+
+.release-notes summary {
+  align-content: center;
+  min-height: 48px;
+  padding-inline: 8px;
+  font-size: var(--type-control);
+  font-weight: var(--type-heading-weight);
+  cursor: pointer;
+}
+
+.release-notes-content {
+  padding: 0 8px 12px;
+  overflow-wrap: anywhere;
+}
+
+.release-notes-content :is(h1, h2, h3, h4, h5, h6) {
+  margin: 12px 0 4px;
+  font-size: var(--type-module-title);
+}
+
+.release-notes-content > * + * { margin-block-start: 8px; }
+.release-notes-content :is(ul, ol) { padding-inline-start: 24px; }
+.release-notes-content pre { white-space: pre-wrap; }
