@@ -26,6 +26,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'On the Pi, open Settings → Administration. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. Return to Administration and tap Enter kiosk mode to go full screen. If the launcher is unavailable after an update, log out of the Pi desktop and back in.',
   },
   {
+    id: 'presence-display',
+    title: 'Wake the Pi display on presence',
+    summary: 'The Pi release includes a helper you can run from the desktop with a wired SEN0610 sensor. It wakes the display when someone is detected and turns it off when the area clears. Follow Optional SEN0610 display control in the Raspberry Pi setup guide.',
+  },
+  {
     id: 'server-setup',
     title: 'Server Setup',
     summary: 'Open Server Setup in Settings to see the weather location and which integrations are configured. On the wall, it also shows the Pi’s current LAN IPv4 address. Change server settings during installation or in the server environment.',

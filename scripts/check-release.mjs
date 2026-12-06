@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -20,6 +20,8 @@ try {
   const unpacked = join(temporary, 'app');
   await mkdir(unpacked);
   run('tar', ['-xzf', archive, '-C', unpacked]);
+  const presenceHelper = await stat(join(unpacked, 'deploy', 'daylight-presence'));
+  assert.ok(presenceHelper.isFile() && (presenceHelper.mode & 0o111), 'Expected an executable presence helper');
   server = spawn(process.execPath, ['server/start.ts'], {
     cwd: unpacked,
     env: {

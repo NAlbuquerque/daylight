@@ -1,0 +1,47 @@
+#!/usr/bin/python3
+import subprocess
+import sys
+import time
+
+import serial
+
+
+def control_display(sensor):
+    screen_on = None
+    retry_at = 0
+
+    while True:
+        frame = sensor.read_until(b"*", size=256).strip()
+        if not frame.endswith(b"*"):
+            continue
+        fields = frame[:-1].split(b",")
+        if len(fields) < 2 or fields[0] != b"$DFHPD" or fields[1] not in (b"0", b"1"):
+            continue
+
+        present = fields[1] == b"1"
+        if screen_on == present or time.monotonic() < retry_at:
+            continue
+
+        power = "on" if present else "off"
+        try:
+            subprocess.run(["wlopm", f"--{power}", "*"], check=True, timeout=5)
+        except (subprocess.SubprocessError, OSError) as error:
+            print(f"Could not turn the display {power}: {error}", file=sys.stderr)
+            retry_at = time.monotonic() + 2
+        else:
+            screen_on = present
+
+
+def main():
+    try:
+        with serial.Serial("/dev/ttyAMA0", baudrate=9600, timeout=1, exclusive=True) as sensor:
+            control_display(sensor)
+    except serial.SerialException as error:
+        print(f"Could not read the SEN0610 on /dev/ttyAMA0: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

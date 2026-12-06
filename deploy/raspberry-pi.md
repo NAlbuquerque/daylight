@@ -43,6 +43,39 @@ tar -xzf daylight.tar.gz deploy/setup-pi.sh
 bash deploy/setup-pi.sh "$PWD/daylight.tar.gz"
 ```
 
+### Optional SEN0610 display control
+
+The Pi release includes `deploy/daylight-presence`, a manual helper that wakes the display when the SEN0610 detects someone and puts it to sleep when the sensor reports the area is clear.
+
+1. Shut down and unplug the Pi. Set switch **2** on the sensor toward **UART**. Connect the sensor to the Pi 5 using the **physical** GPIO header pin numbers below.
+
+   | SEN0610 label | Pi 5 physical pin |
+   | --- | --- |
+   | `+` | **1** (3.3 V) |
+   | `−` | **6** (ground) |
+   | `D/T` (sensor TX) | **10** (Pi RX, GPIO 15) |
+   | `C/R` (sensor RX) | **8** (Pi TX, GPIO 14) |
+
+2. Boot the Pi and run `sudo raspi-config`. Under **Interface Options → Serial Port**, choose **No** for the serial login shell and **Yes** to enable the serial port hardware. Select **Finish**. You can reboot after installing the dependencies in the next step.
+3. Install the dependencies, grant the desktop account serial access, and reboot. Run these commands as the account that opens Daylight on the Pi desktop.
+
+   ```sh
+   sudo apt update
+   sudo apt install python3-serial wlopm
+   sudo usermod -aG dialout "$USER"
+   sudo reboot
+   ```
+
+4. Stop any existing script reading `/dev/ttyAMA0`. From a terminal in the Pi's labwc desktop session, run the bundled helper as your desktop user.
+
+   ```sh
+   /opt/daylight/app/deploy/daylight-presence
+   ```
+
+   Step out of the sensor's range until the display sleeps, then walk back into view. Press **Ctrl+C** to stop the helper. If the display is still asleep, run `wlopm --on '*'` from the same desktop session to wake it.
+
+If the display never sleeps, check the sensor's UART reports with the helper stopped. Run `stty -F /dev/ttyAMA0 9600 raw -echo`, then `timeout 30 cat /dev/ttyAMA0`. `$DFHPD,1,...` means presence detected. `$DFHPD,0,...` means the area is clear. The helper changes display power when it receives a valid presence report.
+
 ### Update from Daylight
 
 After running the Pi installer, open **Settings → Administration** on the wall or **Overview** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service.
