@@ -153,35 +153,26 @@ dialog.ui-panel:modal:not([data-maximized="true"]) {
 }
 .ui-panel[data-surface="frame"] { border: 10px solid var(--bezel); border-radius: 37px; background: var(--wall); }
 .ui-panel[data-surface="overlay"] { background: var(--overlay); }
-.appearance-control {
-  display: inline-flex;
+.ui-setting-choices, .ui-setting-options {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px 12px;
+}
+.ui-setting-choices {
+  justify-content: space-between;
+  gap: 6px 12px;
   color: var(--text-muted);
   font-size: var(--type-supporting);
 }
-.appearance-options {
-  display: inline-grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 3px;
-  gap: 2px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--surface-muted);
-}
-.appearance-options .ui-button {
-  min-width: 44px;
-  color: var(--text-muted);
-}
-.appearance-options .ui-button[aria-pressed="true"] {
-  border-color: var(--line);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
+.ui-setting-options { gap: 6px; }
+.ui-setting-options .ui-button { min-width: var(--touch-target); }
+.ui-setting-options .ui-button > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 @media (forced-colors: active) {
-  .appearance-options .ui-button[aria-pressed="true"] { border-color: Highlight; }
+  .ui-setting-options .ui-button[aria-pressed="true"] { border-color: Highlight; }
 }
 
 .ui-module-trigger.ui-button {

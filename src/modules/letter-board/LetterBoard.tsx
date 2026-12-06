@@ -1,6 +1,7 @@
-import { CornerDownLeft, Delete, Pencil } from 'lucide-react';
+import { CornerDownLeft, Delete, Pencil, SwatchBook } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Button, Input, Select, Textarea } from '../../ui/Controls';
+import { Button, Input, Textarea } from '../../ui/Controls';
+import { SettingChoices } from '../../ui/SettingChoices';
 import { boardBorderWidth, boardFinishes, boardFontSize, boardLineLength, boardLineLimit, isBoardMessage, type BoardSettings } from './message';
 import '@fontsource/nunito/700.css';
 import '@fontsource/kalam/700.css';
@@ -9,6 +10,11 @@ import './letter-board.css';
 const keyboardRows = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM!?'];
 
 const finishLabels = { original: 'Match board style', natural: 'Natural wood', dark: 'Dark wood', black: 'Black' };
+const finishOptions = boardFinishes.map((value) => ({
+  value, label: finishLabels[value],
+  icon: value === 'original' ? <SwatchBook size={19} /> : <span className="letter-board-swatch" data-finish={value} />,
+}));
+const styleOptions = [{ value: 'felt', label: 'Felt' }, { value: 'chalkboard', label: 'Chalkboard' }] as const;
 
 export function LetterBoard({ as: Container = 'main', settings, canEdit, onChange, onClose, status }: {
   as?: 'main' | 'section';
@@ -112,20 +118,10 @@ export function LetterBoard({ as: Container = 'main', settings, canEdit, onChang
           <details className="letter-board-options">
             <summary>Board appearance</summary>
             <div className="letter-board-appearance">
-              <label className="letter-board-style">
-                Board style
-                <Select aria-label="Board style" value={style} onChange={(event) => setDraft({ ...draft, style: event.currentTarget.value === 'chalkboard' ? 'chalkboard' : 'felt' })}>
-                  <option value="felt">Felt letter board</option>
-                  <option value="chalkboard">Chalkboard</option>
-                </Select>
-              </label>
-              <label className="letter-board-style">
-                Border finish
-                <Select aria-label="Border finish" value={borderFinish} onChange={(event) => {
-                  const finish = boardFinishes.find((option) => option === event.currentTarget.value);
-                  if (finish) setDraft({ ...draft, borderFinish: finish });
-                }}>{boardFinishes.map((finish) => <option value={finish} key={finish}>{finishLabels[finish]}</option>)}</Select>
-              </label>
+              <SettingChoices label="Board style" value={style} options={styleOptions}
+                onChange={(style) => setDraft({ ...draft, style })} />
+              <SettingChoices label="Border finish" value={borderFinish} options={finishOptions}
+                onChange={(borderFinish) => setDraft({ ...draft, borderFinish })} />
               <label className="letter-board-range">
                 <span>Font size <output>{fontSize}%</output></span>
                 <Input type="range" min={boardFontSize.min} max={boardFontSize.max} step={5}

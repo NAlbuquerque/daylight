@@ -1,7 +1,10 @@
-import { Input, Select } from '../../ui/Controls';
+import { Input } from '../../ui/Controls';
+import { SettingChoices } from '../../ui/SettingChoices';
 import { calendarPreference, sampleCalendars, type CalendarInfo } from './events';
 import { todayEventLimits, type CalendarPreference, type TodaySettings } from './settings';
 import './settings.css';
+
+const eventLimitOptions = todayEventLimits.map((value) => ({ value, label: String(value) }));
 
 export function TodaySettingsFields({ value, onChange, calendars = sampleCalendars }: {
   value: TodaySettings;
@@ -16,42 +19,38 @@ export function TodaySettingsFields({ value, onChange, calendars = sampleCalenda
     <div className="today-settings-fields">
       <fieldset>
         <legend>{calendars === sampleCalendars ? 'Sample calendars' : 'Calendars'}</legend>
-        {calendars.length ? calendars.map((calendar) => {
+        {calendars.length ? <ul className="today-calendar-settings">{calendars.map((calendar) => {
           const { id, label } = calendar;
           const preference = calendarPreference(calendar, value);
           return (
-            <div className="today-calendar-setting" key={id}>
+            <li className="today-calendar-setting" key={id}>
               <label>
                 <Input type="checkbox" checked={preference.enabled} onChange={(event) => {
                   updateCalendar(id, { ...preference, enabled: event.currentTarget.checked });
                 }} />
-                {label}
+                <span>{label}</span>
               </label>
-              <Input type="color" aria-label={`${label} color`} value={preference.color}
+              <Input type="color" className="today-calendar-color" aria-label={`${label} color`} value={preference.color}
                 onInput={(event) => updateCalendar(id, { ...preference, color: event.currentTarget.value })} />
-            </div>
+            </li>
           );
-        }) : <p>No calendars available.</p>}
+        })}</ul> : <p>No calendars available.</p>}
       </fieldset>
-      <label>
-        Maximum events for Today
-        <Select value={value.eventLimit} onChange={(event) => {
-          const limit = todayEventLimits.find((option) => String(option) === event.currentTarget.value);
-          if (limit) onChange({ ...value, eventLimit: limit });
-        }}>
-          {todayEventLimits.map((limit) => <option key={limit} value={limit}>{limit}</option>)}
-        </Select>
-      </label>
-      <label>
-        <Input type="checkbox" checked={value.showLocations}
-          onChange={(event) => onChange({ ...value, showLocations: event.currentTarget.checked })} />
-        Show locations
-      </label>
-      <label>
-        <Input type="checkbox" checked={value.showTravelEstimates !== false}
-          onChange={(event) => onChange({ ...value, showTravelEstimates: event.currentTarget.checked })} />
-        Show travel estimates
-      </label>
+      <SettingChoices label="Today event limit" value={value.eventLimit} options={eventLimitOptions}
+        onChange={(eventLimit) => onChange({ ...value, eventLimit })} />
+      <fieldset>
+        <legend>Event details</legend>
+        <label>
+          <Input type="checkbox" checked={value.showLocations}
+            onChange={(event) => onChange({ ...value, showLocations: event.currentTarget.checked })} />
+          <span>Show locations</span>
+        </label>
+        <label>
+          <Input type="checkbox" checked={value.showTravelEstimates !== false}
+            onChange={(event) => onChange({ ...value, showTravelEstimates: event.currentTarget.checked })} />
+          <span>Show travel estimates</span>
+        </label>
+      </fieldset>
     </div>
   );
 }

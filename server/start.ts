@@ -7,6 +7,7 @@ import { createReadStream, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { openCalendarRoute } from './calendar/route.ts';
 import { openLayout } from './layout.ts';
+import { openKioskRoute } from './kiosk.ts';
 import { openWeatherRoute } from './weather.ts';
 
 const host = process.env.HOMECALENDAR_HOST || '127.0.0.1';
@@ -20,6 +21,7 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
   throw new Error('Build Daylight before starting the server.');
 }
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
+const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request));
 const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked, {
   restart: process.env.INVOCATION_ID ? restartService : undefined,
 });
@@ -35,6 +37,7 @@ const assetTypes: Record<string, string> = {
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
   if (path === '/api/update' || path === '/api/restart' || path === '/api/system') return void appUpdate(request, response);
+  if (path === '/api/kiosk') return void kiosk(request, response);
   if (path === '/api/ui-config') return uiConfig(request, response);
   if (path === '/api/weather') return void weather(request, response);
   if (path === '/api/home-assistant') return void homeAssistant(request, response);

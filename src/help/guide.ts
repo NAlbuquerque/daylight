@@ -21,6 +21,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration. In Administration, tap Check for updates for a fresh GitHub check or Reload browser to refresh the current page. Scan the Phone console QR code to open the console on the same network. Install updates from the wall or phone.',
   },
   {
+    id: 'kiosk-mode',
+    title: 'Exit or enter kiosk mode',
+    summary: 'On the Pi, open Settings → Administration. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. In that window, return to Administration and tap Enter kiosk mode.',
+  },
+  {
     id: 'server-setup',
     title: 'Server Setup',
     summary: 'Open Server Setup in Settings to see the weather location and which integrations are configured. On the wall, it also shows the Pi’s current LAN IPv4 address. Change server settings during installation or in the server environment.',
@@ -38,7 +43,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'letter-board',
     title: 'Letter Board',
-    summary: 'Open Letter Board to write a message. Use the touch keyboard or type in the message field. Open Board appearance to change the style, font size, or border. Tap Done to save.',
+    summary: 'Open Letter Board to write a message. Use the touch keyboard or type in the message field. In Board appearance, tap a style or border swatch, or adjust the size sliders. Tap Done to save.',
   },
   {
     id: 'calendar-app',
@@ -73,7 +78,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'appearance',
     title: 'Appearance',
-    summary: 'Choose the wall theme and text size in wall Settings → Appearance or phone console → Settings. Tap Save settings to apply them to the wall display.',
+    summary: 'Use the theme and Aa buttons in wall Settings → Appearance or phone console → Settings. Tap the laptop icon to use the wall browser’s preference. Tap Save settings to apply your choices.',
   },
   {
     id: 'weather-app',
@@ -123,7 +128,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'regional-settings',
     title: 'Regional settings',
-    summary: 'Choose °F or °C, 12- or 24-hour time, and your time zone.',
+    summary: 'In phone console Settings, tap °F or °C and 12 hr or 24 hr, then choose your time zone and tap Save settings.',
   },
   {
     id: 'demo-modules',

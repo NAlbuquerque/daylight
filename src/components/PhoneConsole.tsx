@@ -1,7 +1,8 @@
-import { Activity, Settings2, SlidersHorizontal } from 'lucide-react';
+import { Activity, Bell, List, Lock, LockOpen, RotateCw, Settings2, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
+import { SettingChoices } from '../ui/SettingChoices';
 import { ActivityList } from './ActivityList';
 import { ReleaseControls } from './AdminSettings';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
@@ -14,6 +15,10 @@ const pages = [
   { id: 'overview', label: 'Overview', Icon: Settings2 },
   { id: 'configuration', label: 'Settings', Icon: SlidersHorizontal },
   { id: 'activity', label: 'Activity', Icon: Activity },
+] as const;
+const activityViews = [
+  { value: 'log', label: 'General log', icon: <List size={19} /> },
+  { value: 'events', label: 'Events', icon: <Bell size={19} /> },
 ] as const;
 
 type SystemInfo = {
@@ -104,8 +109,11 @@ export function PhoneConsole() {
           <h1>Daylight</h1>
           <p>System console</p>
         </div>
-        {admin.configured && (unlocked ? <Button variant="quiet" onClick={admin.lock}>Lock</Button>
-          : <Button variant="soft" onClick={() => admin.requestUnlock()}>Unlock</Button>)}
+        {admin.configured && (unlocked
+          ? <Button variant="quiet" shape="circle" aria-label="Lock Daylight" title="Lock Daylight"
+            onClick={admin.lock}><Lock size={19} aria-hidden="true" /></Button>
+          : <Button variant="soft" shape="circle" aria-label="Unlock Daylight" title="Unlock Daylight"
+            onClick={() => admin.requestUnlock()}><LockOpen size={19} aria-hidden="true" /></Button>)}
       </header>
       {admin.error && <p role="alert" className="phone-console-error">{admin.error}</p>}
       <nav className="phone-console-nav" aria-label="System console">
@@ -139,13 +147,15 @@ export function PhoneConsole() {
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-service-heading">
           <h2 id="system-service-heading">Daylight service</h2>
-          <p>Restart the app on the Pi. The wall display will briefly disconnect.</p>
           {confirmRestart ? <div className="phone-console-actions">
+            <p>The wall display will briefly disconnect.</p>
             <Button disabled={sendingRestart} onClick={() => setConfirmRestart(false)}>Cancel</Button>
             <Button variant="primary" disabled={sendingRestart || !connected || updating}
               onClick={() => admin.authorize(() => void requestRestart())}>Confirm restart</Button>
           </div> : <Button disabled={!admin.configured || !system?.restartEnabled || !connected || !!restart || updating}
-            onClick={() => { setConfirmRestart(true); setRestartStatus(''); }}>Restart Daylight</Button>}
+            onClick={() => { setConfirmRestart(true); setRestartStatus(''); }}>
+            <RotateCw size={18} aria-hidden="true" /> Restart Daylight
+          </Button>}
           {system && !system.restartEnabled && <p>Restart is available on a packaged Pi installation.</p>}
           {system?.restartEnabled && !admin.configured && <p>Set an edit PIN on the Pi to enable remote restart.</p>}
           {(restart || restartStatus) && <p role="status">{restart ? 'Waiting for Daylight to reconnect…' : restartStatus}</p>}
@@ -166,10 +176,7 @@ export function PhoneConsole() {
       {page === 'activity' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-activity-heading">
         <h2 id="system-activity-heading">Activity</h2>
         {protectedSections ? <>
-          <div className="phone-console-actions" role="group" aria-label="Activity view">
-            <Button aria-pressed={activityMode === 'log'} onClick={() => setActivityMode('log')}>General log</Button>
-            <Button aria-pressed={activityMode === 'events'} onClick={() => setActivityMode('events')}>Events</Button>
-          </div>
+          <SettingChoices label="Activity view" value={activityMode} options={activityViews} onChange={setActivityMode} />
           <ActivityList mode={activityMode} authorize={admin.authorize} />
         </> : <p role="status">{accessMessage}</p>}
       </Panel>}

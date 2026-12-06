@@ -1,14 +1,25 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Laptop, Moon, Sun, SunMoon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Button } from './Controls';
+import { SettingChoices } from './SettingChoices';
 import { appearanceKey, applyAppearance, readAppearance, saveAppearance } from './appearance';
-import { appearances, type Appearance } from '../domain/wallAppearance';
+import type { Appearance } from '../domain/wallAppearance';
 
-const options = {
-  system: { label: 'System', Icon: Monitor },
-  light: { label: 'Light', Icon: Sun },
-  dark: { label: 'Dark', Icon: Moon },
-} satisfies Record<Appearance, { label: string; Icon: typeof Monitor }>;
+const themeOptions = [
+  { value: 'system', label: 'System', icon: <SunMoon size={19} /> },
+  { value: 'light', label: 'Light', icon: <Sun size={19} /> },
+  { value: 'dark', label: 'Dark', icon: <Moon size={19} /> },
+] as const;
+const browserThemeOptions = [
+  { value: undefined, label: 'Use browser theme', icon: <Laptop size={19} /> },
+  ...themeOptions,
+];
+
+export function WallThemeChoices({ value, onChange }: {
+  value?: Appearance;
+  onChange: (value?: Appearance) => void;
+}) {
+  return <SettingChoices label="Wall theme" value={value} options={browserThemeOptions} onChange={onChange} />;
+}
 
 export function AppearanceControl() {
   const [appearance, setAppearance] = useState(readAppearance);
@@ -24,23 +35,8 @@ export function AppearanceControl() {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
-  return (
-    <div className="appearance-control">
-      <span aria-hidden="true">Appearance</span>
-      <div className="appearance-options" role="group" aria-label="Appearance">
-        {appearances.map((mode) => {
-          const { label, Icon } = options[mode];
-          return (
-            <Button key={mode} variant="quiet" shape="circle" aria-label={label} title={label}
-              aria-pressed={appearance === mode} onClick={() => {
-                saveAppearance(mode);
-                setAppearance(mode);
-              }}>
-              <Icon size={19} aria-hidden="true" />
-            </Button>
-          );
-        })}
-      </div>
-    </div>
-  );
+  return <SettingChoices label="Appearance" value={appearance} options={themeOptions} onChange={(mode) => {
+    saveAppearance(mode);
+    setAppearance(mode);
+  }} />;
 }

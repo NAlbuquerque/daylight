@@ -22,11 +22,46 @@ if [[ ${ready:-false} != true ]]; then
   exit 1
 fi
 
-for attempt in {1..3}; do
-  if chromium --kiosk --no-first-run --noerrdialogs --password-store=basic \
-    --user-data-dir="$profile" "$base_url/"; then
-    exit 0
+mkdir -p "$(dirname "$profile")"
+exec 9>"$profile.lock"
+flock -n 9 || exit 0
+
+browser_pid=
+trap 'if [[ -n $browser_pid ]]; then kill "$browser_pid" 2>/dev/null || true; fi' EXIT
+trap 'exit 0' HUP INT TERM
+
+mode=kiosk
+failures=0
+while ((failures < 3)); do
+  browser=(chromium)
+  if [[ $mode == kiosk ]]; then browser+=(--kiosk); fi
+  "${browser[@]}" --no-first-run --noerrdialogs --password-store=basic \
+    --disable-background-mode --user-data-dir="$profile" "$base_url/" 9>&- &
+  browser_pid=$!
+  next_mode=$mode
+
+  while kill -0 "$browser_pid" 2>/dev/null; do
+    requested=$(curl --fail --silent --max-time 1 --request POST --header 'X-Daylight-Launcher: 1' \
+      "$base_url/api/kiosk?mode=$mode") || requested=$mode
+    if [[ $requested != "$mode" && ($requested == kiosk || $requested == window) ]]; then
+      if kill -HUP "$browser_pid" 2>/dev/null; then
+        next_mode=$requested
+      fi
+      break
+    fi
+    sleep 2
+  done
+
+  status=0
+  wait "$browser_pid" || status=$?
+  browser_pid=
+  if [[ $next_mode != "$mode" ]]; then
+    mode=$next_mode
+    failures=0
+    continue
   fi
+  if ((status == 0)); then exit 0; fi
+  failures=$((failures + 1))
   sleep 3
 done
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { Button } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
@@ -107,6 +108,9 @@ export function ReleaseControls({ admin, showInstalled = true, restarting = fals
 
 export function AdminSettings({ admin }: { admin: AdminControls }) {
   return <div className="admin-settings">
+    <h4>Browser</h4>
+    <KioskControl admin={admin} />
+    <Button onClick={() => window.location.reload()}>Reload browser</Button>
     <h4>App lock</h4>
     <p>{admin.configured ? admin.unlocked ? 'Daylight is unlocked on this browser.' : 'Daylight is locked.' : 'Set an edit PIN on the server to enable the app lock.'}</p>
     {admin.configured && (admin.unlocked ? <Button onClick={admin.lock}>Lock Daylight</Button> :
@@ -115,7 +119,5 @@ export function AdminSettings({ admin }: { admin: AdminControls }) {
     <h4>Software update</h4>
     <ReleaseControls admin={admin} />
     <PhoneConsoleAccess />
-    <h4>Browser</h4>
-    <Button onClick={() => window.location.reload()}>Reload browser</Button>
   </div>;
 }

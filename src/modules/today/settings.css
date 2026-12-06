@@ -1,9 +1,66 @@
-.today-settings-fields { display: grid; gap: 8px; margin-top: 12px; }
-.today-settings-fields fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0; padding: 4px 12px; }
-.today-settings-fields label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
-.today-settings-fields input { width: 18px; height: 18px; }
-.today-settings-fields select { min-width: 60px; }
+.today-settings-fields {
+  display: grid;
+  gap: 24px;
+  padding-block: 12px 8px;
+}
 
-.today-calendar-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.today-calendar-setting label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.today-settings-fields input[type="color"] { width: 44px; height: 44px; padding: 6px; cursor: pointer; }
+.today-settings-fields fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.today-settings-fields legend, .today-settings-fields > .ui-setting-choices > span {
+  padding: 0;
+  color: var(--text);
+  font-size: var(--type-list);
+  font-weight: 600;
+}
+
+.today-settings-fields legend { margin-block-end: 8px; }
+.today-settings-fields fieldset > p { margin: 0; color: var(--text-muted); }
+
+.today-settings-fields label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch-target);
+}
+.today-settings-fields label span { min-width: 0; overflow-wrap: anywhere; }
+.today-settings-fields input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; }
+
+.today-calendar-settings {
+  list-style: none;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 14px;
+}
+.today-calendar-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+}
+.today-calendar-setting + .today-calendar-setting { border-block-start: 1px solid var(--line-subtle); }
+.today-calendar-setting label { flex: 1; min-width: 0; }
+
+.today-calendar-color.ui-field {
+  flex: none;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: calc((var(--touch-target) - 20px) / 2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+.today-calendar-color::-webkit-color-swatch-wrapper { padding: 0; }
+.today-calendar-color::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 50%; }
+.today-calendar-color::-moz-color-swatch { border: 1px solid var(--line); border-radius: 50%; }
+@media (hover: hover) {
+  .today-calendar-color:not(:disabled):hover { background: var(--surface-muted); }
+}
+
+.today-settings-fields > .ui-setting-choices { display: grid; gap: 8px; }

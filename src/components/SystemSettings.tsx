@@ -1,6 +1,6 @@
 import { AdminSettings } from './AdminSettings';
 import type { AdminControls } from './useAdminAccess';
-import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Music2, Server, Settings, Shield } from 'lucide-react';
+import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Music2, PanelBottom, PanelTop, Server, Settings, Shield } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
@@ -8,7 +8,8 @@ import type { CalendarInfo } from '../modules/today/events';
 import type { TodaySettings } from '../modules/today/settings';
 import { TodaySettingsFields } from '../modules/today/TodaySettingsFields';
 import { HelpGuide } from '../help/HelpGuide';
-import { Button, DialogCloseButton, Select } from '../ui/Controls';
+import { Button, DialogCloseButton } from '../ui/Controls';
+import { SettingChoices } from '../ui/SettingChoices';
 import { HomeSettingsFields } from '../modules/home/HomeSettingsFields';
 import type { HomeSettings } from '../modules/home/settings';
 import type { HomeSnapshot } from '../modules/home/types';
@@ -39,6 +40,15 @@ const groups = [
 ] as const;
 type SettingsPage = (typeof groups)[number]['items'][number]['id'];
 const topics = groups.flatMap(({ items }) => [...items]);
+const trayPositions = [
+  { value: 'top', label: 'Top', icon: <PanelTop size={19} /> },
+  { value: 'bottom', label: 'Bottom', icon: <PanelBottom size={19} /> },
+] as const;
+const sonosLayouts = [
+  { value: undefined, label: 'Automatic' },
+  { value: 'compact', label: 'Compact' },
+  { value: 'vinyl', label: 'Vinyl' },
+] as const;
 
 export function SystemSettings({ admin, open, dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
   admin: AdminControls;
@@ -123,28 +133,14 @@ export function SystemSettings({ admin, open, dialogRef, onClose, preferences, c
               )}
               {page === 'sonos' && (
                 <fieldset className="system-module-fields" disabled={layoutLocked}>
-                  <label className="appearance-control">Dashboard layout
-                    <Select value={sonosLayout ?? ''} onChange={(event) => {
-                      const { value } = event.currentTarget;
-                      onSonosLayoutChange(value === 'compact' || value === 'vinyl' ? value : undefined);
-                    }}>
-                      <option value="">Automatic</option>
-                      <option value="compact">Compact</option>
-                      <option value="vinyl">Vinyl</option>
-                    </Select>
-                  </label>
-                  <p className="system-settings-note">Compact keeps the player on the dashboard with a Favorites shortcut. Automatic and Vinyl show Favorites when Sonos is idle.</p>
+                  <SettingChoices label="Dashboard layout" value={sonosLayout} options={sonosLayouts}
+                    onChange={onSonosLayoutChange} />
                 </fieldset>
               )}
               {page === 'appearance' && <div className="system-settings-rows">
                 {open && <SystemPreferences admin={admin} displayOnly />}
-                {trayEdge && <div className="appearance-control">
-                  <span>App Tray position</span>
-                  <div className="appearance-options system-settings-tray-options" role="group" aria-label="App Tray position">
-                    <Button aria-pressed={trayEdge === 'top'} onClick={() => onTrayEdgeChange('top')}>Top</Button>
-                    <Button aria-pressed={trayEdge === 'bottom'} onClick={() => onTrayEdgeChange('bottom')}>Bottom</Button>
-                  </div>
-                </div>}
+                {trayEdge && <SettingChoices label="App Tray position" value={trayEdge}
+                  options={trayPositions} onChange={onTrayEdgeChange} />}
               </div>}
             </>}
           </section>

@@ -199,12 +199,12 @@
   .wall-app-page > .letter-board-view[data-editing="false"] { width: 100%; }
 }
 
-.letter-board-style {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+.letter-board-swatch {
+  width: 17px;
+  height: 17px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: var(--board-wood-mid);
 }
 
 [data-board-style="chalkboard"] .letter-board-frame {
@@ -242,17 +242,17 @@
 .letter-board-range output { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .letter-board-range input[type="range"] { width: 100%; min-height: 44px; padding: 0; accent-color: var(--accent-fill); }
 
-[data-board-finish="natural"] .letter-board-frame {
+[data-board-finish="natural"] .letter-board-frame, .letter-board-swatch[data-finish="natural"] {
   --board-wood-pale: #f2d7a5;
   --board-wood-mid: #dcb884;
   --board-wood-edge: #9a724d;
 }
-[data-board-finish="dark"] .letter-board-frame {
+[data-board-finish="dark"] .letter-board-frame, .letter-board-swatch[data-finish="dark"] {
   --board-wood-pale: #b08e68;
   --board-wood-mid: #866343;
   --board-wood-edge: #513a29;
 }
-[data-board-finish="black"] .letter-board-frame {
+[data-board-finish="black"] .letter-board-frame, .letter-board-swatch[data-finish="black"] {
   --board-wood-pale: #45464a;
   --board-wood-mid: #2b2c30;
   --board-wood-edge: #17181b;

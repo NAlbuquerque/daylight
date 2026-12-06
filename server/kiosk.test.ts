@@ -1,0 +1,72 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it, vi } from 'vitest';
+import { openKioskRoute } from './kiosk.ts';
+
+it('switches the launched browser in both directions and restricts who can switch it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'daylight-kiosk-'));
+  const server = createServer(openKioskRoute((request) => request.headers.cookie === 'admin=test')).listen(0, '127.0.0.1');
+  let launcher: ReturnType<typeof spawn> | undefined;
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected a TCP address');
+    const origin = `http://127.0.0.1:${address.port}`;
+    const endpoint = origin + '/api/kiosk';
+    const authorized = { Origin: origin, Cookie: 'admin=test' };
+    const change = (mode: string, headers: Record<string, string> = authorized) =>
+      fetch(`${endpoint}?mode=${mode}`, { method: 'POST', headers });
+    const status = () => fetch(endpoint).then((response) => response.json());
+
+    expect(await status()).toEqual({ switching: false });
+    expect((await change('window')).status).toBe(503);
+    expect((await change('window', { Origin: origin })).status).toBe(401);
+    expect((await change('window', { Origin: 'http://outside.test', Cookie: 'admin=test' })).status).toBe(403);
+    expect((await change('window', { ...authorized, 'X-Forwarded-For': '192.168.1.10' })).status).toBe(403);
+    expect((await change('window', { ...authorized, 'X-Daylight-Launcher': '1' })).status).toBe(403);
+    expect((await change('invalid')).status).toBe(400);
+
+    const log = join(dir, 'chromium.log');
+    writeFileSync(log, '');
+    writeFileSync(join(dir, 'flock'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    writeFileSync(join(dir, 'sleep'), '#!/bin/sh\n/bin/sleep 0.1\n', { mode: 0o755 });
+    writeFileSync(join(dir, 'chromium'), `#!/bin/bash
+trap 'exit 0' HUP TERM
+printf '%s\\n' "$*" >> "$TEST_CHROMIUM_LOG"
+while :; do /bin/sleep 0.05; done
+`, { mode: 0o755 });
+    const script = readFileSync('deploy/daylight-kiosk', 'utf8').replace('http://127.0.0.1:4173', origin);
+    launcher = spawn('bash', ['-c', script], {
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, XDG_CONFIG_HOME: dir, TEST_CHROMIUM_LOG: log },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    async function checkLaunch(mode: 'kiosk' | 'window', count: number) {
+      await vi.waitFor(async () => {
+        const launches = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean);
+        expect(launches).toHaveLength(count);
+        expect(launches.at(-1)?.includes('--kiosk')).toBe(mode === 'kiosk');
+        expect(await status()).toEqual({ mode, switching: false });
+      }, { timeout: 2000 });
+    }
+
+    await checkLaunch('kiosk', 1);
+    expect((await change('window')).status).toBe(202);
+    await checkLaunch('window', 2);
+    expect((await change('kiosk')).status).toBe(202);
+    await checkLaunch('kiosk', 3);
+    const launches = readFileSync(log, 'utf8').trim().split('\n');
+    expect(launches.every((launch) => launch.includes(`--user-data-dir=${dir}/daylight/chromium`))).toBe(true);
+  } finally {
+    if (launcher && launcher.exitCode === null && launcher.signalCode === null) {
+      const exited = once(launcher, 'exit');
+      launcher.kill();
+      await exited;
+    }
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

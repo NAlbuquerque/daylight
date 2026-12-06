@@ -12,11 +12,7 @@ it('previews appearance without saving until Done and discards changes on Cancel
   const onChange = vi.fn();
   const button = (name: string) => Array.from(container.querySelectorAll('button')).find((el) =>
     el.getAttribute('aria-label') === name || el.textContent === name)!;
-  const finish = () => container.querySelector<HTMLSelectElement>('select[aria-label="Border finish"]')!;
   const board = () => container.querySelector('.letter-board-view')!;
-  function choose(value: string) {
-    act(() => { finish().value = value; finish().dispatchEvent(new Event('change', { bubbles: true })); });
-  }
 
   try {
     act(() => root.render(<LetterBoard settings={{ message: 'A long message', fontSize: 120, borderWidth: 65 }} canEdit onChange={onChange} />));
@@ -31,13 +27,14 @@ it('previews appearance without saving until Done and discards changes on Cancel
     expect(field.value).toBe('A  message');
     act(() => button('New line').click());
     expect(field.value).toBe('A \n message');
-    choose('black');
+    act(() => button('Black').click());
+    expect(button('Black').getAttribute('aria-pressed')).toBe('true');
     expect(board().getAttribute('data-board-finish')).toBe('black');
     expect(onChange).not.toHaveBeenCalled();
     act(() => button('Cancel').click());
     expect(board().getAttribute('data-board-finish')).toBe('original');
     act(() => button('Edit letter board').click());
-    choose('dark');
+    act(() => button('Dark wood').click());
     act(() => button('Done').click());
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ message: 'A long message', fontSize: 120, borderWidth: 65, borderFinish: 'dark' });
   } finally {

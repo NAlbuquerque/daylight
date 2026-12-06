@@ -1,7 +1,10 @@
+import { Laptop } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { isRegionalPreferences, type RegionalPreferences } from '../domain/dashboard';
-import { appearances, isWallAppearance, textSizes, type WallAppearance } from '../domain/wallAppearance';
+import { isWallAppearance, textSizes, type WallAppearance } from '../domain/wallAppearance';
+import { WallThemeChoices } from '../ui/AppearanceControl';
 import { Button, Select } from '../ui/Controls';
+import { SettingChoices } from '../ui/SettingChoices';
 import type { AdminControls } from './useAdminAccess';
 import './system-preferences.css';
 
@@ -10,8 +13,15 @@ type PreferencesSnapshot = Preferences & { revision: number };
 const timeZones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [
   'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
 ];
-const themeLabels = { system: 'System', light: 'Light', dark: 'Dark' } as const;
 const sizeLabels = { standard: 'Standard', large: 'Large', 'extra-large': 'Extra large' } as const;
+const textSizeOptions = [
+  { value: undefined, label: 'Use browser text size', icon: <Laptop size={19} /> },
+  ...textSizes.map((value, index) => ({
+    value, label: sizeLabels[value], icon: <span style={{ fontSize: 15 + index * 4 }}>Aa</span>,
+  })),
+];
+const temperatureOptions = [{ value: 'F', label: '°F' }, { value: 'C', label: '°C' }] as const;
+const timeFormatOptions = [{ value: '12h', label: '12 hr' }, { value: '24h', label: '24 hr' }] as const;
 
 function readSnapshot(next: Partial<PreferencesSnapshot>): PreferencesSnapshot {
   if (typeof next.revision !== 'number' || !Number.isSafeInteger(next.revision) || !isRegionalPreferences(next.preferences)
@@ -103,39 +113,16 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
   return <form className="system-preferences" onSubmit={apply}>
     <fieldset className="system-preferences-fields" disabled={busy}>
       {!displayOnly && <legend>Wall appearance</legend>}
-      <label>Wall theme
-        <Select value={wallAppearance?.theme ?? ''} onChange={(event) => {
-          const value = event.currentTarget.value;
-          changeAppearance({ theme: appearances.find((option) => option === value) });
-        }}>
-          <option value="">Use the wall browser’s setting</option>
-          {appearances.map((option) => <option key={option} value={option}>{themeLabels[option]}</option>)}
-        </Select>
-      </label>
-      <label>Wall text size
-        <Select value={wallAppearance?.textSize ?? ''} onChange={(event) => {
-          const value = event.currentTarget.value;
-          changeAppearance({ textSize: textSizes.find((option) => option === value) });
-        }}>
-          <option value="">Use the wall browser’s setting</option>
-          {textSizes.map((option) => <option key={option} value={option}>{sizeLabels[option]}</option>)}
-        </Select>
-      </label>
+      <WallThemeChoices value={wallAppearance?.theme} onChange={(theme) => changeAppearance({ theme })} />
+      <SettingChoices label="Wall text size" value={wallAppearance?.textSize}
+        options={textSizeOptions} onChange={(textSize) => changeAppearance({ textSize })} />
     </fieldset>
     {!displayOnly && <fieldset className="system-preferences-fields" disabled={busy}>
       <legend>Regional settings</legend>
-      <label>Temperature unit
-        <Select value={preferences.temperatureUnit} onChange={(event) => changeRegional({ temperatureUnit: event.currentTarget.value === 'C' ? 'C' : 'F' })}>
-          <option value="F">Fahrenheit</option>
-          <option value="C">Celsius</option>
-        </Select>
-      </label>
-      <label>Time format
-        <Select value={preferences.timeFormat} onChange={(event) => changeRegional({ timeFormat: event.currentTarget.value === '24h' ? '24h' : '12h' })}>
-          <option value="12h">12-hour</option>
-          <option value="24h">24-hour</option>
-        </Select>
-      </label>
+      <SettingChoices label="Temperature unit" value={preferences.temperatureUnit}
+        options={temperatureOptions} onChange={(temperatureUnit) => changeRegional({ temperatureUnit })} />
+      <SettingChoices label="Time format" value={preferences.timeFormat}
+        options={timeFormatOptions} onChange={(timeFormat) => changeRegional({ timeFormat })} />
       <label>Time zone
         <Select value={preferences.timeZone} onChange={(event) => changeRegional({ timeZone: event.currentTarget.value })}>
           {!timeZones.includes(preferences.timeZone) && <option value={preferences.timeZone}>{preferences.timeZone}</option>}

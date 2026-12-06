@@ -58,7 +58,7 @@
   font-weight: var(--type-heading-weight);
   line-height: 1.15;
 }
-.phone-console-panel > .ui-button, .phone-console-fields > .ui-button { justify-self: start; }
+.phone-console-panel > .ui-button { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
 .phone-console-status {
   padding: 5px 10px;
   border-radius: var(--radius-pill);
@@ -77,5 +77,6 @@
 }
 .phone-console-details dd { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .phone-console-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-console-actions > p { flex-basis: 100%; }
 .phone-console :is(.server-setup, .activity-list) { padding: 0; }
 .phone-console-error { color: var(--orange); }

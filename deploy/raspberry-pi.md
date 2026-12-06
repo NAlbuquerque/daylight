@@ -34,6 +34,8 @@ The installer unpacks the release, installs Node.js 24 if needed, and enables an
 
 Once the desktop logs in, the kiosk launcher waits for Daylight and opens `http://127.0.0.1:4173/`. If you skipped kiosk setup, open that address manually on the Pi.
 
+On the Pi touchscreen, open the App Tray and tap **Settings → Administration → Exit kiosk mode**. Daylight reopens in a regular Chromium window so you can use the desktop. In that window, use **Settings → Administration → Enter kiosk mode** to go full screen again. Enter the edit PIN if prompted. After updating an existing installation to a release with this control, reboot the Pi or log out and back in once to start the updated launcher.
+
 If you already have a release archive containing `deploy/setup-pi.sh`, you can run it against that archive:
 
 ```sh
