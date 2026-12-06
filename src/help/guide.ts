@@ -126,9 +126,14 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Tap the crossed-out eye to hide a card. Restore it from Add modules.',
   },
   {
+    id: 'pi-shutdown',
+    title: 'Shut down the Raspberry Pi',
+    summary: 'On the wall, open Settings → Administration. On your phone, open the console’s Overview. Tap Shut down Pi and confirm with an unlocked edit PIN session. Use the Pi’s power button to turn it back on.',
+  },
+  {
     id: 'phone-console',
     title: 'Manage Daylight from your phone',
-    summary: 'Scan the Phone console QR code in Administration. Unlock with your edit PIN to restart Daylight, install an update, change wall appearance or regional settings, or review activity. Arrange dashboard cards on the wall.',
+    summary: 'Scan the Phone console QR code in Administration and enter your edit PIN to open the console. Restart Daylight, install an update, change wall appearance or regional settings, or review activity. Arrange dashboard cards on the wall.',
   },
   {
     id: 'regional-settings',

@@ -21,11 +21,11 @@ export default defineConfig(({ mode }) => {
           const sonos = openSonosRoute(env.HOMECALENDAR_SONOS_IP);
           const homeAssistant = openHomeAssistantRoute(env);
           const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked);
-          const uiConfig = openUiConfigRoute(env);
+          const uiConfig = openUiConfigRoute(env, undefined, layout.unlocked);
           const weather = openWeatherRoute(env);
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
-            if (path === '/api/update' || path === '/api/restart' || path === '/api/system') void appUpdate(request, response);
+            if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/system') void appUpdate(request, response);
             else if (path === '/api/ui-config') uiConfig(request, response);
             else if (path === '/api/weather') void weather(request, response);
             else if (path === '/api/home-assistant') void homeAssistant(request, response);

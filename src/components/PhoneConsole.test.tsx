@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { act, StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+import { PhoneConsole } from './PhoneConsole';
+
+it('prompts for the edit PIN before loading the console and requires shutdown confirmation', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
+  Reflect.set(HTMLDialogElement.prototype, 'showModal', showModal);
+  Reflect.set(HTMLDialogElement.prototype, 'close', function (this: HTMLDialogElement) { this.open = false; });
+  const fetcher = vi.fn<typeof fetch>(async (url, options) => {
+    switch (url) {
+      case '/api/access':
+        return Response.json({ configured: true, unlocked: options?.method === 'PUT' });
+      case '/api/system?view=manage':
+        return Response.json({ startedAt: Date.now(), restartEnabled: true, shutdownEnabled: true, shutdownPending: false });
+      case '/api/update':
+        return Response.json({ available: false });
+      case '/api/shutdown':
+        return Response.json({ startedAt: Date.now() }, { status: 202 });
+      default:
+        return new Response(null, { status: 404 });
+    }
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const button = (label: string) => [...container.querySelectorAll('button')].find((element) => element.textContent?.trim() === label);
+  try {
+    await act(async () => { root.render(<StrictMode><PhoneConsole /></StrictMode>); });
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('dialog')?.open).toBe(true);
+    expect(container.querySelector('nav')).toBeNull();
+    expect(fetcher.mock.calls.every(([url]) => url === '/api/access')).toBe(true);
+
+    await act(async () => {
+      const input = container.querySelector('input');
+      if (!input) throw new Error('Expected the edit PIN field');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '012345');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => { button('Unlock')?.closest('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(fetcher).toHaveBeenCalledWith('/api/access', expect.objectContaining({ body: JSON.stringify({ action: 'unlock', pin: '012345' }) }));
+    expect(container.querySelector('nav')).not.toBeNull();
+    await act(async () => { button('Shut down Pi')?.click(); });
+    expect(container.textContent).toContain('Use the Pi’s power button');
+    expect(fetcher.mock.calls.some(([url]) => url === '/api/shutdown')).toBe(false);
+    await act(async () => { button('Cancel')?.click(); });
+    expect(button('Confirm shutdown')).toBeUndefined();
+    await act(async () => { button('Shut down Pi')?.click(); });
+    await act(async () => { button('Confirm shutdown')?.click(); });
+    expect(fetcher).toHaveBeenCalledWith('/api/shutdown', expect.objectContaining({ method: 'POST' }));
+    expect(container.textContent).toContain('Shutdown requested');
+  } finally {
+    act(() => root.unmount());
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+    vi.unstubAllGlobals();
+  }
+});

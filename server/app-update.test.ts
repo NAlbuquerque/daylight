@@ -42,6 +42,7 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
       releaseNotes: '## What’s new\n\n- See upcoming changes.',
     });
     expect((await queue()).status).toBe(401);
+    expect((await fetch(endpoint, { headers: { 'X-Forwarded-For': '192.168.1.10' } })).status).toBe(401);
     expect((await queue('https://unrelated.test', 'admin=test')).status).toBe(403);
     expect(existsSync(trigger)).toBe(false);
     expect((await queue(origin, 'admin=test')).status).toBe(202);
@@ -70,7 +71,7 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
   }
 });
 
-it('exposes protected diagnostics and queues a single authenticated restart without racing an update', async () => {
+it('protects diagnostics and queues a single authenticated restart without racing an update', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'daylight-restart-route-'));
   mkdirSync(join(dir, 'deploy'));
   writeFileSync(join(dir, 'deploy/release-version'), 'v0.1.9\n');
@@ -93,9 +94,11 @@ it('exposes protected diagnostics and queues a single authenticated restart with
     const get = (headers: Record<string, string>) => fetch(origin + '/api/system', { headers }).then((response) => response.json());
     const request = (path: string, headers: Record<string, string>) => fetch(origin + path, { method: 'POST', headers });
 
-    const summary = await get(network) as { startedAt: number; nodeVersion?: string };
+    expect((await fetch(origin + '/api/system', { headers: network })).status).toBe(401);
+    expect((await fetch(origin + '/api/system?view=manage')).status).toBe(401);
+    const summary = await get(authorized) as { startedAt: number; nodeVersion?: string };
     expect(summary).toMatchObject({ version: 'v0.1.9', restartEnabled: true, startedAt: expect.any(Number) });
-    expect(summary.nodeVersion).toBeUndefined();
+    expect(summary.nodeVersion).toBe(process.version);
     expect(await get(authorized)).toMatchObject({ nodeVersion: process.version, residentBytes: expect.any(Number) });
     expect((await request('/api/restart', { ...network, Origin: origin })).status).toBe(401);
     expect((await request('/api/restart', { ...authorized, Origin: 'https://unrelated.test' })).status).toBe(403);
@@ -111,6 +114,55 @@ it('exposes protected diagnostics and queues a single authenticated restart with
     expect((await request('/api/restart', authorized)).status).toBe(409);
     expect((await request('/api/update', authorized)).status).toBe(409);
     expect(existsSync(trigger)).toBe(false);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('only queues Pi shutdown for an unlocked same-origin POST and coordinates with restart and update', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'daylight-shutdown-route-'));
+  const runtime = join(dir, 'run');
+  const shutdownTrigger = join(runtime, 'shutdown-request');
+  const updateTrigger = join(dir, 'update-request');
+  mkdirSync(runtime);
+  mkdirSync(join(dir, 'deploy'));
+  const release = join(dir, 'deploy/release-version');
+  writeFileSync(release, 'v0.1.9\n');
+  const handler = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test', {
+    restart: vi.fn(), shutdownDirectory: runtime, servicePath: release,
+    requestProvider: vi.fn(async () => Response.json({
+      tag_name: 'v0.1.10', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'a'.repeat(64) }],
+    })),
+  });
+  const server = createServer((request, response) => void handler(request, response)).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected a TCP address');
+    const origin = `http://127.0.0.1:${address.port}`;
+    const headers = { Origin: origin, Cookie: 'admin=test', 'X-Forwarded-For': '192.168.1.10' };
+    const post = (action: string, requestHeaders = headers) => fetch(`${origin}/api/${action}`, { method: 'POST', headers: requestHeaders });
+    const system = () => fetch(`${origin}/api/system?view=manage`, { headers }).then((response) => response.json());
+    expect(await system()).toMatchObject({ shutdownEnabled: true, shutdownPending: false });
+    expect((await fetch(`${origin}/api/shutdown`, { headers })).status).toBe(405);
+    expect((await post('shutdown', { ...headers, Cookie: '' })).status).toBe(401);
+    expect((await post('shutdown', { ...headers, Origin: 'https://unrelated.test' })).status).toBe(403);
+    writeFileSync(updateTrigger, '');
+    expect((await post('shutdown')).status).toBe(409);
+    expect(existsSync(shutdownTrigger)).toBe(false);
+    rmSync(updateTrigger);
+    expect((await post('shutdown')).status).toBe(202);
+    expect(existsSync(shutdownTrigger)).toBe(true);
+    expect(await system()).toMatchObject({ shutdownPending: true });
+    expect((await post('shutdown')).status).toBe(409);
+    expect((await post('restart')).status).toBe(409);
+    expect((await post('update')).status).toBe(409);
+    expect(existsSync(updateTrigger)).toBe(false);
+    rmSync(shutdownTrigger);
+    expect(await system()).toMatchObject({ shutdownPending: false });
+    expect((await post('restart')).status).toBe(202);
+    expect((await post('shutdown')).status).toBe(409);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(dir, { recursive: true, force: true });

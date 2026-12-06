@@ -22,6 +22,9 @@ try {
   run('tar', ['-xzf', archive, '-C', unpacked]);
   const presenceHelper = await stat(join(unpacked, 'deploy', 'daylight-presence'));
   assert.ok(presenceHelper.isFile() && (presenceHelper.mode & 0o111), 'Expected an executable presence helper');
+  for (const unit of ['daylight-shutdown.path', 'daylight-shutdown.service']) {
+    assert.ok((await stat(join(unpacked, 'deploy', unit))).isFile(), `Expected packaged ${unit}`);
+  }
   server = spawn(process.execPath, ['server/start.ts'], {
     cwd: unpacked,
     env: {
@@ -94,6 +97,8 @@ try {
   const systemInfo = await system.json();
   assert.equal(systemInfo.nodeVersion, process.version);
   assert.equal(systemInfo.restartEnabled, false);
+  assert.equal(systemInfo.shutdownEnabled, false);
+  assert.equal((await fetch(`${base}/api/system?view=manage`)).status, 401);
   assert.equal((await fetch(`${base}/api/preferences`)).status, 200);
   const calendars = await fetch(`${base}/api/calendars`, { signal: AbortSignal.timeout(5000) });
   assert.equal(calendars.status, 200);

@@ -101,4 +101,12 @@ sudoedit /etc/daylight/daylight.env
 
 Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated PIN of at least six digits. Then run `sudo chmod 600 /etc/daylight/daylight.env` and `sudo systemctl restart daylight`. On the Pi wall, open **Settings → Administration** and scan the **Phone console** QR code with your phone on the same trusted network. You can also open `http://daylight.local:4173/?view=manage` directly. Use the Pi’s LAN IP address if its hostname does not resolve. Keep port 4173 off the public internet. The console can restart the Daylight service on the Pi, install releases, show logs, and edit regional settings. Arrange the dashboard on the wall.
 
+The phone console prompts for the edit PIN when the browser has no unlocked session. Use the lock button in the console header to lock it again.
+
+## Shut down the Raspberry Pi
+
+On the wall, open **Settings → Administration → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.
+
+For an existing installation, run the installer from a release that includes shutdown to install and enable the systemd shutdown units. The installer preserves the Daylight database and settings. If shutdown fails, check `journalctl -u daylight-shutdown -b` on the Pi.
+
 Check startup with `systemctl status daylight` and `journalctl -u daylight -b`. To return to the regular desktop on the next login, remove the `daylight-kiosk` line from the kiosk user’s `labwc/autostart` file.

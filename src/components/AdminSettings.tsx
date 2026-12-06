@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
+import { ShutdownControl } from './ShutdownControl';
 import { Button } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
 import './release-notes.css';
@@ -130,6 +131,7 @@ export function ReleaseControls({ admin, showInstalled = true, restarting = fals
 }
 
 export function AdminSettings({ admin }: { admin: AdminControls }) {
+  const [updating, setUpdating] = useState(false);
   return <div className="admin-settings">
     <h4>Browser</h4>
     <KioskControl admin={admin} />
@@ -140,7 +142,9 @@ export function AdminSettings({ admin }: { admin: AdminControls }) {
       <Button onClick={() => admin.requestUnlock()}>Unlock Daylight</Button>)}
     {admin.error && <p role="alert">{admin.error}</p>}
     <h4>Software update</h4>
-    <ReleaseControls admin={admin} />
+    <ReleaseControls admin={admin} onUpdateBusyChange={setUpdating} />
+    <h4>Raspberry Pi</h4>
+    <ShutdownControl admin={admin} disabled={updating} />
     <PhoneConsoleAccess />
   </div>;
 }

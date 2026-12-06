@@ -5,7 +5,8 @@ import { readArrangeHoldMs } from '../src/domain/uiConfig.ts';
 import { homeAssistantConfigured } from './home-assistant.ts';
 import { readWeatherLocation } from './weather.ts';
 
-export function openUiConfigRoute(env: Record<string, string | undefined>, readInterfaces = networkInterfaces) {
+export function openUiConfigRoute(env: Record<string, string | undefined>, readInterfaces = networkInterfaces,
+  unlocked: (request: IncomingMessage) => boolean = () => false) {
   const location = readWeatherLocation(env);
   const arrangeHoldMs = readArrangeHoldMs(env.HOMECALENDAR_ARRANGE_HOLD_MS);
   const status = (configured: unknown) => configured ? 'Configured' : 'Not configured';
@@ -25,7 +26,8 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
     }
     const rows = [...setup];
     let phoneConsole: string[] | undefined;
-    if (onThisDevice(request)) {
+    const local = onThisDevice(request);
+    if (local) {
       const addresses = Object.values(readInterfaces()).flatMap((entries) =>
         (entries ?? []).filter(({ family, internal }) => family === 'IPv4' && !internal).map(({ address }) => address),
       );
@@ -38,7 +40,7 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
             .map((address) => `http://${address}:${port}/?view=manage`)
         : [];
     }
-    const body = JSON.stringify({ arrangeHoldMs, setup: rows, phoneConsole });
+    const body = JSON.stringify({ arrangeHoldMs, setup: local || unlocked(request) ? rows : undefined, phoneConsole });
     response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(body);
   };
 }

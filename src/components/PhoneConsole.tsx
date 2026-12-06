@@ -1,4 +1,4 @@
-import { Activity, Bell, List, Lock, LockOpen, RotateCw, Settings2, SlidersHorizontal } from 'lucide-react';
+import { Activity, Bell, List, Lock, RotateCw, Settings2, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
@@ -8,7 +8,8 @@ import { ReleaseControls } from './AdminSettings';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
 import { SystemPreferences } from './SystemPreferences';
 import { ServerSetup } from './ServerSetup';
-import { useAdminAccess } from './useAdminAccess';
+import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
+import { useAdminAccess, type AdminControls } from './useAdminAccess';
 import './phone-console.css';
 
 const pages = [
@@ -21,9 +22,8 @@ const activityViews = [
   { value: 'events', label: 'Events', icon: <Bell size={19} /> },
 ] as const;
 
-type SystemInfo = {
+type SystemInfo = ShutdownStatus & {
   version?: string;
-  startedAt: number;
   restartEnabled: boolean;
   nodeVersion?: string;
   platform?: string;
@@ -39,7 +39,27 @@ function formatUptime(startedAt: number) {
 }
 
 export function PhoneConsole() {
-  const { admin, checked, prompt } = useAdminAccess();
+  const { admin, checked, prompt, setUnlocked } = useAdminAccess();
+  const { configured, unlocked, requestUnlock } = admin;
+  useEffect(() => {
+    if (checked && configured && !unlocked) requestUnlock();
+  }, [checked, configured, unlocked, requestUnlock]);
+
+  return <>
+    {checked && configured && unlocked ? <UnlockedConsole admin={admin} setUnlocked={setUnlocked} /> :
+      <main className="phone-console">
+        <header className="phone-console-header"><h1>Daylight</h1><p>System console</p></header>
+        <Panel className="phone-console-panel">
+          {!checked ? <p role="status">Checking access…</p> : configured
+            ? <Button variant="primary" onClick={() => requestUnlock()}>Unlock with PIN</Button>
+            : <p>Set an edit PIN on the Pi to enable the phone console.</p>}
+        </Panel>
+      </main>}
+    <AdminUnlockDialog prompt={prompt} />
+  </>;
+}
+
+function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlocked: (unlocked: boolean) => void }) {
   const [page, setPage] = useState<(typeof pages)[number]['id']>('overview');
   const [system, setSystem] = useState<SystemInfo>();
   const [connected, setConnected] = useState<boolean>();
@@ -49,14 +69,14 @@ export function PhoneConsole() {
   const [restartStatus, setRestartStatus] = useState('');
   const [updating, setUpdating] = useState(false);
   const [activityMode, setActivityMode] = useState<'events' | 'log'>('log');
-  const unlocked = admin.unlocked;
 
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function check() {
       try {
-        const response = await fetch('/api/system', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]) });
+        const response = await fetch('/api/system?view=manage', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]) });
+        if (response.status === 401 && !controller.signal.aborted) { setUnlocked(false); return; }
         if (!response.ok) throw new Error('Daylight is unavailable.');
         const current = await response.json() as SystemInfo;
         if (controller.signal.aborted) return;
@@ -80,7 +100,7 @@ export function PhoneConsole() {
     }
     void check();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [restart, unlocked]);
+  }, [restart, setUnlocked]);
 
   async function requestRestart() {
     if (sendingRestart || restart || updating || !system) return;
@@ -100,20 +120,15 @@ export function PhoneConsole() {
     }
   }
 
-  const protectedSections = checked && (!admin.configured || unlocked);
-  const accessMessage = checked ? 'Unlock Daylight to continue.' : 'Checking access…';
-  return <>
+  return (
     <main className="phone-console">
       <header className="phone-console-header">
         <div>
           <h1>Daylight</h1>
           <p>System console</p>
         </div>
-        {admin.configured && (unlocked
-          ? <Button variant="quiet" shape="circle" aria-label="Lock Daylight" title="Lock Daylight"
-            onClick={admin.lock}><Lock size={19} aria-hidden="true" /></Button>
-          : <Button variant="soft" shape="circle" aria-label="Unlock Daylight" title="Unlock Daylight"
-            onClick={() => admin.requestUnlock()}><LockOpen size={19} aria-hidden="true" /></Button>)}
+        <Button variant="quiet" shape="circle" aria-label="Lock Daylight" title="Lock Daylight"
+          onClick={admin.lock}><Lock size={19} aria-hidden="true" /></Button>
       </header>
       {admin.error && <p role="alert" className="phone-console-error">{admin.error}</p>}
       <nav className="phone-console-nav" aria-label="System console">
@@ -136,51 +151,51 @@ export function PhoneConsole() {
           <dl className="phone-console-details">
             <div><dt>Installed version</dt><dd>{system ? system.version || 'Development build' : 'Unavailable'}</dd></div>
             {system && <div><dt>Service uptime</dt><dd>{connected ? formatUptime(system.startedAt) : 'Unavailable'}</dd></div>}
-            {protectedSections && system?.nodeVersion && <div><dt>Node.js</dt><dd>{system.nodeVersion}</dd></div>}
-            {protectedSections && system?.platform && <div><dt>Platform</dt><dd>{system.platform} · {system.architecture}</dd></div>}
-            {protectedSections && system?.residentBytes !== undefined && <div><dt>Service memory</dt><dd>{Math.round(system.residentBytes / 1024 ** 2)} MiB</dd></div>}
+            {system?.nodeVersion && <div><dt>Node.js</dt><dd>{system.nodeVersion}</dd></div>}
+            {system?.platform && <div><dt>Platform</dt><dd>{system.platform} · {system.architecture}</dd></div>}
+            {system?.residentBytes !== undefined && <div><dt>Service memory</dt><dd>{Math.round(system.residentBytes / 1024 ** 2)} MiB</dd></div>}
           </dl>
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-software-heading">
           <h2 id="system-software-heading">Software update</h2>
-          <ReleaseControls admin={admin} showInstalled={false} restarting={sendingRestart || !!restart} onUpdateBusyChange={setUpdating} />
+          <ReleaseControls admin={admin} showInstalled={false} restarting={sendingRestart || !!restart || system?.shutdownPending} onUpdateBusyChange={setUpdating} />
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-service-heading">
           <h2 id="system-service-heading">Daylight service</h2>
           {confirmRestart ? <div className="phone-console-actions">
             <p>The wall display will briefly disconnect.</p>
             <Button disabled={sendingRestart} onClick={() => setConfirmRestart(false)}>Cancel</Button>
-            <Button variant="primary" disabled={sendingRestart || !connected || updating}
+            <Button variant="primary" disabled={sendingRestart || !connected || updating || system?.shutdownPending}
               onClick={() => admin.authorize(() => void requestRestart())}>Confirm restart</Button>
-          </div> : <Button disabled={!admin.configured || !system?.restartEnabled || !connected || !!restart || updating}
+          </div> : <Button disabled={!system?.restartEnabled || !connected || !!restart || updating || system.shutdownPending}
             onClick={() => { setConfirmRestart(true); setRestartStatus(''); }}>
             <RotateCw size={18} aria-hidden="true" /> Restart Daylight
           </Button>}
           {system && !system.restartEnabled && <p>Restart is available on a packaged Pi installation.</p>}
-          {system?.restartEnabled && !admin.configured && <p>Set an edit PIN on the Pi to enable remote restart.</p>}
           {(restart || restartStatus) && <p role="status">{restart ? 'Waiting for Daylight to reconnect…' : restartStatus}</p>}
+        </Panel>
+        <Panel as="section" className="phone-console-panel" aria-labelledby="system-power-heading">
+          <h2 id="system-power-heading">Raspberry Pi</h2>
+          <ShutdownControl admin={admin} disabled={!connected || sendingRestart || !!restart || updating} phoneStatus={{ system, connected }} />
         </Panel>
       </>}
 
       {page === 'configuration' && <>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-display-heading">
           <h2 id="system-display-heading">Wall display</h2>
-          {protectedSections ? <SystemPreferences admin={admin} /> : <p role="status">{accessMessage}</p>}
+          <SystemPreferences admin={admin} />
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-setup-heading">
           <h2 id="system-setup-heading">Server setup</h2>
-          {protectedSections ? <ServerSetup /> : <p role="status">{accessMessage}</p>}
+          <ServerSetup />
         </Panel>
       </>}
 
       {page === 'activity' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-activity-heading">
         <h2 id="system-activity-heading">Activity</h2>
-        {protectedSections ? <>
-          <SettingChoices label="Activity view" value={activityMode} options={activityViews} onChange={setActivityMode} />
-          <ActivityList mode={activityMode} authorize={admin.authorize} />
-        </> : <p role="status">{accessMessage}</p>}
+        <SettingChoices label="Activity view" value={activityMode} options={activityViews} onChange={setActivityMode} />
+        <ActivityList mode={activityMode} authorize={admin.authorize} />
       </Panel>}
     </main>
-    <AdminUnlockDialog prompt={prompt} />
-  </>;
+  );
 }

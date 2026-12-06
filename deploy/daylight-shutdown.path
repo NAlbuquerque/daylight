@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for a Daylight Raspberry Pi shutdown request
+
+[Path]
+PathExists=/run/daylight-shutdown/shutdown-request
+Unit=daylight-shutdown.service
+
+[Install]
+WantedBy=multi-user.target

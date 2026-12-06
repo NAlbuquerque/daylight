@@ -1,0 +1,12 @@
+[Unit]
+Description=Power off the Raspberry Pi at Daylight's request
+ConditionPathExists=/run/daylight-shutdown/shutdown-request
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Give the phone console time to receive the accepted response.
+ExecStartPre=/usr/bin/sleep 1
+ExecStart=/usr/bin/systemctl --no-block poweroff
+ExecStopPost=/usr/bin/rm -f -- /run/daylight-shutdown/shutdown-request
+TimeoutStartSec=10

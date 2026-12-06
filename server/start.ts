@@ -3,7 +3,7 @@ import { openHomeAssistantRoute } from './home-assistant.ts';
 import { openUiConfigRoute } from './ui-config.ts';
 import { openSonosRoute } from './sonos.ts';
 import { createServer } from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { openCalendarRoute } from './calendar/route.ts';
 import { openLayout } from './layout.ts';
@@ -24,11 +24,14 @@ const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', 
 const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request));
 const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked, {
   restart: process.env.INVOCATION_ID ? restartService : undefined,
+  shutdownDirectory: process.platform === 'linux' && process.env.INVOCATION_ID &&
+    existsSync('/etc/systemd/system/multi-user.target.wants/daylight-shutdown.path')
+    ? process.env.RUNTIME_DIRECTORY : undefined,
 });
 const calendar = openCalendarRoute(process.env, layout.snapshot, layout.activity);
 const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP);
 const homeAssistant = openHomeAssistantRoute(process.env);
-const uiConfig = openUiConfigRoute(process.env);
+const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
 const weather = openWeatherRoute(process.env);
 const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png)$/;
 const assetTypes: Record<string, string> = {
@@ -36,7 +39,9 @@ const assetTypes: Record<string, string> = {
 };
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
-  if (path === '/api/update' || path === '/api/restart' || path === '/api/system') return void appUpdate(request, response);
+  if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/system') {
+    return void appUpdate(request, response);
+  }
   if (path === '/api/kiosk') return void kiosk(request, response);
   if (path === '/api/ui-config') return uiConfig(request, response);
   if (path === '/api/weather') return void weather(request, response);

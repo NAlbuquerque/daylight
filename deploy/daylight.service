@@ -8,6 +8,8 @@ StartLimitBurst=3
 DynamicUser=yes
 StateDirectory=daylight
 StateDirectoryMode=0700
+RuntimeDirectory=daylight-shutdown
+RuntimeDirectoryMode=0700
 WorkingDirectory=/opt/daylight/app
 Environment=HOMECALENDAR_DATA_DIR=/var/lib/daylight
 Environment=HOMECALENDAR_HOST=127.0.0.1

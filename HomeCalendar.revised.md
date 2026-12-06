@@ -52,7 +52,8 @@ Priority describes delivery order, not value. Modules remain independently optio
 
 - Provide a configurable dashboard where modules can be rearranged and sized to occupy different areas of the screen.
 - Provide a configurable App Tray for switching modules/apps. Family-authorized users can reorder and manage the App Tray.
-- Arrange and configure the dashboard on the wall. Provide a phone console for service status, regional settings, restart, software updates, integration setup, and diagnostics.
+- Arrange and configure the dashboard on the wall. Require the edit PIN to open the phone console for service status, regional settings, restart, software updates, integration setup, and diagnostics.
+- Allow an administrator to confirm a Raspberry Pi shutdown from wall settings or the phone console.
 - Support an on-screen keyboard where needed; the system keyboard is acceptable.
 
 #### Time, weather, and display state

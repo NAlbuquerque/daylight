@@ -100,8 +100,12 @@ if [[ -f $app/deploy/daylight-update.path ]]; then
   sudo install -m 755 "$app/deploy/daylight-update" /usr/local/sbin/daylight-update
   sudo install -m 644 "$app/deploy/daylight-update.path" "$app/deploy/daylight-update.service" /etc/systemd/system/
 fi
+if [[ -f $app/deploy/daylight-shutdown.path ]]; then
+  sudo install -m 644 "$app/deploy/daylight-shutdown.path" "$app/deploy/daylight-shutdown.service" /etc/systemd/system/
+fi
 sudo systemctl daemon-reload
 if [[ -f $app/deploy/daylight-update.path ]]; then sudo systemctl enable --now daylight-update.path; fi
+if [[ -f $app/deploy/daylight-shutdown.path ]]; then sudo systemctl enable --now daylight-shutdown.path; fi
 sudo systemctl enable daylight
 sudo systemctl reset-failed daylight
 if ! sudo systemctl restart daylight ||

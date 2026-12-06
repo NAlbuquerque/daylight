@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function useAdminAccess(requiresPin?: boolean) {
   const [configured, setConfigured] = useState<boolean>();
@@ -29,12 +29,12 @@ export function useAdminAccess(requiresPin?: boolean) {
     return () => { controller.abort(); clearTimeout(retry); };
   }, []);
 
-  function requestUnlock(action?: () => void) {
+  const requestUnlock = useCallback((action?: () => void) => {
     pendingAction.current = action;
     setError('');
     setPinEntry('');
     if (!dialog.current?.open) dialog.current?.showModal();
-  }
+  }, []);
 
   function authorize(action: () => void, force = false) {
     if (force) setUnlocked(false);
