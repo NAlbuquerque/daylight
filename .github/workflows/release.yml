@@ -31,6 +31,9 @@ jobs:
         run: |
           ref="refs/tags/$GITHUB_REF_NAME"
           notes="$RUNNER_TEMP/daylight-release-notes.md"
+          # A shallow checkout can point the tag ref directly at the commit.
+          git fetch --no-tags --depth=1 origin "+$ref:$ref"
+          test "$(git rev-parse "$ref^{commit}")" = "$(git rev-parse HEAD)"
           if [ "$(git cat-file -t "$ref")" = tag ]; then
             git for-each-ref --format='%(contents:body)' "$ref" > "$notes"
             if grep -q '[^[:space:]]' "$notes"; then
