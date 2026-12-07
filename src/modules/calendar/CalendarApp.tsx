@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Clock3, ListFilter, MapPin } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock3, ListFilter, MapPin } from 'lucide-react';
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import type { RegionalPreferences } from '../../domain/dashboard';
@@ -89,10 +89,7 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
   const days = data?.status === 'ready' ? eventsByDay(first, end, timeZone, data.events, visible) : undefined;
   const partial = data?.status === 'ready' && visible.some(({ id }) => data.unavailable?.includes(id));
   const dayLabel = (date: Temporal.PlainDate) => date.toLocaleString(locale, { weekday: 'long', month: 'long', day: 'numeric' });
-  const shortDate = (date: Temporal.PlainDate) => date.toLocaleString(locale, { month: 'short', day: 'numeric' });
-  const last = end.subtract({ days: 1 });
-  const period = monthView ? month.toLocaleString(locale, { month: 'long', year: 'numeric' })
-    : `${shortDate(first)} – ${last.toLocaleString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  const monthLabel = month.toLocaleString(locale, { month: 'long', year: 'numeric' });
   const message = !data || data.status === 'loading' ? 'Loading calendar…'
     : data.status === 'demo' ? 'Connect a calendar to see your events.'
       : data.status === 'wall-only' ? 'Calendar events are available on the wall device.'
@@ -121,19 +118,9 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
   return (
     <section className="calendar-app" aria-labelledby="calendar-heading">
       <header className="calendar-header">
-        <time className="calendar-clock" dateTime={time.toISOString()}><Clock3 size={15} aria-hidden="true" />{formatTime(time, preferences)}</time>
+        <time className="calendar-clock" dateTime={time.toISOString()}><Clock3 aria-hidden="true" />{formatTime(time, preferences)}</time>
         <div className="calendar-heading">
-          <h1 id="calendar-heading" tabIndex={-1} ref={heading}>Calendar</h1>
-          <p aria-live="polite">{period}</p>
-        </div>
-        <div className="calendar-navigation" role="group" aria-label="Calendar navigation">
-          <Button variant="quiet" shape="circle" aria-label={monthView ? 'Previous month' : `Previous ${dayCount} days`} onClick={() => navigate(-1)}>
-            <ChevronLeft size={20} aria-hidden="true" />
-          </Button>
-          <Button variant="quiet" onClick={() => setSelection(undefined)}>Today</Button>
-          <Button variant="quiet" shape="circle" aria-label={monthView ? 'Next month' : `Next ${dayCount} days`} onClick={() => navigate(1)}>
-            <ChevronRight size={20} aria-hidden="true" />
-          </Button>
+          <h1 id="calendar-heading" tabIndex={-1} ref={heading} aria-live="polite">{monthLabel}</h1>
         </div>
       </header>
       <div className="calendar-toolbar">
@@ -143,71 +130,84 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
           ))}
           <Button variant="quiet" aria-pressed={monthView} onClick={() => setMonthView(true)}>Month</Button>
         </div>
-        {enabled.length > 0 && <details className="calendar-filters" onKeyDown={(event) => {
-          if (event.key !== 'Escape' || !event.currentTarget.open) return;
-          event.preventDefault();
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector('summary')?.focus();
-        }} onBlur={(event) => {
-          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-        }}>
-          <summary>
-            <ListFilter size={17} aria-hidden="true" /> Calendars
-            {visible.length < enabled.length && <small aria-label={`${visible.length} of ${enabled.length} shown`}>
-              {visible.length}/{enabled.length}
-            </small>}
-            <ChevronDown size={16} aria-hidden="true" />
-          </summary>
-          <Panel className="calendar-filter-list" role="group" aria-label="Visible calendars">
-            {enabled.map(({ id, label, color }) => (
-              <label key={id} style={{ '--calendar-color': color } as CSSProperties}>
-                <span className="calendar-dot" aria-hidden="true" />
-                <span>{label}</span>
-                <Input type="checkbox" checked={!hidden.includes(id)} onChange={() =>
-                  setHidden((ids) => ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id])} />
-              </label>
-            ))}
-          </Panel>
-        </details>}
+        <div className="calendar-toolbar-actions">
+          <div className="calendar-navigation" role="group" aria-label="Calendar navigation">
+            <Button variant="quiet" shape="circle" aria-label={monthView ? 'Previous month' : `Previous ${dayCount} days`} onClick={() => navigate(-1)}>
+              <ChevronLeft size={20} aria-hidden="true" />
+            </Button>
+            <Button variant="quiet" onClick={() => setSelection(undefined)}>Today</Button>
+            <Button variant="quiet" shape="circle" aria-label={monthView ? 'Next month' : `Next ${dayCount} days`} onClick={() => navigate(1)}>
+              <ChevronRight size={20} aria-hidden="true" />
+            </Button>
+          </div>
+          {enabled.length > 0 && <details className="calendar-filters" onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !event.currentTarget.open) return;
+            event.preventDefault();
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary')?.focus();
+          }} onBlur={(event) => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+          }}>
+            <summary aria-label="Calendars" title="Calendars">
+              <ListFilter size={20} aria-hidden="true" />
+            </summary>
+            <Panel className="calendar-filter-list" role="group" aria-label="Visible calendars">
+              {enabled.map(({ id, label, color }) => (
+                <label key={id} style={{ '--calendar-color': color } as CSSProperties}>
+                  <span className="calendar-dot" aria-hidden="true" />
+                  <span>{label}</span>
+                  <Input type="checkbox" checked={!hidden.includes(id)} onChange={() =>
+                    setHidden((ids) => ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id])} />
+                </label>
+              ))}
+            </Panel>
+          </details>}
+        </div>
       </div>
       {value?.refreshFailed && <p className="calendar-status" role="status">Calendar could not refresh. Showing the last available events.</p>}
       {partial && <p className="calendar-status" role="status">Some calendars are unavailable.</p>}
       {message && <p className="calendar-status" role="status">{message}</p>}
 
-      {monthView ? <div className="calendar-month" aria-label="Days of the month"
-        style={{ '--calendar-weeks': Math.ceil((month.dayOfWeek % 7 + month.daysInMonth) / 7) } as CSSProperties}>
-        {Array.from({ length: 7 }, (_, index) => (
-          <span className="calendar-weekday" key={index}>{Temporal.PlainDate.from('2026-01-04')
-            .add({ days: index }).toLocaleString(locale, { weekday: 'short' })}</span>
-        ))}
-        {Array.from({ length: month.dayOfWeek % 7 }, (_, index) => <span className="calendar-month-blank" aria-hidden="true" key={`blank-${index}`} />)}
-        {Array.from({ length: month.daysInMonth }, (_, index) => {
-          const day = month.add({ days: index });
-          const items = [...(days?.get(day.toString()) ?? [])].sort((left, right) =>
-            Number(!!right.allDay) - Number(!!left.allDay) || left.startsAt.localeCompare(right.startsAt));
-          const more = items.length - monthEventLimit;
-          return (
-            <div className="calendar-month-day" key={day.toString()} role="group" aria-label={dayLabel(day)} data-today={day.equals(today)}>
-              <div className="calendar-month-day-heading">
-                <Button className="calendar-month-date" variant="quiet" aria-current={day.equals(today) ? 'date' : undefined}
-                  aria-label={`${dayLabel(day)}${items.length ? `, ${items.length} ${items.length === 1 ? 'event' : 'events'}` : ''}`}
-                  onClick={() => showDate(day)}>{day.toLocaleString(locale, { day: 'numeric' })}</Button>
-                <CalendarDayWeather forecast={forecast.get(day.toString())} preferences={preferences} />
-              </div>
-              {items.slice(0, monthEventLimit).map((event) => (
-                <CalendarEventButton key={calendarEventKey(event)} event={event} calendars={calendarLabels}
-                  preferences={preferences} onDetails={setDetails} compact />
-              ))}
-              {more > 0 && <Button className="calendar-month-more" variant="quiet" aria-label={`See all ${items.length} events on ${dayLabel(day)}`}
-                onClick={() => showDate(day)}>+{more} more</Button>}
-            </div>
-          );
-        })}
-        {Array.from({ length: (7 - ((month.dayOfWeek % 7 + month.daysInMonth) % 7)) % 7 }, (_, index) => (
-          <span className="calendar-month-blank" aria-hidden="true" key={`tail-${index}`} />
-        ))}
-      </div> : <CalendarTimeline dates={Array.from({ length: dayCount }, (_, index) => first.add({ days: index }))}
-        days={days ?? new Map()} forecast={forecast} now={now} preferences={preferences} calendars={calendarLabels} onDetails={setDetails} />}
+      <div className="calendar-rows" tabIndex={0} role="region" aria-label="Calendar rows">
+        {monthView ? <>
+          <div className="calendar-month-head">
+            {Array.from({ length: 7 }, (_, index) => (
+              <span className="calendar-weekday" key={index}>{Temporal.PlainDate.from('2026-01-04')
+                .add({ days: index }).toLocaleString(locale, { weekday: 'short' })}</span>
+            ))}
+          </div>
+          <div className="calendar-month" aria-label="Days of the month"
+            style={{ '--calendar-weeks': Math.ceil((month.dayOfWeek % 7 + month.daysInMonth) / 7) } as CSSProperties}>
+            {Array.from({ length: month.dayOfWeek % 7 }, (_, index) => <span className="calendar-month-blank" aria-hidden="true" key={`blank-${index}`} />)}
+            {Array.from({ length: month.daysInMonth }, (_, index) => {
+              const day = month.add({ days: index });
+              const items = [...(days?.get(day.toString()) ?? [])].sort((left, right) =>
+                Number(!!right.allDay) - Number(!!left.allDay) || left.startsAt.localeCompare(right.startsAt));
+              const more = items.length - monthEventLimit;
+              return (
+                <div className="calendar-month-day" key={day.toString()} role="group" aria-label={dayLabel(day)} data-today={day.equals(today)}>
+                  <div className="calendar-month-day-heading">
+                    <Button className="calendar-month-date" variant="quiet" aria-current={day.equals(today) ? 'date' : undefined}
+                      aria-label={`${dayLabel(day)}${items.length ? `, ${items.length} ${items.length === 1 ? 'event' : 'events'}` : ''}`}
+                      onClick={() => showDate(day)}>{day.toLocaleString(locale, { day: 'numeric' })}</Button>
+                    <CalendarDayWeather forecast={forecast.get(day.toString())} preferences={preferences} />
+                  </div>
+                  {items.slice(0, monthEventLimit).map((event) => (
+                    <CalendarEventButton key={calendarEventKey(event)} event={event} calendars={calendarLabels}
+                      preferences={preferences} onDetails={setDetails} compact />
+                  ))}
+                  {more > 0 && <Button className="calendar-month-more" variant="quiet" aria-label={`See all ${items.length} events on ${dayLabel(day)}`}
+                    onClick={() => showDate(day)}>+{more} more</Button>}
+                </div>
+              );
+            })}
+            {Array.from({ length: (7 - ((month.dayOfWeek % 7 + month.daysInMonth) % 7)) % 7 }, (_, index) => (
+              <span className="calendar-month-blank" aria-hidden="true" key={`tail-${index}`} />
+            ))}
+          </div>
+        </> : <CalendarTimeline dates={Array.from({ length: dayCount }, (_, index) => first.add({ days: index }))}
+          days={days ?? new Map()} forecast={forecast} now={now} preferences={preferences} calendars={calendarLabels} onDetails={setDetails} />}
+      </div>
 
       <DialogPanel ref={dialog} className="calendar-detail" aria-labelledby="calendar-detail-heading" onClose={() => setDetails(undefined)}>
         <header>

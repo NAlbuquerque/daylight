@@ -58,7 +58,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'calendar-app',
     title: 'Browse the calendar',
-    summary: 'Open Calendar from the App Tray and choose a 3-, 5-, or 7-day timeline. All-day events sit above the hours. When weather is configured, dates with a forecast show a condition icon and high and low temperatures. Use Calendars to show or hide a calendar, or tap an event for details. Month shows up to four events per date. Tap the date or + more to open its timeline. Tap Today to jump back.',
+    summary: 'Open Calendar from the App Tray and choose a 3-, 5-, or 7-day timeline. The month, year, controls, and grid headings stay visible as you scroll. All-day events sit above the hours. When weather is configured, dates with a forecast show a condition icon and high and low temperatures. Tap the Calendars filter icon to show or hide a calendar, or tap an event for details. Month shows up to four events per date. Tap the date or + more to open its timeline. Tap Today in the toolbar to jump back.',
   },
   {
     id: 'today-settings',
