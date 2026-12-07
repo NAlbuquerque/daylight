@@ -337,23 +337,18 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   const canSeek = !!controls && !!trackKey && duration > 1 && (playing || paused);
   const parked = !ready || ready.transport === 'STOPPED' || ready.transport === 'NO_MEDIA_PRESENT';
   const armAngle = parked ? 0 : angleAt(fraction);
-  // Sonos can report a temporary URI during a track change and fill in details once playback settles.
+  // Sonos can replace the URI and refresh artwork independently of the reported song.
   const settled = playing || paused ? ready : undefined;
-  const [record, setRecord] = useState(() => ({ id: 0, trackKey: settled?.trackKey,
-    title: settled?.title, artist: settled?.artist, artwork: settled?.artwork,
+  const [record, setRecord] = useState(() => ({ id: 0, title: settled?.title, artwork: settled?.artwork,
     previous: undefined as { id: number; artwork?: string } | undefined }));
   if (settled) {
-    const { title, artist, artwork } = settled;
-    const changed = trackKey && record.trackKey ? trackKey !== record.trackKey
-      : !!title && !!record.title && (title !== record.title || (!!artist && !!record.artist && artist !== record.artist));
-    if (changed) {
-      setRecord({ id: record.id + 1, trackKey, title, artist, artwork,
+    const { title, artwork } = settled;
+    if (title && record.title && title !== record.title) {
+      setRecord({ id: record.id + 1, title, artwork,
         previous: { id: record.id, artwork: record.artwork } });
     } else {
-      const details = { trackKey: trackKey ?? record.trackKey, title: title || record.title,
-        artist: artist || record.artist, artwork: artwork || record.artwork };
-      if (details.trackKey !== record.trackKey || details.title !== record.title
-        || details.artist !== record.artist || details.artwork !== record.artwork) {
+      const details = { title: title || record.title, artwork: artwork || record.artwork };
+      if (details.title !== record.title || details.artwork !== record.artwork) {
         setRecord({ ...record, ...details });
       }
     }

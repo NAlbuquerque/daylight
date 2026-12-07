@@ -234,6 +234,40 @@ it('swaps the Vinyl record once when an automatic track change settles', () => {
   expect(outgoing()).not.toBeNull();
 });
 
+it('keeps the Vinyl record through provisional URI and metadata updates for the same song', () => {
+  const first = { status: 'ready' as const, transport: 'PLAYING', rooms: ['Kitchen'], title: 'First song', artist: 'First artist',
+    trackKey: 'first', artwork: 'https://example.test/first.jpg' };
+  const render = (changes: Partial<typeof first> = {}) => act(() => root.render(<SonosCard layout="vinyl" state={{ ...first, ...changes }} />));
+  const disc = () => container.querySelector('.sonos-vinyl-disc:not(.sonos-vinyl-out)');
+  const outgoing = () => container.querySelector('.sonos-vinyl-out');
+
+  render();
+  const firstDisc = disc();
+  render({ trackKey: 'loading', title: '', artist: '', artwork: undefined });
+  render({ trackKey: 'loading' });
+  expect(disc()).toBe(firstDisc);
+  expect(outgoing()).toBeNull();
+
+  render({ trackKey: 'loading', title: 'Second song', artwork: undefined });
+  const secondDisc = disc();
+  const firstOutgoing = outgoing();
+  expect(secondDisc).not.toBe(firstDisc);
+  expect(firstOutgoing?.querySelector('img')?.getAttribute('src')).toBe(first.artwork);
+
+  render({ trackKey: 'second', title: 'Second song', artist: 'Second artist', artwork: 'https://example.test/second.jpg' });
+  expect(disc()).toBe(secondDisc);
+  expect(outgoing()).toBe(firstOutgoing);
+  act(() => { firstOutgoing?.dispatchEvent(new Event('animationend', { bubbles: true })); });
+
+  render({ trackKey: 'second-refreshed', title: 'Second song', artist: 'Second artist' });
+  expect(disc()).toBe(secondDisc);
+  expect(outgoing()).toBeNull();
+
+  render({ trackKey: 'second-refreshed', title: 'Third song', artist: 'Second artist' });
+  expect(disc()).not.toBe(secondDisc);
+  expect(outgoing()).not.toBeNull();
+});
+
 it('previews a Vinyl needle drag and sends one seek only when released', () => {
   const send = vi.fn(async () => {});
   act(() => root.render(<SonosCard layout="vinyl" state={{

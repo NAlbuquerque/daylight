@@ -1,9 +1,44 @@
 #!/usr/bin/python3
+import argparse
 import subprocess
 import sys
 import time
 
 import serial
+
+
+def send_command(sensor, command):
+    sensor.write(command + b"\r\n")
+    deadline = time.monotonic() + 2
+    response = None
+    while time.monotonic() < deadline:
+        line = sensor.read_until(b"\n", size=256).strip()
+        if line.startswith(b"Response "):
+            response = line.split()[1:]
+        elif line == b"Done":
+            return True, response
+        elif line.startswith(b"Error"):
+            break
+    return False, None
+
+
+def turn_off_leds(sensor):
+    try:
+        # A sensor that's already stopped can reject sensorStop and still accept settings.
+        send_command(sensor, b"sensorStop")
+        if not send_command(sensor, b"setLedMode 1 1")[0]:
+            print("SEN0610 did not confirm turning off the Run LED.", file=sys.stderr)
+
+        ok, mode = send_command(sensor, b"getGpioMode 1")
+        if ok and mode == [b"1", b"2"]:
+            return
+        # Save the Output LED setting only if the sensor reports that it is on.
+        if not (ok and mode == [b"1", b"1"] and send_command(sensor, b"setGpioMode 1 2")[0]
+                and send_command(sensor, b"saveConfig")[0]):
+            print("SEN0610 did not confirm turning off the Output LED.", file=sys.stderr)
+    finally:
+        if not (send_command(sensor, b"sensorStart 1")[0] or send_command(sensor, b"sensorStart")[0]):
+            print("SEN0610 did not acknowledge restarting presence detection.", file=sys.stderr)
 
 
 def control_display(sensor):
@@ -12,13 +47,15 @@ def control_display(sensor):
 
     while True:
         frame = sensor.read_until(b"*", size=256).strip()
-        if not frame.endswith(b"*"):
+        # Command replies and the prompt can precede the next UART presence report.
+        _, marker, payload = frame.rpartition(b"$DFHPD,")
+        if not marker or not payload.endswith(b"*"):
             continue
-        fields = frame[:-1].split(b",")
-        if len(fields) < 2 or fields[0] != b"$DFHPD" or fields[1] not in (b"0", b"1"):
+        present_field = payload[:-1].split(b",", 1)[0]
+        if present_field not in (b"0", b"1"):
             continue
 
-        present = fields[1] == b"1"
+        present = present_field == b"1"
         if screen_on == present or time.monotonic() < retry_at:
             continue
 
@@ -33,8 +70,13 @@ def control_display(sensor):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Control the Daylight display using the SEN0610 presence sensor.")
+    parser.add_argument("--leds-off", action="store_true", help="Turn off the sensor indicators at startup.")
+    args = parser.parse_args()
     try:
-        with serial.Serial("/dev/ttyAMA0", baudrate=9600, timeout=1, exclusive=True) as sensor:
+        with serial.Serial("/dev/ttyAMA0", baudrate=9600, timeout=1, write_timeout=1, exclusive=True) as sensor:
+            if args.leds_off:
+                turn_off_leds(sensor)
             control_display(sensor)
     except serial.SerialException as error:
         print(f"Could not read the SEN0610 on /dev/ttyAMA0: {error}", file=sys.stderr)

@@ -76,6 +76,16 @@ The Pi release includes `deploy/daylight-presence`, a manual helper that wakes t
 
 If the display never sleeps, check the sensor's UART reports with the helper stopped. Run `stty -F /dev/ttyAMA0 9600 raw -echo`, then `timeout 30 cat /dev/ttyAMA0`. `$DFHPD,1,...` means presence detected. `$DFHPD,0,...` means the area is clear. The helper changes display power when it receives a valid presence report.
 
+#### Turn off the sensor LEDs at startup
+
+Add `--leds-off` to the command that already runs `daylight-presence`. For example, if you start it from the kiosk user's `~/.config/labwc/autostart`, edit the existing line to read:
+
+```sh
+/opt/daylight/app/deploy/daylight-presence --leds-off &
+```
+
+Restart the existing helper or log out and back in to apply the change. Keep one copy of the helper running so it has exclusive use of `/dev/ttyAMA0`. The helper reapplies the Run LED setting at launch and saves the Output LED setting only when it needs to change. Sensor firmware must support the LED commands. The helper logs rejected commands and resumes reading presence reports. [C4001 LED commands](https://github.com/mikelawrence/esphome-component-dfrobot-c4001/blob/main/components/dfrobot_c4001/commands.cpp)
+
 ### Update from Daylight
 
 After running the Pi installer, open **Settings → Administration** on the wall or **Overview** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service.
