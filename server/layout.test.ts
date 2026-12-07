@@ -23,9 +23,9 @@ async function startTestServer(directory: string) {
     }),
     readActivity: (headers?: Record<string, string>) => fetch(`${origin}/api/activity`, { headers }),
     readPreferences: (headers?: Record<string, string>) => fetch(`${origin}/api/preferences`, { headers }),
-    writePreferences: (data: object, cookie?: string) => fetch(`${origin}/api/preferences`, {
+    writePreferences: (data: object, cookie?: string, headers?: Record<string, string>) => fetch(`${origin}/api/preferences`, {
       method: 'PUT',
-      headers: { Origin: origin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
+      headers: { Origin: origin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }), ...headers },
       body: JSON.stringify(data),
     }),
     writeActivity: (data: object) => fetch(`${origin}/api/activity`, {
@@ -167,13 +167,19 @@ it('saves only regional preferences with the shared revision and protects LAN di
     const wallAppearance = { theme: 'dark', textSize: 'extra-large' };
     expect((await client.writePreferences({ revision: 1, wallAppearance })).status).toBe(401);
     expect((await client.writePreferences({ revision: 1, wallAppearance: { theme: 'neon' } }, cookie)).status).toBe(400);
+    expect((await client.writePreferences({ revision: 1, wallAppearance: { theme: 'system' } }, cookie)).status).toBe(400);
+    expect((await client.writePreferences({ revision: 1, wallAppearance }, cookie, network)).status).toBe(403);
+    expect((await client.write({ revision: 1, configuration: { ...layout.configuration, wallAppearance } }, undefined, cookie)).status).toBe(403);
     const appearance = await client.writePreferences({ revision: 1, wallAppearance }, cookie);
     expect(await appearance.json()).toEqual({ revision: 2, preferences, wallAppearance });
     expect((await client.read().then((response) => response.json()))).toMatchObject({
       configuration: { ...defaultConfiguration, regionalPreferences: preferences, wallAppearance },
     });
-    const cleared = await client.writePreferences({ revision: 2, wallAppearance: {} }, cookie);
-    expect(await cleared.json()).toEqual({ revision: 3, preferences });
+    const staleSize = await client.writePreferences({ revision: 1, wallAppearance: { textSize: 'large' } }, cookie);
+    expect(staleSize.status).toBe(409);
+    expect((await client.writePreferences({ revision: 2, wallAppearance: { theme: 'dark', textSize: 'large' } }, cookie, network)).status).toBe(403);
+    const browserSize = await client.writePreferences({ revision: 2, wallAppearance: { theme: 'dark' } }, cookie);
+    expect(await browserSize.json()).toEqual({ revision: 3, preferences, wallAppearance: { theme: 'dark' } });
   } finally {
     await client.close();
     rmSync(directory, { recursive: true, force: true });

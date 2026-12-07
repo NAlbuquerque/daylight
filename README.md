@@ -4,7 +4,7 @@ Local-first family hub for a portrait Raspberry Pi touchscreen.
 
 See the [Daylight design guide](DESIGN.md) for typography, layout, and interaction patterns.
 
-On the wall, tap **Dashboard**, **Letter Board**, **Weather**, or **Calendar** in the App Tray, or swipe sideways between them. Tap or swipe the App Canvas, or swipe down on the App Tray, to hide the tray. It also hides after 10 seconds of inactivity. Swipe up from the bottom edge or tap the pull tab to reopen it. Open **Settings** to change **Appearance** or **Text size** for this display, or to find **Help**. Press and hold a Dashboard module to arrange the cards. Drag an icon from the **Module Tray** to place it. Tap **Done** to exit without edits. After making changes, use **Apply** or **Discard** in the Module Tray.
+On the wall, tap **Dashboard**, **Letter Board**, **Weather**, or **Calendar** in the App Tray, or swipe sideways between them. Tap or swipe the App Canvas, or swipe down on the App Tray, to hide the tray. It also hides after 10 seconds of inactivity. Swipe up from the bottom edge or tap the pull tab to reopen it. Open **Settings** to choose **Light** or **Dark** and adjust **Text size** under **Appearance**, or to find **Help**. Press and hold a Dashboard module to arrange the cards. Drag an icon from the **Module Tray** to place it. Tap **Done** to exit without edits. After making changes, use **Apply** or **Discard** in the Module Tray.
 
 The Dashboard hold delay defaults to 650 ms. Set `HOMECALENDAR_ARRANGE_HOLD_MS` in `.env` or `/etc/daylight/daylight.env` on the kiosk and restart Daylight to change it.
 
@@ -31,7 +31,7 @@ Requires Node.js 24 LTS (24.12 or newer). Use the unpacked release or run `npm r
 3. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/` in Chromium kiosk mode.
 4. On the wall, open **Settings → Administration** and scan the **Phone console** QR code. You can also open the Pi’s LAN address on port 4173 with `?view=manage`. Existing `?view=edit` bookmarks open the console.
 
-Use **Overview** for the installed version, uptime, software updates, and service restart. Use **Settings** to change the wall theme, text size, time zone, time format, and temperature unit, or inspect integration setup. Save settings to apply the changes to the wall display. Use **Activity** to review the general log and events. Unlock the console with the edit PIN to manage the Pi. Restart and updates are available with the packaged Pi installation.
+Use **Overview** for the installed version, uptime, software updates, and service restart. Use **Settings** to change the time zone, time format, and temperature unit, or inspect integration setup. Change the wall theme and text size directly on the wall. Use **Activity** to review the general log and events. Unlock the console with the edit PIN to manage the Pi. Restart and updates are available with the packaged Pi installation.
 
 The server stores the shared layout in `.homecalendar/layout.sqlite` by default. Set `HOMECALENDAR_DATA_DIR` to an absolute persistent directory if you run from versioned release folders. Keep this directory across releases and reboots. For this HTTP demo, use a dedicated PIN and keep the app within the trusted LAN. Use HTTPS before sending credentials on an untrusted network.
 
@@ -107,7 +107,7 @@ autostart="${XDG_CONFIG_HOME:-$HOME/.config}/labwc/autostart"
 nano "$autostart"
 ```
 
-Keep `/usr/local/bin/daylight-kiosk &` in the file to launch Chromium at login. Add the line below to start presence-based display control with the sensor LEDs off. If you already start a presence script, edit its existing startup command so only one process uses `/dev/ttyAMA0`. Without `--leds-off`, the helper leaves the LED settings alone.
+Keep `/usr/local/bin/daylight-kiosk &` in the file to launch Chromium at login. Add the line below to wake the display on presence, put it to sleep after 30 minutes of absence, and request that the sensor LEDs turn off. If you already start a presence script, edit its existing startup command so only one process uses `/dev/ttyAMA0`. Without `--leds-off`, the helper leaves the LED settings alone. The white Output LED can stay lit on some units. [SEN0610 LED behavior](deploy/raspberry-pi.md#turn-off-the-sensor-leds-at-startup)
 
 ```sh
 /opt/daylight/app/deploy/daylight-presence --leds-off &

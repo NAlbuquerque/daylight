@@ -1,10 +1,10 @@
-import { Laptop } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { isRegionalPreferences, type RegionalPreferences } from '../domain/dashboard';
 import { isWallAppearance, textSizes, type WallAppearance } from '../domain/wallAppearance';
 import { WallThemeChoices } from '../ui/AppearanceControl';
 import { Button, Select } from '../ui/Controls';
 import { SettingChoices } from '../ui/SettingChoices';
+import { readTextSize } from '../ui/textSize';
 import type { AdminControls } from './useAdminAccess';
 import './system-preferences.css';
 
@@ -13,13 +13,10 @@ type PreferencesSnapshot = Preferences & { revision: number };
 const timeZones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [
   'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
 ];
-const sizeLabels = { standard: 'Standard', large: 'Large', 'extra-large': 'Extra large' } as const;
-const textSizeOptions = [
-  { value: undefined, label: 'Use browser text size', icon: <Laptop size={19} /> },
-  ...textSizes.map((value, index) => ({
-    value, label: sizeLabels[value], icon: <span style={{ fontSize: 15 + index * 4 }}>Aa</span>,
-  })),
-];
+const sizeLabels = { standard: 'Small', large: 'Medium', 'extra-large': 'Large' } as const;
+const textSizeOptions = textSizes.map((value, index) => ({
+  value, label: sizeLabels[value], icon: <span style={{ fontSize: 15 + index * 4 }}>Aa</span>,
+}));
 const temperatureOptions = [{ value: 'F', label: '°F' }, { value: 'C', label: '°C' }] as const;
 const timeFormatOptions = [{ value: '12h', label: '12 hr' }, { value: '24h', label: '24 hr' }] as const;
 
@@ -88,7 +85,7 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
     || preferences.timeFormat !== saved.preferences.timeFormat || preferences.timeZone !== saved.preferences.timeZone;
   const appearanceChanged = wallAppearance?.theme !== saved.wallAppearance?.theme
     || wallAppearance?.textSize !== saved.wallAppearance?.textSize;
-  const dirty = appearanceChanged || (!displayOnly && regionalChanged);
+  const dirty = displayOnly ? appearanceChanged : regionalChanged;
 
   function changeRegional(changes: Partial<RegionalPreferences>) {
     setDraft((current) => current && { ...current, preferences: { ...current.preferences, ...changes } });
@@ -105,20 +102,18 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
     if (!saved || !dirty || busy) return;
     const changes = {
       preferences: !displayOnly && regionalChanged ? preferences : undefined,
-      wallAppearance: appearanceChanged ? wallAppearance ?? {} : undefined,
+      wallAppearance: displayOnly && appearanceChanged ? wallAppearance ?? {} : undefined,
     };
     admin.authorize(() => void save(saved.revision, changes));
   }
 
   return <form className="system-preferences" onSubmit={apply}>
-    <fieldset className="system-preferences-fields" disabled={busy}>
-      {!displayOnly && <legend>Wall appearance</legend>}
+    {displayOnly && <fieldset className="system-preferences-fields" disabled={busy}>
       <WallThemeChoices value={wallAppearance?.theme} onChange={(theme) => changeAppearance({ theme })} />
-      <SettingChoices label="Wall text size" value={wallAppearance?.textSize}
+      <SettingChoices label="Wall text size" value={wallAppearance?.textSize ?? readTextSize()}
         options={textSizeOptions} onChange={(textSize) => changeAppearance({ textSize })} />
-    </fieldset>
+    </fieldset>}
     {!displayOnly && <fieldset className="system-preferences-fields" disabled={busy}>
-      <legend>Regional settings</legend>
       <SettingChoices label="Temperature unit" value={preferences.temperatureUnit}
         options={temperatureOptions} onChange={(temperatureUnit) => changeRegional({ temperatureUnit })} />
       <SettingChoices label="Time format" value={preferences.timeFormat}

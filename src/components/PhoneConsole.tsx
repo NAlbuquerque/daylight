@@ -183,8 +183,8 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
       </>}
 
       {page === 'configuration' && <>
-        <Panel as="section" className="phone-console-panel" aria-labelledby="system-display-heading">
-          <h2 id="system-display-heading">Wall display</h2>
+        <Panel as="section" className="phone-console-panel" aria-labelledby="system-regional-heading">
+          <h2 id="system-regional-heading">Regional settings</h2>
           <SystemPreferences admin={admin} />
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-setup-heading">

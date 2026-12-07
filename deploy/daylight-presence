@@ -7,6 +7,9 @@ import time
 import serial
 
 
+DISPLAY_IDLE_SECONDS = 30 * 60
+
+
 def send_command(sensor, command):
     sensor.write(command + b"\r\n")
     sent_at = time.monotonic()
@@ -72,20 +75,29 @@ def turn_off_leds(sensor):
 
 def control_display(sensor):
     screen_on = None
+    sleep_at = None
+    present = False
+    retry_power = None
     retry_at = 0
 
     while True:
         frame = sensor.read_until(b"*", size=256).strip()
+        now = time.monotonic()
         # Command replies and the prompt can precede the next UART presence report.
         _, marker, payload = frame.rpartition(b"$DFHPD,")
-        if not marker or not payload.endswith(b"*"):
-            continue
-        present_field = payload[:-1].split(b",", 1)[0]
-        if present_field not in (b"0", b"1"):
-            continue
+        if marker and payload.endswith(b"*"):
+            present_field = payload[:-1].split(b",", 1)[0]
+            if present_field == b"1":
+                present = True
+                sleep_at = None
+            elif present_field == b"0":
+                present = False
+                if sleep_at is None:
+                    sleep_at = now + DISPLAY_IDLE_SECONDS
 
-        present = present_field == b"1"
-        if screen_on == present or time.monotonic() < retry_at:
+        if not present and (sleep_at is None or now < sleep_at):
+            continue
+        if screen_on == present or (retry_power == present and now < retry_at):
             continue
 
         power = "on" if present else "off"
@@ -93,9 +105,11 @@ def control_display(sensor):
             subprocess.run(["wlopm", f"--{power}", "*"], check=True, timeout=5)
         except (subprocess.SubprocessError, OSError) as error:
             print(f"Could not turn the display {power}: {error}", file=sys.stderr)
+            retry_power = present
             retry_at = time.monotonic() + 2
         else:
             screen_on = present
+            retry_power = None
 
 
 def main():

@@ -159,7 +159,10 @@ function TemperatureChart({ data: { end, temperatures, activity = [] }, preferen
       {run ? <>
         <span className="home-thermostat-runtime-label" data-action={run.action}>{activityLabel(run.action)} {duration}</span>
         <span aria-label={`${runStartLabel} ${runTime}`}>{clipped ? 'From' : 'At'} {runTime}</span>
-      </> : selected !== undefined && <><span>No recorded run</span><span>{time}</span></>}
+      </> : <>
+        <span>{selected === undefined ? 'No recorded runs in the last 8 hr' : 'No recorded run'}</span>
+        {selected !== undefined && <span>{time}</span>}
+      </>}
     </div>
   </div>;
 }

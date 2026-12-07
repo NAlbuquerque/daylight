@@ -88,7 +88,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'appearance',
     title: 'Appearance',
-    summary: 'Use the theme and Aa buttons in wall Settings → Appearance or phone console → Settings. Tap the laptop icon to use the wall browser’s preference. Tap Save settings to apply your choices.',
+    summary: 'On the wall, open Settings → Appearance to choose Light or Dark and set the wall text size to Small, Medium, or Large. Tap Save settings to apply your choices.',
   },
   {
     id: 'weather-app',
@@ -98,7 +98,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'indoor-home',
     title: 'Indoor climate & lights',
-    summary: 'Open Home in the App Tray to browse devices by room or type. Tap the Climate & lights tile to reveal its Home shortcut. In Settings, choose Indoor climate & lights to pick a dashboard climate reading and the lights to control together. A thermostat shows its indoor temperature, setpoint, and eight-hour history. Colored bars show when heating and cooling ran. Below the graph, see when the latest run began and how long it lasted. Drag across the graph to inspect an earlier run, or turn off Show eight-hour temperature graph in Settings. Selections save automatically.',
+    summary: 'Open Home in the App Tray to browse devices by room or type. Tap the Climate & lights tile to reveal its Home shortcut. In Settings, choose Indoor climate & lights to pick a dashboard climate reading and the lights to control together. A thermostat shows its indoor temperature, setpoint, and eight-hour history. Colored bars show when Home Assistant recorded heating and cooling within the last eight hours. Below the graph, see when the latest run began and how long it lasted. Drag across the graph to inspect an earlier run, or turn off Show eight-hour temperature graph in Settings. Selections save automatically.',
   },
   {
     id: 'front-door',
@@ -138,7 +138,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'phone-console',
     title: 'Manage Daylight from your phone',
-    summary: 'Scan the Phone console QR code in Administration and enter your edit PIN to open the console. Restart Daylight, install an update, change wall appearance or regional settings, or review activity. Arrange dashboard cards on the wall.',
+    summary: 'Scan the Phone console QR code in Administration and enter your edit PIN to open the console. Restart Daylight, install an update, change regional settings, or review activity. Arrange dashboard cards on the wall.',
   },
   {
     id: 'regional-settings',

@@ -176,7 +176,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
 
     const { revision } = payload;
-    const previous = snapshot().configuration;
+    const { configuration: previous, revision: previousRevision } = snapshot();
     let configuration = payload.configuration;
     if (preferencesRequest) {
       const next = { ...previous };
@@ -186,8 +186,12 @@ export function openLayout(dataDirectory: string, pin?: string) {
         next.regionalPreferences = { locale, timeZone, timeFormat, temperatureUnit };
       }
       if (payload.wallAppearance !== undefined) {
+        if (!onThisDevice(request)) return send(403, { error: 'Change appearance directly on the wall.' });
         if (!isWallAppearance(payload.wallAppearance)) return send(400, { error: 'The wall appearance settings are invalid.' });
         const { theme, textSize } = payload.wallAppearance;
+        if (revision === previousRevision && theme !== previous.wallAppearance?.theme && theme !== 'light' && theme !== 'dark') {
+          return send(400, { error: 'Choose Light or Dark for the wall theme.' });
+        }
         next.wallAppearance = theme || textSize ? { theme, textSize } : undefined;
       }
       if (payload.preferences === undefined && payload.wallAppearance === undefined) return send(400, { error: 'No system preferences were supplied.' });
@@ -196,6 +200,11 @@ export function openLayout(dataDirectory: string, pin?: string) {
     if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
       || !isDashboardConfiguration(configuration)) {
       return send(400, { error: 'The layout has invalid settings.' });
+    }
+    if (!preferencesRequest && (previous.wallAppearance?.theme !== configuration.wallAppearance?.theme
+      || previous.wallAppearance?.textSize !== configuration.wallAppearance?.textSize)
+      && revision === previousRevision) {
+      return send(403, { error: 'Change appearance directly on the wall under Appearance.' });
     }
     if (!update.run(JSON.stringify(configuration), revision).changes) {
       if (preferencesRequest) return send(409, { error: 'Settings changed on another screen. Review the latest values and try again.', latest: preferencesSnapshot() });

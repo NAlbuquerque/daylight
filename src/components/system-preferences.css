@@ -8,11 +8,6 @@
   min-width: 0;
   border: 0;
 }
-.system-preferences-fields legend {
-  padding: 0 0 6px;
-  font-size: var(--type-list);
-  font-weight: 600;
-}
 .system-preferences-fields label {
   display: grid;
   gap: 4px;

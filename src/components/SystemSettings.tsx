@@ -19,6 +19,7 @@ import { ActivityList } from './ActivityList';
 import { ServerSetup } from './ServerSetup';
 import { SystemPreferences } from './SystemPreferences';
 
+const onWall = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 const groups = [
   { label: 'This device', items: [
     { id: 'appearance', label: 'Appearance', title: 'Appearance', Icon: Monitor },
@@ -138,7 +139,7 @@ export function SystemSettings({ admin, open, dialogRef, onClose, preferences, c
                 </fieldset>
               )}
               {page === 'appearance' && <div className="system-settings-rows">
-                {open && <SystemPreferences admin={admin} displayOnly />}
+                {open && (onWall ? <SystemPreferences admin={admin} displayOnly /> : <p>Change appearance directly on the wall.</p>)}
                 {trayEdge && <SettingChoices label="App Tray position" value={trayEdge}
                   options={trayPositions} onChange={onTrayEdgeChange} />}
               </div>}

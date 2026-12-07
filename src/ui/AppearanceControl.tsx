@@ -1,4 +1,4 @@
-import { Laptop, Moon, Sun, SunMoon } from 'lucide-react';
+import { Moon, Sun, SunMoon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SettingChoices } from './SettingChoices';
 import { appearanceKey, applyAppearance, readAppearance, saveAppearance } from './appearance';
@@ -9,16 +9,13 @@ const themeOptions = [
   { value: 'light', label: 'Light', icon: <Sun size={19} /> },
   { value: 'dark', label: 'Dark', icon: <Moon size={19} /> },
 ] as const;
-const browserThemeOptions = [
-  { value: undefined, label: 'Use browser theme', icon: <Laptop size={19} /> },
-  ...themeOptions,
-];
+const wallThemeOptions = themeOptions.filter(({ value }) => value !== 'system');
 
 export function WallThemeChoices({ value, onChange }: {
   value?: Appearance;
   onChange: (value?: Appearance) => void;
 }) {
-  return <SettingChoices label="Wall theme" value={value} options={browserThemeOptions} onChange={onChange} />;
+  return <SettingChoices label="Wall theme" value={value} options={wallThemeOptions} onChange={onChange} />;
 }
 
 export function AppearanceControl() {

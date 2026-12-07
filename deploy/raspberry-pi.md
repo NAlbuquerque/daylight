@@ -45,7 +45,7 @@ bash deploy/setup-pi.sh "$PWD/daylight.tar.gz"
 
 ### Optional SEN0610 display control
 
-The Pi release includes `deploy/daylight-presence`, a manual helper that wakes the display when the SEN0610 detects someone and puts it to sleep when the sensor reports the area is clear.
+The Pi release includes `deploy/daylight-presence`, a manual helper that wakes the display when the SEN0610 detects someone and puts it to sleep after the sensor has reported the area clear for 30 minutes. Detecting someone resets the timer and wakes a sleeping display immediately.
 
 1. Shut down and unplug the Pi. Set switch **2** on the sensor toward **UART**. Connect the sensor to the Pi 5 using the **physical** GPIO header pin numbers below.
 
@@ -72,9 +72,9 @@ The Pi release includes `deploy/daylight-presence`, a manual helper that wakes t
    /opt/daylight/app/deploy/daylight-presence
    ```
 
-   Step out of the sensor's range until the display sleeps, then walk back into view. Press **Ctrl+C** to stop the helper. If the display is still asleep, run `wlopm --on '*'` from the same desktop session to wake it.
+   Step out of the sensor's range for 30 minutes, then walk back into view to wake the display. Press **Ctrl+C** to stop the helper. If the display is still asleep, run `wlopm --on '*'` from the same desktop session to wake it.
 
-If the display never sleeps, check the sensor's UART reports with the helper stopped. Run `stty -F /dev/ttyAMA0 9600 raw -echo`, then `timeout 30 cat /dev/ttyAMA0`. `$DFHPD,1,...` means presence detected. `$DFHPD,0,...` means the area is clear. The helper changes display power when it receives a valid presence report.
+If the display never sleeps, check the sensor's UART reports with the helper stopped. Run `stty -F /dev/ttyAMA0 9600 raw -echo`, then `timeout 30 cat /dev/ttyAMA0`. `$DFHPD,1,...` means presence detected. `$DFHPD,0,...` means the area is clear. The helper starts the 30-minute countdown on the first clear report.
 
 #### Turn off the sensor LEDs at startup
 
@@ -84,7 +84,9 @@ Add `--leds-off` to the command that already runs `daylight-presence`. For examp
 /opt/daylight/app/deploy/daylight-presence --leds-off &
 ```
 
-Restart the existing helper or log out and back in to apply the change. Keep one copy of the helper running so it has exclusive use of `/dev/ttyAMA0`. The helper reapplies the Run LED setting at launch. The white Output LED follows the sensor's OUT pin, so the helper sets that pin's duty cycle to zero for both presence states and saves only when the configuration changes. Daylight continues reading presence reports over UART. The helper logs commands the firmware rejects. [C4001 OUT pin settings](https://github.com/DFRobot/DFRobot_C4001/blob/master/README.md#methods)
+Restart the existing helper or log out and back in to apply the change. Keep one copy of the helper running so it has exclusive use of `/dev/ttyAMA0`. The helper reapplies the green Run LED setting at launch. It also sets the OUT pin's duty cycle to zero for both presence states and saves only when the configuration changes. Daylight continues reading presence reports over UART. The helper logs commands the firmware rejects. [C4001 OUT pin settings](https://github.com/DFRobot/DFRobot_C4001/blob/master/README.md#methods)
+
+The white Output LED can stay lit even when the sensor reports zero duty cycle. This was observed on a SEN0610 running `JYSJ_01.00.04.040220`. To block the glow on an affected unit, cover just the LED with a small, opaque, nonmetallic sticker and leave the radar antenna clear.
 
 ### Update from Daylight
 
