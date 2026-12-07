@@ -1,3 +1,4 @@
+import { openWallVideoRoute } from './wall-video.ts';
 import { openAppUpdate } from './app-update.ts';
 import { openHomeAssistantRoute } from './home-assistant.ts';
 import { openUiConfigRoute } from './ui-config.ts';
@@ -32,6 +33,7 @@ const calendar = openCalendarRoute(process.env, layout.snapshot, layout.activity
 const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP);
 const homeAssistant = openHomeAssistantRoute(process.env);
 const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
+const wallVideo = openWallVideoRoute(layout.unlocked);
 const weather = openWeatherRoute(process.env);
 const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png)$/;
 const assetTypes: Record<string, string> = {
@@ -42,6 +44,7 @@ const server = createServer((request, response) => {
   if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/system') {
     return void appUpdate(request, response);
   }
+  if (path === '/api/wall-video') return void wallVideo(request, response);
   if (path === '/api/kiosk') return void kiosk(request, response);
   if (path === '/api/ui-config') return uiConfig(request, response);
   if (path === '/api/weather') return void weather(request, response);

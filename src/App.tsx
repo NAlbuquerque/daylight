@@ -1,3 +1,4 @@
+import { WallVideo } from './components/WallVideo';
 import { FrontDoor } from './modules/home/FrontDoor';
 import { useFrontDoor } from './modules/home/useFrontDoor';
 import { defaultArrangeHoldMs, readArrangeHoldMs } from './domain/uiConfig';
@@ -330,6 +331,7 @@ export function App() {
 
   return (
     <>
+      <WallVideo blocked={settingsOpen || !!frontDoor.view} />
       {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
       <AdminUnlockDialog prompt={prompt} touch onCancel={() => setSettingsDraft(null)} />
       <SystemSettings admin={admin} open={settingsOpen}

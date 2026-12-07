@@ -80,3 +80,7 @@
 .phone-console-actions > p { flex-basis: 100%; }
 .phone-console :is(.server-setup, .activity-list) { padding: 0; }
 .phone-console-error { color: var(--orange); }
+
+.phone-wall-video { display: grid; gap: 0.5rem; }
+.phone-wall-video .ui-field { width: 100%; }
+.phone-wall-video .ui-button { justify-self: start; }

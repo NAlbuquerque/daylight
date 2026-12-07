@@ -1,3 +1,4 @@
+import { openWallVideoRoute } from './server/wall-video.ts';
 import { openAppUpdate } from './server/app-update.ts';
 import { openHomeAssistantRoute } from './server/home-assistant.ts';
 import { openUiConfigRoute } from './server/ui-config.ts';
@@ -22,10 +23,12 @@ export default defineConfig(({ mode }) => {
           const homeAssistant = openHomeAssistantRoute(env);
           const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked);
           const uiConfig = openUiConfigRoute(env, undefined, layout.unlocked);
+          const wallVideo = openWallVideoRoute(layout.unlocked);
           const weather = openWeatherRoute(env);
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
             if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/system') void appUpdate(request, response);
+            else if (path === '/api/wall-video') void wallVideo(request, response);
             else if (path === '/api/ui-config') uiConfig(request, response);
             else if (path === '/api/weather') void weather(request, response);
             else if (path === '/api/home-assistant') void homeAssistant(request, response);

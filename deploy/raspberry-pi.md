@@ -113,6 +113,10 @@ Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated 
 
 The phone console prompts for the edit PIN when the browser has no unlocked session. Use the lock button in the console header to lock it again.
 
+## Send YouTube videos to the wall
+
+Leave Daylight open in Chromium on the Pi at `http://127.0.0.1:4173` (the kiosk launcher uses this address). On the same network, copy a YouTube video link and paste it into **Overview → Send to wall** in the unlocked phone console. The Pi needs internet access to load YouTube. Some videos restrict embedded playback, and Chromium may require a tap on **Play**. Tap **Close video** on the wall to return to Daylight.
+
 ## Shut down the Raspberry Pi
 
 On the wall, open **Settings → Administration → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.
