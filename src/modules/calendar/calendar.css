@@ -121,11 +121,18 @@
   align-items: center;
   min-width: 0;
   flex-wrap: wrap;
-  gap: 3px clamp(4px, .8cqi, 9px);
+  gap: clamp(4px, .8cqi, 9px);
   padding: 8px clamp(3px, 1.3cqi, 15px);
   border-inline-start: 1px solid var(--line);
   font-weight: 630;
   font-size: var(--type-supporting);
+}
+.calendar-day-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex: 1 0 min-content;
+  gap: 3px clamp(4px, .8cqi, 9px);
 }
 .calendar-date-number {
   display: inline-grid;
@@ -144,6 +151,26 @@
   color: var(--accent-on);
 }
 .calendar-day-heading small { margin-inline-start: auto; color: var(--text-muted); font-size: var(--type-compact); }
+
+.calendar-day-weather {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  color: var(--text-muted);
+  font-size: var(--type-compact);
+  font-variant-numeric: tabular-nums;
+}
+:is(.calendar-day-heading, .calendar-month-day-heading) .calendar-day-weather { flex: none; flex-wrap: nowrap; margin-inline-start: auto; }
+:is(.calendar-day-heading, .calendar-month-day-heading) .calendar-day-temperatures {
+  flex-direction: column;
+  align-items: end;
+  line-height: 1.1;
+}
+.calendar-day-weather svg { width: 1.4em; height: 1.4em; flex: none; }
+.calendar-day-temperatures { display: inline-flex; flex-wrap: wrap; gap: 0 4px; }
+.calendar-day-temperatures b { color: var(--text); }
+.calendar-agenda-day > header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 
 .calendar-all-day { row-gap: 3px; padding-block: 4px; border-bottom: 1px solid var(--line); background: var(--calendar-header); }
 .calendar-all-day-label {
@@ -289,6 +316,14 @@
   padding: 2px clamp(1px, .55cqi, 7px) 6px;
   background: var(--calendar-paper);
 }
+.calendar-month-day-heading {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.calendar-month-day-heading .calendar-month-date { flex: 1 0 min(1.6em, 100%); max-inline-size: 44px; }
+.calendar-month-day-heading .calendar-day-weather { margin-block-start: 4px; }
 .calendar-month-blank { background: var(--calendar-header); }
 .calendar-month-day[data-today="true"] { background: var(--calendar-today); }
 .calendar-month-date.ui-button, .calendar-month-more.ui-button {

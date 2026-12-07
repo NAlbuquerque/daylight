@@ -29,6 +29,8 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
   const part = (type: string) => Number(localDate.find((entry) => entry.type === type)?.value);
   const current = data.status === 'ready' ? weatherConditions[data.condition] : null;
   const CurrentIcon = current?.Icon ?? Sun;
+  const rainSoon = data.status === 'ready' && !data.forecastStale
+    && data.rainExpectedBy !== undefined && date.getTime() < data.rainExpectedBy;
 
   return (
     <Panel as="article" className="module time-weather" aria-label="Time & Weather" onClick={onOpen}>
@@ -43,7 +45,7 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
         {data.status === 'ready' && current ? (
           <div className="time-weather-now">
             <strong><CurrentIcon aria-hidden="true" /> {temp(data.current)}{preferences.temperatureUnit}</strong>
-            <p>{current.label}</p>
+            <p>{current.label}{rainSoon && ' · Rain soon'}</p>
             <p>High {temp(data.high)}{data.low !== undefined && <> · Low {temp(data.low)}</>}</p>
           </div>
         ) : <p>Weather unavailable</p>}

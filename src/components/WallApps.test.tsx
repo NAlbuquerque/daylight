@@ -4,8 +4,11 @@ import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultConfiguration } from '../domain/dashboard';
+import { CalendarApp } from '../modules/calendar/CalendarApp';
+import type { WeatherData } from '../modules/weather/forecast';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
+import { TimeWeather } from '../modules/weather/TimeWeather';
 import { Sonos, SonosCard } from '../modules/sonos/Sonos';
 import { SonosQueue } from '../modules/sonos/SonosQueue';
 import { Favorites } from '../modules/sonos/Favorites';
@@ -583,6 +586,38 @@ describe('dock dismissal', () => {
     expect(dock.setPointerCapture).not.toHaveBeenCalled();
     expect(dock.hasAttribute('inert')).toBe(false);
   });
+});
+
+it('shows calendar weather only on matching forecast dates', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-06T12:00:00-05:00'));
+  const preferences = { ...defaultConfiguration.regionalPreferences, temperatureUnit: 'F' as const };
+  const weather: WeatherData = {
+    status: 'ready', condition: 'rain', current: 10, high: 12,
+    week: [{ date: '2026-12-07', condition: 'rain', high: 12, low: 2 }],
+  };
+  const renderCalendar = (forecast: WeatherData) => act(() => root.render(
+    <CalendarApp active={false} preferences={preferences} settings={defaultConfiguration.moduleSettings.agenda} weather={forecast} />,
+  ));
+  const badges = (selector: string) => [...container.querySelectorAll(`${selector} .calendar-day-weather`)];
+  renderCalendar(weather);
+  expect(badges('.calendar-day-heading').map((badge) => badge.getAttribute('aria-label'))).toEqual(['Rain, high 54°F, low 36°F']);
+  expect(badges('.calendar-agenda-day')).toHaveLength(1);
+  act(() => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Month')!.click());
+  expect(badges('.calendar-month-day')).toHaveLength(1);
+  renderCalendar({ status: 'offline' });
+  expect(badges('.calendar-month-day')).toHaveLength(0);
+});
+
+it('shows imminent rain beside the current Time & Weather reading until the forecast time', () => {
+  const rainExpectedBy = Date.parse('2026-12-06T21:45:00-05:00');
+  function renderTime(offset: number) {
+    act(() => root.render(<TimeWeather preferences={defaultConfiguration.regionalPreferences}
+      sampleTime={new Date(rainExpectedBy + offset)}
+      data={{ status: 'ready', condition: 'cloudy', current: 10, high: 12, rainExpectedBy }} />));
+    return container.querySelector('.time-weather-now p')?.textContent;
+  }
+  expect(renderTime(-5 * 60_000)).toBe('Cloudy · Rain soon');
+  expect(renderTime(0)).toBe('Cloudy');
 });
 
 it('peeks at tomorrow while dragging and opens Weather only on a tap', () => {

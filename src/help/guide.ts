@@ -58,7 +58,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'calendar-app',
     title: 'Browse the calendar',
-    summary: 'Open Calendar from the App Tray and choose a 3-, 5-, or 7-day timeline. All-day events sit above the hours. Use Calendars to show or hide a calendar, or tap an event for details. Month shows up to four events per date. Tap the date or + more to open its timeline. Tap Today to jump back.',
+    summary: 'Open Calendar from the App Tray and choose a 3-, 5-, or 7-day timeline. All-day events sit above the hours. When weather is configured, dates with a forecast show a condition icon and high and low temperatures. Use Calendars to show or hide a calendar, or tap an event for details. Month shows up to four events per date. Tap the date or + more to open its timeline. Tap Today to jump back.',
   },
   {
     id: 'today-settings',
@@ -113,7 +113,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'time-weather',
     title: 'Time & Weather',
-    summary: 'Add Time & Weather from the Module Tray in Arrange. The date sits above the clock. In Tall size, seven days of conditions, highs, and lows sit along the bottom. Tap the tile to open Weather. Check the configured forecast location in Server Setup.',
+    summary: 'Add Time & Weather from the Module Tray in Arrange. The date sits above the clock. Rain soon appears when rain is expected in the next 15 minutes. In Tall size, seven days of conditions, highs, and lows sit along the bottom. Tap the tile to open Weather. Check the configured forecast location in Server Setup.',
   },
   {
     id: 'clock',

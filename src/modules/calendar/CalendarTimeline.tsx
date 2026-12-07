@@ -1,9 +1,11 @@
+import { Sun } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import type { RegionalPreferences } from '../../domain/dashboard';
-import { formatTime } from '../../lib/format';
+import { formatTemperature, formatTime } from '../../lib/format';
 import { Button } from '../../ui/Controls';
 import type { CalendarInfo, TodayEvent } from '../today/events';
+import { weatherConditions, type DailyForecast } from '../weather/forecast';
 import { allDaySpans, calendarEventKey, eventTime, minuteOfDay, timedGroups, timelineHours } from './timeline';
 
 export type CalendarLabels = ReadonlyMap<string, CalendarInfo>;
@@ -11,6 +13,7 @@ export type CalendarLabels = ReadonlyMap<string, CalendarInfo>;
 type TimelineProps = {
   dates: readonly Temporal.PlainDate[];
   days: ReadonlyMap<string, readonly TodayEvent[]>;
+  forecast: ReadonlyMap<string, DailyForecast>;
   now: Temporal.ZonedDateTime;
   preferences: RegionalPreferences;
   calendars: CalendarLabels;
@@ -39,7 +42,23 @@ export function CalendarEventButton({ event, calendars, preferences, onDetails, 
   );
 }
 
-export function CalendarTimeline({ dates, days, now, preferences, calendars, onDetails }: TimelineProps) {
+export function CalendarDayWeather({ forecast, preferences }: {
+  forecast?: DailyForecast;
+  preferences: RegionalPreferences;
+}) {
+  if (!forecast) return null;
+  const { label, Icon } = weatherConditions[forecast.condition];
+  const ForecastIcon = Icon ?? Sun;
+  const high = formatTemperature(forecast.high, preferences);
+  const low = forecast.low === undefined ? undefined : formatTemperature(forecast.low, preferences);
+  const description = `${label}, high ${high}${preferences.temperatureUnit}${low ? `, low ${low}${preferences.temperatureUnit}` : ''}`;
+  return <span className="calendar-day-weather" role="img" aria-label={description} title={description}>
+    <ForecastIcon aria-hidden="true" />
+    <span className="calendar-day-temperatures" aria-hidden="true"><b>{high}</b>{low && <span>{low}</span>}</span>
+  </span>;
+}
+
+export function CalendarTimeline({ dates, days, forecast, now, preferences, calendars, onDetails }: TimelineProps) {
   const { locale, timeZone } = preferences;
   const today = now.toPlainDate();
   const lanes = dates.map((date) => ({ date, groups: timedGroups(days.get(date.toString()) ?? [], date, timeZone) }));
@@ -63,9 +82,12 @@ export function CalendarTimeline({ dates, days, now, preferences, calendars, onD
           <span aria-hidden="true" />
           {dates.map((date) => (
             <div className="calendar-day-heading" key={date.toString()} aria-label={dayLabel(date)} aria-current={date.equals(today) ? 'date' : undefined}>
-              <span className="calendar-date-number">{date.toLocaleString(locale, { day: 'numeric' })}</span>
-              <span>{date.toLocaleString(locale, { weekday: 'short' })}</span>
-              {date.equals(today) && <small>Today</small>}
+              <div className="calendar-day-identity">
+                <span className="calendar-date-number">{date.toLocaleString(locale, { day: 'numeric' })}</span>
+                <span>{date.toLocaleString(locale, { weekday: 'short' })}</span>
+                {date.equals(today) && <small>Today</small>}
+              </div>
+              <CalendarDayWeather forecast={forecast.get(date.toString())} preferences={preferences} />
             </div>
           ))}
         </div>
@@ -105,7 +127,10 @@ export function CalendarTimeline({ dates, days, now, preferences, calendars, onD
         {dates.map((date) => {
           const events = days.get(date.toString()) ?? [];
           return <section className="calendar-agenda-day" key={date.toString()} aria-label={dayLabel(date)}>
-            <h2 aria-current={date.equals(today) ? 'date' : undefined}>{dayLabel(date)}</h2>
+            <header>
+              <h2 aria-current={date.equals(today) ? 'date' : undefined}>{dayLabel(date)}</h2>
+              <CalendarDayWeather forecast={forecast.get(date.toString())} preferences={preferences} />
+            </header>
             {events.length ? events.map((event) => <CalendarEventButton key={calendarEventKey(event)} event={event} calendars={calendars}
               preferences={preferences} onDetails={onDetails} />) : <p>No events scheduled.</p>}
           </section>;

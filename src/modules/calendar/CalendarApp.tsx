@@ -9,7 +9,8 @@ import { DialogPanel, Panel } from '../../ui/Panel';
 import { calendarPreference, type TodayEvent } from '../today/events';
 import type { TodaySettings } from '../today/settings';
 import { useCalendarSnapshot } from '../today/useCalendar';
-import { CalendarEventButton, CalendarTimeline } from './CalendarTimeline';
+import type { DailyForecast, WeatherData } from '../weather/forecast';
+import { CalendarDayWeather, CalendarEventButton, CalendarTimeline } from './CalendarTimeline';
 import { eventsByDay } from './eventsByDay';
 import { calendarEventKey, eventTime } from './timeline';
 import './calendar.css';
@@ -39,15 +40,22 @@ function eventDateLabel(event: TodayEvent, preferences: RegionalPreferences) {
   return Temporal.PlainDate.compare(last, start) > 0 ? `${label(start)} – ${label(last)}` : label(start);
 }
 
-export const CalendarApp = memo(function CalendarApp({ active, preferences, settings }: {
+export const CalendarApp = memo(function CalendarApp({ active, preferences, settings, weather }: {
   active: boolean;
   preferences: RegionalPreferences;
   settings: TodaySettings;
+  weather?: WeatherData;
 }) {
   const { timeZone, locale } = preferences;
   const time = useClockTime();
   const now = Temporal.Instant.fromEpochMilliseconds(time.getTime()).toZonedDateTimeISO(timeZone);
   const today = now.toPlainDate();
+  const forecast = new Map<string, DailyForecast>();
+  if (weather?.status === 'ready' && !weather.forecastStale) {
+    for (const day of weather.week ?? []) {
+      if (day.date && day.date >= today.toString()) forecast.set(day.date, day);
+    }
+  }
   const [dayCount, setDayCount] = useState(savedDayCount);
   const [monthView, setMonthView] = useState(false);
   const [selection, setSelection] = useState<string>();
@@ -180,9 +188,12 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
           const more = items.length - monthEventLimit;
           return (
             <div className="calendar-month-day" key={day.toString()} role="group" aria-label={dayLabel(day)} data-today={day.equals(today)}>
-              <Button className="calendar-month-date" variant="quiet" aria-current={day.equals(today) ? 'date' : undefined}
-                aria-label={`${dayLabel(day)}${items.length ? `, ${items.length} ${items.length === 1 ? 'event' : 'events'}` : ''}`}
-                onClick={() => showDate(day)}>{day.toLocaleString(locale, { day: 'numeric' })}</Button>
+              <div className="calendar-month-day-heading">
+                <Button className="calendar-month-date" variant="quiet" aria-current={day.equals(today) ? 'date' : undefined}
+                  aria-label={`${dayLabel(day)}${items.length ? `, ${items.length} ${items.length === 1 ? 'event' : 'events'}` : ''}`}
+                  onClick={() => showDate(day)}>{day.toLocaleString(locale, { day: 'numeric' })}</Button>
+                <CalendarDayWeather forecast={forecast.get(day.toString())} preferences={preferences} />
+              </div>
               {items.slice(0, monthEventLimit).map((event) => (
                 <CalendarEventButton key={calendarEventKey(event)} event={event} calendars={calendarLabels}
                   preferences={preferences} onDetails={setDetails} compact />
@@ -196,7 +207,7 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
           <span className="calendar-month-blank" aria-hidden="true" key={`tail-${index}`} />
         ))}
       </div> : <CalendarTimeline dates={Array.from({ length: dayCount }, (_, index) => first.add({ days: index }))}
-        days={days ?? new Map()} now={now} preferences={preferences} calendars={calendarLabels} onDetails={setDetails} />}
+        days={days ?? new Map()} forecast={forecast} now={now} preferences={preferences} calendars={calendarLabels} onDetails={setDetails} />}
 
       <DialogPanel ref={dialog} className="calendar-detail" aria-labelledby="calendar-detail-heading" onClose={() => setDetails(undefined)}>
         <header>

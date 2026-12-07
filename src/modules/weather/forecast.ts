@@ -8,7 +8,7 @@ export const weatherConditions = {
   storm: { label: 'Thunderstorms', Icon: CloudLightning },
 } as const;
 
-export type DailyForecast = { condition: keyof typeof weatherConditions; high: number; low?: number };
+export type DailyForecast = { condition: keyof typeof weatherConditions; high: number; low?: number; date?: string };
 
 export type WeatherAlert = {
   id: string;
@@ -45,7 +45,7 @@ export type WeatherStation = {
 };
 
 export type WeatherData = (
-  | { status: 'ready'; condition: keyof typeof weatherConditions; current: number; high: number; low?: number; tomorrow?: DailyForecast; week?: readonly DailyForecast[]; station?: WeatherStation }
+  | { status: 'ready'; condition: keyof typeof weatherConditions; current: number; high: number; low?: number; tomorrow?: DailyForecast; week?: readonly DailyForecast[]; station?: WeatherStation; rainExpectedBy?: number }
   | { status: 'offline' }
 ) & {
   location?: string;

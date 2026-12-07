@@ -52,9 +52,9 @@ function readStation(current: Record<string, unknown>, daily: Record<string, unk
 }
 
 export function readForecast(value: unknown): WeatherData {
-  const { current, daily, hourly } = record(value);
+  const { current, daily, hourly, minutely_15: minutely, utc_offset_seconds: offset } = record(value);
   const { temperature_2m: temperature, weather_code: currentCode } = record(current);
-  const { weather_code: codes, temperature_2m_max: highs, temperature_2m_min: lows } = record(daily);
+  const { time: dailyTimes, weather_code: codes, temperature_2m_max: highs, temperature_2m_min: lows } = record(daily);
   const currentCondition = condition(currentCode);
   if (!currentCondition || typeof temperature !== 'number' || !Number.isFinite(temperature)
     || !Array.isArray(codes) || !Array.isArray(highs) || !Array.isArray(lows)) return offline;
@@ -65,11 +65,29 @@ export function readForecast(value: unknown): WeatherData {
     const low: unknown = lows[index];
     if (!dailyCondition || typeof high !== 'number' || typeof low !== 'number'
       || !Number.isFinite(high) || !Number.isFinite(low)) return offline;
-    week.push({ condition: dailyCondition, high, low });
+    // Open-Meteo uses the response's UTC offset for daily boundaries.
+    const dayStart = epoch(at(dailyTimes, index));
+    const localDay = dayStart === undefined ? undefined : new Date(dayStart + (number(offset) ?? 0) * 1000);
+    const date = localDay && Number.isFinite(localDay.getTime()) ? localDay.toISOString().slice(0, 10) : undefined;
+    week.push({ condition: dailyCondition, high, low, ...(date && { date }) });
   }
   const station = readStation(record(current), record(daily), record(hourly));
+  const now = epoch(record(current).time);
+  const { time: times, weather_code: nearTermCodes } = record(minutely);
+  let rainExpectedBy: number | undefined;
+  if (now !== undefined && Array.isArray(times) && (currentCondition === 'cloudy' || currentCondition === 'sunny')) {
+    for (const [index, timestamp] of times.entries()) {
+      const time = epoch(timestamp);
+      if (time === undefined || time <= now || time > now + refreshMs) continue;
+      const predicted = condition(at(nearTermCodes, index));
+      if (predicted === 'rain' || predicted === 'storm') {
+        rainExpectedBy = time;
+        break;
+      }
+    }
+  }
   return { status: 'ready', current: temperature, condition: currentCondition,
-    high: week[0].high, low: week[0].low, tomorrow: week[1], week, ...(station && { station }) };
+    high: week[0].high, low: week[0].low, tomorrow: week[1], week, ...(station && { station }), ...(rainExpectedBy !== undefined && { rainExpectedBy }) };
 }
 
 export function readWeatherLocation(env: Record<string, string | undefined>) {
@@ -94,6 +112,7 @@ export function openWeatherRoute(env: Record<string, string | undefined>, reques
       latitude: String(location.latitude), longitude: String(location.longitude), timezone: 'auto', timeformat: 'unixtime', forecast_days: '7',
       current: 'temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,dew_point_2m,pressure_msl,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
       hourly: 'temperature_2m,precipitation_probability,wind_speed_10m,snowfall',
+      minutely_15: 'weather_code', forecast_minutely_15: '2',
       daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,snowfall_sum',
     });
     let data: WeatherData = offline;

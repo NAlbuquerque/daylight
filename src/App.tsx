@@ -353,7 +353,7 @@ export function App() {
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
         weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallApp === 'weather'} />}
         calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}
-          settings={configuration.moduleSettings.agenda} />}
+          settings={configuration.moduleSettings.agenda} weather={weather} />}
         home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} controls={home} preferences={configuration.regionalPreferences} />}
         sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
         status={showStatus && wallApp !== 'dashboard' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
