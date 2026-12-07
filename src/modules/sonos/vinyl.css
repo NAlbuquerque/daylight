@@ -167,86 +167,88 @@
   background: linear-gradient(130deg, #e0d9cf, #7c7671 50%, #373333);
   box-shadow: 0 0 0 1px #1814148c;
 }
+/* The crops share one bearing point and are sized against an 818 px reference mechanism. */
 .sonos-vinyl-arm-base {
   position: absolute;
   z-index: 4;
   left: var(--tonearm-x);
   top: var(--tonearm-y);
-  width: 14.5%;
-  aspect-ratio: 1;
-  translate: -50% -35%;
-  border-radius: 50%;
-  border: 1px solid #565351;
-  background: radial-gradient(circle at 42% 35%, #333 0 30%, #131313 44% 69%, #282727 72%, #111 76%);
-  box-shadow: 1px 3px 6px #0008;
+  width: calc(167 / 818 * 100%);
+  aspect-ratio: 167 / 550;
+  translate: calc(-72 / 167 * 100%) calc(-108 / 550 * 100%);
+  background: url('./t1-tonearm-base.png') center / contain no-repeat;
   pointer-events: none;
 }
-.sonos-vinyl-arm-base::after {
-  content: '';
-  position: absolute;
-  inset: 51% -12% auto auto;
-  width: 29%;
-  height: 6%;
-  border-radius: var(--radius-pill);
-  transform: rotate(-6deg);
-  background: linear-gradient(180deg, #525150, #141413 55%, #080808);
-}
 .sonos-vinyl-arm {
-  /* Registration point of the pivot within the 176 × 570 photo crop. */
-  --arm-photo-pivot-x: 47.16%;
-  --arm-photo-pivot-y: 25.26%;
+  --arm-pivot-x: calc(37 / 92 * 100%);
+  --arm-pivot-y: calc(148 / 562 * 100%);
   position: absolute;
   z-index: 5;
   left: var(--tonearm-x);
   top: var(--tonearm-y);
-  width: 21.5%;
-  aspect-ratio: 176 / 570;
-  translate: calc(-1 * var(--arm-photo-pivot-x)) calc(-1 * var(--arm-photo-pivot-y));
-  transform-origin: var(--arm-photo-pivot-x) var(--arm-photo-pivot-y);
+  width: calc(92 / 818 * 100%);
+  aspect-ratio: 92 / 562;
+  translate: calc(-1 * var(--arm-pivot-x)) calc(-1 * var(--arm-pivot-y));
+  transform-origin: var(--arm-pivot-x) var(--arm-pivot-y);
   transform: rotate(var(--needle-angle));
   pointer-events: none;
 }
-.sonos-vinyl-arm-shadow {
+@property --sonos-arm-lift-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.sonos-vinyl-arm-lift {
   position: absolute;
-  z-index: -1;
   inset: 0;
-  transform-origin: var(--arm-photo-pivot-x) var(--arm-photo-pivot-y);
-  transform: skewX(.5deg) scaleY(1.004);
-  filter: blur(clamp(1px, .2cqi, 3px));
-  opacity: .66;
+  container-type: inline-size;
 }
-.sonos-vinyl-deck[data-seeking="true"] .sonos-vinyl-arm-shadow {
-  transform: skewX(2.6deg) scaleY(1.02);
-  filter: blur(clamp(2px, .65cqi, 9px));
-  opacity: .54;
-}
-.sonos-vinyl-arm::before,
-.sonos-vinyl-arm-shadow::before {
+.sonos-vinyl-arm-lift::before,
+.sonos-vinyl-arm-lift::after {
   content: '';
   position: absolute;
   inset: 0;
-  clip-path: polygon(
-    43.18% 0.88%, 44.32% 0.70%, 50.57% 0.70%, 52.27% 1.05%, 52.27% 4.91%,
-    57.39% 5.09%, 64.77% 5.79%, 66.48% 6.67%, 66.48% 8.77%, 65.34% 10.00%,
-    61.93% 10.70%, 55.68% 11.23%, 51.70% 11.40%, 51.70% 14.39%, 58.52% 14.74%,
-    63.07% 15.44%, 64.77% 16.49%, 64.20% 23.51%, 62.50% 24.74%, 59.66% 25.44%,
-    53.98% 25.79%, 53.41% 28.07%, 52.84% 37.37%, 52.84% 49.12%, 53.98% 50.88%,
-    53.98% 53.16%, 52.27% 53.51%, 52.27% 75.96%, 52.84% 81.93%, 54.55% 84.56%,
-    57.95% 85.26%, 59.66% 86.14%, 56.82% 88.25%, 55.11% 89.30%, 55.11% 92.81%,
-    59.66% 94.21%, 76.70% 97.89%, 76.70% 98.77%, 73.86% 98.60%, 55.68% 96.49%,
-    45.45% 98.60%, 36.36% 97.19%, 35.23% 93.68%, 35.80% 89.82%, 36.93% 86.67%,
-    38.64% 83.86%, 39.20% 77.72%, 39.20% 54.39%, 37.50% 53.68%, 37.50% 50.88%,
-    39.20% 50.35%, 39.20% 33.33%, 39.20% 25.96%, 34.66% 25.79%, 30.11% 25.26%,
-    28.98% 24.56%, 28.98% 16.84%, 30.11% 15.79%, 34.66% 14.91%, 42.61% 14.56%,
-    42.61% 11.40%, 37.50% 11.23%, 31.25% 10.53%, 27.84% 9.82%, 26.70% 8.95%,
-    26.70% 6.49%, 28.98% 5.79%, 34.66% 5.26%, 42.61% 4.91%
-  );
+  background: url('./t1-tonearm-photo.png') center / contain no-repeat;
 }
-.sonos-vinyl-arm::before { background: url('./t1-tonearm-photo.png') center / 100% 100% no-repeat; }
-.sonos-vinyl-arm-shadow::before { background: #000; }
+.sonos-vinyl-arm-lift::before {
+  clip-path: inset(0 0 calc(100% - var(--arm-pivot-y)) 0);
+}
+.sonos-vinyl-arm-lift::after {
+  --lift-angle: var(--sonos-arm-lift-angle, 0deg);
+  /* The 92 px wide crop extends 414 px below the bearing.
+     Compensate for perspective at that distance so the arm does not lengthen. */
+  --lift-length-scale: calc(1 / (cos(var(--lift-angle)) + (414 / 92 / 10.5) * sin(var(--lift-angle))));
+  clip-path: inset(var(--arm-pivot-y) -1px 0);
+  transform-origin: var(--arm-pivot-x) var(--arm-pivot-y);
+  transform: perspective(1050cqi) rotateX(var(--lift-angle)) scaleY(var(--lift-length-scale));
+}
+.sonos-vinyl-arm-shadow {
+  --shadow-pivot-x: calc(43 / 109 * 100%);
+  --shadow-pivot-y: calc(150 / 578 * 100%);
+  position: absolute;
+  left: var(--arm-pivot-x);
+  top: var(--arm-pivot-y);
+  width: calc(109 / 92 * 100%);
+  aspect-ratio: 109 / 578;
+  translate: calc(-1 * var(--shadow-pivot-x)) calc(-1 * var(--shadow-pivot-y));
+  background: url('./t1-tonearm-shadow.png') center / contain no-repeat;
+  transform-origin: var(--shadow-pivot-x) var(--shadow-pivot-y);
+  transform: skewX(.5deg) scaleY(1.004);
+  filter: blur(0);
+  opacity: .88;
+}
+.sonos-vinyl-deck[data-seeking="true"] .sonos-vinyl-arm-lift::after {
+  --sonos-arm-lift-angle: 12deg;
+}
+.sonos-vinyl-deck[data-seeking="true"] .sonos-vinyl-arm-shadow {
+  transform: skewX(1.8deg) scaleY(1.018);
+  filter: blur(clamp(.5px, .2cqi, 2.5px));
+  opacity: .68;
+}
 .sonos-vinyl-needle {
   position: absolute;
-  left: var(--arm-photo-pivot-x);
+  z-index: 1;
+  left: var(--arm-pivot-x);
   top: 94%;
   translate: -50% -50%;
   width: 44px;
@@ -396,6 +398,7 @@
   .sonos-vinyl-deck[data-playing="true"][data-seeking="false"]:not(:where(.sonos-now-playing[inert] *, .wall-app-page[inert] *)) .sonos-vinyl-disc:not(.sonos-vinyl-out)
     :is(.sonos-vinyl-rotation, .sonos-record-label-status) { animation-play-state: running; }
   .sonos-record-label-status[data-loading="true"]:not(:where(.wall-app-page[inert] *)) svg { animation: sonos-artwork-loading 1.3s ease-in-out infinite alternate; }
+  .sonos-vinyl-arm-lift::after { transition: --sonos-arm-lift-angle 170ms ease; }
   .sonos-vinyl-arm-shadow { transition: transform 170ms ease, filter 170ms ease, opacity 170ms ease; }
   .sonos-vinyl-deck[data-seeking="false"][data-seek-pending="false"] .sonos-vinyl-arm {
     transition: transform 650ms linear;

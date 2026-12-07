@@ -1,31 +1,65 @@
 import { Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '../../ui/Controls';
 import type { SonosControls } from './types';
+
+const touchPixelsPerVolumeStep = 6;
 
 export function GroupVolume({ volume, pending, send, vertical, muted, room }: Pick<SonosControls, 'pending' | 'send'> & {
   volume: number; vertical?: boolean; muted?: boolean; room?: { id: string; name: string };
 }) {
   const roomId = room?.id;
   const slider = useRef<HTMLInputElement>(null);
+  const drag = useRef<{ id: number; coordinate: number; level: number } | null>(null);
   const [draft, setDraft] = useState<number>();
   const level = draft ?? volume;
+
+  const commit = useCallback((next: number) => {
+    if (next === volume) {
+      setDraft(undefined);
+      return;
+    }
+    void send(roomId ? { volume: next, room: roomId } : { volume: next }).finally(() => setDraft(undefined));
+  }, [roomId, send, volume]);
 
   useEffect(() => {
     const input = slider.current;
     if (!input) return;
-    // Native change fires when a range drag is committed, and on keyboard adjustments.
-    function commit(event: Event) {
-      const next = (event.currentTarget as HTMLInputElement).valueAsNumber;
-      if (next === volume) {
-        setDraft(undefined);
-        return;
-      }
-      void send(roomId ? { volume: next, room: roomId } : { volume: next }).finally(() => setDraft(undefined));
-    }
-    input.addEventListener('change', commit);
-    return () => input.removeEventListener('change', commit);
-  }, [roomId, send, volume]);
+    // Mouse and keyboard changes still use the native range control.
+    const commitNative = () => {
+      if (!drag.current) commit(input.valueAsNumber);
+    };
+    input.addEventListener('change', commitNative);
+    return () => input.removeEventListener('change', commitNative);
+  }, [commit]);
+
+  function coordinate(event: PointerEvent<HTMLInputElement>) {
+    return vertical ? -event.clientY : event.clientX;
+  }
+
+  function startDrag(event: PointerEvent<HTMLInputElement>) {
+    if (event.pointerType !== 'touch' || !event.isPrimary || drag.current) return;
+    event.preventDefault();
+    drag.current = { id: event.pointerId, coordinate: coordinate(event), level };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event: PointerEvent<HTMLInputElement>) {
+    const active = drag.current;
+    if (!active || active.id !== event.pointerId) return;
+    const next = coordinate(event);
+    active.level = Math.max(0, Math.min(100, active.level + (next - active.coordinate) / touchPixelsPerVolumeStep));
+    active.coordinate = next;
+    setDraft(Math.round(active.level));
+  }
+
+  function finishDrag(event: PointerEvent<HTMLInputElement>, apply: boolean) {
+    const active = drag.current;
+    if (!active || active.id !== event.pointerId) return;
+    drag.current = null;
+    if (apply) commit(Math.round(active.level));
+    else setDraft(undefined);
+  }
 
   return (
     <div className="sonos-volume">
@@ -37,8 +71,11 @@ export function GroupVolume({ volume, pending, send, vertical, muted, room }: Pi
       ) : level === 0 ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
       <input ref={slider} type="range" min={0} max={100} value={level} disabled={pending}
         aria-label={room ? room.name + ' volume' : 'Group volume'} aria-orientation={vertical ? 'vertical' : undefined} aria-valuetext={`${level}%`}
-        onInput={(event) => setDraft(event.currentTarget.valueAsNumber)}
-        onPointerCancel={() => setDraft(undefined)} />
+        onInput={(event) => { if (!drag.current) setDraft(event.currentTarget.valueAsNumber); }}
+        onPointerDown={startDrag} onPointerMove={moveDrag}
+        onPointerUp={(event) => finishDrag(event, true)}
+        onPointerCancel={(event) => drag.current ? finishDrag(event, false) : setDraft(undefined)}
+        onLostPointerCapture={(event) => finishDrag(event, false)} />
       <span className="sonos-volume-level" aria-hidden="true">{level}%</span>
     </div>
   );

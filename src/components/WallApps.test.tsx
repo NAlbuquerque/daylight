@@ -309,6 +309,52 @@ it('previews a Vinyl needle drag and sends one seek only when released', () => {
   expect(send).toHaveBeenLastCalledWith({ seek: 235, trackKey: 'track' });
 });
 
+it('parks a Vinyl arm on drop, pauses once, and lets it seek back onto the record', () => {
+  const send = vi.fn(async () => {});
+  function render(transport: 'PLAYING' | 'PAUSED_PLAYBACK') {
+    act(() => root.render(<SonosCard layout="vinyl" state={{
+      status: 'ready', transport, rooms: ['Kitchen'], title: 'Track', artist: 'Artist',
+      trackKey: 'track', progress: { elapsed: 120, duration: 240 },
+    }} controls={{ send, pending: false, error: '' }} />));
+  }
+  render('PLAYING');
+  const deck = container.querySelector<HTMLDivElement>('.sonos-vinyl-deck')!;
+  const arm = deck.querySelector<HTMLDivElement>('.sonos-vinyl-arm')!;
+  deck.querySelector<HTMLDivElement>('.sonos-vinyl-mechanism')!.getBoundingClientRect = () => new DOMRect(0, 0, 400, 400);
+  const needle = deck.querySelector<HTMLButtonElement>('[role="slider"]')!;
+  needle.setPointerCapture = vi.fn();
+  function point(type: string, angle: number) {
+    const radians = angle * Math.PI / 180;
+    touch(needle, type, 326.8 - 248 * Math.sin(radians), 96 + 248 * Math.cos(radians), 0);
+  }
+
+  point('pointerdown', 31.5);
+  point('pointermove', 3);
+  expect(deck.querySelector('output')?.textContent).toBe('Arm rest');
+  expect(arm.style.getPropertyValue('--needle-angle')).toBe('0deg');
+  expect(send).not.toHaveBeenCalled();
+  point('pointercancel', 3);
+  expect(arm.style.getPropertyValue('--needle-angle')).toBe('31.5deg');
+
+  point('pointerdown', 31.5);
+  point('pointermove', 3);
+  point('pointerup', 3);
+  expect(send).toHaveBeenCalledExactlyOnceWith('Pause');
+  expect(deck.dataset.playing).toBe('false');
+  render('PAUSED_PLAYBACK');
+  expect(needle.getAttribute('aria-valuetext')).toBe('Arm rest');
+  expect(arm.style.getPropertyValue('--needle-angle')).toBe('0deg');
+  expect(deck.dataset.parked).toBe('false');
+
+  point('pointerdown', 0);
+  point('pointermove', 22);
+  point('pointerup', 22);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenLastCalledWith({ seek: 0, trackKey: 'track' });
+  expect(arm.style.getPropertyValue('--needle-angle')).toBe('22deg');
+  expect(deck.dataset.playing).toBe('false');
+});
+
 it('follows the playing queue track across pages and lets the user return after browsing', async () => {
   let current = 38;
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {

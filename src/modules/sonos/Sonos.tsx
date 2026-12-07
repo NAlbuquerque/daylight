@@ -317,8 +317,11 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   const [expanded, setExpanded] = useState(false);
   const controlId = useId();
   const mechanism = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; offset: number; position: number; key: string; x: number; y: number; moved: boolean } | null>(null);
-  const [preview, setPreview] = useState<{ key: string; position: number }>();
+  const drag = useRef<{
+    id: number; offset: number; angle: number; position: number; key: string; x: number; y: number; moved: boolean;
+  } | null>(null);
+  const [preview, setPreview] = useState<{ key: string; angle: number; position: number }>();
+  const [armRest, setArmRest] = useState<{ key: string; awaitingPause: boolean }>();
   const [seekTarget, setSeekTarget] = useState<{ key: string; position: number; duration: number; source: typeof progress }>();
   useEffect(() => {
     if (!seekTarget || controls?.pending) return;
@@ -336,7 +339,18 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   const fraction = displayDuration ? Math.min(1, position / displayDuration) : 0;
   const canSeek = !!controls && !!trackKey && duration > 1 && (playing || paused);
   const parked = !ready || ready.transport === 'STOPPED' || ready.transport === 'NO_MEDIA_PRESENT';
-  const armAngle = parked ? 0 : angleAt(fraction);
+  const restEnded = armRest && (armRest.key !== trackKey || parked
+    || (armRest.awaitingPause ? !!controls?.error : playing));
+  const resting = !!armRest && !restEnded;
+  if (restEnded) setArmRest(undefined);
+  else if (armRest?.awaitingPause && paused) setArmRest({ ...armRest, awaitingPause: false });
+  useEffect(() => {
+    if (!armRest?.awaitingPause || controls?.pending) return;
+    const timeout = window.setTimeout(() => setArmRest(undefined), 8_000);
+    return () => window.clearTimeout(timeout);
+  }, [armRest, controls?.pending]);
+  const armAngle = seeking ? preview.angle : parked || resting ? 0 : angleAt(fraction);
+  const needleValue = armAngle === 0 ? 'Arm rest' : `${clockTime(position)} of ${clockTime(displayDuration)}`;
   // Sonos can replace the URI and refresh artwork independently of the reported song.
   const settled = playing || paused ? ready : undefined;
   const [record, setRecord] = useState(() => ({ id: 0, title: settled?.title, artwork: settled?.artwork,
@@ -363,8 +377,16 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   function seek(seconds: number) {
     if (!canSeek || !controls || !trackKey || controls.pending) return;
     const position = Math.min(lastSeekSecond, Math.max(0, seconds));
+    setArmRest(undefined);
     setSeekTarget({ key: trackKey, position, duration, source: progress });
     void controls.send({ seek: position, trackKey });
+  }
+
+  function parkArm() {
+    if (!canSeek || !controls || !trackKey || controls.pending || resting) return;
+    setSeekTarget(undefined);
+    setArmRest({ key: trackKey, awaitingPause: playing });
+    if (playing) void controls.send('Pause');
   }
 
   function endSeek(event: PointerEvent, commit: boolean) {
@@ -372,11 +394,13 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
     if (!active || active.id !== event.pointerId) return;
     drag.current = null;
     setPreview(undefined);
-    if (commit && active.moved && active.key === trackKey) seek(active.position);
+    if (!commit || !active.moved || active.key !== trackKey) return;
+    if (active.angle === 0) parkArm();
+    else seek(active.position);
   }
 
   const deck = (
-    <div className="sonos-vinyl-deck" data-playing={playing} data-seeking={seeking} data-seek-pending={!!target}
+    <div className="sonos-vinyl-deck" data-playing={playing && !resting} data-seeking={seeking} data-seek-pending={!!target}
       data-record-changing={!!record.previous} data-parked={parked}>
       {!deckOnly && <span className="sonos-wordmark" role="img" aria-label="Sonos" />}
       <div className="sonos-vinyl-mechanism" ref={mechanism} style={{
@@ -402,38 +426,47 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
         <span className="sonos-vinyl-arm-base" aria-hidden="true" />
         <div className="sonos-vinyl-arm" style={{ '--needle-angle': `${armAngle}deg` } as CSSProperties}>
           <span className="sonos-vinyl-arm-shadow" aria-hidden="true" />
-          <button type="button" className="sonos-vinyl-needle" role="slider" aria-label="Seek track"
-            aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)}
-            aria-valuetext={`${clockTime(position)} of ${clockTime(displayDuration)}`}
-            disabled={!canSeek || controls?.pending}
-            onPointerDown={(event) => {
-              if (!event.isPrimary || event.button !== 0 || !trackKey || drag.current) return;
-              drag.current = { id: event.pointerId, offset: angleAt(fraction) - pointerAngle(event),
-                position, key: trackKey, x: event.clientX, y: event.clientY, moved: false };
-              event.currentTarget.setPointerCapture(event.pointerId);
-              setPreview({ key: trackKey, position });
-            }}
-            onPointerMove={(event) => {
-              const active = drag.current;
-              if (!active || active.id !== event.pointerId || active.key !== trackKey) return;
-              if (!active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) < 4) return;
-              active.moved = true;
-              const fraction = (pointerAngle(event) + active.offset - outerAngle) / (innerAngle - outerAngle);
-              active.position = Math.min(lastSeekSecond, Math.round(Math.max(0, Math.min(1, fraction)) * duration));
-              setPreview({ key: active.key, position: active.position });
-            }}
-            onPointerUp={(event) => endSeek(event, true)} onPointerCancel={(event) => endSeek(event, false)}
-            onLostPointerCapture={(event) => endSeek(event, false)}
-            onKeyDown={(event) => {
-              const steps: Partial<Record<string, number>> = { ArrowLeft: position - 5, ArrowDown: position - 5,
-                ArrowRight: position + 5, ArrowUp: position + 5, Home: 0, End: lastSeekSecond };
-              const target = steps[event.key];
-              if (target === undefined) return;
-              event.preventDefault();
-              seek(target);
-            }} />
+          <div className="sonos-vinyl-arm-lift">
+            <button type="button" className="sonos-vinyl-needle" role="slider" aria-label="Seek track"
+              aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)}
+              aria-valuetext={needleValue} aria-keyshortcuts="R"
+              disabled={!canSeek || controls?.pending}
+              onPointerDown={(event) => {
+                if (!event.isPrimary || event.button !== 0 || !trackKey || drag.current) return;
+                drag.current = { id: event.pointerId, offset: armAngle - pointerAngle(event),
+                  angle: armAngle, position, key: trackKey, x: event.clientX, y: event.clientY, moved: false };
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setPreview({ key: trackKey, angle: armAngle, position });
+              }}
+              onPointerMove={(event) => {
+                const active = drag.current;
+                if (!active || active.id !== event.pointerId || active.key !== trackKey) return;
+                if (!active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) < 4) return;
+                active.moved = true;
+                const angle = pointerAngle(event) + active.offset;
+                active.angle = angle <= outerAngle / 3 ? 0 : Math.min(angle, innerAngle);
+                const fraction = Math.max(0, (active.angle - outerAngle) / (innerAngle - outerAngle));
+                active.position = Math.min(lastSeekSecond, Math.round(fraction * duration));
+                setPreview({ key: active.key, angle: active.angle, position: active.position });
+              }}
+              onPointerUp={(event) => endSeek(event, true)} onPointerCancel={(event) => endSeek(event, false)}
+              onLostPointerCapture={(event) => endSeek(event, false)}
+              onKeyDown={(event) => {
+                if (event.key.toLowerCase() === 'r' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                  event.preventDefault();
+                  if (!event.repeat) parkArm();
+                  return;
+                }
+                const steps: Partial<Record<string, number>> = { ArrowLeft: position - 5, ArrowDown: position - 5,
+                  ArrowRight: position + 5, ArrowUp: position + 5, Home: 0, End: lastSeekSecond };
+                const target = steps[event.key];
+                if (target === undefined) return;
+                event.preventDefault();
+                seek(target);
+              }} />
+          </div>
         </div>
-        {seeking && <output className="sonos-vinyl-position">{clockTime(position)}</output>}
+        {seeking && <output className="sonos-vinyl-position">{armAngle === 0 ? 'Arm rest' : clockTime(position)}</output>}
       </div>
       {!deckOnly && controls && <Button variant="quiet" className="ui-module-trigger sonos-vinyl-reveal"
         aria-label={expanded ? 'Hide Sonos controls' : 'Show Sonos controls'} aria-expanded={expanded}

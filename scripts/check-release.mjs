@@ -77,7 +77,7 @@ try {
     assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString(), 'wOF2');
   }
 
-  for (const name of ['t1-walnut-plinth', 't1-tonearm-photo']) {
+  for (const name of ['t1-walnut-plinth', 't1-tonearm-base', 't1-tonearm-photo', 't1-tonearm-shadow']) {
     const path = new RegExp(`/assets/${name}-[a-zA-Z0-9_-]+[.]png`).exec(css)?.[0];
     assert.ok(path, `Expected bundled ${name} PNG`);
     const image = await fetch(base + path, { signal: AbortSignal.timeout(5000) });
