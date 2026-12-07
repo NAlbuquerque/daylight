@@ -22,7 +22,7 @@ Open **Module lab** or add `?view=modules` to compare modules at all four sizes 
 
 ## Run on the Pi and manage it from your phone
 
-For a new SD card and a wall display that starts automatically, follow the [Raspberry Pi kiosk setup](deploy/raspberry-pi.md).
+For a new SD card and a wall display that starts automatically, follow the [Raspberry Pi kiosk setup](deploy/raspberry-pi.md). For remote setup and maintenance, see [Manage the Raspberry Pi over SSH](#manage-the-raspberry-pi-over-ssh).
 
 Requires Node.js 24 LTS (24.12 or newer). Use the unpacked release or run `npm run build` in a source checkout. The released server uses Node's built-in SQLite and bundles its server dependencies.
 
@@ -36,6 +36,91 @@ Use **Overview** for the installed version, uptime, software updates, and servic
 The server stores the shared layout in `.homecalendar/layout.sqlite` by default. Set `HOMECALENDAR_DATA_DIR` to an absolute persistent directory if you run from versioned release folders. Keep this directory across releases and reboots. For this HTTP demo, use a dedicated PIN and keep the app within the trusted LAN. Use HTTPS before sending credentials on an untrusted network.
 
 The service starts with the default shared layout. Saved layouts from the earlier browser-only demo serve as an offline fallback until the shared service first responds.
+
+## Manage the Raspberry Pi over SSH
+
+Enable SSH on the Pi first. From Terminal on your computer, connect as the Pi user who runs the kiosk desktop. Replace `your-pi-user` with that username and use the Pi's LAN IP address if `daylight.local` doesn't resolve. [Raspberry Pi SSH setup](https://www.raspberrypi.com/documentation/computers/remote-access.html#ssh)
+
+```sh
+ssh your-pi-user@daylight.local
+```
+
+Run the commands below inside that SSH session.
+
+### Install Daylight from SSH
+
+Use 64-bit Raspberry Pi OS with Desktop for the kiosk. Run the interactive installer as your Pi user. It prompts for `sudo` as needed. Choose **Yes** at the Chromium prompt to configure desktop auto-login and start the wall display automatically.
+
+```sh
+cd "$HOME"
+curl -fL https://github.com/NAlbuquerque/daylight/releases/latest/download/daylight-pi.run -o daylight-pi.run &&
+  sh ./daylight-pi.run
+```
+
+### Update Daylight from SSH
+
+Download and rerun the installer on the Pi. It restarts Daylight and preserves `/etc/daylight/daylight.env` and the layout database in `/var/lib/daylight`. Keep the existing kiosk setup by skipping the Chromium and integration prompts if you have no changes to make.
+
+```sh
+cd "$HOME"
+curl -fL https://github.com/NAlbuquerque/daylight/releases/latest/download/daylight-pi.run -o daylight-pi.run &&
+  sh ./daylight-pi.run
+```
+
+After the installer completes, check the installed release and service health. Reconnect over SSH first if you chose to reboot.
+
+```sh
+cat /opt/daylight/app/deploy/release-version
+systemctl status daylight --no-pager
+```
+
+### Configure the SEN0610 presence sensor from SSH
+
+With the Pi shut down and unplugged, set the sensor to UART and connect it to the Pi 5 GPIO header. Power the Pi back on and reconnect over SSH. [SEN0610 switch and wiring](deploy/raspberry-pi.md#optional-sen0610-display-control)
+
+```sh
+sudo raspi-config
+```
+
+Under **Interface Options → Serial Port**, choose **No** for the serial login shell and **Yes** for the serial port hardware. Select **Finish** and install the helper's dependencies. If `raspi-config` offers to reboot first, you can wait until after these commands.
+
+```sh
+sudo apt update
+sudo apt install python3-serial wlopm
+sudo usermod -aG dialout "$USER"
+sudo reboot
+```
+
+After reconnecting, you can check the sensor with the presence helper stopped. `$DFHPD,1,...` means presence detected and `$DFHPD,0,...` means the area is clear. The read stops after 15 seconds.
+
+```sh
+stty -F /dev/ttyAMA0 9600 raw -echo
+timeout 15s cat /dev/ttyAMA0
+```
+
+### Edit kiosk startup from SSH
+
+Open the kiosk desktop user's labwc autostart file. This is the file the kiosk installer edits.
+
+```sh
+autostart="${XDG_CONFIG_HOME:-$HOME/.config}/labwc/autostart"
+nano "$autostart"
+```
+
+Keep `/usr/local/bin/daylight-kiosk &` in the file to launch Chromium at login. Add the line below to start presence-based display control with the sensor LEDs off. If you already start a presence script, edit its existing startup command so only one process uses `/dev/ttyAMA0`. Without `--leds-off`, the helper leaves the LED settings alone.
+
+```sh
+/opt/daylight/app/deploy/daylight-presence --leds-off &
+```
+
+In Nano, press **Ctrl+O**, **Enter**, then **Ctrl+X**. Reboot with `sudo reboot` or log out of the Pi desktop and back in. The helper starts inside the graphical session so it can control the display.
+
+To edit Daylight's service settings, such as the edit PIN or integrations, use its environment file and restart the service.
+
+```sh
+sudoedit /etc/daylight/daylight.env
+sudo systemctl restart daylight
+```
 
 ## Set the forecast location
 

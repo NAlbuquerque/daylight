@@ -9,17 +9,51 @@ import serial
 
 def send_command(sensor, command):
     sensor.write(command + b"\r\n")
-    deadline = time.monotonic() + 2
+    sent_at = time.monotonic()
+    deadline = sent_at + 2
+    # The C4001 needs time between commands, especially while saving to flash.
+    ready_at = sent_at + (0.8 if command == b"saveConfig" else 0.2)
     response = None
+    reply = None
     while time.monotonic() < deadline:
-        line = sensor.read_until(b"\n", size=256).strip()
-        if line.startswith(b"Response "):
-            response = line.split()[1:]
-        elif line == b"Done":
-            return True, response
-        elif line.startswith(b"Error"):
+        for line in sensor.read_until(b"\n", size=256).splitlines():
+            line = line.removeprefix(b"DFRobot:/>").strip()
+            if line.startswith(b"Response "):
+                response = line.split()[1:]
+            elif line == b"Done" or (command == b"saveConfig" and b"no parameter has changed" in line):
+                reply = b"Done"
+                break
+            elif line.startswith(b"Error") or b"not recognized" in line or b"is not stopped" in line:
+                reply = line
+                break
+        if reply is not None:
             break
+    time.sleep(max(0, ready_at - time.monotonic()))
+    if reply == b"Done":
+        return True, response
+    detail = reply.decode("ascii", errors="replace") if reply else "no reply"
+    print(f"SEN0610 {command.decode('ascii')}: {detail}", file=sys.stderr)
     return False, None
+
+
+def turn_off_output_led(sensor):
+    ok, pwm = send_command(sensor, b"getPwm")
+    if not ok or not pwm or len(pwm) != 3 or not all(value.isdigit() for value in pwm):
+        return False
+    idle, present, timer = map(int, pwm)
+    if idle > 100 or present > 100 or timer > 255:
+        return False
+
+    # Restore the documented polarity mode if an older helper saved mode 2.
+    ok, mode = send_command(sensor, b"getGpioMode 1")
+    restore_polarity = ok and mode == [b"1", b"2"]
+    if restore_polarity and not send_command(sensor, b"setGpioMode 1 1")[0]:
+        return False
+
+    change_pwm = idle != 0 or present != 0
+    if change_pwm and not send_command(sensor, f"setPwm 0 0 {timer}".encode("ascii"))[0]:
+        return False
+    return not (restore_polarity or change_pwm) or send_command(sensor, b"saveConfig")[0]
 
 
 def turn_off_leds(sensor):
@@ -29,12 +63,7 @@ def turn_off_leds(sensor):
         if not send_command(sensor, b"setLedMode 1 1")[0]:
             print("SEN0610 did not confirm turning off the Run LED.", file=sys.stderr)
 
-        ok, mode = send_command(sensor, b"getGpioMode 1")
-        if ok and mode == [b"1", b"2"]:
-            return
-        # Save the Output LED setting only if the sensor reports that it is on.
-        if not (ok and mode == [b"1", b"1"] and send_command(sensor, b"setGpioMode 1 2")[0]
-                and send_command(sensor, b"saveConfig")[0]):
+        if not turn_off_output_led(sensor):
             print("SEN0610 did not confirm turning off the Output LED.", file=sys.stderr)
     finally:
         if not (send_command(sensor, b"sensorStart 1")[0] or send_command(sensor, b"sensorStart")[0]):

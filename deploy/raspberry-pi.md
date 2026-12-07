@@ -84,7 +84,7 @@ Add `--leds-off` to the command that already runs `daylight-presence`. For examp
 /opt/daylight/app/deploy/daylight-presence --leds-off &
 ```
 
-Restart the existing helper or log out and back in to apply the change. Keep one copy of the helper running so it has exclusive use of `/dev/ttyAMA0`. The helper reapplies the Run LED setting at launch and saves the Output LED setting only when it needs to change. Sensor firmware must support the LED commands. The helper logs rejected commands and resumes reading presence reports. [C4001 LED commands](https://github.com/mikelawrence/esphome-component-dfrobot-c4001/blob/main/components/dfrobot_c4001/commands.cpp)
+Restart the existing helper or log out and back in to apply the change. Keep one copy of the helper running so it has exclusive use of `/dev/ttyAMA0`. The helper reapplies the Run LED setting at launch. The white Output LED follows the sensor's OUT pin, so the helper sets that pin's duty cycle to zero for both presence states and saves only when the configuration changes. Daylight continues reading presence reports over UART. The helper logs commands the firmware rejects. [C4001 OUT pin settings](https://github.com/DFRobot/DFRobot_C4001/blob/master/README.md#methods)
 
 ### Update from Daylight
 
