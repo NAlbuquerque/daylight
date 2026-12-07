@@ -11,10 +11,17 @@ export type HomeLight = HomeDevice & { on: boolean | null };
 
 export const thermostatHistoryMs = 8 * 60 * 60 * 1000;
 
+export type ThermostatActivity = {
+  start: number;
+  end: number;
+  action: 'heating' | 'cooling';
+};
+
 export type ThermostatHistory = {
   end: number;
   /** Evenly spaced Celsius readings, oldest first. Null denotes missing history. */
   temperatures: (number | null)[];
+  activity?: ThermostatActivity[];
 };
 
 export type HomeSnapshot =

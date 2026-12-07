@@ -99,12 +99,13 @@
 }
 .home-thermostat-readings {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: calc(var(--thermostat-dial-size) / .9) minmax(0, 1fr);
   align-items: center;
-  gap: clamp(6px, 3cqi, 18px);
+  column-gap: clamp(6px, 3cqi, 18px);
 }
 .home-thermostat[data-history="false"] .home-thermostat-readings { grid-template-columns: 1fr; }
 .home-thermostat-present { display: grid; justify-items: center; text-align: center; }
+.home-thermostat[data-history="true"] .home-thermostat-present { margin-inline: 5%; }
 .home-thermostat-present small {
   color: var(--text-muted);
   font-size: var(--type-compact);
@@ -140,11 +141,16 @@
 .home-thermostat-trend-heading, .home-thermostat-hours {
   display: flex;
   justify-content: space-between;
-  flex-wrap: wrap;
+  white-space: nowrap;
   gap: 1px 6px;
 }
 .home-thermostat-trend h4 { margin: 0; color: var(--text); font-size: inherit; }
-.home-thermostat-trend output { font-variant-numeric: tabular-nums; }
+.home-thermostat-trend output, .home-thermostat-hours span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
 .home-thermostat-chart {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -155,6 +161,39 @@
 .home-thermostat-axis { display: flex; flex-direction: column; justify-content: space-between; height: var(--plot-height); }
 .home-thermostat-plot { position: relative; height: var(--plot-height); color: var(--thermostat-tone); }
 .home-thermostat-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.home-thermostat-activity, .home-thermostat-runtime-bar, .home-thermostat-runtime-label { --activity-color: var(--accent); }
+.home-thermostat-trend [data-action="heating"] { --activity-color: var(--orange); }
+.home-thermostat-activity { fill: var(--activity-color); opacity: .24; }
+.home-thermostat-runtime-bar {
+  fill: none;
+  stroke: var(--activity-color);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.home-thermostat-runtime {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  /* Keep the chart anchored when a start time or scrub message wraps. */
+  block-size: 2lh;
+  gap: 0 5px;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.home-thermostat-runtime span {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-thermostat-runtime-label { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+.home-thermostat-runtime-label::before {
+  content: "";
+  width: .55em;
+  height: .55em;
+  background: var(--activity-color);
+}
 .home-thermostat-grid, .home-thermostat-line { fill: none; vector-effect: non-scaling-stroke; }
 .home-thermostat-grid { stroke: var(--line); }
 .home-thermostat-line { stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -240,8 +279,6 @@
     --thermostat-dial-size: 57px;
     padding-block: 5px;
   }
-  .home-thermostat-readings:has(.home-thermostat-trend) { grid-template-columns: minmax(70px, 1.15fr) minmax(0, 1fr); }
-  .home-thermostat-present > small { white-space: nowrap; }
   .home-thermostat-hours { display: none; }
   .home-thermostat-chart { --plot-height: 44px; }
 }
@@ -261,8 +298,8 @@
     white-space: nowrap;
   }
   .home-thermostat-trend-heading output,
-  .home-thermostat-trend:focus-within .home-thermostat-trend-heading h4 { visibility: hidden; }
-  .home-thermostat-trend:focus-within .home-thermostat-trend-heading output { visibility: visible; }
+  .home-thermostat-trend[data-scrubbing="true"] .home-thermostat-trend-heading h4 { visibility: hidden; }
+  .home-thermostat-trend[data-scrubbing="true"] .home-thermostat-trend-heading output { visibility: visible; }
 }
 
 .indoor-home-app {

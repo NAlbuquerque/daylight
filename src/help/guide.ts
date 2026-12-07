@@ -98,7 +98,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'indoor-home',
     title: 'Indoor climate & lights',
-    summary: 'Open Home in the App Tray to browse devices by room or type. Tap the Climate & lights tile to reveal its Home shortcut. In Settings, choose Indoor climate & lights to pick a dashboard climate reading and the lights to control together. A thermostat shows its indoor temperature, setpoint, and eight-hour history. Drag across the graph to inspect a reading, or turn off Show eight-hour temperature graph in Settings. Selections save automatically.',
+    summary: 'Open Home in the App Tray to browse devices by room or type. Tap the Climate & lights tile to reveal its Home shortcut. In Settings, choose Indoor climate & lights to pick a dashboard climate reading and the lights to control together. A thermostat shows its indoor temperature, setpoint, and eight-hour history. Colored bars show when heating and cooling ran. Below the graph, see when the latest run began and how long it lasted. Drag across the graph to inspect an earlier run, or turn off Show eight-hour temperature graph in Settings. Selections save automatically.',
   },
   {
     id: 'front-door',

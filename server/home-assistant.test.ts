@@ -196,11 +196,13 @@ describe('Home Assistant route', () => {
       expect(end - start).toBe(8 * 60 * 60_000);
       const hours = (offset: number) => new Date(start + offset * 60 * 60_000).toISOString();
       return Response.json([[
-        { entity_id: 'climate.hall', state: 'heat', last_changed: hours(-6), last_updated: hours(-1), attributes: { current_temperature: 68 } },
-        { entity_id: 'climate.hall', state: 'heat', last_changed: hours(-6), last_updated: hours(1), attributes: { current_temperature: 71.6 } },
-        { entity_id: 'climate.hall', state: 'unavailable', last_updated: hours(2), attributes: { current_temperature: 80 } },
+        { entity_id: 'climate.hall', state: 'heat', last_changed: hours(-6), last_updated: hours(-1), attributes: { current_temperature: 68, hvac_action: 'heating' } },
+        { entity_id: 'climate.hall', state: 'heat', last_changed: hours(-6), last_updated: hours(1), attributes: { current_temperature: 71.6, hvac_action: 'heating' } },
+        { entity_id: 'climate.hall', state: 'unavailable', last_updated: hours(2), attributes: { current_temperature: 80, hvac_action: 'heating' } },
         { entity_id: 'climate.unlisted', state: 'heat', last_updated: hours(3), attributes: { current_temperature: 75 } },
-        { entity_id: 'climate.hall', state: 'heat', last_updated: hours(6), attributes: { current_temperature: 69.8 } },
+        { entity_id: 'climate.hall', state: 'cool', last_updated: hours(6), attributes: { current_temperature: 69.8, hvac_action: 'cooling' } },
+        { entity_id: 'climate.hall', state: 'cool', last_updated: hours(6.25), attributes: { current_temperature: 69.8, hvac_action: 'idle' } },
+        { entity_id: 'climate.hall', state: 'cool', last_updated: hours(7), attributes: { current_temperature: 69.8 } },
       ]]);
     });
     const { route, headers } = await start(provider);
@@ -212,7 +214,11 @@ describe('Home Assistant route', () => {
     expect(provider).not.toHaveBeenCalled();
     const response = await fetch(history, { headers });
     expect(response.headers.get('cache-control')).toBe('no-store');
-    const { temperatures } = await response.json() as ThermostatHistory;
+    const { end, temperatures, activity } = await response.json() as ThermostatHistory;
+    expect(activity).toEqual([
+      { start: end - 8 * 60 * 60_000, end: end - 6 * 60 * 60_000, action: 'heating' },
+      { start: end - 2 * 60 * 60_000, end: end - 1.75 * 60 * 60_000, action: 'cooling' },
+    ]);
     expect(temperatures).toHaveLength(97);
     expect(temperatures[0]).toBe(20);
     expect(temperatures[12]).toBeCloseTo(22);

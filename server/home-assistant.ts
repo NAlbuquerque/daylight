@@ -1,6 +1,6 @@
 import { pipeline } from 'node:stream/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { thermostatHistoryMs, type HomeLight, type HomeReading, type HomeSnapshot, type ThermostatHistory } from '../src/modules/home/types.ts';
+import { thermostatHistoryMs, type HomeLight, type HomeReading, type HomeSnapshot, type ThermostatActivity, type ThermostatHistory } from '../src/modules/home/types.ts';
 import { onThisDevice } from './device-access.ts';
 
 const entityPattern = /^(sensor|climate|light)\.[a-z0-9_]+$/;
@@ -53,26 +53,41 @@ function celsius(value: unknown, unit: unknown) {
   return null;
 }
 
-function thermostatSamples(payload: unknown, id: string, unit: unknown, start: number, end: number) {
+function normalizeThermostatHistory(payload: unknown, id: string, unit: unknown, start: number, end: number) {
   if (!Array.isArray(payload) || payload.some((series) => !Array.isArray(series))) throw new Error('Invalid thermostat history');
   const states = payload.flatMap((series: unknown[]) => series).flatMap((entry: unknown) => {
     const { entity_id, state, attributes, last_updated, last_changed } = object(entry);
     const timestamp = last_updated ?? last_changed;
     const at = typeof timestamp === 'string' ? Date.parse(timestamp) : NaN;
     if (entity_id !== id || typeof state !== 'string' || !Number.isFinite(at) || at > end) return [];
-    const value = state === 'unknown' || state === 'unavailable' ? null : celsius(object(attributes).current_temperature, unit);
-    return [{ at, value }];
+    const available = state !== 'unknown' && state !== 'unavailable';
+    const attrs = object(attributes);
+    const value = available ? celsius(attrs.current_temperature, unit) : null;
+    const action = available ? attrs.hvac_action : undefined;
+    return [{ at, value, action }];
   }).sort((left, right) => left.at - right.at);
 
   // Sample the last reported temperature every five minutes, retaining unavailable readings as gaps.
   const interval = 5 * 60_000;
   let next = 0;
   let value: number | null = null;
-  return Array.from({ length: (end - start) / interval + 1 }, (_, index) => {
+  const temperatures = Array.from({ length: (end - start) / interval + 1 }, (_, index) => {
     const at = start + index * interval;
     while (next < states.length && states[next].at <= at) value = states[next++].value;
     return value;
   });
+
+  const activity: ThermostatActivity[] = [];
+  states.forEach(({ at, action }, index) => {
+    if (action !== 'heating' && action !== 'cooling') return;
+    const from = Math.max(start, at);
+    const to = states[index + 1]?.at ?? end;
+    if (from >= to) return;
+    const previous = activity.at(-1);
+    if (previous?.action === action && previous.end === from) previous.end = to;
+    else activity.push({ start: from, end: to, action });
+  });
+  return { end, temperatures, activity };
 }
 
 function normalize(id: string, payload: unknown, climateUnit: unknown, room: unknown): HomeLight | HomeReading | undefined {
@@ -153,7 +168,7 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
     const lookup = Promise.all([
       request(`history/period/${new Date(start).toISOString()}?${query}`).then((response) => response.json() as Promise<unknown>),
       readTemperatureUnit(),
-    ]).then(([history, unit]) => ({ end, temperatures: thermostatSamples(history, id, unit, start, end) }));
+    ]).then(([history, unit]) => normalizeThermostatHistory(history, id, unit, start, end));
     histories.set(id, { until: end + 60_000, lookup });
     return lookup;
   }

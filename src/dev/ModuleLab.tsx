@@ -88,6 +88,10 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
       ],
     }, thermostatHistory: {
       end: Date.parse('2026-12-05T10:00:00-05:00'),
+      activity: [
+        { start: Date.parse('2026-12-05T06:10:00-05:00'), end: Date.parse('2026-12-05T07:45:00-05:00'), action: 'heating' },
+        { start: Date.parse('2026-12-05T09:00:00-05:00'), end: Date.parse('2026-12-05T10:00:00-05:00'), action: 'heating' },
+      ],
       temperatures: [68, 67.9, 67.7, 67.4, 67.4, 67.1, 66.8, 66.6, 66.5, 66.6, 67.2, 67.6, 68.2, 68.4, 68.3, 68.8, 69]
         .map((fahrenheit) => (fahrenheit - 32) / 1.8),
     } } },

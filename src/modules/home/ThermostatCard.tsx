@@ -57,7 +57,7 @@ function TemperatureTrend({ id, sample, preferences }: {
   return <TemperatureChart data={data} preferences={preferences} />;
 }
 
-function TemperatureChart({ data: { end, temperatures }, preferences }: {
+function TemperatureChart({ data: { end, temperatures, activity = [] }, preferences }: {
   data: ThermostatHistory;
   preferences: RegionalPreferences;
 }) {
@@ -66,7 +66,20 @@ function TemperatureChart({ data: { end, temperatures }, preferences }: {
   const last = temperatures.length - 1;
   const index = Math.min(selected ?? last, last);
   const reading = temperatures[index];
-  const time = formatTime(new Date(end - thermostatHistoryMs * (1 - index / last)), preferences);
+  const start = end - thermostatHistoryMs;
+  const selectedAt = start + thermostatHistoryMs * index / last;
+  const time = formatTime(new Date(selectedAt), preferences);
+  const historyAt = Math.min(selectedAt, end - 1);
+  const selectedRun = activity.find((period) => period.start <= historyAt && historyAt < period.end);
+  const run = selected === undefined ? activity.at(-1) : selectedRun;
+  const activityLabel = (action: 'heating' | 'cooling') => action === 'heating' ? 'Heat' : 'Cool';
+  const number = new Intl.NumberFormat(preferences.locale);
+  const runTime = run && formatTime(new Date(run.start), preferences);
+  const runMinutes = run ? Math.floor((run.end - run.start) / 60_000) : 0;
+  const clipped = run?.start === start;
+  const duration = runMinutes > 0 ? `${clipped ? '≥' : ''}${number.format(runMinutes)} min` : '<1 min';
+  const runStartLabel = clipped ? 'At window start' : 'Started at';
+  const activityX = (at: number) => (at - start) / thermostatHistoryMs * 160;
   const value = reading === null ? 'No reading' : formatReading(reading, 'thermostat', preferences, 1);
   const displayUnit = (degrees: number) => preferences.temperatureUnit === 'F' ? degrees * 1.8 + 32 : degrees;
   const values = temperatures.map((degrees) => degrees === null ? null : displayUnit(degrees));
@@ -101,15 +114,14 @@ function TemperatureChart({ data: { end, temperatures }, preferences }: {
     '--history-x': `${index / last * 100}%`,
     '--history-y': chartValue === null ? undefined : `${y(chartValue) / 56 * 100}%`,
   } as CSSProperties;
-  const axis = new Intl.NumberFormat(preferences.locale);
 
-  return <div className="home-thermostat-trend">
+  return <div className="home-thermostat-trend" data-scrubbing={selected !== undefined}>
     <div className="home-thermostat-trend-heading">
       <h4 aria-label="Last eight hours">8 hr</h4>
       <output aria-live="off">{value}</output>
     </div>
     <div className="home-thermostat-chart">
-      <div className="home-thermostat-axis" aria-hidden="true"><span>{axis.format(top)}°</span><span>{axis.format(bottom)}°</span></div>
+      <div className="home-thermostat-axis" aria-hidden="true"><span>{number.format(top)}°</span><span>{number.format(bottom)}°</span></div>
       <div>
         <div className="home-thermostat-plot" style={cursor}>
           <svg viewBox="0 0 160 56" preserveAspectRatio="none" aria-hidden="true">
@@ -117,19 +129,37 @@ function TemperatureChart({ data: { end, temperatures }, preferences }: {
               <stop offset="0%" stopColor="currentColor" stopOpacity=".18" />
               <stop offset="100%" stopColor="currentColor" stopOpacity=".02" />
             </linearGradient></defs>
+            {activity.map((period) => <rect key={period.start} className="home-thermostat-activity" data-action={period.action}
+              x={activityX(period.start)} y={4} width={activityX(period.end) - activityX(period.start)} height={48} />)}
             <path className="home-thermostat-grid" d="M0 4H160 M0 52H160" />
             <path d={fills.join(' ')} fill={`url(#${gradient})`} />
             <path className="home-thermostat-line" d={segments.join(' ')} />
+            {activity.map((period) => {
+              const from = activityX(period.start);
+              const to = activityX(period.end);
+              return <path key={period.start} className="home-thermostat-runtime-bar" data-action={period.action}
+                d={`M${from} 49V54H${to}`} />;
+            })}
           </svg>
           <span className="home-thermostat-cursor" aria-hidden="true" />
           {chartValue !== null && <span className="home-thermostat-dot" aria-hidden="true" />}
           <input type="range" min={0} max={last} value={index}
-            aria-label="Indoor temperature over the last eight hours" aria-valuetext={`${value}, ${time}`}
+            aria-label="Indoor temperature over the last eight hours" aria-valuetext={selectedRun && run
+              ? `${value}, ${time}, ${activityLabel(run.action)}, ${runStartLabel} ${runTime}, ${duration}`
+              : `${value}, ${time}`}
             onChange={(event) => setSelected(event.currentTarget.valueAsNumber)}
+            onPointerUp={() => setSelected(undefined)}
+            onPointerCancel={() => setSelected(undefined)}
             onBlur={() => setSelected(undefined)} />
         </div>
         <div className="home-thermostat-hours" aria-hidden="true"><span>8 hr ago</span><span>{selected === undefined ? 'Now' : time}</span></div>
       </div>
+    </div>
+    <div className="home-thermostat-runtime">
+      {run ? <>
+        <span className="home-thermostat-runtime-label" data-action={run.action}>{activityLabel(run.action)} {duration}</span>
+        <span aria-label={`${runStartLabel} ${runTime}`}>{clipped ? 'From' : 'At'} {runTime}</span>
+      </> : selected !== undefined && <><span>No recorded run</span><span>{time}</span></>}
     </div>
   </div>;
 }
