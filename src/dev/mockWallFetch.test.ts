@@ -1,0 +1,53 @@
+import { expect, test, vi } from 'vitest';
+import { createMockWallFetch } from './mockWallFetch';
+import { defaultWallScenarios, readWallScenarios } from './wallScenarios';
+
+const origin = 'http://localhost:5173';
+
+test('combines validated scenarios and keeps API reads inside the mock wall', async () => {
+  const forward = vi.fn(async () => new Response('asset'));
+  const scenarios = readWallScenarios(new URLSearchParams('weather=alert&calendar=partial&home=offline&sonos=off&network=unknown'));
+  const mock = createMockWallFetch(scenarios, origin, forward);
+  expect(scenarios.network).toBe('instant');
+  expect(await (await mock('/api/weather')).json()).toMatchObject({ status: 'ready', alerts: [{ severity: 'Severe' }] });
+  expect(await (await mock('/api/calendars?week=1&upcoming=1')).json()).toMatchObject({
+    data: { status: 'ready', unavailable: ['sports'] }, week: { unavailable: ['sports'] }, upcoming: { status: 'ready' },
+  });
+  expect(await (await mock('/api/home-assistant')).json()).toEqual({ status: 'offline' });
+  expect(await (await mock('/api/sonos?config')).json()).toEqual({ enabled: false });
+  expect((await mock('/api/restart', { method: 'POST' })).status).toBe(404);
+  expect(forward).not.toHaveBeenCalled();
+  expect(await (await mock('/src/main.tsx')).text()).toBe('asset');
+});
+
+test('mock light, playback, and layout edits stay in one preview session', async () => {
+  const forward = vi.fn();
+  const mock = createMockWallFetch(defaultWallScenarios, origin, forward);
+  const other = createMockWallFetch(defaultWallScenarios, origin, forward);
+  const light = '/api/home-assistant?action=off&light=light.kitchen';
+  expect((await mock(light, { method: 'POST' })).ok).toBe(true);
+  expect(await (await mock(light)).json()).toMatchObject({ lights: [{ on: false }, { on: false }] });
+  expect(await (await other(light)).json()).toMatchObject({ lights: [{ on: true }, { on: false }] });
+  expect((await mock('/api/sonos?action=Pause', { method: 'POST' })).status).toBe(204);
+  expect(await (await mock('/api/sonos')).json()).toMatchObject({ transport: 'PAUSED_PLAYBACK' });
+  expect(await (await other('/api/sonos')).json()).toMatchObject({ transport: 'PLAYING' });
+
+  const layout = await (await mock('/api/layout')).json();
+  layout.configuration.wallAppearance = { theme: 'dark', textSize: 'extra-large' };
+  const save = () => mock('/api/layout', { method: 'PUT', body: JSON.stringify(layout) });
+  expect(await (await save()).json()).toMatchObject({ revision: 2 });
+  expect((await save()).status).toBe(409);
+  expect(await (await mock('/api/preferences')).json()).toMatchObject({ wallAppearance: layout.configuration.wallAppearance });
+  expect(await (await other('/api/layout')).json()).toMatchObject({ revision: 1 });
+  expect(forward).not.toHaveBeenCalled();
+});
+
+test('a slow mock request can be canceled before its response', async () => {
+  const forward = vi.fn();
+  const mock = createMockWallFetch({ ...defaultWallScenarios, network: 'slow' }, origin, forward);
+  const controller = new AbortController();
+  const result = mock('/api/weather', { signal: controller.signal });
+  controller.abort();
+  await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+  expect(forward).not.toHaveBeenCalled();
+});

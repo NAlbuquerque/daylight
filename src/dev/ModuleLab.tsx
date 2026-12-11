@@ -191,7 +191,7 @@ export function ModuleLab() {
     <main className="module-lab">
       <header className="module-lab-header">
         <div><h1>Module lab</h1><p>Preview dashboard modules and the portrait letter board.</p></div>
-        <div className="editor-utilities"><AppearanceControl /><a href="/">Open dashboard</a></div>
+        <div className="editor-utilities"><AppearanceControl /><a href="?view=wall-preview">Wall preview</a><a href="/">Open dashboard</a></div>
       </header>
       <div className="module-lab-controls">
         <label>Module

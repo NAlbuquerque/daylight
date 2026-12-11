@@ -1,0 +1,131 @@
+import { defaultConfiguration, isRegionalPreferences, readDashboardConfiguration, type LayoutSnapshot } from '../domain/dashboard';
+import { isWallAppearance } from '../domain/wallAppearance';
+import type { HomeSnapshot, ThermostatHistory } from '../modules/home/types';
+import type { SonosFavorites, SonosState } from '../modules/sonos/types';
+import type { TravelEstimate } from '../modules/today/travel';
+import { wallCalendar, wallWeather } from './wallFixtures';
+import type { WallScenarios } from './wallScenarios';
+
+const hour = 60 * 60_000;
+const tracks = ['Blue Hour', 'Sunday Soul', 'Golden Hour', 'City Lights'];
+const favorites: SonosFavorites = { status: 'ready', items: tracks.map((title, index) => ({ id: String(index), title, playable: true })) };
+const noContent = () => new Response(null, { status: 204 });
+
+function waitForPreview(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, 1500);
+    function cancel() {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+export function createMockWallFetch(scenarios: WallScenarios, origin: string, forward: typeof fetch): typeof fetch {
+  const now = Date.now();
+  let layout: LayoutSnapshot = {
+    revision: 1, requiresPin: false,
+    configuration: { ...defaultConfiguration, modules: defaultConfiguration.modules.map((module) =>
+      module.id === 'sonos' ? { ...module, enabled: scenarios.sonos !== 'off' } : module) },
+  };
+  const home: Extract<HomeSnapshot, { status: 'ready' }> = {
+    status: 'ready',
+    readings: [
+      { id: 'climate.hall', name: 'Hallway thermostat', room: 'Hallway', kind: 'thermostat', value: 20.6, target: 21.1, mode: 'heating' },
+      { id: 'sensor.humidity', name: 'Humidity', room: 'Office', kind: 'humidity', value: 46 },
+    ],
+    lights: [
+      { id: 'light.kitchen', name: 'Kitchen lights', room: 'Kitchen', on: true },
+      { id: 'light.porch', name: 'Front porch', room: 'Entry', on: false },
+    ],
+  };
+  const sonos: Extract<SonosState, { status: 'ready' }> = {
+    status: 'ready', rooms: ['Kitchen'], transport: scenarios.sonos === 'paused' ? 'PAUSED_PLAYBACK' : 'PLAYING',
+    title: tracks[0], artist: 'Sample Radio', trackKey: '0', progress: { elapsed: 42, duration: 255 }, volume: 35,
+    playbackContext: { album: 'Evening Sessions', service: 'Sample Music' },
+  };
+
+  return async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), origin);
+    if (url.origin !== origin || !url.pathname.startsWith('/api/')) return forward(input, init);
+    const request = new Request(input instanceof Request ? input : url, init);
+    request.signal.throwIfAborted();
+    if (scenarios.network === 'slow') await waitForPreview(request.signal);
+    const query = url.searchParams;
+    const timeZone = layout.configuration.regionalPreferences.timeZone;
+    const writing = request.method !== 'GET';
+
+    switch (url.pathname) {
+      case '/api/layout':
+      case '/api/preferences': {
+        const preferences = url.pathname === '/api/preferences';
+        const snapshot = () => preferences ? {
+          revision: layout.revision, preferences: layout.configuration.regionalPreferences, wallAppearance: layout.configuration.wallAppearance,
+        } : layout;
+        if (request.method === 'PUT') {
+          const change = await request.json();
+          const configuration = preferences ? readDashboardConfiguration({ ...layout.configuration,
+            regionalPreferences: isRegionalPreferences(change.preferences) ? change.preferences : layout.configuration.regionalPreferences,
+            wallAppearance: isWallAppearance(change.wallAppearance) ? change.wallAppearance : layout.configuration.wallAppearance,
+          }) : readDashboardConfiguration(change.configuration);
+          if (change.revision !== layout.revision) {
+            return Response.json({ error: 'Another screen saved a newer layout.', latest: snapshot() }, { status: 409 });
+          }
+          if (!configuration) return Response.json({ error: 'Invalid preview layout.' }, { status: 400 });
+          layout = { ...layout, configuration, revision: layout.revision + 1 };
+        }
+        return Response.json(snapshot());
+      }
+      case '/api/weather':
+        return Response.json(query.has('radar') ? { status: 'offline' } : wallWeather(scenarios.weather, now, timeZone));
+      case '/api/calendars':
+        return Response.json(wallCalendar(scenarios.calendar, query, now, timeZone));
+      case '/api/calendar-travel': {
+        if (scenarios.calendar !== 'travel' || query.get('event') !== 'mock-trip') return noContent();
+        return Response.json({ eventId: 'mock-trip', leaveBy: new Date(now + 21 * 60_000).toISOString(),
+          minutes: 26, trafficMinutes: 8 } satisfies TravelEstimate);
+      }
+      case '/api/home-assistant': {
+        if (query.has('camera-config')) return Response.json({ enabled: false, doorbell: false });
+        if (scenarios.home !== 'ready') return Response.json({ status: scenarios.home === 'off' ? 'unconfigured' : 'offline' }, { status: writing ? 503 : 200 });
+        if (query.has('thermostat-history')) {
+          return Response.json({ end: now, temperatures: Array.from({ length: 33 }, (_, index) => 20 + 0.6 * Math.sin(index / 4)),
+            activity: [{ action: 'heating', start: now - 2.1 * hour, end: now - 1.3 * hour }],
+          } satisfies ThermostatHistory);
+        }
+        if (request.method === 'POST') {
+          for (const light of home.lights) {
+            if (query.getAll('light').includes(light.id)) light.on = query.get('action') === 'on';
+          }
+        }
+        return Response.json(home);
+      }
+      case '/api/sonos': {
+        if (query.has('config')) return Response.json({ enabled: scenarios.sonos !== 'off' });
+        if (scenarios.sonos !== 'playing' && scenarios.sonos !== 'paused') return Response.json({ status: 'unavailable' }, { status: writing ? 503 : 200 });
+        if (query.has('favorites')) return Response.json(favorites);
+        if (query.has('queue')) return Response.json({ status: 'unsupported' });
+        if (!writing) return Response.json(sonos);
+        const action = query.get('action');
+        const favorite = query.get('favorite');
+        if (favorite !== null || action === 'Next' || action === 'Previous') {
+          const index = favorite !== null ? Number(favorite) : (Number(sonos.trackKey) + tracks.length + (action === 'Next' ? 1 : -1)) % tracks.length;
+          if (tracks[index]) Object.assign(sonos, { title: tracks[index], trackKey: String(index), progress: { elapsed: 0, duration: 255 }, transport: 'PLAYING' });
+        }
+        if (action === 'Play' || action === 'Pause') sonos.transport = action === 'Play' ? 'PLAYING' : 'PAUSED_PLAYBACK';
+        if (query.has('volume')) sonos.volume = Number(query.get('volume'));
+        if (query.has('mute')) sonos.muted = query.get('mute') === '1';
+        if (query.has('seek') && sonos.progress) sonos.progress.elapsed = Number(query.get('seek'));
+        return noContent();
+      }
+      case '/api/access': return Response.json({ configured: false, unlocked: true });
+      case '/api/activity': return Response.json({ events: [], logs: [], requiresPin: false });
+      case '/api/ui-config': return Response.json({});
+      default: return Response.json({ error: 'This endpoint is unavailable in the mock wall.' }, { status: 404 });
+    }
+  };
+}

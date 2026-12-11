@@ -33,7 +33,7 @@ function DashboardShortcut({ onBack }: { onBack: () => void }) {
   ) : null;
 }
 
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef }: {
+export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef, persistTrayOrder = true }: {
   transition?: AppTransition;
   trayEdge?: 'top' | 'bottom';
   active: WallApp;
@@ -47,6 +47,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   home?: ReactNode;
   status?: ReactNode;
   keepDockOpen: boolean;
+  persistTrayOrder?: boolean;
   overlayRef?: Ref<HTMLDivElement>;
 }) {
   const [dockOpen, setDockOpen] = useState(true);
@@ -55,7 +56,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   const lip = useRef<HTMLButtonElement>(null);
   const dockSwipe = useRef<{ pointer: number; x: number; y: number; action: 'hide' | 'show'; dragging: boolean } | null>(null);
   const ignoreLipClick = useRef(false);
-  const tray = useAppTrayOrder(defaultOrder);
+  const tray = useAppTrayOrder(defaultOrder, persistTrayOrder);
   const expanded = dockOpen || keepDockOpen;
   const inward = trayEdge === 'top' ? 1 : -1;
   const [appChange, setAppChange] = useState<{ current: WallApp; previous?: WallApp; transition: AppTransition }>({

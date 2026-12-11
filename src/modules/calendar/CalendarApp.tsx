@@ -40,11 +40,12 @@ function eventDateLabel(event: TodayEvent, preferences: RegionalPreferences) {
   return Temporal.PlainDate.compare(last, start) > 0 ? `${label(start)} – ${label(last)}` : label(start);
 }
 
-export const CalendarApp = memo(function CalendarApp({ active, preferences, settings, weather }: {
+export const CalendarApp = memo(function CalendarApp({ active, preferences, settings, weather, persistView = true }: {
   active: boolean;
   preferences: RegionalPreferences;
   settings: TodaySettings;
   weather?: WeatherData;
+  persistView?: boolean;
 }) {
   const { timeZone, locale } = preferences;
   const time = useClockTime();
@@ -56,7 +57,7 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
       if (day.date && day.date >= today.toString()) forecast.set(day.date, day);
     }
   }
-  const [dayCount, setDayCount] = useState(savedDayCount);
+  const [dayCount, setDayCount] = useState(() => persistView ? savedDayCount() : 3);
   const [monthView, setMonthView] = useState(false);
   const [selection, setSelection] = useState<string>();
   const [hidden, setHidden] = useState<string[]>([]);
@@ -106,7 +107,9 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
   function showDays(count: DayCount) {
     setDayCount(count);
     setMonthView(false);
-    try { localStorage.setItem(viewPreference, String(count)); } catch { /* The view still works without storage. */ }
+    if (persistView) {
+      try { localStorage.setItem(viewPreference, String(count)); } catch { /* The view still works without storage. */ }
+    }
   }
 
   function showDate(date: Temporal.PlainDate) {

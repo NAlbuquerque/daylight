@@ -16,8 +16,8 @@ function persist(order: readonly string[]) {
   try { localStorage.setItem(storageKey, JSON.stringify(order)); } catch { /* Storage is optional. */ }
 }
 
-export function useAppTrayOrder<T extends string>(defaults: readonly T[]) {
-  const [order, setOrder] = useState(() => loadOrder(defaults));
+export function useAppTrayOrder<T extends string>(defaults: readonly T[], persistOrder = true) {
+  const [order, setOrder] = useState(() => persistOrder ? loadOrder(defaults) : [...defaults]);
   const [dragging, setDragging] = useState<T>();
   const row = useRef<HTMLDivElement>(null);
   const currentOrder = useRef(order);
@@ -135,7 +135,7 @@ export function useAppTrayOrder<T extends string>(defaults: readonly T[]) {
     window.clearTimeout(drag.timer);
     if (!drag.active) return false;
     if (cancel) update(drag.original);
-    else persist(currentOrder.current);
+    else if (persistOrder) persist(currentOrder.current);
     const capture = row.current;
     if (capture?.hasPointerCapture(drag.pointer)) capture.releasePointerCapture(drag.pointer);
     const slot = slots().find((item) => item.dataset.trayApp === drag.id);
@@ -152,7 +152,7 @@ export function useAppTrayOrder<T extends string>(defaults: readonly T[]) {
     const target = available[available.indexOf(id) + direction];
     if (!target) return;
     moveBeforeOrAfter(id, target, direction > 0);
-    persist(currentOrder.current);
+    if (persistOrder) persist(currentOrder.current);
   }
 
   return { order, dragging, row, start, move, finish, moveByKey, suppressClick };

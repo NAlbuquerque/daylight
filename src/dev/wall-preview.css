@@ -1,0 +1,49 @@
+.wall-simulator {
+  display: grid;
+  grid-template-rows: auto minmax(160px, 1fr);
+  gap: 12px;
+  height: 100dvh;
+  padding: 12px clamp(12px, 3vw, 32px);
+}
+
+.wall-simulator-header,
+.wall-simulator-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.wall-simulator-header { justify-content: space-between; }
+.wall-simulator-header h1 { margin: 0; font-size: var(--type-section-title); }
+.wall-simulator p { margin: 0; color: var(--text-muted); font-size: var(--type-supporting); }
+.wall-simulator-tools { display: grid; gap: 12px; }
+.wall-simulator-scenarios { align-items: end; }
+.wall-simulator-scenarios label { display: grid; gap: 4px; font-size: var(--type-supporting); }
+.wall-simulator-calibration { display: grid; gap: 8px; font-size: var(--type-supporting); }
+.wall-simulator-calibration label { display: grid; gap: 4px; justify-items: start; }
+.wall-simulator-calibration input { width: min(240px, 100%); margin: 0; accent-color: var(--accent); }
+.wall-simulator-ruler { height: 8px; border: solid var(--text); border-width: 0 1px 2px; }
+
+.wall-simulator-stage {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.wall-simulator-stage[data-actual-size="true"] { overflow: auto; }
+
+.wall-simulator-screen {
+  position: relative;
+  margin-inline: auto;
+  overflow: clip;
+  background: var(--wall);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+
+.wall-simulator-screen iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  border: 0;
+  transform-origin: top left;
+}

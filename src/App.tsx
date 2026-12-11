@@ -17,7 +17,7 @@ import { appearanceKey, applyAppearance, readAppearance } from './ui/appearance'
 import { applyTextSize, readTextSize, textSizeKey } from './ui/textSize';
 import { useEffect, useRef, useState } from 'react';
 import { Dashboard } from './components/Dashboard';
-import { readLayoutSnapshot, type DashboardConfiguration, type LayoutSnapshot } from './domain/dashboard';
+import { defaultConfiguration, readLayoutSnapshot, type DashboardConfiguration, type LayoutSnapshot } from './domain/dashboard';
 import { visibleTodayEvents } from './modules/today/events';
 import { nextTravelEvent } from './modules/today/travel';
 import { useTravelEstimate } from './modules/today/useTravelEstimate';
@@ -45,10 +45,10 @@ async function saveLayout(change: LayoutChange) {
   return { ok: response.ok, status: response.status, latest, error: result.error };
 }
 
-export function App() {
+export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const [wallOverlays, setWallOverlays] = useState<HTMLDivElement | null>(null);
-  const [cached] = useState(loadConfiguration);
+  const [cached] = useState(() => mockWall ? defaultConfiguration : loadConfiguration());
   const weather = useWeather();
   const [saved, setSaved] = useState<LayoutSnapshot | null>(null);
   const [draft, setDraft] = useState<{ configuration: DashboardConfiguration; revision: number } | null>(null);
@@ -61,6 +61,7 @@ export function App() {
   const { admin, prompt, setUnlocked } = useAdminAccess(saved?.requiresPin);
   const { requestUnlock: promptUnlock, unlocked } = admin;
   const [trayEdge, setTrayEdge] = useState<'top' | 'bottom'>(() => {
+    if (mockWall) return 'top';
     try { return localStorage.getItem('daylight.app-tray-edge') === 'bottom' ? 'bottom' : 'top'; }
     catch { return 'top'; }
   });
@@ -105,7 +106,7 @@ export function App() {
     : baseConfiguration;
   const moduleSettings = { ...(saved?.configuration ?? cached).moduleSettings, ...settingsDraft?.changes };
   const needsSettingsPin = !!saved?.requiresPin && !unlocked;
-  const frontDoor = useFrontDoor(true);
+  const frontDoor = useFrontDoor(!mockWall);
   const homeVisible = wallApp === 'home' || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'home' && enabled));
   const home = useHomeAssistant(homeVisible || settingsOpen);
@@ -180,8 +181,8 @@ export function App() {
   }, [saving]);
 
   useEffect(() => {
-    if (saved) saveConfiguration(saved.configuration);
-  }, [saved]);
+    if (saved && !mockWall) saveConfiguration(saved.configuration);
+  }, [saved, mockWall]);
 
   const wallAppearance = (saved?.configuration ?? cached).wallAppearance;
   useEffect(() => {
@@ -346,7 +347,7 @@ export function App() {
 
   return (
     <>
-      <WallVideo blocked={settingsOpen || !!frontDoor.view} />
+      {!mockWall && <WallVideo blocked={settingsOpen || !!frontDoor.view} />}
       {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
       <AdminUnlockDialog prompt={prompt} touch onCancel={() => setSettingsDraft(null)} />
       <SystemSettings admin={admin} phoneAddresses={phoneAddresses} open={settingsOpen}
@@ -359,16 +360,19 @@ export function App() {
         onSonosLayoutChange={(layout) => editSettings({ sonos: layout ? { layout } : undefined })}
         trayEdge={trayEdge} onTrayEdgeChange={(edge) => {
           setTrayEdge(edge);
-          try { localStorage.setItem('daylight.app-tray-edge', edge); } catch { /* Keep the current selection. */ }
+          if (!mockWall) {
+            try { localStorage.setItem('daylight.app-tray-edge', edge); } catch { /* Keep the current selection. */ }
+          }
         }}
         onClose={closeSettings} calendars={calendar?.calendars} todaySettings={moduleSettings.agenda}
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
       <WallApps transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
+        persistTrayOrder={!mockWall}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
         weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallApp === 'weather'} />}
         calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}
-          settings={configuration.moduleSettings.agenda} weather={weather} />}
+          settings={configuration.moduleSettings.agenda} weather={weather} persistView={!mockWall} />}
         home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} settings={homeSettings}
           thermostatHistory={thermostatHistory} controls={home} preferences={configuration.regionalPreferences} />}
         sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}

@@ -10,13 +10,18 @@ installDragScroll(document);
 applyAppearance(readAppearance());
 applyTextSize(readTextSize());
 const root = createRoot(document.getElementById('root')!);
-const view = new URLSearchParams(window.location.search).get('view');
+const query = new URLSearchParams(window.location.search);
+const view = query.get('view');
 if (import.meta.env.DEV && view === 'modules') {
   window.addEventListener('storage', ({ key }) => {
     if (key === textSizeKey || key === null) applyTextSize(readTextSize());
   });
   void import('./dev/ModuleLab').then(({ ModuleLab }) => {
     root.render(<StrictMode><ModuleLab /></StrictMode>);
+  });
+} else if (import.meta.env.DEV && view === 'wall-preview') {
+  void import('./dev/WallPreview').then(({ WallPreview }) => {
+    root.render(<StrictMode><WallPreview /></StrictMode>);
   });
 } else if (view === 'video') {
   void import('./components/VideoRemote').then(({ VideoRemote }) => {
@@ -26,6 +31,13 @@ if (import.meta.env.DEV && view === 'modules') {
   void import('./components/PhoneConsole').then(({ PhoneConsole }) => {
     root.render(<StrictMode><PhoneConsole /></StrictMode>);
   });
+} else if (import.meta.env.DEV && query.get('mock-wall') === '1' && window.parent !== window) {
+  void Promise.all([import('./App'), import('./dev/mockWallFetch'), import('./dev/wallScenarios')]).then(
+    ([{ App }, { createMockWallFetch }, { readWallScenarios }]) => {
+      window.fetch = createMockWallFetch(readWallScenarios(query), window.location.origin, window.fetch.bind(window));
+      root.render(<StrictMode><App mockWall /></StrictMode>);
+    },
+  );
 } else {
   void import('./App').then(({ App }) => {
     root.render(<StrictMode><App /></StrictMode>);

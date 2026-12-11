@@ -20,6 +20,10 @@ Open Vite’s local URL for the wall dashboard. Open `?view=manage` to try the p
 
 Open **Module lab** or add `?view=modules` to compare modules at all four sizes or edit a sample letter board in portrait. The lab reuses the dashboard grid and module components at standard and compact widths. Lab edits stay in the preview. The lab is excluded from the Pi build.
 
+Open **Wall preview** from Module lab or add `?view=wall-preview` to the local Vite URL. **Fit to window** shows the full interactive wall at the UPERFECT panel's 1440 × 2560 portrait layout, assuming native resolution and 100% kiosk scaling. **Actual size** lets you calibrate a one-inch bar with a physical ruler, then scroll around the preview to judge the on-wall size of text and touch targets. Recalibrate if you change displays or browser zoom. The preview uses the Mac's rendering and the local development app's data and settings.
+
+Select **Mock data** to mix weather, calendar, Home Assistant, and Sonos scenarios on the interactive wall. Use **Response speed** to see loading states, or choose options like **Severe weather alert**, **Busy and overlapping**, and **Offline** to exercise specific states. The preview URL keeps the selected scenarios. Mock light, playback, and layout changes apply within the current preview and reset when you change a scenario or select **Reset mock data**. **Live data** reconnects the preview to the development server. Mock data is available only in Vite development.
+
 ## Run on the Pi and manage it from your phone
 
 For a new SD card and a wall display that starts automatically, follow the [Raspberry Pi kiosk setup](deploy/raspberry-pi.md). For remote setup and maintenance, see [Manage the Raspberry Pi over SSH](#manage-the-raspberry-pi-over-ssh).
