@@ -3,9 +3,10 @@ import type { WeatherData } from './forecast';
 
 const offline = { status: 'offline' } as const;
 
-export function useWeather() {
+export function useWeather(active = true) {
   const [weather, setWeather] = useState<WeatherData>(offline);
   useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
@@ -22,6 +23,6 @@ export function useWeather() {
     }
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, []);
+  }, [active]);
   return weather;
 }

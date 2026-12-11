@@ -33,7 +33,7 @@ function DashboardShortcut({ onBack }: { onBack: () => void }) {
   ) : null;
 }
 
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef, persistTrayOrder = true }: {
+export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef, persistTrayOrder = true, paused = false }: {
   transition?: AppTransition;
   trayEdge?: 'top' | 'bottom';
   active: WallApp;
@@ -48,6 +48,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   status?: ReactNode;
   keepDockOpen: boolean;
   persistTrayOrder?: boolean;
+  paused?: boolean;
   overlayRef?: Ref<HTMLDivElement>;
 }) {
   const [dockOpen, setDockOpen] = useState(true);
@@ -156,8 +157,8 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
         {available.map(({ id }) => (
           <div key={id} className="wall-app-page" data-app={id} data-touch-scroll={id === 'calendar' ? true : undefined} data-position={id === active ? 'active' : 'inactive'}
             data-fade={transition !== 'instant' && appChange.previous ? (id === active ? 'incoming' : id === appChange.previous ? 'outgoing' : undefined) : undefined}
-            inert={id !== active}>
-            <WallPageActivity value={id === active}>{pages[id]}</WallPageActivity>
+            inert={paused || id !== active}>
+            <WallPageActivity value={!paused && id === active}>{pages[id]}</WallPageActivity>
           </div>
         ))}
       </section>

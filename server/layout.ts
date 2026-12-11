@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { handlesScreenSaver, openScreenSaver } from './screen-saver.ts';
 import { openActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 import { isWallAppearance } from '../src/domain/wallAppearance.ts';
@@ -69,11 +70,18 @@ export function openLayout(dataDirectory: string, pin?: string) {
     return readLayout().snapshot;
   }
 
+  const screenSaver = openScreenSaver(database, snapshot,
+    (configuration, revision) => !!update.run(JSON.stringify(configuration), revision).changes,
+    unlocked, Boolean(pinHash));
+
   async function handle(request: IncomingMessage, response: ServerResponse) {
     function send(status: number, body: unknown) {
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
     }
+
+    const path = request.url?.split('?')[0] ?? '';
+    if (handlesScreenSaver(path)) return screenSaver(request, response, path);
 
     const activityRequest = request.url === '/api/activity';
     const accessRequest = request.url === '/api/access';
@@ -207,7 +215,8 @@ export function openLayout(dataDirectory: string, pin?: string) {
     if (!preferencesRequest && appearanceChanged && revision === previousRevision) {
       return send(403, { error: 'Change appearance directly on the wall under Appearance.' });
     }
-    if (!update.run(JSON.stringify(configuration), revision).changes) {
+    const nextConfiguration = { ...configuration, screenSaver: previous.screenSaver };
+    if (!update.run(JSON.stringify(nextConfiguration), revision).changes) {
       if (preferencesRequest) return send(409, { error: 'Settings changed on another screen. Review the latest values and try again.', latest: preferencesSnapshot() });
       return send(409, { error: 'Another screen saved a newer layout.', latest: snapshot() });
     }

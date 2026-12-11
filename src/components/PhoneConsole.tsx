@@ -7,6 +7,7 @@ import { ActivityList } from './ActivityList';
 import { ReleaseControls } from './AdminSettings';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
 import { SystemPreferences } from './SystemPreferences';
+import { ScreenSaverSettings } from './ScreenSaverSettings';
 import { ServerSetup } from './ServerSetup';
 import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
 import { useAdminAccess, type AdminControls } from './useAdminAccess';
@@ -184,6 +185,10 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-regional-heading">
           <h2 id="system-regional-heading">Regional settings</h2>
           <SystemPreferences admin={admin} />
+        </Panel>
+        <Panel as="section" className="phone-console-panel" aria-labelledby="system-screen-saver-heading">
+          <h2 id="system-screen-saver-heading">Screen saver</h2>
+          <ScreenSaverSettings admin={admin} />
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-setup-heading">
           <h2 id="system-setup-heading">Server setup</h2>

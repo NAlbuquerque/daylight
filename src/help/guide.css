@@ -86,7 +86,7 @@
 @media (max-width: 520px) {
   .system-settings-rail { padding-inline: 4px; }
   .system-settings-rail .ui-button { flex-direction: column; justify-content: center; gap: 3px; text-align: center; }
-  .system-settings-rows { padding-inline: 10px; }
+  .system-settings-rows, .system-settings-detail:has(> .system-settings-rows) > h3 { padding-inline: 10px; }
 }
 
 .activity-list { padding: 12px 16px; }

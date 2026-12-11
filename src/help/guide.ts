@@ -31,6 +31,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'On the Pi, open Settings → Administration. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. Return to Administration and tap Enter kiosk mode to go full screen. If the launcher is unavailable after an update, log out of the Pi desktop and back in.',
   },
   {
+    id: 'screen-saver',
+    title: 'Set up the wall screen saver',
+    summary: 'Open System Settings → Screen saver on the wall, or Settings in the phone console. Turn it on, choose an inactivity delay, then pick Letter Board or Photos. Letter Board uses its saved message. For Photos, add up to 24 JPEG, PNG, WebP, or HEIC/HEIF images or try the included sample photos. iPhone HEIC photos are converted to JPEG in your browser. Turn on Show clock and date to display them over the photos. Choose Preview Screen Saver to see your choices, then tap Apply to save them. Tap Dismiss to return to your wall app and restart the timer. The Pi’s display power controls operate independently.',
+  },
+  {
     id: 'presence-display',
     title: 'Wake the Pi display on presence',
     summary: 'The Pi release includes a helper you can run from the desktop with a wired SEN0610 sensor. It wakes the display when someone is detected and turns it off when the area clears. Follow Optional SEN0610 display control in the Raspberry Pi setup guide.',

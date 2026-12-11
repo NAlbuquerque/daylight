@@ -19,8 +19,8 @@ const styleOptions = [{ value: 'felt', label: 'Felt' }, { value: 'chalkboard', l
 export function LetterBoard({ as: Container = 'main', settings, canEdit, onChange, onClose, status }: {
   as?: 'main' | 'section';
   settings: BoardSettings;
-  canEdit: boolean;
-  onChange: (settings: BoardSettings) => void;
+  canEdit?: boolean;
+  onChange?: (settings: BoardSettings) => void;
   onClose?: () => void;
   status?: ReactNode;
 }) {
@@ -78,7 +78,7 @@ export function LetterBoard({ as: Container = 'main', settings, canEdit, onChang
           <div className="letter-board-felt" style={{ '--board-columns': columns, '--board-rows': lines.length } as CSSProperties} aria-hidden="true">
             {lines.map((line, index) => <div className="letter-board-line" key={index}>{line || '\u00a0'}</div>)}
           </div>
-          {!isEditing && (
+          {!isEditing && onChange && (
             <Button shape="circle" className="letter-board-edit" aria-label="Edit letter board" title="Edit letter board"
               disabled={!canEdit} onClick={() => setDraft(settings)}>
               <Pencil size={18} aria-hidden="true" />
@@ -93,7 +93,7 @@ export function LetterBoard({ as: Container = 'main', settings, canEdit, onChang
           if (draft.message !== settings.message || style !== (settings.style ?? 'felt')
             || fontSize !== (settings.fontSize ?? boardFontSize.defaultValue)
             || borderWidth !== (settings.borderWidth ?? boardBorderWidth.defaultValue)
-            || borderFinish !== (settings.borderFinish ?? 'original')) onChange(draft);
+            || borderFinish !== (settings.borderFinish ?? 'original')) onChange?.(draft);
           setDraft(null);
         }}>
           <label htmlFor={editorId + '-message'}>Board message</label>

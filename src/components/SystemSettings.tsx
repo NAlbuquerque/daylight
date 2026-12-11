@@ -1,7 +1,7 @@
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { AdminSettings } from './AdminSettings';
 import type { AdminControls } from './useAdminAccess';
-import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Music2, PanelBottom, PanelTop, Server, Settings, Shield, Video } from 'lucide-react';
+import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Server, Settings, Shield, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
@@ -19,11 +19,15 @@ import { DialogPanel } from '../ui/Panel';
 import { ActivityList } from './ActivityList';
 import { ServerSetup } from './ServerSetup';
 import { SystemPreferences } from './SystemPreferences';
+import { ScreenSaverSettings } from './ScreenSaverSettings';
 
 const onWall = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 const groups = [
   { label: 'This device', items: [
     { id: 'appearance', label: 'Appearance', title: 'Appearance', Icon: Monitor },
+  ] },
+  { label: 'Wall', items: [
+    { id: 'screen-saver', label: 'Screen saver', title: 'Screen saver', Icon: Moon },
   ] },
   { label: 'Modules', items: [
     { id: 'agenda', label: moduleCatalog.agenda.label, title: 'Calendar settings', Icon: CalendarDays },
@@ -97,7 +101,11 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
 
   return (
     <DialogPanel ref={dialogRef} className="system-settings" aria-labelledby="system-settings-title"
-      onClose={() => { setPage('appearance'); onClose(); }}>
+      onClose={(event) => {
+        if (event.target !== event.currentTarget) return;
+        setPage('appearance');
+        onClose();
+      }}>
       <header className="system-settings-header">
         <Settings className="system-settings-cog" size={24} aria-hidden="true" />
         <h2 id="system-settings-title">System Settings</h2>
@@ -123,6 +131,9 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
             aria-labelledby={`${idPrefix}-tab-${id}`} hidden={page !== id} tabIndex={page === id ? 0 : -1}>
             {page === id && <>
               <h3>{title}</h3>
+              {open && page === 'screen-saver' && <div className="system-settings-rows">
+                <ScreenSaverSettings admin={admin} />
+              </div>}
               {page === 'help' && <HelpGuide />}
               {page === 'setup' && <ServerSetup />}
               {page === 'admin' && <AdminSettings admin={admin} phoneAddresses={phoneAddresses} />}

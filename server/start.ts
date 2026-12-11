@@ -1,3 +1,4 @@
+import { handlesScreenSaver } from './screen-saver.ts';
 import { openWallVideoRoute } from './wall-video.ts';
 import { openAppUpdate } from './app-update.ts';
 import { openHomeAssistantRoute } from './home-assistant.ts';
@@ -35,9 +36,9 @@ const homeAssistant = openHomeAssistantRoute(process.env);
 const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
 const wallVideo = openWallVideoRoute(layout.unlocked);
 const weather = openWeatherRoute(process.env);
-const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png)$/;
+const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png|jpg)$/;
 const assetTypes: Record<string, string> = {
-  '.png': 'image/png', '.css': 'text/css', '.js': 'text/javascript', '.woff': 'font/woff', '.woff2': 'font/woff2',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css', '.js': 'text/javascript', '.woff': 'font/woff', '.woff2': 'font/woff2',
 };
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
@@ -51,7 +52,7 @@ const server = createServer((request, response) => {
   if (path === '/api/home-assistant') return void homeAssistant(request, response);
   if (path === '/api/sonos') return void sonos(request, response);
   if (path === '/api/calendars' || path === '/api/calendar-travel') return void calendar(request, response);
-  if (path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences') return layout.handle(request, response);
+  if (handlesScreenSaver(path) || path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences') return layout.handle(request, response);
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {
     response.writeHead(404).end();
     return;

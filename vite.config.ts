@@ -1,3 +1,4 @@
+import { handlesScreenSaver } from './server/screen-saver.ts';
 import { openWallVideoRoute } from './server/wall-video.ts';
 import { openAppUpdate } from './server/app-update.ts';
 import { openHomeAssistantRoute } from './server/home-assistant.ts';
@@ -34,7 +35,7 @@ export default defineConfig(({ mode }) => {
             else if (path === '/api/home-assistant') void homeAssistant(request, response);
             else if (path === '/api/sonos') void sonos(request, response);
             else if (path === '/api/calendars' || path === '/api/calendar-travel') void calendar(request, response);
-            else if (path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences') layout.handle(request, response);
+            else if (handlesScreenSaver(path) || path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences') layout.handle(request, response);
             else next();
           });
           server.httpServer?.once('close', layout.close);

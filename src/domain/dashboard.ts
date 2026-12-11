@@ -1,3 +1,4 @@
+import { isScreenSaverSettings, type ScreenSaverSettings } from './screenSaver.ts';
 import { isWallAppearance, type WallAppearance } from './wallAppearance.ts';
 import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
 import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
@@ -25,6 +26,7 @@ export interface DashboardConfiguration {
   modules: DashboardModule[];
   regionalPreferences: RegionalPreferences;
   wallAppearance?: WallAppearance;
+  screenSaver?: ScreenSaverSettings;
   moduleSettings: { agenda: TodaySettings; letterBoard: BoardSettings; sonos?: { layout: SonosLayout }; home?: HomeSettings };
 }
 
@@ -66,7 +68,8 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
       || !moduleSizes.some((size) => size === module.size)) return false;
   }
   return isRegionalPreferences(value.regionalPreferences)
-    && (value.wallAppearance === undefined || isWallAppearance(value.wallAppearance));
+    && (value.wallAppearance === undefined || isWallAppearance(value.wallAppearance))
+    && (value.screenSaver === undefined || isScreenSaverSettings(value.screenSaver));
 }
 
 export function isRegionalPreferences(value: unknown): value is RegionalPreferences {

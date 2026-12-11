@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
+import { defaultScreenSaver, screenSaverEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings } from '../src/domain/screenSaver.ts';
 import { openLayout } from './layout.ts';
 import { defaultConfiguration, type LayoutSnapshot, type RegionalPreferences } from '../src/domain/dashboard.ts';
 
@@ -21,6 +22,16 @@ async function startTestServer(directory: string) {
       method: 'PUT', headers: { Origin: origin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
       body: JSON.stringify(data),
     }),
+    readScreenSaver: (path = screenSaverEndpoint, headers?: Record<string, string>) => fetch(origin + path, { headers }),
+    writeScreenSaver: (revision: number, settings: object, photos: (string | File)[], cookie?: string) => {
+      const body = new FormData();
+      body.set('revision', String(revision));
+      body.set('settings', JSON.stringify(settings));
+      for (const photo of photos) body.append('photo', photo);
+      return fetch(origin + screenSaverEndpoint, {
+        method: 'PUT', headers: { Origin: origin, ...(cookie && { Cookie: cookie }) }, body,
+      });
+    },
     readActivity: (headers?: Record<string, string>) => fetch(`${origin}/api/activity`, { headers }),
     readPreferences: (headers?: Record<string, string>) => fetch(`${origin}/api/preferences`, { headers }),
     writePreferences: (data: object, cookie?: string, headers?: Record<string, string>) => fetch(`${origin}/api/preferences`, {
@@ -182,6 +193,55 @@ it('saves only regional preferences with the shared revision and protects LAN di
     expect((await client.writePreferences({ revision: 2, wallAppearance: { theme: 'dark', textSize: 'large' } }, cookie, network)).status).toBe(403);
     const browserSize = await client.writePreferences({ revision: 2, wallAppearance: { theme: 'dark' } }, cookie);
     expect(await browserSize.json()).toEqual({ revision: 3, preferences, wallAppearance: { theme: 'dark' } });
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('saves screen saver settings and private photos together and rejects stale changes', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-screen-saver-'));
+  let client = await startTestServer(directory);
+  try {
+    expect(await (await client.readScreenSaver()).json()).toEqual({
+      revision: 0, settings: defaultScreenSaver, board: defaultConfiguration.moduleSettings.letterBoard,
+      preferences: defaultConfiguration.regionalPreferences,
+    });
+    const access = await client.access({ action: 'unlock', pin: '123456' });
+    const cookie = access.headers.get('set-cookie')!.split(';')[0];
+    const settings = { enabled: true, style: 'photos', delayMinutes: 5, showClock: true };
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9, 0xff, 0xd9]);
+    const upload = new File([jpeg], 'test.jpg', { type: 'image/jpeg' });
+    expect((await client.writeScreenSaver(0, settings, [upload])).status).toBe(401);
+    expect((await client.writeScreenSaver(0, settings, [], cookie)).status).toBe(400);
+    expect((await client.writeScreenSaver(0, { ...settings, delayMinutes: 3 }, [upload], cookie)).status).toBe(400);
+    expect((await client.writeScreenSaver(0, { ...settings, showClock: 'yes' }, [upload], cookie)).status).toBe(400);
+    const response = await client.writeScreenSaver(0, settings, [upload], cookie);
+    expect(response.status).toBe(200);
+    const applied = await response.json() as { revision: number; settings: ScreenSaverSettings };
+    expect(applied).toMatchObject({ revision: 1, settings: { ...settings, photoIds: [expect.stringMatching(/^[a-f0-9]{32}$/)] } });
+    const [photoId] = applied.settings.photoIds;
+    const path = screenSaverPhotoUrl(photoId);
+    const network = { 'X-Forwarded-For': '192.168.1.10' };
+    expect((await client.readScreenSaver(path, network)).status).toBe(401);
+    const photo = await client.readScreenSaver(path, { ...network, Cookie: cookie });
+    expect(photo.headers.get('Content-Type')).toBe('image/jpeg');
+    expect(new Uint8Array(await photo.arrayBuffer())).toEqual(jpeg);
+
+    const stale = await client.writeScreenSaver(0, defaultScreenSaver, [], cookie);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ latest: applied });
+    const layout = await (await client.write({ revision: 1, configuration: defaultConfiguration }, undefined, cookie)).json() as LayoutSnapshot;
+    expect(layout.configuration.screenSaver).toEqual(applied.settings);
+
+    await client.close();
+    client = await startTestServer(directory);
+    expect(await (await client.readScreenSaver()).json()).toEqual({ ...applied, revision: 2 });
+    expect((await client.readScreenSaver(path)).status).toBe(200);
+    const hiddenClock = await client.writeScreenSaver(2, { ...settings, showClock: false }, [photoId], cookie);
+    expect(await hiddenClock.json()).toMatchObject({ revision: 3, settings: { showClock: false, photoIds: [photoId] } });
+    expect((await client.writeScreenSaver(3, defaultScreenSaver, [], cookie)).status).toBe(200);
+    expect((await client.readScreenSaver(path)).status).toBe(404);
   } finally {
     await client.close();
     rmSync(directory, { recursive: true, force: true });

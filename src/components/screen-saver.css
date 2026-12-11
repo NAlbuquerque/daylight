@@ -1,0 +1,229 @@
+.screen-saver-settings,
+.screen-saver-settings fieldset {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.screen-saver-settings fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.screen-saver-settings label {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.screen-saver-settings .screen-saver-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: var(--touch-target);
+  cursor: pointer;
+}
+
+.screen-saver-toggle input {
+  inline-size: 24px;
+  block-size: 24px;
+  accent-color: var(--accent);
+}
+
+.screen-saver-settings input[type="file"] {
+  inline-size: 100%;
+}
+
+.screen-saver-sample {
+  justify-self: start;
+}
+
+.screen-saver-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.screen-saver-settings p {
+  margin: 0;
+}
+
+.screen-saver-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.screen-saver-library img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.wall-screen-saver.ui-panel {
+  inset: 0;
+  margin: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #111;
+  color: #fff;
+}
+
+.wall-screen-saver[open] {
+  display: grid;
+  place-items: center;
+}
+
+.wall-screen-saver .letter-board-view {
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.wall-screen-saver .letter-board-frame {
+  inline-size: 100%;
+  block-size: 100%;
+  aspect-ratio: auto;
+  margin: 0;
+  border-radius: 0;
+}
+
+.screen-saver-dismiss.ui-button {
+  position: absolute;
+  min-block-size: 48px;
+  inset-inline-end: var(--wall-app-inset-right);
+  inset-block-end: max(var(--wall-app-inset), env(safe-area-inset-bottom));
+  background: #161616eb;
+  border-color: #ffffff80;
+  color: #fff;
+}
+
+.screen-saver-dismiss.ui-button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.screen-saver-masonry {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  inline-size: 100%;
+  block-size: 100%;
+  box-sizing: border-box;
+}
+
+.screen-saver-masonry[data-count="1"] {
+  padding: 0;
+}
+
+.screen-saver-masonry > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.screen-saver-tile {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  overflow: hidden;
+  background: #191919;
+}
+
+.screen-saver-masonry > div:first-child > .screen-saver-tile:first-child:not(:only-child),
+.screen-saver-masonry > div:last-child > .screen-saver-tile:last-child:not(:only-child) {
+  flex: 1.45;
+}
+
+.screen-saver-tile img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.screen-saver-tile-next {
+  opacity: 0;
+}
+
+.screen-saver-tile-current {
+  animation: screen-saver-photo-appear 1.2s ease both;
+}
+
+@keyframes screen-saver-photo-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (orientation: portrait) {
+  .screen-saver-masonry[data-count="2"] {
+    grid-auto-flow: row;
+    grid-auto-rows: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-saver-tile-current { animation-duration: 1ms; }
+}
+
+.screen-saver-clock {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: max(clamp(20px, 5dvh, 92px), env(safe-area-inset-top))
+    var(--wall-app-inset-right) clamp(40px, 8dvh, 160px) var(--wall-app-inset-left);
+  background: linear-gradient(to bottom, #000a, #0007 38%, transparent);
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 2px 8px #000b;
+  pointer-events: none;
+}
+
+.screen-saver-clock::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  mask-image: linear-gradient(to bottom, #000, #000 28%, transparent);
+}
+
+.screen-saver-clock > * {
+  position: relative;
+}
+
+.screen-saver-clock time {
+  display: block;
+  font-size: calc(clamp(36px, 10vi, 112px) * var(--text-size-preference));
+  line-height: 1;
+  font-weight: var(--type-heading-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.screen-saver-clock-period {
+  margin-inline-start: .3em;
+  font-size: .32em;
+}
+
+.screen-saver-clock p {
+  margin: 8px 0 0;
+  font-size: var(--type-section-title);
+}

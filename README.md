@@ -41,6 +41,10 @@ The server stores the shared layout in `.homecalendar/layout.sqlite` by default.
 
 The service starts with the default shared layout. Saved layouts from the earlier browser-only demo serve as an offline fallback until the shared service first responds.
 
+### Photo screen saver
+
+In **Settings → Screen saver**, choose **Photos**. Add photos from your phone and optionally turn on **Show clock and date**. Use **Preview Screen Saver** before tapping **Apply**. The browser converts iPhone HEIC and HEIF photos to JPEG before uploading them to the Pi. Daylight bundles [heic-to](https://github.com/hoppergee/heic-to/tree/78345a3fcdb4a1d70d513fce2646aeff0127f7ba) and its license for browsers that need a HEIC decoder.
+
 ## Manage the Raspberry Pi over SSH
 
 Enable SSH on the Pi first. From Terminal on your computer, connect as the Pi user who runs the kiosk desktop. Replace `your-pi-user` with that username and use the Pi's LAN IP address if `daylight.local` doesn't resolve. [Raspberry Pi SSH setup](https://www.raspberrypi.com/documentation/computers/remote-access.html#ssh)
