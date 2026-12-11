@@ -232,6 +232,9 @@ it('controls selected rooms and transfers coordination while regrouping', async 
     const room = rooms.find((room) => room.ip === ip)!;
     const body = String(options?.body);
     const soap = (xml: string) => new Response(`<Envelope><Body>${xml}</Body></Envelope>`);
+    if (String(url).endsWith('/xml/device_description.xml')) {
+      return new Response(`<root><device><modelName>Sonos ${room === living ? 'Beam' : 'One'}</modelName></device></root>`);
+    }
     if (action === 'GetZoneGroupState') return soap(`<ZoneGroupState><![CDATA[<ZoneGroups>${Array.from(groups, ([id, members]) => (
       `<ZoneGroup Coordinator="${id}">${members.map(({ id, ip, name }) => (
         `<ZoneGroupMember UUID="${id}" ZoneName="${name}" Location="http://${ip}:1400/device"/>`
@@ -264,7 +267,7 @@ it('controls selected rooms and transfers coordination while regrouping', async 
   await expect(sonos.state(office.id, true)).resolves.toMatchObject({
     rooms: ['Office', 'Den'], transport: 'STOPPED', volume: 26,
     system: { selected: office.id, groups: [{ id: kitchen.id, members: [kitchen.id, living.id] }, { id: office.id, members: [office.id, den.id] }],
-      rooms: expect.arrayContaining([{ id: living.id, name: living.name, volume: 38 }]) },
+      rooms: expect.arrayContaining([{ id: living.id, name: living.name, volume: 38, model: 'Sonos Beam' }]) },
   });
   const soapCount = (action: string) => request.mock.calls.filter(([, options]) =>
     new Headers(options?.headers).get('SOAPAction')?.endsWith(`#${action}"`)).length;
@@ -277,6 +280,7 @@ it('controls selected rooms and transfers coordination while regrouping', async 
   await sonos.setRoomVolume(living.id, 44);
   await sonos.state(office.id, true);
   expect(soapCount('GetVolume')).toBe(rooms.length * 2);
+  expect(request.mock.calls.filter(([url]) => String(url).endsWith('/xml/device_description.xml'))).toHaveLength(rooms.length);
   await sonos.setVolume(32, office.id);
   await expect(sonos.setRooms(kitchen.id, [kitchen.id], [office.id])).rejects.toThrow('group changed');
   expect(writes.map(([id, action]) => [id, action])).toEqual([
@@ -300,6 +304,7 @@ it('browses and plays only verified tracks in the active local queue', async () 
   let source = 'x-rincon-queue:speaker#0';
   let title = 'Second track';
   let artwork = '/getaa?u=cover';
+  let current = 1;
   const commands: string[] = [];
   const request = vi.fn<typeof fetch>(async (_url, options) => {
     const action = new Headers(options?.headers).get('SOAPAction')?.split('#')[1]?.replace('"', '');
@@ -308,7 +313,7 @@ it('browses and plays only verified tracks in the active local queue', async () 
       <ZoneGroupMember UUID="speaker" ZoneName="Kitchen" Location="http://${ip}:1400/device"/>
     </ZoneGroup></ZoneGroups>]]></ZoneGroupState>`);
     if (action === 'GetMediaInfo') return soap(`<CurrentURI>${source}</CurrentURI>`);
-    if (action === 'GetPositionInfo') return soap('<Track>1</Track>');
+    if (action === 'GetPositionInfo') return soap(`<Track>${current}</Track>`);
     if (action === 'Browse') {
       expect(options?.body).toContain('<ObjectID>Q:0</ObjectID>');
       const start = Number(String(options?.body).match(/<StartingIndex>(\d+)</)?.[1]);
@@ -331,6 +336,13 @@ it('browses and plays only verified tracks in the active local queue', async () 
   expect(queue.tracks[0].artwork).toBeUndefined();
   await expect(sonos.queue(0, 'speaker', 1)).resolves.toMatchObject({
     status: 'ready', total: 2, current: 1, tracks: [{ number: 1, title: 'First track' }],
+  });
+  current = 2;
+  await expect(sonos.queue('nearby', 'speaker', 3)).resolves.toMatchObject({
+    status: 'ready', current: 2, tracks: [{ number: 1 }, { number: 2 }],
+  });
+  await expect(sonos.queue('current', 'speaker', 1)).resolves.toMatchObject({
+    status: 'ready', current: 2, tracks: [{ number: 2 }],
   });
   const key = queue.tracks[1].key;
   artwork = 'https://example.test/new-cover.jpg';

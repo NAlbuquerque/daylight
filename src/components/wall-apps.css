@@ -38,7 +38,7 @@
 
 .wall-app-page[data-touch-scroll] { touch-action: pinch-zoom; }
 
-.wall-app-page[data-app="dashboard"] {
+.wall-app-page:is([data-app="dashboard"], [data-app="sonos"]) {
   background: var(--canvas);
 }
 
@@ -57,8 +57,12 @@
     animation: wall-app-forward-in 240ms ease-out;
   }
 
-  .wall-app-viewport[data-transition="scale-fade"] .wall-app-page[data-fade="outgoing"] {
+  .wall-app-viewport[data-transition="scale-fade"] .wall-app-page[data-fade="outgoing"]:not([data-app="sonos"]) {
     animation: wall-app-forward-out 240ms ease-in;
+  }
+
+  .wall-app-viewport[data-transition="scale-fade"] .wall-app-page[data-app="sonos"][data-fade="incoming"] {
+    animation-name: wall-app-fade-in;
   }
 
   @keyframes wall-app-fade-in {

@@ -91,18 +91,6 @@ function clockTime(seconds: number) {
   return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function TrackProgress({ elapsed, duration }: NonNullable<ReadySonos['progress']>) {
-  return (
-    <div className="sonos-progress">
-      <progress aria-label="Track progress" value={elapsed} max={duration} />
-      <div className="sonos-progress-times" aria-hidden="true">
-        <span>{clockTime(elapsed)}</span>
-        <span>−{clockTime(duration - elapsed)}</span>
-      </div>
-    </div>
-  );
-}
-
 function PlaybackControls({ state, pending, send, verticalVolume, showVolume = true, onBrowseFavorites }: Pick<SonosControls, 'pending' | 'send'> & {
   state: ReadySonos;
   verticalVolume?: boolean;
@@ -337,7 +325,7 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   const position = seeking ? preview.position : target?.position ?? elapsed;
   const displayDuration = duration || target?.duration || 0;
   const fraction = displayDuration ? Math.min(1, position / displayDuration) : 0;
-  const parked = !ready || ready.transport === 'STOPPED' || ready.transport === 'NO_MEDIA_PRESENT';
+  const parked = ready ? ready.transport === 'STOPPED' || ready.transport === 'NO_MEDIA_PRESENT' : !deckOnly;
   const restEnded = armRest && (armRest.key !== trackKey || parked
     || (armRest.awaitingPause ? !!controls?.error : playing));
   const resting = !!armRest && !restEnded;
@@ -362,8 +350,8 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
   if (settled) {
     const { title, artwork } = settled;
     if (title && record.title && title !== record.title) {
-      setRecord({ id: record.id + 1, title, artwork,
-        previous: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      setRecord({ id: deckOnly ? record.id : record.id + 1, title, artwork,
+        previous: deckOnly || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
           ? undefined : { id: record.id, artwork: record.artwork } });
     } else {
       const details = { title: title || record.title, artwork: artwork || record.artwork };
@@ -543,35 +531,32 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
   return (
     <section className="sonos-app" aria-labelledby="sonos-heading">
       <section className="sonos-player" aria-labelledby="sonos-now-heading">
-        <div className="sonos-player-console">
-          <div className="sonos-player-head">
-            <h1 id="sonos-heading" aria-label="Sonos"><span className="sonos-wordmark" aria-hidden="true" /></h1>
-            <div className="sonos-track">
-              <h2 id="sonos-now-heading">{ready ? stopped ? 'Nothing playing' : playbackTitle(ready) : 'Now playing'}</h2>
-              {ready ? <>
-                {!stopped && playbackSubtitle(ready) && <p>{playbackSubtitle(ready)}</p>}
-                {!stopped && <PlaybackSource context={ready.playbackContext} />}
-              </> : <p role="status">{!state ? 'Connecting to Sonos…' : 'Sonos is unavailable. Check that the speakers are on your home network.'}</p>}
-              {error && <p className="sonos-app-error" role="alert">{error}</p>}
+        <SonosRooms roomControls={roomControls} current={ready?.system} roomCount={ready?.rooms.length}
+          pending={pending} error={error} send={send} player={<>
+            <div className="sonos-player-head">
+              <h1 id="sonos-heading" aria-label="Sonos"><span className="sonos-wordmark" aria-hidden="true" /></h1>
+              <div className="sonos-track">
+                <h2 id="sonos-now-heading">{ready ? stopped ? 'Nothing playing' : playbackTitle(ready) : 'Now playing'}</h2>
+                {ready ? <>
+                  {!stopped && playbackSubtitle(ready) && <p>{playbackSubtitle(ready)}</p>}
+                  {!stopped && <PlaybackSource context={ready.playbackContext} />}
+                </> : <p role="status">{!state ? 'Connecting to Sonos…' : 'Sonos is unavailable. Check that the speakers are on your home network.'}</p>}
+                {error && <p className="sonos-app-error" role="alert">{error}</p>}
+              </div>
             </div>
-          </div>
-          <VinylCard deckOnly state={state} controls={{ pending, changingTrack, error, send }} />
-          {(ready || roomControls?.system) && <div className="sonos-player-controls">
-            {roomControls && <SonosRooms roomControls={roomControls} current={ready?.system} names={ready?.rooms}
-              pending={pending} error={error} send={send} />}
-            {ready && <>
-              <PlaybackControls state={ready} pending={pending} send={send} showVolume={false} />
-              {ready.volume !== undefined && <GroupVolume volume={ready.volume} pending={pending} send={send} muted={ready.muted} />}
-            </>}
-          </div>}
-        </div>
-        {ready?.progress && !stopped && <TrackProgress {...ready.progress} />}
+            <VinylCard deckOnly state={state} controls={{ pending, changingTrack, error, send }} />
+          </>}>
+          {ready && <>
+            <PlaybackControls state={ready} pending={pending} send={send} showVolume={false} />
+            {ready.volume !== undefined && <GroupVolume volume={ready.volume} pending={pending} send={send} muted={ready.muted} />}
+          </>}
+        </SonosRooms>
       </section>
       <div className="sonos-app-grid">
+        <SonosQueue key={ready?.system?.selected ?? roomControls?.system?.selected} target={ready?.system?.selected}
+          trackKey={ready?.trackKey} pending={pending} send={send} />
         {favorites && <Favorites crate list={favorites.list} pending={pending || !!starting} startingId={starting?.id} error={startError}
           onPlay={(favorite) => void playFavorite(favorite.id)} />}
-        {ready?.system?.selected && <SonosQueue key={ready.system.selected} target={ready.system.selected}
-          trackKey={ready.trackKey} pending={pending} send={send} />}
       </div>
     </section>
   );

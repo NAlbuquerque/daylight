@@ -399,8 +399,12 @@ it('parks a Vinyl arm on drop, pauses once, and lets it seek back onto the recor
 it('follows the playing queue track across pages and lets the user return after browsing', async () => {
   let current = 38;
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const start = Number(new URL(url, 'http://localhost').searchParams.get('queue'));
-    const tracks = Array.from({ length: Math.min(30, 75 - start) }, (_, index) => {
+    const params = new URL(url, 'http://localhost').searchParams;
+    const request = params.get('queue');
+    const count = Number(params.get('count'));
+    const start = request === 'nearby' ? Math.max(0, current - 2)
+      : request === 'current' ? Math.floor((current - 1) / count) * count : Number(request);
+    const tracks = Array.from({ length: Math.min(count, 75 - start) }, (_, index) => {
       const number = start + index + 1;
       return { number, key: String(number), title: `Track ${number}` };
     });
@@ -414,8 +418,13 @@ it('follows the playing queue track across pages and lets the user return after 
   const playing = () => container.querySelector('[aria-current="true"]')?.textContent;
 
   await render('track-38');
-  expect(page()).toBe(31);
+  expect(page()).toBe(37);
   expect(playing()).toContain('Track 38');
+  expect(container.querySelectorAll('ol li')).toHaveLength(3);
+  expect(container.textContent).toContain('Track 38 of 75');
+
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-expanded="false"]')!.click());
+  expect(page()).toBe(31);
 
   current = 64;
   await render('track-64');
@@ -431,6 +440,9 @@ it('follows the playing queue track across pages and lets the user return after 
   await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Show current track')!.click());
   expect(page()).toBe(61);
   expect(playing()).toContain('Track 65');
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-expanded="true"]')!.click());
+  expect(page()).toBe(64);
+  expect(container.querySelectorAll('ol li')).toHaveLength(3);
 });
 
 describe('wall app gestures', () => {

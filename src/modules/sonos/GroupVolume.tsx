@@ -1,5 +1,5 @@
 import { Volume2, VolumeX } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Button } from '../../ui/Controls';
 import type { SonosControls } from './types';
 
@@ -12,6 +12,7 @@ export function GroupVolume({ volume, pending, send, vertical, muted, room }: Pi
   const slider = useRef<HTMLInputElement>(null);
   const drag = useRef<{ id: number; coordinate: number; level: number } | null>(null);
   const [draft, setDraft] = useState<number>();
+  const [touchDragging, setTouchDragging] = useState(false);
   const level = draft ?? volume;
 
   const commit = useCallback((next: number) => {
@@ -50,6 +51,7 @@ export function GroupVolume({ volume, pending, send, vertical, muted, room }: Pi
     const next = coordinate(event);
     active.level = Math.max(0, Math.min(100, active.level + (next - active.coordinate) / touchPixelsPerVolumeStep));
     active.coordinate = next;
+    setTouchDragging(true);
     setDraft(Math.round(active.level));
   }
 
@@ -57,6 +59,7 @@ export function GroupVolume({ volume, pending, send, vertical, muted, room }: Pi
     const active = drag.current;
     if (!active || active.id !== event.pointerId) return;
     drag.current = null;
+    setTouchDragging(false);
     if (apply) commit(Math.round(active.level));
     else setDraft(undefined);
   }
@@ -70,6 +73,7 @@ export function GroupVolume({ volume, pending, send, vertical, muted, room }: Pi
         </Button>
       ) : level === 0 ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
       <input ref={slider} type="range" min={0} max={100} value={level} disabled={pending}
+        data-dragging={touchDragging} style={{ '--sonos-volume-progress': `${level}%` } as CSSProperties}
         aria-label={room ? room.name + ' volume' : 'Group volume'} aria-orientation={vertical ? 'vertical' : undefined} aria-valuetext={`${level}%`}
         onInput={(event) => { if (!drag.current) setDraft(event.currentTarget.valueAsNumber); }}
         onPointerDown={startDrag} onPointerMove={moveDrag}

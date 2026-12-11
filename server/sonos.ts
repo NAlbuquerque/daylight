@@ -3,7 +3,7 @@ import { isIPv4 } from 'node:net';
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SaxesParser } from 'saxes';
-import { sonosActions, sonosQueuePageSize, type SonosQueue, type SonosQueueTrack, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosState } from '../src/modules/sonos/types.ts';
+import { sonosActions, sonosQueuePageSize, type SonosQueue, type SonosQueueTrack, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosRoom, type SonosState } from '../src/modules/sonos/types.ts';
 
 const services = {
   ZoneGroupTopology: '/ZoneGroupTopology/Control',
@@ -183,7 +183,7 @@ export function createSonos(seed: string, request = fetch) {
   let volumeCache: {
     key: string;
     until: number;
-    lookup: Promise<{ id: string; name: string; volume: number | undefined }[]>;
+    lookup: Promise<SonosRoom[]>;
   } | undefined;
 
   function readTopology() {
@@ -194,14 +194,41 @@ export function createSonos(seed: string, request = fetch) {
     return lookup;
   }
 
+  const speakerModels = new Map<string, { until: number; lookup: Promise<string | undefined> }>();
+
+  function readSpeakerModel({ id, ip }: Room) {
+    const key = `${id}@${ip}`;
+    const cached = speakerModels.get(key);
+    if (cached && cached.until > Date.now()) return cached.lookup;
+    const entry = {
+      until: Date.now() + 60 * 60_000,
+      lookup: request(`http://${ip}:1400/xml/device_description.xml`, {
+        redirect: 'error', signal: AbortSignal.timeout(1200),
+      }).then(async (response) => {
+        if (!response.ok) throw new Error('Sonos description unavailable.');
+        return readXml(await response.text()).find(({ name, parent }) => name === 'modelName' && parent === 'device')?.text.trim().slice(0, 100);
+      }).catch(() => {
+        entry.until = Date.now() + 60_000;
+        return undefined;
+      }),
+    };
+    speakerModels.delete(key);
+    if (speakerModels.size >= 64) speakerModels.delete(speakerModels.keys().next().value!);
+    speakerModels.set(key, entry);
+    return entry.lookup;
+  }
+
   function readRoomVolumes(groups: Group[]) {
     const rooms = groups.flatMap(({ members }) => members);
     const key = JSON.stringify(groups.map(({ id, members }) => [id, members]));
     if (volumeCache?.key === key && volumeCache.until > Date.now()) return volumeCache.lookup;
-    const lookup = Promise.all(rooms.map(async (room) => ({
-      id: room.id, name: room.name,
-      volume: readVolume(await soap(room.ip, 'RenderingControl', 'GetVolume', instance + '<Channel>Master</Channel>').catch(() => [])),
-    })));
+    const lookup = Promise.all(rooms.map(async (room) => {
+      const [volume, model] = await Promise.all([
+        soap(room.ip, 'RenderingControl', 'GetVolume', instance + '<Channel>Master</Channel>').catch(() => []),
+        readSpeakerModel(room),
+      ]);
+      return { id: room.id, name: room.name, volume: readVolume(volume), model };
+    }));
     volumeCache = { key, until: Date.now() + 15_000, lookup };
     return lookup;
   }
@@ -324,15 +351,19 @@ export function createSonos(seed: string, request = fetch) {
   }
 
   return {
-    async queue(start: number, target?: string, count = sonosQueuePageSize): Promise<SonosQueue> {
+    async queue(start: number | 'nearby' | 'current', target?: string, count = sonosQueuePageSize): Promise<SonosQueue> {
       const group = await displayedGroup(target);
       if (!await queueIsActive(group)) return { status: 'unsupported' };
-      const [page, position] = await Promise.all([
-        browseQueue(group, start, count),
-        soap(group.ip, 'AVTransport', 'GetPositionInfo', instance),
-      ]);
-      const current = Number(position.find(({ name }) => name === 'Track')?.text);
-      return { status: 'ready', ...page, current: Number.isSafeInteger(current) && current > 0 ? current : undefined };
+      const position = soap(group.ip, 'AVTransport', 'GetPositionInfo', instance).then((tags) => {
+        const track = Number(tags.find(({ name }) => name === 'Track')?.text);
+        return Number.isSafeInteger(track) && track > 0 ? track : undefined;
+      });
+      const page = typeof start === 'number' ? browseQueue(group, start, count) : position.then((current) => {
+        const index = (current ?? 1) - 1;
+        return browseQueue(group, start === 'nearby' ? Math.max(0, index - 1) : Math.floor(index / count) * count, count);
+      });
+      const [tracks, current] = await Promise.all([page, position]);
+      return { status: 'ready', ...tracks, current };
     },
     async playQueueTrack(number: number, key: string, target?: string) {
       const group = await displayedGroup(target);
@@ -532,10 +563,11 @@ export function openSonosRoute(address?: string) {
       const start = query.get('queue') || '0';
       const limit = query.get('count');
       const count = limit === null ? sonosQueuePageSize : Number(limit);
-      if (!/^\d{1,8}$/.test(start) || (limit !== null && !/^\d{1,2}$/.test(limit)) || count < 1 || count > sonosQueuePageSize) {
+      const anchored = start === 'nearby' || start === 'current';
+      if ((!anchored && !/^\d{1,8}$/.test(start)) || (limit !== null && !/^\d{1,2}$/.test(limit)) || count < 1 || count > sonosQueuePageSize) {
         return send(400, { error: 'Invalid queue page.' });
       }
-      try { return send(200, await sonos.queue(Number(start), target, count)); }
+      try { return send(200, await sonos.queue(anchored ? start : Number(start), target, count)); }
       catch { return send(503, { status: 'unavailable' }); }
     }
     if (request.method === 'GET' && query.has('favorites')) {

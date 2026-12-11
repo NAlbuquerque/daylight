@@ -8,7 +8,7 @@ export interface SonosFavoriteControls {
   list?: SonosFavorites;
   play: (id: string) => Promise<boolean>;
 }
-export type SonosRoom = { id: string; name: string; volume?: number };
+export type SonosRoom = { id: string; name: string; model?: string; volume?: number };
 export type SonosRoomGroup = { id: string; members: string[] };
 export type SonosSystem = { selected: string; groups: SonosRoomGroup[]; rooms: SonosRoom[] };
 export type SonosRoomControls = {

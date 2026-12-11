@@ -15,7 +15,9 @@ export function useSonos(active: boolean, fullScreen = false) {
 
   const target = fullScreen ? selectedRoom : undefined;
   const stateQuery = fullScreen ? new URLSearchParams({ rooms: '', ...(target && { target }) }).toString() : '';
-  const state = snapshot?.query === stateQuery ? snapshot.state : undefined;
+  // Carry the dashboard playback into the full player while its room details load.
+  const state = snapshot && (snapshot.query === stateQuery || (fullScreen && !target && snapshot.query === ''))
+    ? snapshot.state : undefined;
 
   useEffect(() => {
     if (!active || pending) return;

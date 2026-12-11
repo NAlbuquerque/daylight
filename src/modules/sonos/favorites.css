@@ -166,7 +166,7 @@
 
 
 .sonos-app .sonos-favorites[data-crate] {
-  --crate-sleeve: clamp(108px, 17cqi, 170px);
+  --crate-sleeve: clamp(132px, 20cqi, 216px);
   padding: 0;
   border: 0;
   border-radius: 0;
