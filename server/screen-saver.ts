@@ -65,8 +65,9 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
       }).end(photo);
     }
 
-    if (request.method !== 'PUT' || path !== screenSaverEndpoint) {
-      response.setHeader('Allow', path === screenSaverEndpoint ? 'GET, PUT' : 'GET');
+    const applying = request.method === 'PUT';
+    if ((!applying && request.method !== 'POST') || path !== screenSaverEndpoint) {
+      response.setHeader('Allow', path === screenSaverEndpoint ? 'GET, POST, PUT' : 'GET');
       return send(405, { error: 'Method unavailable.' });
     }
     if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });
@@ -75,28 +76,34 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
     if (!contentType?.startsWith('multipart/form-data;')) return send(415, { error: 'Expected screen saver settings and photos.' });
 
     let settings: unknown;
-    let revision: number;
+    let revision: number | undefined;
     let entries: (string | File)[];
     try {
       if (Number(request.headers['content-length']) > maxUploadBytes) return send(413, { error: 'Photo upload is too large.' });
       const form = await readForm(request, contentType);
       if (!form) return send(413, { error: 'Photo upload is too large.' });
-      const raw = form.get('settings');
-      settings = typeof raw === 'string' ? JSON.parse(raw) : null;
-      const submittedRevision = form.get('revision');
-      revision = typeof submittedRevision === 'string' && /^\d+$/.test(submittedRevision) ? Number(submittedRevision) : NaN;
+      if (applying) {
+        const raw = form.get('settings');
+        settings = typeof raw === 'string' ? JSON.parse(raw) : null;
+        const submittedRevision = form.get('revision');
+        revision = typeof submittedRevision === 'string' && /^\d+$/.test(submittedRevision) ? Number(submittedRevision) : undefined;
+      }
       entries = form.getAll('photo');
     } catch {
       return send(400, { error: 'Invalid screen saver request.' });
     }
-    if (!Number.isSafeInteger(revision) || !settings || typeof settings !== 'object' || entries.length > maxScreenSaverPhotos) {
+    if (applying && (!Number.isSafeInteger(revision) || !settings || typeof settings !== 'object')) {
       return send(400, { error: 'Invalid screen saver settings.' });
+    }
+    if (entries.length > maxScreenSaverPhotos || (!applying && !entries.length)) {
+      return send(400, { error: 'Choose between 1 and 24 photos to upload.' });
     }
 
     const uploads = new Map<string, Uint8Array>();
     const photoIds: string[] = [];
     for (const entry of entries) {
       if (typeof entry === 'string') {
+        if (!applying) return send(400, { error: 'Choose new photos to upload.' });
         photoIds.push(entry);
         continue;
       }
@@ -112,32 +119,38 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
       uploads.set(id, bytes);
       photoIds.push(id);
     }
-    const { enabled, delayMinutes, style, showClock } = settings as Record<string, unknown>;
-    const screenSaver = { enabled, delayMinutes, style, photoIds, showClock };
-    if (!isScreenSaverSettings(screenSaver)) return send(400, { error: 'Invalid screen saver settings.' });
+    const { enabled, delayMinutes, style, showClock } = (settings ?? {}) as Record<string, unknown>;
+    const replacement = applying ? { enabled, delayMinutes, style, photoIds, showClock } : undefined;
+    if (replacement && !isScreenSaverSettings(replacement)) return send(400, { error: 'Invalid screen saver settings.' });
 
     database.exec('BEGIN IMMEDIATE');
     try {
       const current = snapshot();
-      const previousIds = current.configuration.screenSaver?.photoIds ?? [];
-      if (revision !== current.revision) {
+      const previous = current.configuration.screenSaver ?? defaultScreenSaver;
+      const previousIds = previous.photoIds;
+      if (applying && revision !== current.revision) {
         return send(409, { error: 'Settings changed on another screen. Review your choices and apply again.', latest: settingsSnapshot() });
       }
-      if (photoIds.some((id) => !uploads.has(id) && !previousIds.includes(id))) {
+      if (applying && photoIds.some((id) => !uploads.has(id) && !previousIds.includes(id))) {
         return send(400, { error: 'A saved photo is no longer available.' });
+      }
+      const updatedSettings = replacement
+        ? { ...replacement, showClock: replacement.showClock ?? previous.showClock }
+        : { ...previous, photoIds: [...previousIds, ...photoIds] };
+      if (updatedSettings.photoIds.length > maxScreenSaverPhotos) {
+        return send(409, { error: 'The photo library is full. Remove photos and tap Apply to make room.', latest: settingsSnapshot() });
       }
       for (const [id, bytes] of uploads) addPhoto.run(id, bytes);
       for (const id of previousIds) {
-        if (!photoIds.includes(id)) removePhoto.run(id);
+        if (!updatedSettings.photoIds.includes(id)) removePhoto.run(id);
       }
-      const updatedSettings = { ...screenSaver, showClock: screenSaver.showClock ?? current.configuration.screenSaver?.showClock };
-      if (!update({ ...current.configuration, screenSaver: updatedSettings }, revision)) {
+      if (!update({ ...current.configuration, screenSaver: updatedSettings }, current.revision)) {
         throw new Error('Screen saver revision changed during save.');
       }
       database.exec('COMMIT');
     } finally {
       if (database.isTransaction) database.exec('ROLLBACK');
     }
-    return send(200, settingsSnapshot());
+    return send(applying ? 200 : 201, settingsSnapshot());
   };
 }

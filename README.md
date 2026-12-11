@@ -43,7 +43,7 @@ The service starts with the default shared layout. Saved layouts from the earlie
 
 ### Photo screen saver
 
-In **Settings → Screen saver**, choose **Photos**. Add photos from your phone and optionally turn on **Show clock and date**. Use **Preview Screen Saver** before tapping **Apply**. The browser converts iPhone HEIC and HEIF photos to JPEG before uploading them to the Pi. Daylight bundles [heic-to](https://github.com/hoppergee/heic-to/tree/78345a3fcdb4a1d70d513fce2646aeff0127f7ba) and its license for browsers that need a HEIC decoder.
+On your iPhone, open the Pi’s **Phone console**, unlock it with the edit PIN, and choose **Settings → Screen saver → Photos**. Photos you select upload to the Pi immediately. Use **Preview Screen Saver** to check the result and tap **Apply** to save settings or photo removals. The browser converts iPhone HEIC and HEIF photos to JPEG before uploading them to the Pi. Daylight bundles [heic-to](https://github.com/hoppergee/heic-to/tree/78345a3fcdb4a1d70d513fce2646aeff0127f7ba) and its license for browsers that need a HEIC decoder.
 
 ## Manage the Raspberry Pi over SSH
 

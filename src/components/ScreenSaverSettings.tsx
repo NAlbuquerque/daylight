@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import coast from '../assets/screen-saver/coast.jpg';
 import forest from '../assets/screen-saver/forest.jpg';
 import mountains from '../assets/screen-saver/mountains.jpg';
@@ -14,7 +14,7 @@ import type { AdminControls } from './useAdminAccess';
 import './screen-saver.css';
 
 type Snapshot = { settings: Settings; board: BoardSettings; preferences: RegionalPreferences; revision: number };
-type Draft = Pick<Settings, 'enabled' | 'delayMinutes' | 'style'> & { photos: (string | File)[]; showClock: boolean };
+type Draft = Pick<Settings, 'enabled' | 'delayMinutes' | 'style'> & { photos: string[]; showClock: boolean };
 const samplePhotos = [{ url: coast, name: 'coast.jpg' }, { url: forest, name: 'forest.jpg' }, { url: mountains, name: 'mountains.jpg' }];
 const acceptedPhotos = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif';
 
@@ -29,6 +29,11 @@ function readSnapshot(value: Snapshot): Snapshot {
 
 function toDraft({ settings: { enabled, delayMinutes, style, photoIds, showClock } }: Snapshot): Draft {
   return { enabled, delayMinutes, style, photos: photoIds, showClock: showClock ?? false };
+}
+
+function sameChoices(a: Draft | Settings, b: Settings) {
+  return a.enabled === b.enabled && a.delayMinutes === b.delayMinutes && a.style === b.style
+    && (a.showClock ?? false) === (b.showClock ?? false);
 }
 
 async function preparePhoto(file: File) {
@@ -59,32 +64,16 @@ async function preparePhoto(file: File) {
   }
 }
 
-function PhotoThumbnail({ photo }: { photo: string | File }) {
-  const image = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    if (typeof photo === 'string') return;
-    const url = URL.createObjectURL(photo);
-    if (image.current) image.current.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
-  return <img ref={image} src={typeof photo === 'string' ? screenSaverPhotoUrl(photo) : undefined} alt="" loading="lazy" />;
-}
-
 export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
   const [saved, setSaved] = useState<Snapshot>();
   const [draft, setDraft] = useState<Draft>();
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [status, setStatus] = useState('');
   const [locked, setLocked] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [previewSources, setPreviewSources] = useState<string[]>();
-
-  useEffect(() => () => {
-    for (const source of previewSources ?? []) {
-      if (source.startsWith('blob:')) URL.revokeObjectURL(source);
-    }
-  }, [previewSources]);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -114,9 +103,9 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
   }, true)}>Unlock screen saver settings</Button>;
   if (!saved || !draft) return <p role="status">{status || 'Loading screen saver settings…'}</p>;
   const { settings, board, preferences, revision } = saved;
-  const dirty = draft.enabled !== settings.enabled || draft.style !== settings.style || draft.delayMinutes !== settings.delayMinutes
-    || draft.showClock !== (settings.showClock ?? false)
+  const dirty = !sameChoices(draft, settings)
     || draft.photos.length !== settings.photoIds.length || draft.photos.some((photo, index) => photo !== settings.photoIds[index]);
+  const working = busy || preparing || uploading;
   const emptyPhotos = draft.style === 'photos' && draft.photos.length === 0;
   const needsPhotos = draft.enabled && emptyPhotos;
 
@@ -125,9 +114,39 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
     setStatus('');
   }
 
+  async function uploadPhotos(photos: File[], warning = '') {
+    setUploading(true);
+    setStatus('');
+    try {
+      const body = new FormData();
+      for (const photo of photos) body.append('photo', photo);
+      const response = await fetch(screenSaverEndpoint, {
+        method: 'POST', body, signal: AbortSignal.timeout(60_000),
+      });
+      if (response.status === 401) { admin.authorize(() => void uploadPhotos(photos, warning), true); return; }
+      const result = await response.json();
+      if (!response.ok && response.status !== 409) throw new Error(result.error || 'Could not upload photos to the Pi.');
+      const next = readSnapshot(response.ok ? result : result.latest);
+      const choicesChanged = !sameChoices(settings, next.settings);
+      setSaved(next);
+      setDraft((current) => {
+        if (!current || choicesChanged) return toDraft(next);
+        const removed = settings.photoIds.filter((id) => !current.photos.includes(id));
+        return { ...current, photos: next.settings.photoIds.filter((id) => !removed.includes(id)) };
+      });
+      const message = response.ok ? 'Photos uploaded to the Pi.' : result.error;
+      const conflict = choicesChanged ? ' Screen saver settings changed on another screen. The latest choices are shown.' : '';
+      setStatus([message + conflict, warning].filter(Boolean).join(' '));
+    } catch {
+      setStatus('Could not confirm the photo upload. Reopen these settings to check the Pi’s library.');
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function addPhotos(files: File[]) {
     if (!draft || files.length === 0) return;
-    const available = maxScreenSaverPhotos - draft.photos.length;
+    const available = maxScreenSaverPhotos - settings.photoIds.length;
     const prepared: File[] = [];
     let failures = 0;
     setPreparing(true);
@@ -140,11 +159,12 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
           failures++;
         }
       }
-      setDraft((current) => current && { ...current, photos: [...current.photos, ...prepared] });
       const messages = [];
       if (failures) messages.push(`${failures} photo(s) could not be prepared. Choose JPEG, PNG, WebP, or HEIC/HEIF files under 30 MB.`);
       if (files.length > available) messages.push(`The library holds up to ${maxScreenSaverPhotos} photos.`);
-      setStatus(messages.join(' '));
+      const warning = messages.join(' ');
+      if (prepared.length) admin.authorize(() => void uploadPhotos(prepared, warning));
+      else setStatus(warning);
     } finally {
       setPreparing(false);
     }
@@ -159,7 +179,7 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
         if (!response.ok) throw new Error('Sample photo unavailable.');
         return new File([await response.blob()], name, { type: 'image/jpeg' });
       }));
-      change({ photos });
+      admin.authorize(() => void uploadPhotos(photos));
     } catch {
       setStatus('Could not load the sample photos. Try again.');
     } finally {
@@ -201,7 +221,7 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
 
   return <><form className="screen-saver-settings" onSubmit={(event) => {
     event.preventDefault();
-    if (!dirty || busy || preparing || needsPhotos) return;
+    if (!dirty || working || needsPhotos) return;
     const { photos, ...choices } = draft;
     const form = new FormData();
     form.set('revision', String(revision));
@@ -209,7 +229,7 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
     for (const photo of photos) form.append('photo', photo);
     admin.authorize(() => void save(form));
   }}>
-    <fieldset disabled={busy || preparing}>
+    <fieldset disabled={working}>
       <label className="screen-saver-toggle">
         <input type="checkbox" role="switch" checked={draft.enabled} onChange={(event) => change({ enabled: event.currentTarget.checked })} />
         Enable screen saver
@@ -236,21 +256,21 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
             onChange={(event) => change({ showClock: event.currentTarget.checked })} />
           Show clock and date
         </label>
-        <label>Add photos
-          <Input type="file" accept={acceptedPhotos} multiple disabled={draft.photos.length >= maxScreenSaverPhotos}
+        <label>Upload photos to the Pi
+          <Input type="file" accept={acceptedPhotos} multiple disabled={settings.photoIds.length >= maxScreenSaverPhotos}
             onChange={(event) => {
               const files = Array.from(event.currentTarget.files ?? []);
               event.currentTarget.value = '';
               void addPhotos(files);
             }} />
         </label>
-        {draft.photos.length === 0 && <Button className="screen-saver-sample" onClick={() => void addSamplePhotos()}>
+        {settings.photoIds.length === 0 && <Button className="screen-saver-sample" onClick={() => void addSamplePhotos()}>
           Add sample photos
         </Button>}
         <small>{draft.photos.length} of {maxScreenSaverPhotos} photos</small>
         {draft.photos.length > 0 && <ul className="screen-saver-library" aria-label="Screen saver photos">
-          {draft.photos.map((photo, index) => <li key={typeof photo === 'string' ? photo : index}>
-            <PhotoThumbnail photo={photo} />
+          {draft.photos.map((photo, index) => <li key={photo}>
+            <img src={screenSaverPhotoUrl(photo)} alt="" loading="lazy" />
             <Button variant="quiet" aria-label={`Remove photo ${index + 1}`}
               onClick={() => change({ photos: draft.photos.filter((_, position) => position !== index) })}>Remove</Button>
           </li>)}
@@ -258,16 +278,15 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
       </>}
     </fieldset>
     <div className="screen-saver-settings-actions">
-      <Button disabled={busy || preparing || emptyPhotos} onClick={() => setPreviewSources(
-        draft.style === 'photos'
-          ? draft.photos.map((photo) => typeof photo === 'string' ? screenSaverPhotoUrl(photo) : URL.createObjectURL(photo))
-          : [],
-      )}>Preview Screen Saver</Button>
-      <Button variant="primary" type="submit" disabled={!dirty || busy || preparing || needsPhotos}>{busy ? 'Applying…' : 'Apply'}</Button>
+      <Button disabled={working || emptyPhotos} onClick={() => setPreviewOpen(true)}>Preview Screen Saver</Button>
+      <Button variant="primary" type="submit" disabled={!dirty || working || needsPhotos}>{busy ? 'Applying…' : 'Apply'}</Button>
     </div>
-    {(preparing || needsPhotos || status) && <p role="status">{preparing ? 'Preparing photos…' : status || 'Add a photo to enable the Photos screen saver.'}</p>}
+    {(preparing || uploading || needsPhotos || status) && <p role="status">
+      {preparing ? 'Preparing photos…' : uploading ? 'Uploading photos to the Pi…'
+        : status || 'Upload a photo to enable the Photos screen saver.'}
+    </p>}
   </form>
-  {previewSources && <WallScreenSaver preview style={draft.style} board={board} photoSources={previewSources}
-    clockPreferences={draft.showClock ? preferences : undefined} dismiss={() => setPreviewSources(undefined)} />}
+  {previewOpen && <WallScreenSaver preview style={draft.style} board={board} photoSources={draft.photos.map(screenSaverPhotoUrl)}
+    clockPreferences={draft.showClock ? preferences : undefined} dismiss={() => setPreviewOpen(false)} />}
   </>;
 }

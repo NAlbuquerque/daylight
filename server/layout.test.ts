@@ -23,6 +23,13 @@ async function startTestServer(directory: string) {
       body: JSON.stringify(data),
     }),
     readScreenSaver: (path = screenSaverEndpoint, headers?: Record<string, string>) => fetch(origin + path, { headers }),
+    uploadScreenSaver: (photos: File[], cookie?: string) => {
+      const body = new FormData();
+      for (const photo of photos) body.append('photo', photo);
+      return fetch(origin + screenSaverEndpoint, {
+        method: 'POST', headers: { Origin: origin, 'X-Forwarded-For': '192.168.1.10', ...(cookie && { Cookie: cookie }) }, body,
+      });
+    },
     writeScreenSaver: (revision: number, settings: object, photos: (string | File)[], cookie?: string) => {
       const body = new FormData();
       body.set('revision', String(revision));
@@ -121,6 +128,33 @@ it('shares applied changes, rejects stale writes, and restores the layout after 
     expect(await dismissed.json()).toMatchObject({ events: [{ dismissedAt: expect.any(Number) }] });
     const cleared = await client.writeActivity({ action: 'clear', pin: '123456' });
     expect(await cleared.json()).toMatchObject({ events: [], logs: activity.logs });
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('stores photos from the phone console immediately and keeps the currently applied screen saver choices', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-phone-photos-'));
+  const client = await startTestServer(directory);
+  try {
+    const access = await client.access({ action: 'unlock', pin: '123456' });
+    const cookie = access.headers.get('set-cookie')!.split(';')[0];
+    const settings = { enabled: true, style: 'letter-board', delayMinutes: 10, showClock: true };
+    expect((await client.writeScreenSaver(0, settings, [], cookie)).status).toBe(200);
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
+    const photo = new File([jpeg], 'phone.jpg', { type: 'image/jpeg' });
+    expect((await client.uploadScreenSaver([photo])).status).toBe(401);
+    const uploads = await Promise.all([client.uploadScreenSaver([photo], cookie), client.uploadScreenSaver([photo], cookie)]);
+    expect(uploads.map(({ status }) => status)).toEqual([201, 201]);
+    const wall = await (await client.read()).json() as LayoutSnapshot;
+    expect(wall).toMatchObject({ revision: 3, configuration: { screenSaver: settings } });
+    expect(wall.configuration.screenSaver?.photoIds).toHaveLength(2);
+    for (const id of wall.configuration.screenSaver!.photoIds) {
+      const persisted = await client.readScreenSaver(screenSaverPhotoUrl(id));
+      expect(new Uint8Array(await persisted.arrayBuffer())).toEqual(jpeg);
+    }
+    expect((await client.writeScreenSaver(1, settings, [], cookie)).status).toBe(409);
   } finally {
     await client.close();
     rmSync(directory, { recursive: true, force: true });

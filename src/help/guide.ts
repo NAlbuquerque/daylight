@@ -33,7 +33,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'screen-saver',
     title: 'Set up the wall screen saver',
-    summary: 'Open System Settings → Screen saver on the wall, or Settings in the phone console. Turn it on, choose an inactivity delay, then pick Letter Board or Photos. Letter Board uses its saved message. For Photos, add up to 24 JPEG, PNG, WebP, or HEIC/HEIF images or try the included sample photos. iPhone HEIC photos are converted to JPEG in your browser. Turn on Show clock and date to display them over the photos. Choose Preview Screen Saver to see your choices, then tap Apply to save them. Tap Dismiss to return to your wall app and restart the timer. The Pi’s display power controls operate independently.',
+    summary: 'Open System Settings → Screen saver on the wall, or Settings in the phone console. Turn it on, choose an inactivity delay, then pick Letter Board or Photos. Letter Board uses its saved message. For Photos, add up to 24 JPEG, PNG, WebP, or HEIC/HEIF images or try the included sample photos. Photos upload to the Pi as soon as you select them. iPhone HEIC photos are converted to JPEG in your browser. Turn on Show clock and date to display them over the photos. Choose Preview Screen Saver to see your choices, then tap Apply to save settings or photo removals. Tap Dismiss to return to your wall app and restart the timer. The Pi’s display power controls operate independently.',
   },
   {
     id: 'presence-display',
