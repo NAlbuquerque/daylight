@@ -324,11 +324,11 @@ export function createSonos(seed: string, request = fetch) {
   }
 
   return {
-    async queue(start: number, target?: string): Promise<SonosQueue> {
+    async queue(start: number, target?: string, count = sonosQueuePageSize): Promise<SonosQueue> {
       const group = await displayedGroup(target);
       if (!await queueIsActive(group)) return { status: 'unsupported' };
       const [page, position] = await Promise.all([
-        browseQueue(group, start, sonosQueuePageSize),
+        browseQueue(group, start, count),
         soap(group.ip, 'AVTransport', 'GetPositionInfo', instance),
       ]);
       const current = Number(position.find(({ name }) => name === 'Track')?.text);
@@ -530,8 +530,12 @@ export function openSonosRoute(address?: string) {
     const target = query.get('target') ?? undefined;
     if (request.method === 'GET' && query.has('queue')) {
       const start = query.get('queue') || '0';
-      if (!/^\d{1,8}$/.test(start)) return send(400, { error: 'Invalid queue page.' });
-      try { return send(200, await sonos.queue(Number(start), target)); }
+      const limit = query.get('count');
+      const count = limit === null ? sonosQueuePageSize : Number(limit);
+      if (!/^\d{1,8}$/.test(start) || (limit !== null && !/^\d{1,2}$/.test(limit)) || count < 1 || count > sonosQueuePageSize) {
+        return send(400, { error: 'Invalid queue page.' });
+      }
+      try { return send(200, await sonos.queue(Number(start), target, count)); }
       catch { return send(503, { status: 'unavailable' }); }
     }
     if (request.method === 'GET' && query.has('favorites')) {
