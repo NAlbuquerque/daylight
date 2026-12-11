@@ -26,6 +26,7 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
   const active = useWallPageActive();
   const system = current ?? roomControls?.system;
   const visible = !!system && open && active;
+  const volumesVisible = visible && tab === 'Speakers';
   const setVolumesVisible = roomControls?.setVolumesVisible;
   const group = current?.groups.find(({ id }) => id === current.selected);
   const selected = group ?? system?.groups.find(({ id }) => id === system.selected);
@@ -35,28 +36,28 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
     && group.members.every((id) => draft.base.includes(id)));
   const dirty = !!draft && (draft.selected.length !== draft.base.length || draft.selected.some((id) => !draft.base.includes(id)));
 
-  function close() {
-    setOpen(false);
+  function openTray() {
     setDraft(undefined);
     setTab('Speakers');
+    setOpen(true);
   }
 
   useEffect(() => {
-    if (!active) close();
+    if (!active) setOpen(false);
   }, [active]);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!volumesVisible) return;
     setVolumesVisible?.(true);
     return () => setVolumesVisible?.(false);
-  }, [setVolumesVisible, visible]);
+  }, [setVolumesVisible, volumesVisible]);
 
   return (
     <div onKeyDown={(event) => {
       if (!visible || event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      close();
+      setOpen(false);
       trigger.current?.focus();
     }}>
       <div className="sonos-player-console">
@@ -65,7 +66,7 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
           {roomControls && <Button ref={trigger} className="sonos-speaker-pill"
             aria-label={count > 0 ? `Speakers, ${count} in the playback group` : undefined}
             aria-expanded={visible} aria-controls={id} disabled={!system}
-            onClick={() => visible ? close() : setOpen(true)}>
+            onClick={() => visible ? setOpen(false) : openTray()}>
             <Speaker size={18} aria-hidden="true" />
             <span>Speakers</span>
             {count > 0 && <span className="sonos-speaker-count" aria-hidden="true">{count}</span>}
@@ -103,8 +104,11 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
                     <strong>{room.name}</strong>
                     {room.model && <small>{room.model}</small>}
                   </div>
-                  {room.volume === undefined ? <small>Volume unavailable</small>
-                    : <GroupVolume volume={room.volume} room={room} pending={pending || !current} send={send} />}
+                  {room.volume === undefined ? (
+                    <small className="sonos-room-volume-placeholder">
+                      {current && roomControls.volumesReady === false ? 'Loading volume…' : 'Volume unavailable'}
+                    </small>
+                  ) : <GroupVolume volume={room.volume} room={room} pending={pending || !current} send={send} />}
                 </li>)}
               </ul> : system && <>
                 <label className="sonos-group-picker">

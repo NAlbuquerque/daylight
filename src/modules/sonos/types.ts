@@ -13,6 +13,7 @@ export type SonosRoomGroup = { id: string; members: string[] };
 export type SonosSystem = { selected: string; groups: SonosRoomGroup[]; rooms: SonosRoom[] };
 export type SonosRoomControls = {
   system?: SonosSystem;
+  volumesReady?: boolean;
   setVolumesVisible?: (visible: boolean) => void;
   selectRoom: (room: string) => void;
   applyRooms: (group: string, expected: string[], rooms: string[]) => Promise<boolean>;

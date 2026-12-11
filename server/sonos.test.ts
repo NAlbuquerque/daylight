@@ -264,17 +264,19 @@ it('controls selected rooms and transfers coordination while regrouping', async 
     return soap('<Result/>');
   });
   const sonos = createSonos(kitchen.ip, request);
+  const soapCount = (action: string) => request.mock.calls.filter(([, options]) =>
+    new Headers(options?.headers).get('SOAPAction')?.endsWith(`#${action}"`)).length;
+  await expect(sonos.state(office.id, true, false)).resolves.toMatchObject({
+    system: { selected: office.id, rooms: expect.arrayContaining([{ id: living.id, name: living.name, model: 'Sonos Beam' }]) },
+  });
+  expect(soapCount('GetVolume')).toBe(0);
+
   await expect(sonos.state(office.id, true)).resolves.toMatchObject({
     rooms: ['Office', 'Den'], transport: 'STOPPED', volume: 26,
     system: { selected: office.id, groups: [{ id: kitchen.id, members: [kitchen.id, living.id] }, { id: office.id, members: [office.id, den.id] }],
       rooms: expect.arrayContaining([{ id: living.id, name: living.name, volume: 38, model: 'Sonos Beam' }]) },
   });
-  const soapCount = (action: string) => request.mock.calls.filter(([, options]) =>
-    new Headers(options?.headers).get('SOAPAction')?.endsWith(`#${action}"`)).length;
   await sonos.state(office.id, true);
-  await expect(sonos.state(office.id, true, false)).resolves.toMatchObject({
-    system: { selected: office.id, rooms: expect.arrayContaining([{ id: office.id, name: office.name }]) },
-  });
   expect(soapCount('GetZoneGroupState')).toBe(1);
   expect(soapCount('GetVolume')).toBe(rooms.length);
   await sonos.setRoomVolume(living.id, 44);

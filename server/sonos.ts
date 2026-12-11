@@ -183,7 +183,7 @@ export function createSonos(seed: string, request = fetch) {
   let volumeCache: {
     key: string;
     until: number;
-    lookup: Promise<SonosRoom[]>;
+    lookup: Promise<(number | undefined)[]>;
   } | undefined;
 
   function readTopology() {
@@ -194,22 +194,26 @@ export function createSonos(seed: string, request = fetch) {
     return lookup;
   }
 
-  const speakerModels = new Map<string, { until: number; lookup: Promise<string | undefined> }>();
+  type SpeakerModel = { until: number; model?: string; lookup: Promise<string | undefined> };
+  const speakerModels = new Map<string, SpeakerModel>();
 
   function readSpeakerModel({ id, ip }: Room) {
     const key = `${id}@${ip}`;
     const cached = speakerModels.get(key);
     if (cached && cached.until > Date.now()) return cached.lookup;
-    const entry = {
+    const entry: SpeakerModel = {
       until: Date.now() + 60 * 60_000,
+      model: cached?.model,
       lookup: request(`http://${ip}:1400/xml/device_description.xml`, {
         redirect: 'error', signal: AbortSignal.timeout(1200),
       }).then(async (response) => {
         if (!response.ok) throw new Error('Sonos description unavailable.');
-        return readXml(await response.text()).find(({ name, parent }) => name === 'modelName' && parent === 'device')?.text.trim().slice(0, 100);
+        const model = readXml(await response.text()).find(({ name, parent }) => name === 'modelName' && parent === 'device')?.text.trim().slice(0, 100);
+        if (model) entry.model = model;
+        return entry.model;
       }).catch(() => {
         entry.until = Date.now() + 60_000;
-        return undefined;
+        return entry.model;
       }),
     };
     speakerModels.delete(key);
@@ -218,19 +222,23 @@ export function createSonos(seed: string, request = fetch) {
     return entry.lookup;
   }
 
-  function readRoomVolumes(groups: Group[]) {
-    const rooms = groups.flatMap(({ members }) => members);
-    const key = JSON.stringify(groups.map(({ id, members }) => [id, members]));
+  function readRoomVolumes(rooms: Group['members']) {
+    const key = JSON.stringify(rooms);
     if (volumeCache?.key === key && volumeCache.until > Date.now()) return volumeCache.lookup;
-    const lookup = Promise.all(rooms.map(async (room) => {
-      const [volume, model] = await Promise.all([
-        soap(room.ip, 'RenderingControl', 'GetVolume', instance + '<Channel>Master</Channel>').catch(() => []),
-        readSpeakerModel(room),
-      ]);
-      return { id: room.id, name: room.name, volume: readVolume(volume), model };
-    }));
+    const lookup = Promise.all(rooms.map(({ ip }) =>
+      soap(ip, 'RenderingControl', 'GetVolume', instance + '<Channel>Master</Channel>')
+        .then(readVolume).catch(() => undefined)));
     volumeCache = { key, until: Date.now() + 15_000, lookup };
     return lookup;
+  }
+
+  async function readRooms(groups: Group[], includeVolumes: boolean): Promise<SonosRoom[]> {
+    const rooms = groups.flatMap(({ members }) => members);
+    const [models, volumes] = await Promise.all([
+      Promise.all(rooms.map(readSpeakerModel)),
+      includeVolumes ? readRoomVolumes(rooms) : undefined,
+    ]);
+    return rooms.map(({ id, name }, index) => ({ id, name, model: models[index], volume: volumes?.[index] }));
   }
 
   function roomGroup(groups: Group[], target: string) {
@@ -425,14 +433,14 @@ export function createSonos(seed: string, request = fetch) {
       }
       if (transport === undefined) throw new Error('Sonos transport is unavailable.');
       const { ip, rooms } = selected;
-      const [position, volumeInfo, muteInfo, roomVolumes, media] = await Promise.all([
+      const [position, volumeInfo, muteInfo, systemRooms, media] = await Promise.all([
         soap(ip, 'AVTransport', 'GetPositionInfo', instance).catch((error) => {
           if (heldGroup || transport === 'STOPPED' || transport === 'NO_MEDIA_PRESENT') return [];
           throw error;
         }),
         soap(ip, 'GroupRenderingControl', 'GetGroupVolume', instance).catch(() => []),
         soap(ip, 'GroupRenderingControl', 'GetGroupMute', instance).catch(() => []),
-        includeVolumes ? readRoomVolumes(groups) : undefined,
+        includeRooms ? readRooms(groups, includeVolumes) : undefined,
         transport === 'PLAYING' || transport === 'PAUSED_PLAYBACK'
           ? soap(ip, 'AVTransport', 'GetMediaInfo', instance, 800).catch(() => [])
           : [],
@@ -457,8 +465,7 @@ export function createSonos(seed: string, request = fetch) {
         progress: progress || sameSeekTrack?.progress,
         ...(trackKey && { trackKey }),
         status: 'ready', rooms, volume,
-        ...(includeRooms && { system: { selected: selected.id, rooms: roomVolumes
-          ?? groups.flatMap(({ members }) => members.map(({ id, name }) => ({ id, name }))),
+        ...(systemRooms && { system: { selected: selected.id, rooms: systemRooms,
           groups: groups.filter(({ members }) => members.length).map(({ id, members }) => ({ id, members: members.map((room) => room.id) })) } }),
         ...(mute === '0' || mute === '1' ? { muted: mute === '1' } : {}),
         transport,

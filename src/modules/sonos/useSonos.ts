@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SonosCommand, SonosFavorites, SonosState, SonosSystem } from './types';
 
 export function useSonos(active: boolean, fullScreen = false) {
-  const [snapshot, setSnapshot] = useState<{ query: string; state: SonosState }>();
+  const [snapshot, setSnapshot] = useState<{ query: string; state: SonosState; includesRoomVolumes: boolean }>();
   const [system, setSystem] = useState<SonosSystem>();
   const [selectedRoom, setSelectedRoom] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -25,7 +25,7 @@ export function useSonos(active: boolean, fullScreen = false) {
     let timer: ReturnType<typeof setTimeout>;
     function observe(state: SonosState) {
       if (controller.signal.aborted || sending.current) return;
-      setSnapshot({ query: stateQuery, state });
+      setSnapshot({ query: stateQuery, state, includesRoomVolumes: !!stateQuery && roomVolumesVisible });
       if (state.status === 'ready' && state.system) setSystem(state.system);
       setChangingTrack(false);
     }
@@ -121,7 +121,12 @@ export function useSonos(active: boolean, fullScreen = false) {
     });
   }
 
-  return { state, pending, changingTrack, error, send, roomControls: { system, selectRoom, applyRooms, setVolumesVisible: setRoomVolumesVisible }, favorites: { list, play: (id: string) => run(
-    new URLSearchParams({ favorite: id }), 'Sonos could not play that favorite. Try again.',
-  ) } };
+  return {
+    state, pending, changingTrack, error, send,
+    roomControls: {
+      system, selectRoom, applyRooms, setVolumesVisible: setRoomVolumesVisible,
+      volumesReady: snapshot?.query === stateQuery && snapshot.includesRoomVolumes,
+    },
+    favorites: { list, play: (id: string) => run(new URLSearchParams({ favorite: id }), 'Sonos could not play that favorite. Try again.') },
+  };
 }
