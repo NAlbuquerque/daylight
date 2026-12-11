@@ -124,8 +124,7 @@ export function installDragScroll(root: Document) {
     event.stopPropagation();
   }, options);
 
-  // Embla listens to mouse events. Let it see sideways drags once pointermove
-  // has resolved the direction, and keep vertical scrolling local.
+  // Keep emulated mouse and direct touch drags local while scrolling a panel.
   root.addEventListener('mousemove', (event) => {
     if (gesture && !gesture.touch) event.stopImmediatePropagation();
   }, options);

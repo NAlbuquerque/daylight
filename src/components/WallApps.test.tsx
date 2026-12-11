@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { appTransitions } from '../domain/wallAppearance';
 import { defaultConfiguration } from '../domain/dashboard';
 import { CalendarApp } from '../modules/calendar/CalendarApp';
 import type { WeatherData } from '../modules/weather/forecast';
@@ -392,19 +393,19 @@ it('follows the playing queue track across pages and lets the user return after 
   expect(playing()).toContain('Track 65');
 });
 
-describe('wall app swipes', () => {
+describe('wall app gestures', () => {
   beforeEach(() => {
-    // Give the carousel measurable slides in jsdom, which has no layout engine.
+    // Give the Sonos gallery measurable slides in jsdom, which has no layout engine.
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.matches('.wall-app-track, .sonos-favorites-track') ? this.parentElement : null;
+      return this.matches('.sonos-favorites-track') ? this.parentElement : null;
     });
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
       if (this.matches('.sonos-favorites-track')) return 500;
       if (this.matches('.sonos-favorites-slide')) return 230;
-      return this.matches('.wall-app-track, .wall-app-page') ? 700 : 0;
+      return 0;
     });
     vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
-      const width = this.matches('.wall-app-page') ? 700 : this.matches('.sonos-favorites-slide') ? 230 : 0;
+      const width = this.matches('.sonos-favorites-slide') ? 230 : 0;
       return width ? width * Array.from(this.parentElement!.children).indexOf(this) : 0;
     });
   });
@@ -427,18 +428,18 @@ describe('wall app swipes', () => {
     });
   }
 
-  it.each([['dashboard', -1, 'letter-board'], ['letter-board', 1, 'dashboard']] as const)(
-    'pages from %s to its adjacent app', (active, direction, destination) => {
+  it.each([['dashboard', -1], ['letter-board', 1]] as const)(
+    'keeps %s active on horizontal touch gestures', (active, direction) => {
       const { content, onSwitch } = renderApps(active);
       drag(content, [[350, 100], [350 + 80 * direction, 122], [350 + 220 * direction, 126]]);
-      expect(onSwitch).toHaveBeenCalledExactlyOnceWith(destination);
+      expect(onSwitch).not.toHaveBeenCalled();
     },
   );
 
   it.each([
-    { x: 220, y: 25, destination: 'letter-board', scrollTop: 0 },
-    { x: 100, y: 220, destination: undefined, scrollTop: 220 },
-  ])('routes mouse-emulating touch by direction ($x, $y)', ({ x, y, destination, scrollTop }) => {
+    { x: 220, y: 25, scrollTop: 0 },
+    { x: 100, y: 220, scrollTop: 220 },
+  ])('routes mouse-emulating touch by direction ($x, $y)', ({ x, y, scrollTop }) => {
     const { content, onSwitch } = renderApps();
     const page = content.closest<HTMLElement>('.wall-app-page')!;
     page.style.overflowY = 'auto';
@@ -467,17 +468,10 @@ describe('wall app swipes', () => {
         dispatch('up', 1);
       });
       expect(page.scrollTop).toBe(scrollTop);
-      if (destination) expect(onSwitch).toHaveBeenCalledExactlyOnceWith(destination);
-      else expect(onSwitch).not.toHaveBeenCalled();
+      expect(onSwitch).not.toHaveBeenCalled();
     } finally {
       cleanup();
     }
-  });
-
-  it('keeps the current app when a drag reaches the first edge', () => {
-    const { content, onSwitch } = renderApps();
-    drag(content, [[100, 100], [225, 112], [425, 116]]);
-    expect(onSwitch).not.toHaveBeenCalled();
   });
 
   it('keeps vertical scroll gestures and form interactions in the current app', () => {
@@ -487,14 +481,14 @@ describe('wall app swipes', () => {
     expect(onSwitch).not.toHaveBeenCalled();
   });
 
-  it('allows a swipe to start on an event button without activating it', () => {
+  it('leaves event buttons available after a horizontal gesture', () => {
     const onClick = vi.fn();
     const { viewport, onSwitch } = renderApps('dashboard', true, 'top', <><p>Dashboard</p><button onClick={onClick}>Event</button></>);
     const button = viewport.querySelector('button')!;
     drag(button, [[500, 100], [420, 104], [280, 107]]);
     act(() => button.click());
-    expect(onSwitch).toHaveBeenCalledExactlyOnceWith('letter-board');
-    expect(onClick).not.toHaveBeenCalled();
+    expect(onSwitch).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledOnce();
   });
 
   it('throws the full-width crate past several sleeves and plays a visible album directly', () => {
@@ -535,8 +529,28 @@ describe('wall app swipes', () => {
     expect(play).not.toHaveBeenCalled();
 
     drag(content, swipe);
-    expect(onSwitch).toHaveBeenCalledExactlyOnceWith('letter-board');
+    expect(onSwitch).not.toHaveBeenCalled();
   });
+});
+
+it.each(appTransitions)('switches from the tray with the %s style', (transition) => {
+  const render = (active: WallApp) => {
+    root.render(<WallApps active={active} transition={transition}
+      dashboard={<p>Dashboard</p>} letterBoard={<p>Board</p>}
+      onSwitch={render} onSettings={() => {}} keepDockOpen />);
+  };
+  act(() => render('dashboard'));
+  const viewport = container.querySelector('.wall-app-viewport')!;
+  expect(viewport.getAttribute('data-transition')).toBe(transition);
+  expect(viewport.querySelector('[data-fade]')).toBeNull();
+  const tray = container.querySelector('[aria-label="App Tray"]')!;
+  const board = Array.from(tray.querySelectorAll('button')).find((button) => button.textContent === 'Letter Board')!;
+  act(() => board.click());
+  expect(board.getAttribute('aria-current')).toBe('page');
+  const active = viewport.querySelector('[data-position="active"]')!;
+  expect(active.textContent).toBe('Board');
+  expect(active.getAttribute('data-fade')).toBe(transition === 'instant' ? null : 'incoming');
+  expect(viewport.querySelector('[inert]')?.textContent).toBe('Dashboard');
 });
 
 describe('Dashboard shortcut', () => {

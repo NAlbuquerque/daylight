@@ -29,15 +29,9 @@
   touch-action: pan-y pinch-zoom;
 }
 
-.wall-app-track {
-  display: flex;
-  height: 100%;
-  touch-action: pan-y pinch-zoom;
-  transform: translateX(var(--initial-app-position, 0%));
-}
-
 .wall-app-page {
-  flex: 0 0 100%;
+  position: absolute;
+  inset: 0;
   min-width: 0;
   overflow: hidden auto;
   padding-bottom: var(--wall-page-end);
@@ -51,6 +45,45 @@
 }
 
 .wall-app-page[data-touch-scroll] { touch-action: pinch-zoom; }
+
+.wall-app-page[data-app="dashboard"] {
+  background: var(--canvas);
+}
+
+.wall-app-page[data-position="inactive"] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wall-app-viewport[data-transition="fade"] .wall-app-page[data-fade="incoming"] {
+    animation: wall-app-fade-in 120ms ease-out;
+  }
+
+  .wall-app-viewport[data-transition="scale-fade"] .wall-app-page[data-fade="incoming"] {
+    z-index: 1;
+    animation: wall-app-forward-in 240ms ease-out;
+  }
+
+  .wall-app-viewport[data-transition="scale-fade"] .wall-app-page[data-fade="outgoing"] {
+    animation: wall-app-forward-out 240ms ease-in;
+  }
+
+  @keyframes wall-app-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes wall-app-forward-in {
+    from { opacity: 0; transform: scale3d(.998, .998, 1); }
+    to { opacity: 1; transform: scale3d(1, 1, 1); }
+  }
+
+  @keyframes wall-app-forward-out {
+    from { visibility: visible; opacity: 1; transform: scale3d(1, 1, 1); }
+    to { visibility: hidden; opacity: 0; transform: scale3d(1.002, 1.002, 1); }
+  }
+}
 
 .wall-app-shell:has(.wall-dock-layer[data-edge="bottom"][data-expanded="true"]) {
   --wall-page-end: var(--wall-tray-clearance);

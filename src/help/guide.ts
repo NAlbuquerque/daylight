@@ -88,7 +88,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'appearance',
     title: 'Appearance',
-    summary: 'On the wall, open Settings → Appearance to choose Light or Dark and set the wall text size to Small, Medium, or Large. Tap Save settings to apply your choices.',
+    summary: 'On the wall, open Settings → Appearance to choose Light or Dark and set the wall text size to Small, Medium, or Large. Choose Scale and Fade, Fade, or Instant for app switching. Tap Save settings to apply your choices.',
   },
   {
     id: 'weather-app',

@@ -1,8 +1,7 @@
-import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, CalendarDays, CloudSun, House, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button } from '../ui/Controls';
-import { scrollTargets } from '../ui/dragScroll';
+import { defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
 import { Panel } from '../ui/Panel';
 import { useAppTrayOrder } from './useAppTrayOrder';
 import { WallPageActivity } from '../lib/wallPageActivity';
@@ -34,15 +33,8 @@ function DashboardShortcut({ onBack }: { onBack: () => void }) {
   ) : null;
 }
 
-function allowAppDrag(root: HTMLElement, event: MouseEvent | TouchEvent) {
-  const target = event.target;
-  return target instanceof Element
-    && !target.closest('input, select, textarea, label, summary, [contenteditable], [role="slider"], [data-wall-swipe="local"], .calendar-filters, .size-wide .weather-window')
-    && !scrollTargets(target).horizontal
-    && !root.querySelector('.wall-app-page[data-position="active"] :is(.arranging, [data-editing="true"], dialog[open])');
-}
-
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', overlayRef }: {
+export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef }: {
+  transition?: AppTransition;
   trayEdge?: 'top' | 'bottom';
   active: WallApp;
   onSwitch: (app: WallApp) => void;
@@ -66,6 +58,12 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   const tray = useAppTrayOrder(defaultOrder);
   const expanded = dockOpen || keepDockOpen;
   const inward = trayEdge === 'top' ? 1 : -1;
+  const [appChange, setAppChange] = useState<{ current: WallApp; previous?: WallApp; transition: AppTransition }>({
+    current: active, transition,
+  });
+  if (appChange.current !== active || appChange.transition !== transition) {
+    setAppChange({ current: active, previous: appChange.current !== active ? appChange.current : undefined, transition });
+  }
 
   const hideDock = useCallback((restoreFocus = true) => {
     const focused = restoreFocus && dock.current?.contains(document.activeElement);
@@ -147,52 +145,20 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     const app = apps.find((entry) => entry.id === id);
     return app && pages[id] != null ? [app] : [];
   });
-  const activeIndex = available.findIndex(({ id }) => id === active);
-
-  const appOrder = available.map(({ id }) => id).join(' ');
-  const previousOrder = useRef(appOrder);
-  const initialIndex = useRef(Math.max(0, activeIndex));
-  const [viewportRef, carousel] = useEmblaCarousel({
-    align: 'start',
-    containScroll: false,
-    startIndex: initialIndex.current,
-    watchSlides: false,
-    watchFocus: false,
-    watchDrag: (api, event) => allowAppDrag(api.rootNode(), event),
-    breakpoints: { '(prefers-reduced-motion: reduce)': { duration: 0 } },
-  });
-
-  useLayoutEffect(() => {
-    if (!carousel || activeIndex < 0) return;
-    if (previousOrder.current !== appOrder) {
-      previousOrder.current = appOrder;
-      carousel.reInit({ startIndex: activeIndex });
-    } else if (carousel.selectedScrollSnap() !== activeIndex) {
-      carousel.scrollTo(activeIndex);
-    }
-    const select = () => {
-      const next = available[carousel.selectedScrollSnap()];
-      if (next && next.id !== active) onSwitch(next.id);
-    };
-    carousel.on('select', select);
-    return () => { carousel.off('select', select); };
-  }, [carousel, activeIndex, active, appOrder, available, onSwitch]);
-
   return (
     <main className="app wall-view wall-app-shell">
-      <section ref={viewportRef} className="wall-app-viewport" aria-label="App Canvas"
+      <section className="wall-app-viewport" data-transition={transition} aria-label="App Canvas"
         onPointerDownCapture={(event) => {
           if (event.isPrimary && event.button === 0 && expanded && !keepDockOpen && !tray.dragging
             && event.currentTarget.contains(event.target as Node)) hideDock(false);
         }}>
-        <div className="wall-app-track" style={{ '--initial-app-position': `${-Math.max(0, activeIndex) * 100}%` } as CSSProperties}>
-          {available.map(({ id }, index) => (
-            <div key={id} className="wall-app-page" data-touch-scroll={id === 'calendar' ? true : undefined} data-position={id === active ? 'active' : index < activeIndex ? 'left' : 'right'}
-              inert={id !== active}>
-              <WallPageActivity value={id === active}>{pages[id]}</WallPageActivity>
-            </div>
-          ))}
-        </div>
+        {available.map(({ id }) => (
+          <div key={id} className="wall-app-page" data-app={id} data-touch-scroll={id === 'calendar' ? true : undefined} data-position={id === active ? 'active' : 'inactive'}
+            data-fade={transition !== 'instant' && appChange.previous ? (id === active ? 'incoming' : id === appChange.previous ? 'outgoing' : undefined) : undefined}
+            inert={id !== active}>
+            <WallPageActivity value={id === active}>{pages[id]}</WallPageActivity>
+          </div>
+        ))}
       </section>
       {overlayRef && <div ref={overlayRef} />}
       {status && <div className="wall-edit-overlay wall-layout-status">{status}</div>}

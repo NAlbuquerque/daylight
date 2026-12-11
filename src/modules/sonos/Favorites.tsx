@@ -37,7 +37,6 @@ export function Favorites({ list, pending, startingId, error, showLogo, crate = 
     ...galleryOptions,
     ...(crate ? { align: 'start' as const, containScroll: 'keepSnaps' as const, dragFree: true, watchFocus: true } : { skipSnaps: true }),
     watchDrag: (api, event) => {
-      // Embla listens to native drag starts. Claim this one before it reaches the app carousel.
       event.stopPropagation();
       return !api.rootNode().closest('[aria-busy="true"]');
     },

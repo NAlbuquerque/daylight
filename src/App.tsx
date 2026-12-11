@@ -349,7 +349,7 @@ export function App() {
         onClose={closeSettings} calendars={calendar?.calendars} todaySettings={moduleSettings.agenda}
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
-      <WallApps active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
+      <WallApps transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
         weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallApp === 'weather'} />}
         calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}

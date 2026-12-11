@@ -273,7 +273,7 @@ export function Dashboard({ configuration, calendar, travel, weather, home, home
   const DragIcon = drag ? moduleIcons[drag.source] : undefined;
   const hiddenModules = configuration.modules.filter((module) => !module.enabled);
   const overlay = isArranging ? (renderTrayActions ? 'status' : 'tray') : status ? 'status' : undefined;
-  // The carousel transforms its slide track. Keep fixed controls in wall coordinates.
+  // The page can transform during app switches. Keep fixed controls in wall coordinates.
   const aboveSlide = (content: ReactNode) => overlayHost ? createPortal(content, overlayHost) : content;
 
   return (

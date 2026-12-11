@@ -188,11 +188,11 @@ export function openLayout(dataDirectory: string, pin?: string) {
       if (payload.wallAppearance !== undefined) {
         if (!onThisDevice(request)) return send(403, { error: 'Change appearance directly on the wall.' });
         if (!isWallAppearance(payload.wallAppearance)) return send(400, { error: 'The wall appearance settings are invalid.' });
-        const { theme, textSize } = payload.wallAppearance;
+        const { theme, textSize, appTransition } = payload.wallAppearance;
         if (revision === previousRevision && theme !== previous.wallAppearance?.theme && theme !== 'light' && theme !== 'dark') {
           return send(400, { error: 'Choose Light or Dark for the wall theme.' });
         }
-        next.wallAppearance = theme || textSize ? { theme, textSize } : undefined;
+        next.wallAppearance = theme || textSize || appTransition ? { theme, textSize, appTransition } : undefined;
       }
       if (payload.preferences === undefined && payload.wallAppearance === undefined) return send(400, { error: 'No system preferences were supplied.' });
       configuration = next;
@@ -201,9 +201,10 @@ export function openLayout(dataDirectory: string, pin?: string) {
       || !isDashboardConfiguration(configuration)) {
       return send(400, { error: 'The layout has invalid settings.' });
     }
-    if (!preferencesRequest && (previous.wallAppearance?.theme !== configuration.wallAppearance?.theme
-      || previous.wallAppearance?.textSize !== configuration.wallAppearance?.textSize)
-      && revision === previousRevision) {
+    const appearanceChanged = previous.wallAppearance?.theme !== configuration.wallAppearance?.theme
+      || previous.wallAppearance?.textSize !== configuration.wallAppearance?.textSize
+      || previous.wallAppearance?.appTransition !== configuration.wallAppearance?.appTransition;
+    if (!preferencesRequest && appearanceChanged && revision === previousRevision) {
       return send(403, { error: 'Change appearance directly on the wall under Appearance.' });
     }
     if (!update.run(JSON.stringify(configuration), revision).changes) {
@@ -227,8 +228,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
       if (JSON.stringify(previous.regionalPreferences) !== JSON.stringify(configuration.regionalPreferences)) {
         activity.logger('system').log('info', 'Regional preferences saved.');
       }
-      if (previous.wallAppearance?.theme !== configuration.wallAppearance?.theme
-        || previous.wallAppearance?.textSize !== configuration.wallAppearance?.textSize) {
+      if (appearanceChanged) {
         activity.logger('system').log('info', 'Wall appearance settings saved.');
       }
     } catch {

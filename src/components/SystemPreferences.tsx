@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { isRegionalPreferences, type RegionalPreferences } from '../domain/dashboard';
-import { isWallAppearance, textSizes, type WallAppearance } from '../domain/wallAppearance';
+import { appTransitions, defaultAppTransition, isWallAppearance, textSizes, type WallAppearance } from '../domain/wallAppearance';
 import { WallThemeChoices } from '../ui/AppearanceControl';
 import { Button, Select } from '../ui/Controls';
 import { SettingChoices } from '../ui/SettingChoices';
@@ -17,6 +17,8 @@ const sizeLabels = { standard: 'Small', large: 'Medium', 'extra-large': 'Large' 
 const textSizeOptions = textSizes.map((value, index) => ({
   value, label: sizeLabels[value], icon: <span style={{ fontSize: 15 + index * 4 }}>Aa</span>,
 }));
+const transitionLabels = { 'scale-fade': 'Scale and Fade', fade: 'Fade', instant: 'Instant' } as const;
+const transitionOptions = appTransitions.map((value) => ({ value, label: transitionLabels[value] }));
 const temperatureOptions = [{ value: 'F', label: '°F' }, { value: 'C', label: '°C' }] as const;
 const timeFormatOptions = [{ value: '12h', label: '12 hr' }, { value: '24h', label: '24 hr' }] as const;
 
@@ -84,7 +86,8 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
   const regionalChanged = preferences.temperatureUnit !== saved.preferences.temperatureUnit
     || preferences.timeFormat !== saved.preferences.timeFormat || preferences.timeZone !== saved.preferences.timeZone;
   const appearanceChanged = wallAppearance?.theme !== saved.wallAppearance?.theme
-    || wallAppearance?.textSize !== saved.wallAppearance?.textSize;
+    || wallAppearance?.textSize !== saved.wallAppearance?.textSize
+    || wallAppearance?.appTransition !== saved.wallAppearance?.appTransition;
   const dirty = displayOnly ? appearanceChanged : regionalChanged;
 
   function changeRegional(changes: Partial<RegionalPreferences>) {
@@ -112,6 +115,8 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
       <WallThemeChoices value={wallAppearance?.theme} onChange={(theme) => changeAppearance({ theme })} />
       <SettingChoices label="Wall text size" value={wallAppearance?.textSize ?? readTextSize()}
         options={textSizeOptions} onChange={(textSize) => changeAppearance({ textSize })} />
+      <SettingChoices label="App transition" value={wallAppearance?.appTransition ?? defaultAppTransition}
+        options={transitionOptions} onChange={(appTransition) => changeAppearance({ appTransition })} />
     </fieldset>}
     {!displayOnly && <fieldset className="system-preferences-fields" disabled={busy}>
       <SettingChoices label="Temperature unit" value={preferences.temperatureUnit}
