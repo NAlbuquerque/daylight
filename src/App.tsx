@@ -3,7 +3,8 @@ import { FrontDoor } from './modules/home/FrontDoor';
 import { useFrontDoor } from './modules/home/useFrontDoor';
 import { defaultArrangeHoldMs, readArrangeHoldMs } from './domain/uiConfig';
 import { HomeApp } from './modules/home/HomeApp';
-import { useHomeAssistant } from './modules/home/useHomeAssistant';
+import { defaultHomeSettings } from './modules/home/settings';
+import { useHomeAssistant, useThermostatHistory } from './modules/home/useHomeAssistant';
 import { CalendarApp } from './modules/calendar/CalendarApp';
 import { useSonos } from './modules/sonos/useSonos';
 import { Sonos } from './modules/sonos/Sonos';
@@ -97,9 +98,15 @@ export function App() {
   const moduleSettings = { ...(saved?.configuration ?? cached).moduleSettings, ...settingsDraft?.changes };
   const needsSettingsPin = !!saved?.requiresPin && !unlocked;
   const frontDoor = useFrontDoor(true);
-  const home = useHomeAssistant(wallApp === 'home' || settingsOpen || (wallApp === 'dashboard'
-    && configuration.modules.some(({ id, enabled }) => id === 'home' && enabled)));
+  const homeVisible = wallApp === 'home' || (wallApp === 'dashboard'
+    && configuration.modules.some(({ id, enabled }) => id === 'home' && enabled));
+  const home = useHomeAssistant(homeVisible || settingsOpen);
   const homeSnapshot = home.snapshot;
+  const homeSettings = configuration.moduleSettings.home ?? (homeSnapshot?.status === 'ready'
+    ? defaultHomeSettings(homeSnapshot.readings, homeSnapshot.lights) : undefined);
+  const thermostatId = homeSettings?.showThermostatHistory !== false && homeSnapshot?.status === 'ready'
+    ? homeSnapshot.readings.find(({ id, kind }) => id === homeSettings?.readingId && kind === 'thermostat')?.id : undefined;
+  const thermostatHistory = useThermostatHistory(thermostatId, homeVisible);
   const sonos = useSonos(sonosEnabled && (wallApp === 'sonos' || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled))), wallApp === 'sonos');
   const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone, settingsOpen || wallApp === 'dashboard',
@@ -314,7 +321,7 @@ export function App() {
     />
   );
   const dashboard = (
-    <Dashboard weather={weather} home={homeSnapshot} homeControls={home}
+    <Dashboard weather={weather} home={homeSnapshot} homeControls={home} thermostatHistory={thermostatHistory}
       onOpenHome={() => switchWallApp('home')}
       sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
       sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
@@ -354,7 +361,8 @@ export function App() {
         weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallApp === 'weather'} />}
         calendar={<CalendarApp active={wallApp === 'calendar'} preferences={configuration.regionalPreferences}
           settings={configuration.moduleSettings.agenda} weather={weather} />}
-        home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} controls={home} preferences={configuration.regionalPreferences} />}
+        home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} settings={homeSettings}
+          thermostatHistory={thermostatHistory} controls={home} preferences={configuration.regionalPreferences} />}
         sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
         status={showStatus && wallApp !== 'dashboard' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
     </>

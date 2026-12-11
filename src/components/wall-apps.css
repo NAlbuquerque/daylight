@@ -1,23 +1,15 @@
 .app.wall-view.wall-app-shell {
   --display-scale: 1.6;
-  --wall-edge: clamp(4px, .65vw, 8px);
   --wall-page-end: max(36px, calc(env(safe-area-inset-bottom) + 24px));
   --wall-tray-inset: 24px;
   --wall-tray-clearance: calc(env(safe-area-inset-bottom) + var(--wall-tray-inset) + 78px);
   max-width: none;
-  padding: max(var(--wall-edge), env(safe-area-inset-top))
-    max(var(--wall-edge), env(safe-area-inset-right))
-    0
-    max(var(--wall-edge), env(safe-area-inset-left));
+  padding: 0;
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100dvh;
   overflow: clip;
-}
-
-.app.wall-view.wall-app-shell:has(.wall-app-page[data-position="active"] > .sonos-app) {
-  padding-block-start: env(safe-area-inset-top, 0px);
 }
 
 .wall-app-viewport {

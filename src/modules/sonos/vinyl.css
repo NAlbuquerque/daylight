@@ -248,11 +248,12 @@
 .sonos-vinyl-needle {
   position: absolute;
   z-index: 1;
-  left: var(--arm-pivot-x);
-  top: 94%;
+  /* Cover the cartridge and the angled stylus in the bottom of the 92 × 562 crop. */
+  left: calc(52 / 92 * 100%);
+  top: calc(518 / 562 * 100%);
   translate: -50% -50%;
-  width: 44px;
-  height: 44px;
+  width: max(var(--touch-target), calc(84 / 92 * 100%));
+  height: max(var(--touch-target), calc(90 / 562 * 100%));
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -403,9 +404,12 @@
   .sonos-vinyl-deck[data-seeking="false"][data-seek-pending="false"] .sonos-vinyl-arm {
     transition: transform 650ms linear;
   }
+  .sonos-vinyl-deck[data-track-changing="true"] .sonos-vinyl-arm {
+    transition: transform 300ms ease-in-out;
+  }
   .sonos-vinyl-controls :is(.sonos-volume, .sonos-controls) { transition: transform 220ms ease; }
-  .sonos-vinyl-in { animation: sonos-vinyl-in 460ms ease-out both; }
-  .sonos-vinyl-out { display: block; animation: sonos-vinyl-out 460ms ease-out both; }
+  .sonos-vinyl-in { animation: sonos-vinyl-in 460ms 300ms ease-out both; }
+  .sonos-vinyl-out { display: block; animation: sonos-vinyl-out 460ms 300ms ease-out both; }
   @keyframes sonos-vinyl-spin { to { transform: rotate(1turn); } }
   @keyframes sonos-artwork-loading { from { opacity: .35; } to { opacity: 1; } }
   @keyframes sonos-vinyl-in { from { transform: translateX(125%); } to { transform: translateX(0); } }

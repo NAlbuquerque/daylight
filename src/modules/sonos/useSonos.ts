@@ -6,20 +6,13 @@ export function useSonos(active: boolean, fullScreen = false) {
   const [system, setSystem] = useState<SonosSystem>();
   const [selectedRoom, setSelectedRoom] = useState<string>();
   const [pending, setPending] = useState(false);
+  const [changingTrack, setChangingTrack] = useState(false);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [list, setList] = useState<SonosFavorites>();
   const sending = useRef(false);
-  const speakers = useRef<HTMLDivElement>(null);
   const [roomVolumesVisible, setRoomVolumesVisible] = useState(false);
 
-  useEffect(() => {
-    const target = speakers.current;
-    if (!active || !fullScreen || !target || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setRoomVolumesVisible(entry.isIntersecting));
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [active, fullScreen]);
   const target = fullScreen ? selectedRoom : undefined;
   const stateQuery = fullScreen ? new URLSearchParams({ rooms: '', ...(target && { target }) }).toString() : '';
   const state = snapshot?.query === stateQuery ? snapshot.state : undefined;
@@ -29,14 +22,14 @@ export function useSonos(active: boolean, fullScreen = false) {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     function observe(state: SonosState) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || sending.current) return;
       setSnapshot({ query: stateQuery, state });
       if (state.status === 'ready' && state.system) setSystem(state.system);
+      setChangingTrack(false);
     }
     async function poll() {
       try {
-        const volumes = roomVolumesVisible || typeof IntersectionObserver === 'undefined';
-        const url = stateQuery ? `/api/sonos?${stateQuery}${volumes ? '' : '&volumes=0'}` : '/api/sonos';
+        const url = stateQuery ? `/api/sonos?${stateQuery}${roomVolumesVisible ? '' : '&volumes=0'}` : '/api/sonos';
         const response = await fetch(url, { signal: controller.signal });
         const next = response.ok ? await response.json() as SonosState : { status: 'unavailable' } as const;
         observe(next);
@@ -75,6 +68,8 @@ export function useSonos(active: boolean, fullScreen = false) {
     if (sending.current) return false;
     sending.current = true;
     setPending(true);
+    const action = query.get('action');
+    if (action === 'Next' || action === 'Previous' || query.has('queueTrack') || query.has('favorite')) setChangingTrack(true);
     setError('');
     try {
       const commandTarget = (state?.status === 'ready' ? state.system?.selected : undefined)
@@ -88,6 +83,7 @@ export function useSonos(active: boolean, fullScreen = false) {
       return true;
     } catch {
       setError(failure);
+      setChangingTrack(false);
       return false;
     } finally {
       sending.current = false;
@@ -123,7 +119,7 @@ export function useSonos(active: boolean, fullScreen = false) {
     });
   }
 
-  return { state, pending, error, send, speakers, roomControls: { system, selectRoom, applyRooms }, favorites: { list, play: (id: string) => run(
+  return { state, pending, changingTrack, error, send, roomControls: { system, selectRoom, applyRooms, setVolumesVisible: setRoomVolumesVisible }, favorites: { list, play: (id: string) => run(
     new URLSearchParams({ favorite: id }), 'Sonos could not play that favorite. Try again.',
   ) } };
 }

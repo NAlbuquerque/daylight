@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appTransitions } from '../domain/wallAppearance';
 import { defaultConfiguration } from '../domain/dashboard';
 import { CalendarApp } from '../modules/calendar/CalendarApp';
+import { HomeApp } from '../modules/home/HomeApp';
+import type { HomeSnapshot } from '../modules/home/types';
 import type { WeatherData } from '../modules/weather/forecast';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
@@ -52,6 +54,34 @@ function renderApps(active: WallApp = 'dashboard', keepDockOpen = true, trayEdge
   const content = viewport.querySelector('[data-position="active"] p')!;
   return { viewport, content, onSwitch };
 }
+
+it('shows the selected dashboard devices and thermostat history above the full Home device list', () => {
+  const snapshot: HomeSnapshot = { status: 'ready', readings: [
+    { id: 'climate.hall', name: 'Hallway thermostat', room: 'Hallway', kind: 'thermostat', value: 20 },
+    { id: 'climate.bedroom', name: 'Bedroom thermostat', room: 'Bedroom', kind: 'thermostat', value: 22, target: 23 },
+  ], lights: [
+    { id: 'light.hall', name: 'Hallway light', room: 'Hallway', on: false },
+    { id: 'light.bedroom', name: 'Bedroom light', room: 'Bedroom', on: true },
+    { id: 'light.entry', name: 'Entry light', room: 'Hallway', on: true },
+  ] };
+  const setLights = vi.fn(async () => {});
+  const render = (showThermostatHistory: boolean) => act(() => root.render(
+    <HomeApp snapshot={snapshot} preferences={defaultConfiguration.regionalPreferences}
+      settings={{ readingId: 'climate.bedroom', lightIds: ['light.hall', 'light.bedroom'], showThermostatHistory }}
+      thermostatHistory={{ end: Date.UTC(2026, 0, 1), temperatures: [21, 22] }}
+      controls={{ pending: false, error: '', setLights }} />,
+  ));
+  render(true);
+  const overview = container.querySelector('.home-app-overview')!;
+  expect(overview.querySelector('h3')?.textContent).toBe('Bedroom thermostat');
+  expect(overview.querySelector('.home-thermostat-plot input')).not.toBeNull();
+  expect(container.querySelector('.home-app-grid')?.textContent).toContain('Hallway thermostat');
+  expect(container.querySelector('.home-app-grid')?.textContent).toContain('Entry light');
+  act(() => overview.querySelector<HTMLButtonElement>('[aria-label="Selected lights"]')!.click());
+  expect(setLights).toHaveBeenCalledExactlyOnceWith(['light.hall', 'light.bedroom'], true);
+  render(false);
+  expect(overview.querySelector('.home-thermostat-trend')).toBeNull();
+});
 
 function touch(target: Element, type: string, x: number, y: number, time: number) {
   const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
@@ -196,17 +226,27 @@ it('keeps the same Vinyl record when pausing or resuming temporarily drops track
   const track = { status: 'ready' as const, transport: 'PLAYING', rooms: ['Kitchen'], title: 'Track', artist: 'Artist',
     trackKey: 'track', progress: { elapsed: 20, duration: 240 }, artwork: 'https://example.test/cover.jpg' };
   const render = (changes: Partial<typeof track>) => act(() => root.render(<SonosCard layout="vinyl" state={{ ...track, ...changes }} />));
+  const angle = () => container.querySelector<HTMLElement>('.sonos-vinyl-arm')?.style.getPropertyValue('--needle-angle');
   render({});
+  expect(angle()).not.toBe('0deg');
   const disc = container.querySelector('.sonos-vinyl-disc');
   render({ transport: 'PAUSED_PLAYBACK', progress: undefined, artwork: undefined });
+  expect(angle()).toBe('0deg');
   render({ transport: 'TRANSITIONING', trackKey: undefined, title: '', progress: undefined, artwork: undefined });
+  expect(angle()).toBe('0deg');
   expect(container.querySelector('.sonos-vinyl-disc')).toBe(disc);
   expect(disc?.querySelector('img')?.getAttribute('src')).toBe(track.artwork);
   render({});
+  expect(angle()).not.toBe('0deg');
   expect(container.querySelector('.sonos-vinyl-disc')).toBe(disc);
   expect(container.querySelector('.sonos-vinyl-out')).toBeNull();
   render({ trackKey: 'next-track', title: 'Next song' });
   expect(container.querySelector('.sonos-vinyl-out')).not.toBeNull();
+  expect(angle()).toBe('0deg');
+  act(() => container.querySelector('.sonos-vinyl-out')?.dispatchEvent(new Event('animationend', { bubbles: true })));
+  expect(angle()).not.toBe('0deg');
+  render({ transport: 'STOPPED' });
+  expect(angle()).toBe('0deg');
 });
 
 it('swaps the Vinyl record once when an automatic track change settles', () => {
@@ -287,23 +327,23 @@ it('previews a Vinyl needle drag and sends one seek only when released', () => {
     touch(needle, type, 326.8 - 248 * Math.sin(radians), 96 + 248 * Math.cos(radians), 0);
   }
   expect(deck.querySelector('.sonos-vinyl-controls')?.hasAttribute('inert')).toBe(true);
-  point('pointerdown', 22);
-  point('pointerup', 22);
+  point('pointerdown', 0);
+  point('pointerup', 0);
   expect(send).not.toHaveBeenCalled();
-  point('pointerdown', 22);
+  point('pointerdown', 0);
   point('pointermove', 31.5);
   expect(deck.querySelector('output')?.textContent).toBe('2:00');
   expect(send).not.toHaveBeenCalled();
   point('pointercancel', 31.5);
   expect(deck.querySelector('output')).toBeNull();
   expect(send).not.toHaveBeenCalled();
-  point('pointerdown', 22);
+  point('pointerdown', 0);
   point('pointermove', 31.5);
   point('pointerup', 31.5);
   expect(send).toHaveBeenCalledExactlyOnceWith({ seek: 120, trackKey: 'track' });
   expect(needle.getAttribute('aria-valuenow')).toBe('50');
   expect(deck.dataset.seekPending).toBe('true');
-  point('pointerdown', 31.5);
+  point('pointerdown', 0);
   point('pointermove', 41);
   expect(deck.querySelector('output')?.textContent).toBe('3:55');
   point('pointerup', 41);
@@ -352,7 +392,7 @@ it('parks a Vinyl arm on drop, pauses once, and lets it seek back onto the recor
   point('pointerup', 22);
   expect(send).toHaveBeenCalledTimes(2);
   expect(send).toHaveBeenLastCalledWith({ seek: 0, trackKey: 'track' });
-  expect(arm.style.getPropertyValue('--needle-angle')).toBe('22deg');
+  expect(arm.style.getPropertyValue('--needle-angle')).toBe('0deg');
   expect(deck.dataset.playing).toBe('false');
 });
 
@@ -493,23 +533,25 @@ describe('wall app gestures', () => {
 
   it('throws the full-width crate past several sleeves and plays a visible album directly', () => {
     const play = vi.fn();
-    const items = Array.from({ length: 10 }, (_, index) => ({
+    const items = Array.from({ length: 11 }, (_, index) => ({
       id: String(index), title: `Record ${index}`, playable: true,
     }));
     const { viewport, onSwitch } = renderApps('dashboard', true, 'top',
       <Favorites crate pending={false} onPlay={play} list={{ status: 'ready', items }} />);
     const covers = Array.from(viewport.querySelectorAll<HTMLButtonElement>('.sonos-favorite'));
-    drag(covers[0], [[480, 100], [400, 103], [275, 106]], 25);
+    const columns = Array.from(viewport.querySelectorAll('.sonos-favorites-slide'), (column) => column.children.length);
+    expect(columns).toEqual([2, 2, 2, 2, 2, 1]);
+    drag(covers[1], [[480, 200], [400, 203], [275, 206]], 25);
     expect(covers.findIndex((cover) => cover.getAttribute('aria-current') === 'true')).toBeGreaterThan(1);
     expect(onSwitch).not.toHaveBeenCalled();
     expect(play).not.toHaveBeenCalled();
 
     act(() => {
       // Start a separate tap after Embla suppresses the drag's synthetic click.
-      covers[4].click();
-      covers[4].click();
+      covers[5].click();
+      covers[5].click();
     });
-    expect(play).toHaveBeenCalledExactlyOnceWith(items[4], covers[4]);
+    expect(play).toHaveBeenCalledExactlyOnceWith(items[5], covers[5]);
   });
 
   it('keeps swipes in the vinyl gallery, even at the last sleeve', () => {

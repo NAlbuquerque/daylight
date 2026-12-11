@@ -20,7 +20,7 @@ import { defaultTodaySettings } from '../modules/today/settings';
 export interface DashboardModuleData {
   clock?: Date;
   home?: HomeSnapshot;
-  thermostatHistory?: ThermostatHistory;
+  thermostatHistory?: ThermostatHistory | null;
   sonos?: SonosState;
   weather?: WeatherData;
   agenda?: TodayData;
@@ -105,7 +105,7 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
       travel={data?.travel} previewTime={data?.clock} week={data?.week} fillUpcoming={size === 'tall'}
       settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
     case 'home': return <HomeCard preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
-      controls={homeControls} onOpen={onOpenHome} sampleHistory={data?.thermostatHistory} />;
+      controls={homeControls} onOpen={onOpenHome} thermostatHistory={data?.thermostatHistory} />;
     case 'countdown': return <Countdown data={data} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
   }
 }

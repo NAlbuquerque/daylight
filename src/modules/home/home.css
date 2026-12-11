@@ -70,7 +70,7 @@
   background: var(--surface-muted);
 }
 .home-thermostat[data-tone="heat"] { --thermostat-tone: var(--orange); }
-.home-thermostat-header { gap: 4px; align-items: center; min-width: 0; }
+.home-thermostat-header { display: flex; justify-content: space-between; gap: 4px; align-items: center; min-width: 0; }
 .home-thermostat-header h3 {
   margin: 0;
   overflow: hidden;
@@ -305,7 +305,7 @@
 .indoor-home-app {
   width: min(100%, 1160px);
   margin-inline: auto;
-  padding: clamp(12px, 3vw, 36px);
+  padding: var(--wall-app-inset-top) var(--wall-app-inset-right) var(--wall-app-inset) var(--wall-app-inset-left);
 }
 .indoor-home-app > header {
   display: flex;
@@ -326,8 +326,25 @@
   background: var(--surface-muted);
 }
 .home-app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 16px; }
-.home-device-panel { padding: clamp(12px, 3vw, 26px); }
-.home-device-panel h2 { margin: 0 0 8px; font-size: var(--type-section-title); font-weight: var(--type-heading-weight); }
+.home-device-panel, .home-app-overview { padding: clamp(12px, 3vw, 26px); }
+.home-app-overview {
+  container: home-app-overview / inline-size;
+  margin-block-end: 16px;
+}
+.indoor-home-app h2 { margin: 0 0 8px; font-size: var(--type-section-title); font-weight: var(--type-heading-weight); }
+.home-app-overview .indoor-home-summary { gap: 12px 24px; }
+.home-app-overview .indoor-home-summary p { margin: 0; }
+.home-app-overview .home-thermostat { --thermostat-dial-size: clamp(72px, 16cqi, 144px); }
+.home-app-overview .home-thermostat-header h3 { font-size: var(--type-module-title); }
+.home-app-overview :is(.home-thermostat-present small, .home-thermostat-trend) { font-size: var(--type-supporting); }
+.home-app-overview .home-thermostat-chart { --plot-height: clamp(72px, 19cqi, 144px); }
+@container home-app-overview (min-width: 630px) {
+  .home-app-overview .indoor-home-summary[data-thermostat="true"]:has(.indoor-home-lights) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    align-items: center;
+  }
+  .home-app-overview .indoor-home-summary[data-thermostat="true"] .indoor-home-lights { display: grid; }
+}
 .home-device-panel ul { margin: 0; padding: 0; list-style: none; }
 .home-device-row {
   font-size: var(--type-list);
@@ -364,7 +381,8 @@
 }
 .home-settings-fields fieldset input { flex: none; width: 20px; height: 20px; }
 
-.home-front-door { margin-block-end: 16px; }
+.home-front-door.ui-button { display: inline-flex; align-items: center; gap: 8px; margin-block-end: 16px; }
+.home-front-door svg { flex: none; }
 .front-door-view { width: min(960px, calc(100% - 24px)); padding: 16px; }
 .front-door-view::backdrop { background: var(--scrim); }
 .front-door-view :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

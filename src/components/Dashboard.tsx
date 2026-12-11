@@ -1,4 +1,4 @@
-import type { HomeControls, HomeSnapshot } from '../modules/home/types';
+import type { HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
 import { defaultArrangeHoldMs } from '../domain/uiConfig';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { Button } from '../ui/Controls';
@@ -26,6 +26,7 @@ interface Props {
   configuration: DashboardConfiguration;
   calendar?: CalendarSnapshot;
   home?: HomeSnapshot;
+  thermostatHistory?: ThermostatHistory | null;
   homeControls?: HomeControls;
   onOpenHome?: () => void;
   travel?: TravelEstimate | null;
@@ -59,7 +60,7 @@ function arrangeSize(size: ModuleSize) {
   return size === 'small' ? 'medium' : size;
 }
 
-export function Dashboard({ configuration, calendar, travel, weather, home, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+export function Dashboard({ configuration, calendar, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
   const [isArranging, setIsArranging] = useState(false);
   const suppressAddClick = useRef(false);
   const placedModule = useRef<ModuleId | null>(null);
@@ -334,7 +335,7 @@ export function Dashboard({ configuration, calendar, travel, weather, home, home
                   sonosControls={sonosControls}
                   sonosFavorites={sonosFavorites}
                   data={module.id === 'weather' || module.id === 'time-weather' ? { weather }
-                    : module.id === 'sonos' ? { sonos } : module.id === 'home' ? { home } : (module.id === 'agenda' || module.id === 'countdown') && calendar
+                    : module.id === 'sonos' ? { sonos } : module.id === 'home' ? { home, thermostatHistory } : (module.id === 'agenda' || module.id === 'countdown') && calendar
                     ? { agenda: calendar.data, calendars: calendar.calendars, travel, upcoming: calendar.upcoming, week: calendar.week } : undefined}
                   preferences={configuration.regionalPreferences}
                   moduleSettings={configuration.moduleSettings}

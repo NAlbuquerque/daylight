@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Disc3, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useWallPageActive } from '../../lib/wallPageActivity';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { sonosQueuePageSize, type SonosControls, type SonosQueue as Queue } from './types';
@@ -14,9 +15,10 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
   const queue = snapshot?.start === start ? snapshot.queue : undefined;
   const listRef = useRef<HTMLOListElement>(null);
   const current = queue?.status === 'ready' ? queue.current : undefined;
+  const active = useWallPageActive();
 
   useEffect(() => {
-    if (pending) return;
+    if (!active || pending) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
@@ -44,7 +46,7 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
     }
     void load();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [following, pending, start, target, trackKey]);
+  }, [active, following, pending, start, target, trackKey]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -84,7 +86,10 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
             {artwork && <img key={artwork} src={artwork} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
               onError={(event) => { event.currentTarget.hidden = true; }} />}
           </span>
-          <span>{title}{artist && <small>{artist}</small>}</span><Play size={16} aria-hidden="true" />
+          <span className="sonos-queue-track">
+            <span title={title}>{title}</span>
+            {artist && <small title={artist}>{artist}</small>}
+          </span><Play size={16} aria-hidden="true" />
         </Button>
       </li>)}
     </ol> : <p role="status">{!queue ? 'Loading queue…' : queue.status === 'unsupported' ? 'This source has no selectable Sonos queue.'

@@ -112,7 +112,7 @@
   flex-direction: column;
   max-width: none;
   min-height: 0;
-  padding: 0;
+  padding: var(--wall-app-inset-top) var(--wall-app-inset-right) 0 var(--wall-app-inset-left);
   border: 0;
   border-radius: 0;
   box-shadow: none;

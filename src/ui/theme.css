@@ -26,6 +26,10 @@ body, dialog {
   --type-compact: calc(clamp(12px, 1.25vi, 14px) * var(--text-size-preference));
   --touch-target: 44px;
   --radius-pill: 999px;
+  --wall-app-inset: clamp(12px, 3vi, 36px);
+  --wall-app-inset-top: max(var(--wall-app-inset), env(safe-area-inset-top, 0px));
+  --wall-app-inset-left: max(var(--wall-app-inset), env(safe-area-inset-left, 0px));
+  --wall-app-inset-right: max(var(--wall-app-inset), env(safe-area-inset-right, 0px));
   font-size: calc(100% * var(--text-scale));
   --canvas: light-dark(#f5f5f7, #000);
   --surface: light-dark(#fff, #1c2027);

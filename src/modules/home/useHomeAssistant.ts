@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { useWallPageActive } from '../../lib/wallPageActivity';
 import type { HomeSnapshot, ThermostatHistory } from './types';
 
 const endpoint = '/api/home-assistant';
@@ -59,9 +58,8 @@ export function useHomeAssistant(active: boolean) {
   return { snapshot, pending, error, setLights };
 }
 
-export function useThermostatHistory(id: string | undefined) {
+export function useThermostatHistory(id: string | undefined, active: boolean) {
   const [history, setHistory] = useState<{ id: string; data: ThermostatHistory | null }>();
-  const active = useWallPageActive();
 
   useEffect(() => {
     if (!active || !id) return;

@@ -18,7 +18,7 @@
   display: grid;
   overflow: clip;
   gap: clamp(12px, 2.4vw, 22px);
-  padding: clamp(14px, 4vw, 36px);
+  padding: var(--wall-app-inset-top) var(--wall-app-inset-right) var(--wall-app-inset) var(--wall-app-inset-left);
   color: var(--station-text);
   font-size: var(--type-body);
   line-height: 1.35;

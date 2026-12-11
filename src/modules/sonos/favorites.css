@@ -120,12 +120,10 @@
 .sonos-favorite-sleeve img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sonos-favorite-sleeve svg { width: 32%; height: auto; }
 .sonos-favorite-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   overflow: hidden;
+  text-overflow: ellipsis;
   text-align: center;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   font-size: var(--type-list);
   line-height: 1.2;
   font-weight: 600;
@@ -168,7 +166,7 @@
 
 
 .sonos-app .sonos-favorites[data-crate] {
-  --crate-sleeve: clamp(118px, 21cqi, 212px);
+  --crate-sleeve: clamp(108px, 17cqi, 170px);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -179,15 +177,17 @@
   display: flex;
   gap: 6px;
 }
-.sonos-favorites[data-crate] .sonos-favorites-gallery {
-  height: calc(var(--crate-sleeve) + 47px);
-}
+.sonos-favorites[data-crate] .sonos-favorites-gallery { container-type: normal; }
+.sonos-favorites[data-crate] .sonos-favorites-track { height: auto; }
 .sonos-favorites[data-crate] .sonos-favorites-slide {
   flex-basis: var(--crate-sleeve);
   perspective: none;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  row-gap: 6px;
 }
 .sonos-favorites[data-crate] .sonos-favorite.ui-button {
-  grid-template-rows: auto minmax(2.35em, auto);
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 6px 10px 4px 3px;
   align-self: start;
@@ -202,13 +202,10 @@
   box-shadow: inset 1px 0 0 #fff3, 0 2px 5px #0003;
 }
 .sonos-crate-title {
-  display: -webkit-box;
-  align-self: start;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   width: 100%;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: start;
   font-size: var(--type-list);
   line-height: 1.18;

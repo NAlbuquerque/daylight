@@ -3,13 +3,12 @@ import type { RegionalPreferences } from '../../domain/dashboard';
 import { formatTime } from '../../lib/format';
 import { formatReading, thermostatDialParts } from './presentation';
 import { thermostatHistoryMs, type HomeReading, type ThermostatHistory } from './types';
-import { useThermostatHistory } from './useHomeAssistant';
 
-export function ThermostatCard({ reading, preferences, showHistory, sample }: {
+export function ThermostatCard({ reading, preferences, showHistory, history }: {
   reading: HomeReading;
   preferences: RegionalPreferences;
   showHistory: boolean;
-  sample?: ThermostatHistory;
+  history?: ThermostatHistory | null;
 }) {
   const heading = useId();
   const tone = reading.mode === 'heating' ? 'heat' : reading.mode === 'cooling' ? 'cool' : undefined;
@@ -36,18 +35,15 @@ export function ThermostatCard({ reading, preferences, showHistory, sample }: {
         {!dial && <small>Unavailable</small>}
         {reading.target != null && <small>Set to <b>{temperature(reading.target)}</b></small>}
       </div>
-      {showHistory && <TemperatureTrend key={reading.id} id={reading.id} sample={sample} preferences={preferences} />}
+      {showHistory && <TemperatureTrend key={reading.id} data={history} preferences={preferences} />}
     </div>
   </section>;
 }
 
-function TemperatureTrend({ id, sample, preferences }: {
-  id: string;
-  sample?: ThermostatHistory;
+function TemperatureTrend({ data, preferences }: {
+  data?: ThermostatHistory | null;
   preferences: RegionalPreferences;
 }) {
-  const history = useThermostatHistory(sample ? undefined : id);
-  const data = sample ?? history;
   if (!data || data.temperatures.length < 2 || !data.temperatures.some((value) => value !== null)) {
     return <div className="home-thermostat-trend">
       <h4>Last 8 hr</h4>

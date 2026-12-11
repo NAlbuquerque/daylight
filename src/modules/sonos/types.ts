@@ -13,6 +13,7 @@ export type SonosRoomGroup = { id: string; members: string[] };
 export type SonosSystem = { selected: string; groups: SonosRoomGroup[]; rooms: SonosRoom[] };
 export type SonosRoomControls = {
   system?: SonosSystem;
+  setVolumesVisible?: (visible: boolean) => void;
   selectRoom: (room: string) => void;
   applyRooms: (group: string, expected: string[], rooms: string[]) => Promise<boolean>;
 };
@@ -23,6 +24,7 @@ export const sonosQueuePageSize = 30;
 export type SonosCommand = SonosAction | { volume: number; room?: string } | { mute: boolean } | { seek: number; trackKey: string } | { queueTrack: number; queueKey: string };
 export interface SonosControls {
   pending: boolean;
+  changingTrack?: boolean;
   error: string;
   send: (command: SonosCommand) => Promise<void>;
 }

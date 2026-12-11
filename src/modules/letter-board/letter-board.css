@@ -103,12 +103,11 @@
 }
 
 .letter-board-view[data-editing="true"] {
-  --editor-inset: clamp(10px, 2vi, 24px);
   display: grid;
   align-content: start;
   gap: clamp(10px, 1.5dvh, 20px);
   width: min(100%, 980px);
-  padding: var(--editor-inset);
+  padding: var(--wall-app-inset-top) var(--wall-app-inset-right) var(--wall-app-inset) var(--wall-app-inset-left);
 }
 .letter-board-editor-header {
   display: flex;

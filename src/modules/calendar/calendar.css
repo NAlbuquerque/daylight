@@ -6,7 +6,6 @@
   --calendar-today: color-mix(in srgb, var(--calendar-paper) 94%, var(--accent-fill));
   --calendar-now-color: light-dark(#a9432c, #ffad91);
   --calendar-gutter: clamp(56px, 8cqi, 95px);
-  --calendar-inset: clamp(12px, 3cqi, 36px);
   container: calendar-app / inline-size;
   display: flex;
   flex-direction: column;
@@ -44,7 +43,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: clamp(12px, 2cqi, 25px) var(--calendar-inset) clamp(13px, 2cqi, 22px);
+  padding: var(--wall-app-inset-top) var(--wall-app-inset-right) clamp(13px, 2cqi, 22px) var(--wall-app-inset-left);
   background: var(--calendar-header);
 }
 .calendar-clock {
@@ -81,7 +80,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 6px 16px;
-  padding: 7px var(--calendar-inset);
+  padding: 7px var(--wall-app-inset-right) 7px var(--wall-app-inset-left);
   border-block: 1px solid var(--line);
 }
 .calendar-views { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -106,7 +105,7 @@
   position: absolute;
   z-index: 3;
   inset: calc(100% + 6px) 0 auto auto;
-  width: min(300px, calc(100cqi - 2 * var(--calendar-inset)));
+  width: min(300px, calc(100cqi - var(--wall-app-inset-left) - var(--wall-app-inset-right)));
   max-height: min(360px, 55dvh);
   overflow: auto;
   padding: 4px 9px;
@@ -126,7 +125,7 @@
 }
 .calendar-filter-list label + label { border-block-start: 1px solid var(--line-subtle); }
 .calendar-filter-list input { width: 20px; height: 20px; margin: 0; }
-.calendar-app .calendar-status { padding: 7px var(--calendar-inset); color: var(--text-muted); background: var(--surface-muted); }
+.calendar-app .calendar-status { padding: 7px var(--wall-app-inset-right) 7px var(--wall-app-inset-left); color: var(--text-muted); background: var(--surface-muted); }
 
 .calendar-timeline {
   --calendar-hour: max(64px, calc((100dvh - var(--wall-page-end, 28px) - 260px) / var(--calendar-hours)));
@@ -305,7 +304,7 @@
   .calendar-event-slots .calendar-event-start { display: block; }
   .calendar-event-slots .calendar-event strong { font-size: var(--type-compact); }
 }
-.calendar-timeline-agenda { display: none; padding: 12px var(--calendar-inset); gap: 15px; }
+.calendar-timeline-agenda { display: none; padding: 12px var(--wall-app-inset-right) 12px var(--wall-app-inset-left); gap: 15px; }
 .calendar-agenda-day { display: grid; gap: 6px; }
 .calendar-agenda-day h2 { font-size: var(--type-section-title); font-weight: var(--type-heading-weight); line-height: 1.2; }
 .calendar-agenda-day h2[aria-current="date"] { color: var(--accent); }
