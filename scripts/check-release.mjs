@@ -62,11 +62,13 @@ try {
     assert.equal(response.status, 200);
     return await response.text();
   }))).join('\n');
-  const consoleEntry = assets.find((name) => /^PhoneConsole-.+\.js$/.test(name));
-  assert.ok(consoleEntry, 'Expected a bundled phone console');
-  const consoleScript = await fetch(`${base}/assets/${consoleEntry}`, { signal: AbortSignal.timeout(5000) });
-  assert.equal(consoleScript.status, 200);
-  await consoleScript.body?.cancel();
+  for (const name of ['PhoneConsole', 'VideoRemote']) {
+    const entry = assets.find((asset) => asset.startsWith(`${name}-`) && asset.endsWith('.js'));
+    assert.ok(entry, `Expected a bundled ${name} view`);
+    const script = await fetch(`${base}/assets/${entry}`, { signal: AbortSignal.timeout(5000) });
+    assert.equal(script.status, 200);
+    await script.body?.cancel();
+  }
 
   for (const name of ['nunito', 'kalam']) {
     const path = new RegExp(`/assets/${name}-latin-700-normal-[a-zA-Z0-9_-]+[.]woff2`).exec(css)?.[0];
@@ -99,11 +101,12 @@ try {
   assert.equal(systemInfo.restartEnabled, false);
   assert.equal(systemInfo.shutdownEnabled, false);
   assert.equal((await fetch(`${base}/api/system?view=manage`)).status, 401);
+  assert.equal((await fetch(`${base}/api/wall-video?view=remote`)).status, 401);
   assert.equal((await fetch(`${base}/api/preferences`)).status, 200);
   const calendars = await fetch(`${base}/api/calendars`, { signal: AbortSignal.timeout(5000) });
   assert.equal(calendars.status, 200);
   assert.deepEqual(await calendars.json(), { calendars: [], data: { status: 'demo' } });
-  console.log('Pi archive verified: wall view, browser bundle, Letter Board fonts, Sonos graphics, SQLite layout API, calendar API, and phone system console.');
+  console.log('Pi archive verified: wall view, browser bundle, Letter Board fonts, Sonos graphics, SQLite layout API, calendar API, phone system console, and video remote.');
 } finally {
   if (server && server.exitCode === null && server.signalCode === null) {
     const exited = once(server, 'exit');

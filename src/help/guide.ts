@@ -22,8 +22,8 @@ export const guideTopics: readonly GuideTopic[] = [
   },
   {
     id: 'send-youtube',
-    title: 'Send a YouTube video to the wall',
-    summary: 'Copy a video link in YouTube. On the same network, unlock the phone console and paste the link under Overview → Send to wall. Tap Send video. If playback needs a tap, press Play on the wall. Tap Close video to return to Daylight.',
+    title: 'Send and control wall video',
+    summary: 'Open Settings → Video on the wall and scan the QR code with a phone on the same network. Unlock with your edit PIN, paste a YouTube link, and tap Send video. Use the remote to play, pause, skip 15 seconds either way, mute, or set the volume. If autoplay is blocked, tap Play on the wall. Tap Close video on the wall to return to Daylight.',
   },
   {
     id: 'kiosk-mode',

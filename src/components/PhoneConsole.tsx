@@ -1,4 +1,3 @@
-import { SendWallVideo } from './SendWallVideo';
 import { Activity, Bell, List, Lock, RotateCw, Settings2, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
@@ -142,7 +141,6 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
       </nav>
 
       {page === 'overview' && <>
-        <SendWallVideo onLocked={() => setUnlocked(false)} />
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-status-heading">
           <header>
             <h2 id="system-status-heading">System status</h2>

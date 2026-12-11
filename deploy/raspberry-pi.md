@@ -115,9 +115,9 @@ Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated 
 
 The phone console prompts for the edit PIN when the browser has no unlocked session. Use the lock button in the console header to lock it again.
 
-## Send YouTube videos to the wall
+## Send and control YouTube videos on the wall
 
-Leave Daylight open in Chromium on the Pi at `http://127.0.0.1:4173` (the kiosk launcher uses this address). On the same network, copy a YouTube video link and paste it into **Overview → Send to wall** in the unlocked phone console. The Pi needs internet access to load YouTube. Some videos restrict embedded playback, and Chromium may require a tap on **Play**. Tap **Close video** on the wall to return to Daylight.
+Leave Daylight open in Chromium on the Pi at `http://127.0.0.1:4173` (the kiosk launcher uses this address). Open **Settings → Video** on the wall and scan the QR code with a phone on the same network. Unlock the video remote with your edit PIN, paste a YouTube link, and tap **Send video**. Close Settings on the wall to let the video open. Use the remote to play or pause, skip 15 seconds in either direction, mute or unmute, or adjust the video volume. The Pi needs internet access to load YouTube. Some videos restrict embedded playback, and Chromium may require a tap on **Play**. Tap **Close video** on the wall to return to Daylight.
 
 ## Shut down the Raspberry Pi
 

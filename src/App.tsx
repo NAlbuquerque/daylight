@@ -82,14 +82,22 @@ export function App() {
   }, []);
 
   const [arrangeHoldMs, setArrangeHoldMs] = useState(defaultArrangeHoldMs);
+  const [phoneAddresses, setPhoneAddresses] = useState<string[]>();
+  const uiConfigLoaded = useRef(false);
   useEffect(() => {
+    if (!settingsOpen && uiConfigLoaded.current) return;
     const controller = new AbortController();
-    void fetch('/api/ui-config', { signal: controller.signal })
-      .then(async (response) => response.ok ? await response.json() as { arrangeHoldMs?: unknown } : undefined)
-      .then((config) => { if (config && !controller.signal.aborted) setArrangeHoldMs(readArrangeHoldMs(config.arrangeHoldMs)); })
+    void fetch('/api/ui-config', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) })
+      .then(async (response) => response.ok ? await response.json() as { arrangeHoldMs?: unknown; phoneConsole?: string[] } : undefined)
+      .then((config) => {
+        if (!config || controller.signal.aborted) return;
+        uiConfigLoaded.current = true;
+        setArrangeHoldMs(readArrangeHoldMs(config.arrangeHoldMs));
+        setPhoneAddresses(config.phoneConsole);
+      })
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [settingsOpen]);
 
   const baseConfiguration = draft?.configuration ?? saved?.configuration ?? cached;
   const configuration = settingsDraft
@@ -341,7 +349,7 @@ export function App() {
       <WallVideo blocked={settingsOpen || !!frontDoor.view} />
       {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
       <AdminUnlockDialog prompt={prompt} touch onCancel={() => setSettingsDraft(null)} />
-      <SystemSettings admin={admin} open={settingsOpen}
+      <SystemSettings admin={admin} phoneAddresses={phoneAddresses} open={settingsOpen}
         preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
         layoutStatus={settingsOpen ? renderSettingsStatus() : undefined}
         savingSettings={settingsOpen && !!settingsDraft && !needsSettingsPin && connected}

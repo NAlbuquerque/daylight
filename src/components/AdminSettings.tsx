@@ -130,7 +130,7 @@ export function ReleaseControls({ admin, showInstalled = true, restarting = fals
   </>;
 }
 
-export function AdminSettings({ admin }: { admin: AdminControls }) {
+export function AdminSettings({ admin, phoneAddresses }: { admin: AdminControls; phoneAddresses?: string[] }) {
   const [updating, setUpdating] = useState(false);
   return <div className="admin-settings">
     <h4>Browser</h4>
@@ -145,6 +145,6 @@ export function AdminSettings({ admin }: { admin: AdminControls }) {
     <ReleaseControls admin={admin} onUpdateBusyChange={setUpdating} />
     <h4>Raspberry Pi</h4>
     <ShutdownControl admin={admin} disabled={updating} />
-    <PhoneConsoleAccess />
+    <PhoneConsoleAccess addresses={phoneAddresses} />
   </div>;
 }

@@ -18,6 +18,10 @@ if (import.meta.env.DEV && view === 'modules') {
   void import('./dev/ModuleLab').then(({ ModuleLab }) => {
     root.render(<StrictMode><ModuleLab /></StrictMode>);
   });
+} else if (view === 'video') {
+  void import('./components/VideoRemote').then(({ VideoRemote }) => {
+    root.render(<StrictMode><VideoRemote /></StrictMode>);
+  });
 } else if (view === 'manage' || view === 'edit') {
   void import('./components/PhoneConsole').then(({ PhoneConsole }) => {
     root.render(<StrictMode><PhoneConsole /></StrictMode>);

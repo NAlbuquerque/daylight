@@ -58,6 +58,8 @@
   font-size: var(--type-section-title);
 }
 .system-settings-rows { display: grid; gap: 16px; padding: 8px 16px 16px; }
+.system-settings-video { padding: 0 16px 16px; }
+.system-settings-video p { margin: 0; }
 .system-settings-group + .system-settings-group { margin-top: 12px; }
 .system-settings-group-label {
   display: block;

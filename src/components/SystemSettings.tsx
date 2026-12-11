@@ -1,6 +1,7 @@
+import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { AdminSettings } from './AdminSettings';
 import type { AdminControls } from './useAdminAccess';
-import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Music2, PanelBottom, PanelTop, Server, Settings, Shield } from 'lucide-react';
+import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Music2, PanelBottom, PanelTop, Server, Settings, Shield, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
@@ -29,6 +30,9 @@ const groups = [
     { id: 'home', label: 'Indoor climate & lights', title: 'Indoor climate & lights settings', Icon: House },
     { id: 'sonos', label: 'Sonos', title: 'Sonos settings', Icon: Music2 },
   ] },
+  { label: 'Remote control', items: [
+    { id: 'video', label: 'Video', title: 'Video', Icon: Video },
+  ] },
   { label: 'Activity', items: [
     { id: 'events', label: 'Events', title: 'Events', Icon: Bell },
     { id: 'log', label: 'General log', title: 'General log', Icon: List },
@@ -51,8 +55,9 @@ const sonosLayouts = [
   { value: 'vinyl', label: 'Vinyl' },
 ] as const;
 
-export function SystemSettings({ admin, open, dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
+export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
   admin: AdminControls;
+  phoneAddresses?: string[];
   open: boolean;
   homeSnapshot?: HomeSnapshot;
   homeSettings?: HomeSettings;
@@ -120,7 +125,10 @@ export function SystemSettings({ admin, open, dialogRef, onClose, preferences, c
               <h3>{title}</h3>
               {page === 'help' && <HelpGuide />}
               {page === 'setup' && <ServerSetup />}
-              {page === 'admin' && <AdminSettings admin={admin} />}
+              {page === 'admin' && <AdminSettings admin={admin} phoneAddresses={phoneAddresses} />}
+              {page === 'video' && <div className="system-settings-video">
+                <PhoneConsoleAccess addresses={phoneAddresses} view="video" />
+              </div>}
               {(page === 'events' || page === 'log') && <ActivityList mode={page} preferences={preferences} authorize={admin.authorize} />}
               {page === 'agenda' && (
                 <fieldset className="system-module-fields" aria-label="Calendar options" disabled={layoutLocked}>

@@ -84,3 +84,50 @@
 .phone-wall-video { display: grid; gap: 0.5rem; }
 .phone-wall-video .ui-field { width: 100%; }
 .phone-wall-video .ui-button { justify-self: start; }
+
+.video-remote-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.video-remote-buttons .ui-button, .video-remote-volume .ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+}
+
+.video-remote-buttons svg, .video-remote-volume svg { flex: none; }
+
+.video-remote-volume {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.video-remote-slider {
+  flex: 1 1 180px;
+  display: grid;
+}
+
+.video-remote-slider > span {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.video-remote-slider input {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.video-remote-slider input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
