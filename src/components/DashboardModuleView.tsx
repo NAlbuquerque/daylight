@@ -1,9 +1,12 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { HomeCard } from '../modules/home/HomeCard';
 import type { HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
 import { SonosCard } from '../modules/sonos/Sonos';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
+import { CountdownTime } from '../modules/countdown/CountdownTime';
+import { countdownDeadline, countdownReading } from '../modules/countdown/timing';
+import { useCountdownTime } from '../modules/countdown/useCountdownTime';
 import { CountdownPet } from '../modules/countdown/CountdownPet';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
@@ -30,7 +33,8 @@ export interface DashboardModuleData {
   week?: WeekAhead;
 }
 
-function Countdown({ data, settings, preferences }: {
+function Countdown({ data, size, settings, preferences }: {
+  size: ModuleSize;
   data?: DashboardModuleData;
   settings: typeof defaultTodaySettings;
   preferences: RegionalPreferences;
@@ -38,14 +42,22 @@ function Countdown({ data, settings, preferences }: {
   const [showDates, setShowDates] = useState(false);
   const eventListId = useId();
   const toggleDates = () => setShowDates((visible) => !visible);
-  const dateFormat = new Intl.DateTimeFormat(preferences.locale, { dateStyle: 'medium', timeZone: preferences.timeZone });
-  const allDayFormat = new Intl.DateTimeFormat(preferences.locale, { dateStyle: 'medium', timeZone: 'UTC' });
-  const countFormat = new Intl.NumberFormat(preferences.locale);
+  const { locale, timeZone } = preferences;
+  const { dateFormat, allDayFormat, countFormat } = useMemo(() => ({
+    dateFormat: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone }),
+    allDayFormat: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }),
+    countFormat: new Intl.NumberFormat(locale),
+  }), [locale, timeZone]);
   const { agenda, calendars, upcoming } = data ?? {};
-  const active = calendars?.filter((calendar) => calendarPreference(calendar, settings).enabled);
-  const events = upcoming?.status === 'ready'
-    ? upcoming.events.filter((entry) => entry.dedicated || active?.some(({ id }) => id === entry.calendar)).slice(0, upcomingEventLimit)
-    : [];
+  const entries = useMemo(() => {
+    if (upcoming?.status !== 'ready') return [];
+    const active = new Set(calendars?.filter((calendar) => calendarPreference(calendar, settings).enabled).map(({ id }) => id));
+    return upcoming.events.filter((event) => event.dedicated || active.has(event.calendar))
+      .map((event) => ({ event, deadline: countdownDeadline(event.startsAt, timeZone) }));
+  }, [upcoming, calendars, settings, timeZone]);
+  const limit = size === 'small' || size === 'medium' ? 1 : upcomingEventLimit;
+  const now = useCountdownTime(entries, limit, data?.clock);
+  const events = entries.filter(({ deadline }) => deadline > now).slice(0, limit);
   const message = !agenda ? 'Connect a calendar to see what’s next.'
     : agenda.status === 'wall-only' ? 'Upcoming events are available on the wall display.'
     : agenda.status === 'offline' || upcoming?.status === 'offline' ? 'Upcoming events unavailable.'
@@ -55,21 +67,26 @@ function Countdown({ data, settings, preferences }: {
     <Panel as="article" className="module countdown" aria-label="Next up">
       {events.length ? (
         <ul className="countdown-events" id={eventListId} role="list">
-          {events.map((event, index) => (
-            <li key={event.id} className={index === 0 ? 'countdown-featured' : undefined}>
-              <div className="countdown-title">
-                <b title={event.title}>{event.title}</b>
-                {!showDates && event.eventType && event.eventType !== event.title ? <small>{event.eventType}</small> : null}
-                {showDates && (
-                  <time dateTime={event.startsAt}>
-                    {(event.startsAt.length === 10 ? allDayFormat : dateFormat).format(new Date(event.startsAt))}
-                  </time>
-                )}
-              </div>
-              <CountdownCounter key={event.days} days={event.days} format={countFormat} onTap={toggleDates} />
-              {index === 0 && <CountdownPet eventType={events[0]?.eventType} timeZone={preferences.timeZone} sampleTime={data?.clock} />}
-            </li>
-          ))}
+          {events.map(({ event, deadline }, index) => {
+            const reading = countdownReading(deadline - now);
+            return (
+              <li key={event.id} className={index === 0 ? 'countdown-featured' : undefined}>
+                <div className="countdown-title">
+                  <b title={event.title}>{event.title}</b>
+                  {!showDates && event.eventType && event.eventType !== event.title ? <small>{event.eventType}</small> : null}
+                  {showDates && (
+                    <time dateTime={event.startsAt}>
+                      {(event.startsAt.length === 10 ? allDayFormat : dateFormat).format(new Date(event.startsAt))}
+                    </time>
+                  )}
+                </div>
+                {reading.unit === 'days'
+                  ? <CountdownCounter key={reading.value} days={reading.value} format={countFormat} onTap={toggleDates} />
+                  : <CountdownTime reading={reading} format={countFormat} />}
+                {index === 0 && <CountdownPet eventType={event.eventType} timeZone={timeZone} sampleTime={data?.clock} />}
+              </li>
+            );
+          })}
         </ul>
       ) : <div className="countdown-empty"><p>{message}</p><CountdownPet timeZone={preferences.timeZone} sampleTime={data?.clock} /></div>}
       {events.length > 0 && (
@@ -106,6 +123,6 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
       settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
     case 'home': return <HomeCard preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
       controls={homeControls} onOpen={onOpenHome} thermostatHistory={data?.thermostatHistory} />;
-    case 'countdown': return <Countdown data={data} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
+    case 'countdown': return <Countdown data={data} size={size} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
   }
 }

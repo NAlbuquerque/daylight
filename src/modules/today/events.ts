@@ -25,8 +25,13 @@ export type TodayData =
 export const upcomingDays = 30;
 export const upcomingEventLimit = 3;
 
+export type UpcomingEvent = Pick<TodayEvent, 'id' | 'calendar' | 'title' | 'startsAt'> & {
+  dedicated?: boolean;
+  eventType?: CountdownEventType;
+};
+
 export type UpcomingData =
-  | { status: 'ready'; events: { id: string; calendar: string; title: string; days: number; startsAt: string; dedicated?: boolean; eventType?: CountdownEventType }[] }
+  | { status: 'ready'; events: UpcomingEvent[] }
   | { status: 'offline' };
 
 export interface WeekAhead {

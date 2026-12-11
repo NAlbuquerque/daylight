@@ -276,6 +276,15 @@
   border-top: 1px solid var(--line);
   pointer-events: none;
 }
+.countdown-time strong {
+  width: max-content;
+  min-width: 2.15em;
+  padding-inline: .18em;
+  font-size: calc(clamp(16px, 4.5cqi, 34px) * var(--text-scale));
+}
+.countdown-featured .countdown-time strong {
+  font-size: calc(clamp(22px, 7cqi, 46px) * var(--text-scale));
+}
 .countdown-featured .countdown-title > b {
   font-size: var(--type-module-title);
   line-height: 1.18;
@@ -291,6 +300,10 @@
     grid-template-areas: "counter pet" "title pet";
   }
   .countdown-featured .countdown-days { display: flex; gap: 4px; }
+  .countdown-events .countdown-featured:has(.countdown-time) {
+    grid-template-areas: "counter pet" "title title";
+  }
+  .countdown-featured .countdown-time { display: grid; justify-self: start; }
 }
 @container (min-width: 430px) {
   .countdown-events { row-gap: 12px; }
@@ -312,7 +325,7 @@
 }
 .countdown-trigger.ui-button { z-index: 2; }
 @media (prefers-reduced-motion: no-preference) {
-  .countdown-days strong { --countdown-flip-angle: -26deg; animation: countdown-flip-in 160ms ease-out; }
+  .countdown-flip-gesture strong { --countdown-flip-angle: -26deg; animation: countdown-flip-in 160ms ease-out; }
   .countdown-days strong[data-flip-direction="down"] { --countdown-flip-angle: 26deg; }
   @keyframes countdown-flip-in {
     from { transform: perspective(180px) rotateX(var(--countdown-flip-angle)); opacity: .65; }

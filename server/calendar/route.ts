@@ -2,8 +2,9 @@ import { Temporal } from 'temporal-polyfill';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { LayoutSnapshot } from '../../src/domain/dashboard.ts';
 import { classifyCountdownEvent } from '../../src/modules/countdown/eventTypes.ts';
+import { countdownDeadline } from '../../src/modules/countdown/timing.ts';
 import { nextTravelEvent } from '../../src/modules/today/travel.ts';
-import { calendarPreference, upcomingDays, upcomingEventLimit, visibleTodayEvents, type CalendarSnapshot, type TodayData, type UpcomingData, type WeekAhead } from '../../src/modules/today/events.ts';
+import { calendarPreference, upcomingDays, upcomingEventLimit, visibleTodayEvents, type CalendarSnapshot, type TodayData, type UpcomingData, type UpcomingEvent, type WeekAhead } from '../../src/modules/today/events.ts';
 import { iCloudCalendar, type ICloudEnvironment } from './icloud.ts';
 import type { ModuleActivity } from '../activity.ts';
 import { estimateDrive } from './google-routes.ts';
@@ -28,7 +29,8 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
 
   const rangeCache = new Map<string, { until: number; result: Promise<TodayData> }>();
   let weekCache: { key: string; until: number; result: Promise<WeekAhead | undefined> } | undefined;
-  let upcomingCache: { key: string; until: number; result: Promise<UpcomingData> } | undefined;
+  type UpcomingWindow = { entries: { event: UpcomingEvent; deadline: number }[]; partial: boolean };
+  let upcomingCache: { key: string; until: number; result: Promise<UpcomingWindow> } | undefined;
 
   async function load(day: ReturnType<typeof calendarDay>): Promise<TodayData> {
     const results = await Promise.all(sources.map(async (source) => {
@@ -90,35 +92,35 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
     return result;
   }
 
-  function readUpcoming(day: ReturnType<typeof calendarDay>, now: Date) {
+  async function readUpcoming(day: ReturnType<typeof calendarDay>, now: Date): Promise<UpcomingData> {
     const cacheKey = `${day.timeZone}/${day.date}`;
-    if (upcomingCache?.key === cacheKey && upcomingCache.until > Date.now()) return upcomingCache.result;
+    if (upcomingCache?.key !== cacheKey || upcomingCache.until <= Date.now()) {
+      const window = calendarDay(day.timeZone, now, 0, upcomingDays + 1);
+      const result = load(window).then((data): UpcomingWindow => {
+        if (data.status !== 'ready') return { entries: [], partial: true };
+        const entries = data.events.flatMap((event) => {
+          const dedicated = countdownCalendars.has(event.calendar);
+          const countdown = classifyCountdownEvent(event.title, dedicated);
+          if (!countdown) return [];
+          const deadline = countdownDeadline(event.startsAt, day.timeZone);
+          if (!(deadline > now.getTime())) return [];
+          return [{ event: { id: event.id, calendar: event.calendar, ...countdown, dedicated, startsAt: event.startsAt }, deadline }];
+        }).sort((a, b) => a.deadline - b.deadline);
+        return { entries, partial: !!data.unavailable?.length };
+      }).catch((): UpcomingWindow => ({ entries: [], partial: true }));
+      upcomingCache = { key: cacheKey, until: Date.now() + 5 * 60_000, result };
+    }
 
-    const window = calendarDay(day.timeZone, now, 1, upcomingDays);
-    const today = Temporal.PlainDate.from(day.date);
-    const result = load(window).then((data): UpcomingData => {
-      if (data.status !== 'ready') return { status: 'offline' };
-      const events = data.events.flatMap((event) => {
-        if (!event.allDay && Date.parse(event.startsAt) < window.start.getTime()) return [];
-        const dedicated = countdownCalendars.has(event.calendar);
-        const countdown = classifyCountdownEvent(event.title, dedicated);
-        if (!countdown) return [];
-        const date = event.allDay ? Temporal.PlainDate.from(event.startsAt)
-          : Temporal.Instant.from(event.startsAt).toZonedDateTimeISO(day.timeZone).toPlainDate();
-        return [{ id: event.id, calendar: event.calendar, ...countdown, dedicated, startsAt: event.startsAt, days: today.until(date).days }];
-      }).sort((a, b) => a.days - b.days || a.startsAt.localeCompare(b.startsAt));
-      const counts = new Map<string, number>();
-      const candidates = events.filter(({ calendar }) => {
-        const count = counts.get(calendar) ?? 0;
-        if (count >= upcomingEventLimit) return false;
-        counts.set(calendar, count + 1);
-        return true;
-      });
-      return candidates.length || !data.unavailable?.length
-        ? { status: 'ready', events: candidates } : { status: 'offline' };
-    }).catch((): UpcomingData => ({ status: 'offline' }));
-    upcomingCache = { key: cacheKey, until: Date.now() + 5 * 60_000, result };
-    return result;
+    const { entries, partial } = await upcomingCache.result;
+    const counts = new Map<string, number>();
+    const events = entries.flatMap(({ event, deadline }) => {
+      if (deadline <= now.getTime()) return [];
+      const count = counts.get(event.calendar) ?? 0;
+      if (count >= upcomingEventLimit) return [];
+      counts.set(event.calendar, count + 1);
+      return [event];
+    });
+    return events.length || !partial ? { status: 'ready', events } : { status: 'offline' };
   }
 
   async function handleTravel(request: IncomingMessage, response: ServerResponse) {

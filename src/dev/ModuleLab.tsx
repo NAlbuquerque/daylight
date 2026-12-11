@@ -19,12 +19,12 @@ import './module-lab.css';
 type Fixture = { label: string; data?: DashboardModuleData };
 type Preview = ModuleId | 'letter-board';
 const typical = { label: 'Typical day' };
-function countdownFixture(eventType: CountdownEventType, title: string, startsAt: string, clock?: Date, label = String(eventType)): Fixture {
+function countdownFixture(eventType: CountdownEventType, title: string, startsAt: string, clock: Date, label = String(eventType)): Fixture {
   return { label, data: {
     clock,
     agenda: { status: 'ready', events: [] },
     calendars: sampleCalendars,
-    upcoming: { status: 'ready', events: [{ id: eventType, calendar: 'family', eventType, title, startsAt, days: 7 }] },
+    upcoming: { status: 'ready', events: [{ id: eventType, calendar: 'family', eventType, title, startsAt }] },
   } };
 }
 
@@ -120,17 +120,23 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
     agenda: { status: 'ready', events: [] },
     calendars: sampleCalendars,
     upcoming: { status: 'ready', events: [
-      { id: 'birthday', calendar: 'family', title: 'Alex’s birthday', eventType: 'Birthday', days: 13, startsAt: '2026-12-19' },
-      { id: 'christmas', calendar: 'family', title: 'Christmas', eventType: 'Christmas', days: 19, startsAt: '2026-12-25' },
-      { id: 'new-year', calendar: 'family', title: 'New Year’s Eve', eventType: 'New Year’s', days: 25, startsAt: '2026-12-31' },
+      { id: 'birthday', calendar: 'family', title: 'Alex’s birthday', eventType: 'Birthday', startsAt: '2026-12-19' },
+      { id: 'christmas', calendar: 'family', title: 'Christmas', eventType: 'Christmas', startsAt: '2026-12-25' },
+      { id: 'new-year', calendar: 'family', title: 'New Year’s Eve', eventType: 'New Year’s', startsAt: '2026-12-31' },
     ] },
   } },
+    finalHours: countdownFixture('Birthday', 'Alex’s birthday party', '2026-12-19T17:05:00-05:00',
+      new Date('2026-12-19T15:00:00-05:00'), '2 hours, 5 minutes left'),
+    finalMinutes: countdownFixture('Birthday', 'Alex’s birthday party', '2026-12-19T15:12:34-05:00',
+      new Date('2026-12-19T15:00:00-05:00'), '12 minutes, 34 seconds left'),
+    finalSeconds: countdownFixture('Birthday', 'Alex’s birthday party', '2026-12-19T15:00:24-05:00',
+      new Date('2026-12-19T15:00:00-05:00'), '24 seconds left'),
     sleepy: countdownFixture('Birthday', 'Alex’s birthday', '2026-12-19', new Date('2026-12-06T21:15:00-05:00'), '9:15 PM • Sleepy pet'),
     asleep: countdownFixture('Birthday', 'Alex’s birthday', '2026-12-19', new Date('2026-12-06T22:15:00-05:00'), '10:15 PM • Sleeping pet'),
-    christmas: countdownFixture('Christmas', 'Christmas', '2026-12-25'),
-    newYear: countdownFixture('New Year’s', 'New Year’s Eve', '2026-12-31'),
-    halloween: countdownFixture('Halloween', 'Halloween', '2026-10-31'),
-    valentine: countdownFixture('Valentine’s Day', 'Valentine’s Day', '2027-02-14'),
+    christmas: countdownFixture('Christmas', 'Christmas', '2026-12-25', new Date('2026-12-18T12:00:00-05:00')),
+    newYear: countdownFixture('New Year’s', 'New Year’s Eve', '2026-12-31', new Date('2026-12-24T12:00:00-05:00')),
+    halloween: countdownFixture('Halloween', 'Halloween', '2026-10-31', new Date('2026-10-24T12:00:00-04:00')),
+    valentine: countdownFixture('Valentine’s Day', 'Valentine’s Day', '2027-02-14', new Date('2027-02-07T12:00:00-05:00')),
   },
 };
 const sizeLabels: Record<ModuleSize, string> = { small: 'Small', medium: 'Medium', tall: 'Tall (2 rows)', wide: 'Wide' };

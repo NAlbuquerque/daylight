@@ -73,7 +73,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'next-up',
     title: 'Next up',
-    summary: 'The Narrow tile shows the nearest event. Wide and Tall show up to three. Tap the tile to see dates. Drag a counter up or down to flip through numbers. It flips back to the real count after you let go. Tap the pet to make it jump. It gets sleepy at 9 PM and falls asleep at 10 PM. Birthday and holiday titles count down automatically. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
+    summary: 'The Narrow tile shows the nearest event. Wide and Tall show up to three. Tap the tile to see dates. The counter shows days, then hours and minutes, minutes and seconds, and finally seconds. All-day events count down to midnight at the start of the event date. Drag a day counter up or down to flip through numbers. It flips back to the real count after you let go. Tap the pet to make it jump. It gets sleepy at 9 PM and falls asleep at 10 PM. Birthday and holiday titles count down automatically. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
   },
   {
     id: 'today-travel',

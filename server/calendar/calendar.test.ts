@@ -93,6 +93,51 @@ describe('calendar sources', () => {
     ]);
   });
 
+  it('keeps same-day countdowns and rotates expired events out of the shared provider snapshot', async () => {
+    const localFetch = fetch;
+    const report = vi.fn(() => {
+      const items = Array.from({ length: 4 }, (_, index) =>
+        `BEGIN:VEVENT\r\nUID:party-${index}\r\nSUMMARY:Party ${index} [Countdown]\r\nDTSTART:20261101T150${index + 1}00Z\r\nEND:VEVENT\r\n`).join('');
+      return multiStatus(davResponse('/calendars/family/countdown.ics',
+        `<d:getetag>countdown</d:getetag><c:calendar-data><![CDATA[BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${items}END:VCALENDAR\r\n]]></c:calendar-data>`));
+    });
+    vi.stubGlobal('fetch', async ({ pathname }: URL, { method }: RequestInit) => {
+      if (pathname === '/.well-known/caldav') return new Response(null, {
+        status: 301, headers: { Location: 'https://p03-caldav.icloud.com/' },
+      });
+      if (pathname === '/') return multiStatus(davResponse('/', '<d:current-user-principal><d:href>/user/</d:href></d:current-user-principal>'));
+      if (pathname === '/user/') return multiStatus(davResponse('/user/', '<c:calendar-home-set><d:href>/calendars/</d:href></c:calendar-home-set>'));
+      if (pathname === '/calendars/') return multiStatus(davResponse('/calendars/family/',
+        '<d:displayname>Family</d:displayname><d:resourcetype><c:calendar/></d:resourcetype>'));
+      if (method === 'PROPFIND') return multiStatus(davResponse(pathname, '<d:supported-report-set/>'));
+      if (method === 'REPORT' && pathname === '/calendars/family/') return report();
+      throw new Error('Unexpected CalDAV request.');
+    });
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-01T15:00:59Z'));
+    const server = createServer(openCalendarRoute({ ...env, HOMECALENDAR_ICLOUD_CALENDARS: 'Family' }));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('Test server has no address.');
+      const url = `http://127.0.0.1:${address.port}/api/calendars?timeZone=America%2FNew_York&upcoming=1`;
+      async function countdownTitles() {
+        const snapshot = await localFetch(url, { headers: { 'X-Daylight-Calendar': '1' } })
+          .then((response) => response.json()) as CalendarSnapshot;
+        return snapshot.upcoming?.status === 'ready' ? snapshot.upcoming.events.map(({ title }) => title) : [];
+      }
+
+      expect(await countdownTitles()).toEqual(['Party 0', 'Party 1', 'Party 2']);
+      vi.setSystemTime(new Date('2026-11-01T15:01:00Z'));
+      expect(await countdownTitles()).toEqual(['Party 1', 'Party 2', 'Party 3']);
+      expect(report).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    }
+  });
+
   it('skips provider calls when saved settings disable travel estimates', async () => {
     const localFetch = fetch;
     const providerFetch = vi.fn();
