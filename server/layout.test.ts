@@ -145,11 +145,16 @@ it('stores photos from the phone console immediately and keeps the currently app
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 8, 8, 0, 7, 0, 5, 0, 0xff, 0xd9]);
     const photo = new File([jpeg], 'phone.jpg', { type: 'image/jpeg' });
     expect((await client.uploadScreenSaver([photo])).status).toBe(401);
-    const uploads = await Promise.all([client.uploadScreenSaver([photo], cookie), client.uploadScreenSaver([photo], cookie)]);
+    expect((await client.uploadScreenSaver(Array<File>(101).fill(photo), cookie)).status).toBe(400);
+    const uploads = await Promise.all([
+      client.uploadScreenSaver(Array<File>(99).fill(photo), cookie),
+      client.uploadScreenSaver([photo], cookie),
+    ]);
     expect(uploads.map(({ status }) => status)).toEqual([201, 201]);
     const wall = await (await client.read()).json() as LayoutSnapshot;
     expect(wall).toMatchObject({ revision: 3, configuration: { screenSaver: settings } });
-    expect(wall.configuration.screenSaver?.photoIds).toHaveLength(2);
+    expect(wall.configuration.screenSaver?.photoIds).toHaveLength(100);
+    expect((await client.uploadScreenSaver([photo], cookie)).status).toBe(409);
     expect(await (await client.readScreenSaver(screenSaverPhotoSizesEndpoint)).json())
       .toEqual({ aspectRatios: Object.fromEntries(wall.configuration.screenSaver!.photoIds.map((id) => [id, 5 / 7])) });
     for (const id of wall.configuration.screenSaver!.photoIds) {

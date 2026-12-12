@@ -112,7 +112,7 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
       return send(400, { error: 'Invalid screen saver settings.' });
     }
     if (entries.length > maxScreenSaverPhotos || (!applying && !entries.length)) {
-      return send(400, { error: 'Choose between 1 and 24 photos to upload.' });
+      return send(400, { error: `Choose between 1 and ${maxScreenSaverPhotos} photos to upload.` });
     }
 
     const uploads = new Map<string, Uint8Array>();

@@ -1,6 +1,6 @@
 export const screenSaverDelays = [5, 10, 15, 30, 45, 60, 120, 240, 480] as const;
 export const screenSaverStyles = ['letter-board', 'photos'] as const;
-export const maxScreenSaverPhotos = 24;
+export const maxScreenSaverPhotos = 100;
 export const maxScreenSaverPhotoBytes = 1024 * 1024;
 export const screenSaverEndpoint = '/api/screen-saver';
 export const screenSaverPhotoSizesEndpoint = screenSaverEndpoint + '/photo-sizes';
