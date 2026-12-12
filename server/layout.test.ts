@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
-import { defaultScreenSaver, screenSaverEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings } from '../src/domain/screenSaver.ts';
+import { defaultScreenSaver, screenSaverEndpoint, screenSaverPhotoSizesEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings } from '../src/domain/screenSaver.ts';
 import { openLayout } from './layout.ts';
 import { defaultConfiguration, type LayoutSnapshot, type RegionalPreferences } from '../src/domain/dashboard.ts';
 
@@ -142,7 +142,7 @@ it('stores photos from the phone console immediately and keeps the currently app
     const cookie = access.headers.get('set-cookie')!.split(';')[0];
     const settings = { enabled: true, style: 'letter-board', delayMinutes: 10, showClock: true };
     expect((await client.writeScreenSaver(0, settings, [], cookie)).status).toBe(200);
-    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 8, 8, 0, 7, 0, 5, 0, 0xff, 0xd9]);
     const photo = new File([jpeg], 'phone.jpg', { type: 'image/jpeg' });
     expect((await client.uploadScreenSaver([photo])).status).toBe(401);
     const uploads = await Promise.all([client.uploadScreenSaver([photo], cookie), client.uploadScreenSaver([photo], cookie)]);
@@ -150,6 +150,8 @@ it('stores photos from the phone console immediately and keeps the currently app
     const wall = await (await client.read()).json() as LayoutSnapshot;
     expect(wall).toMatchObject({ revision: 3, configuration: { screenSaver: settings } });
     expect(wall.configuration.screenSaver?.photoIds).toHaveLength(2);
+    expect(await (await client.readScreenSaver(screenSaverPhotoSizesEndpoint)).json())
+      .toEqual({ aspectRatios: Object.fromEntries(wall.configuration.screenSaver!.photoIds.map((id) => [id, 5 / 7])) });
     for (const id of wall.configuration.screenSaver!.photoIds) {
       const persisted = await client.readScreenSaver(screenSaverPhotoUrl(id));
       expect(new Uint8Array(await persisted.arrayBuffer())).toEqual(jpeg);
@@ -243,13 +245,14 @@ it('saves screen saver settings and private photos together and rejects stale ch
     });
     const access = await client.access({ action: 'unlock', pin: '123456' });
     const cookie = access.headers.get('set-cookie')!.split(';')[0];
-    const settings = { enabled: true, style: 'photos', delayMinutes: 5, showClock: true };
+    const settings = { enabled: true, style: 'photos', delayMinutes: 5, showClock: true, shufflePhotos: true };
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9, 0xff, 0xd9]);
     const upload = new File([jpeg], 'test.jpg', { type: 'image/jpeg' });
     expect((await client.writeScreenSaver(0, settings, [upload])).status).toBe(401);
     expect((await client.writeScreenSaver(0, settings, [], cookie)).status).toBe(400);
     expect((await client.writeScreenSaver(0, { ...settings, delayMinutes: 3 }, [upload], cookie)).status).toBe(400);
     expect((await client.writeScreenSaver(0, { ...settings, showClock: 'yes' }, [upload], cookie)).status).toBe(400);
+    expect((await client.writeScreenSaver(0, { ...settings, shufflePhotos: 'yes' }, [upload], cookie)).status).toBe(400);
     const response = await client.writeScreenSaver(0, settings, [upload], cookie);
     expect(response.status).toBe(200);
     const applied = await response.json() as { revision: number; settings: ScreenSaverSettings };
@@ -272,8 +275,8 @@ it('saves screen saver settings and private photos together and rejects stale ch
     client = await startTestServer(directory);
     expect(await (await client.readScreenSaver()).json()).toEqual({ ...applied, revision: 2 });
     expect((await client.readScreenSaver(path)).status).toBe(200);
-    const hiddenClock = await client.writeScreenSaver(2, { ...settings, showClock: false }, [photoId], cookie);
-    expect(await hiddenClock.json()).toMatchObject({ revision: 3, settings: { showClock: false, photoIds: [photoId] } });
+    const hiddenClock = await client.writeScreenSaver(2, { ...settings, showClock: false, shufflePhotos: undefined }, [photoId], cookie);
+    expect(await hiddenClock.json()).toMatchObject({ revision: 3, settings: { showClock: false, shufflePhotos: true, photoIds: [photoId] } });
     expect((await client.writeScreenSaver(3, defaultScreenSaver, [], cookie)).status).toBe(200);
     expect((await client.readScreenSaver(path)).status).toBe(404);
   } finally {

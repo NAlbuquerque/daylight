@@ -3,9 +3,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   defaultScreenSaver, isScreenSaverPhotoId, isScreenSaverSettings, maxScreenSaverPhotoBytes,
-  maxScreenSaverPhotos, screenSaverEndpoint,
+  maxScreenSaverPhotos, screenSaverEndpoint, screenSaverPhotoSizesEndpoint,
 } from '../src/domain/screenSaver.ts';
 import type { DashboardConfiguration, LayoutSnapshot } from '../src/domain/dashboard.ts';
+import { jpegAspectRatio } from './photo-orientation.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 
 const maxUploadBytes = maxScreenSaverPhotos * maxScreenSaverPhotoBytes + 64 * 1024;
@@ -33,6 +34,8 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
   unlocked: (request: IncomingMessage) => boolean, requiresPin: boolean) {
   database.exec('CREATE TABLE IF NOT EXISTS screen_saver_photos (id TEXT PRIMARY KEY, jpeg BLOB NOT NULL)');
   const readPhoto = database.prepare('SELECT jpeg FROM screen_saver_photos WHERE id = ?');
+  const readPhotoHeader = database.prepare('SELECT substr(jpeg, 1, 65536) AS header FROM screen_saver_photos WHERE id = ?');
+  let photoSizes: { library: string; aspectRatios: Record<string, number> } | undefined;
   const addPhoto = database.prepare('INSERT INTO screen_saver_photos VALUES (?, ?)');
   const removePhoto = database.prepare('DELETE FROM screen_saver_photos WHERE id = ?');
 
@@ -56,6 +59,19 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
     if (request.method === 'GET') {
       if (!local && !unlocked(request)) return send(401, { error: 'Unlock Daylight to continue.' });
       if (path === screenSaverEndpoint) return send(200, settingsSnapshot());
+      if (path === screenSaverPhotoSizesEndpoint) {
+        const { settings: { photoIds } } = settingsSnapshot();
+        const library = photoIds.join(',');
+        if (photoSizes?.library !== library) {
+          const aspectRatios = Object.fromEntries(photoIds.flatMap((id) => {
+            const header = readPhotoHeader.get(id)?.header;
+            const ratio = header instanceof Uint8Array ? jpegAspectRatio(header) : undefined;
+            return ratio ? [[id, ratio] as const] : [];
+          }));
+          photoSizes = { library, aspectRatios };
+        }
+        return send(200, { aspectRatios: photoSizes.aspectRatios });
+      }
       const id = path.slice(screenSaverEndpoint.length + 1);
       const photo = isScreenSaverPhotoId(id) ? readPhoto.get(id)?.jpeg : undefined;
       if (!(photo instanceof Uint8Array)) return send(404, { error: 'Photo unavailable.' });
@@ -119,8 +135,8 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
       uploads.set(id, bytes);
       photoIds.push(id);
     }
-    const { enabled, delayMinutes, style, showClock } = (settings ?? {}) as Record<string, unknown>;
-    const replacement = applying ? { enabled, delayMinutes, style, photoIds, showClock } : undefined;
+    const { enabled, delayMinutes, style, showClock, shufflePhotos } = (settings ?? {}) as Record<string, unknown>;
+    const replacement = applying ? { enabled, delayMinutes, style, photoIds, showClock, shufflePhotos } : undefined;
     if (replacement && !isScreenSaverSettings(replacement)) return send(400, { error: 'Invalid screen saver settings.' });
 
     database.exec('BEGIN IMMEDIATE');
@@ -135,7 +151,11 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
         return send(400, { error: 'A saved photo is no longer available.' });
       }
       const updatedSettings = replacement
-        ? { ...replacement, showClock: replacement.showClock ?? previous.showClock }
+        ? {
+            ...replacement,
+            showClock: replacement.showClock ?? previous.showClock,
+            shufflePhotos: replacement.shufflePhotos ?? previous.shufflePhotos,
+          }
         : { ...previous, photoIds: [...previousIds, ...photoIds] };
       if (updatedSettings.photoIds.length > maxScreenSaverPhotos) {
         return send(409, { error: 'The photo library is full. Remove photos and tap Apply to make room.', latest: settingsSnapshot() });

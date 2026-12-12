@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import coast from '../assets/screen-saver/coast.jpg';
+import dunes from '../assets/screen-saver/dunes.jpg';
 import forest from '../assets/screen-saver/forest.jpg';
 import mountains from '../assets/screen-saver/mountains.jpg';
+import waterfall from '../assets/screen-saver/waterfall.jpg';
+import wildflowers from '../assets/screen-saver/wildflowers.jpg';
 import {
   isScreenSaverSettings, maxScreenSaverPhotoBytes, maxScreenSaverPhotos, screenSaverDelays,
   screenSaverEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings as Settings,
@@ -14,8 +17,11 @@ import type { AdminControls } from './useAdminAccess';
 import './screen-saver.css';
 
 type Snapshot = { settings: Settings; board: BoardSettings; preferences: RegionalPreferences; revision: number };
-type Draft = Pick<Settings, 'enabled' | 'delayMinutes' | 'style'> & { photos: string[]; showClock: boolean };
-const samplePhotos = [{ url: coast, name: 'coast.jpg' }, { url: forest, name: 'forest.jpg' }, { url: mountains, name: 'mountains.jpg' }];
+type Draft = Pick<Settings, 'enabled' | 'delayMinutes' | 'style'> & { photos: string[]; showClock: boolean; shufflePhotos: boolean };
+const samplePhotos = [
+  { url: coast, name: 'coast.jpg' }, { url: forest, name: 'forest.jpg' }, { url: mountains, name: 'mountains.jpg' },
+  { url: dunes, name: 'dunes.jpg' }, { url: waterfall, name: 'waterfall.jpg' }, { url: wildflowers, name: 'wildflowers.jpg' },
+];
 const acceptedPhotos = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif';
 
 function readSnapshot(value: Snapshot): Snapshot {
@@ -27,13 +33,14 @@ function readSnapshot(value: Snapshot): Snapshot {
   return value;
 }
 
-function toDraft({ settings: { enabled, delayMinutes, style, photoIds, showClock } }: Snapshot): Draft {
-  return { enabled, delayMinutes, style, photos: photoIds, showClock: showClock ?? false };
+function toDraft({ settings: { enabled, delayMinutes, style, photoIds, showClock, shufflePhotos } }: Snapshot): Draft {
+  return { enabled, delayMinutes, style, photos: photoIds, showClock: showClock ?? false, shufflePhotos: shufflePhotos ?? false };
 }
 
 function sameChoices(a: Draft | Settings, b: Settings) {
   return a.enabled === b.enabled && a.delayMinutes === b.delayMinutes && a.style === b.style
-    && (a.showClock ?? false) === (b.showClock ?? false);
+    && (a.showClock ?? false) === (b.showClock ?? false)
+    && (a.shufflePhotos ?? false) === (b.shufflePhotos ?? false);
 }
 
 async function preparePhoto(file: File) {
@@ -256,6 +263,11 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
             onChange={(event) => change({ showClock: event.currentTarget.checked })} />
           Show clock and date
         </label>
+        <label className="screen-saver-toggle">
+          <input type="checkbox" role="switch" checked={draft.shufflePhotos}
+            onChange={(event) => change({ shufflePhotos: event.currentTarget.checked })} />
+          Shuffle photos
+        </label>
         <label>Upload photos to the Pi
           <Input type="file" accept={acceptedPhotos} multiple disabled={settings.photoIds.length >= maxScreenSaverPhotos}
             onChange={(event) => {
@@ -287,6 +299,6 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
     </p>}
   </form>
   {previewOpen && <WallScreenSaver preview style={draft.style} board={board} photoSources={draft.photos.map(screenSaverPhotoUrl)}
-    clockPreferences={draft.showClock ? preferences : undefined} dismiss={() => setPreviewOpen(false)} />}
+    shufflePhotos={draft.shufflePhotos} clockPreferences={draft.showClock ? preferences : undefined} dismiss={() => setPreviewOpen(false)} />}
   </>;
 }

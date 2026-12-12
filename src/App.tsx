@@ -386,7 +386,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
         status={showStatus && wallApp !== 'dashboard' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
       {idle.active && screenSaver && <WallScreenSaver style={screenSaver.style} photoSources={screenSaver.photoIds.map(screenSaverPhotoUrl)}
-        board={applied.moduleSettings.letterBoard}
+        board={applied.moduleSettings.letterBoard} shufflePhotos={screenSaver.shufflePhotos}
         clockPreferences={screenSaver.showClock ? applied.regionalPreferences : undefined} dismiss={idle.dismiss} />}
     </>
   );

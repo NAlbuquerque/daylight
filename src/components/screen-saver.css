@@ -102,14 +102,46 @@
   border-radius: 0;
 }
 
+.screen-saver-dismiss-toggle {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.screen-saver-dismiss-toggle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse min(33vi, 260px) min(22dvh, 190px) at 50% 51%, #0006, #0002 54%, transparent),
+    radial-gradient(ellipse min(72vi, 620px) min(47dvh, 480px) at center, #0005, #0002 48%, transparent);
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+}
+
+.screen-saver-dismiss-toggle[aria-expanded="true"]::before {
+  opacity: 1;
+}
+
+.screen-saver-dismiss-toggle:focus {
+  outline: none;
+}
+
 .screen-saver-dismiss.ui-button {
   position: absolute;
-  min-block-size: 48px;
-  inset-inline-end: var(--wall-app-inset-right);
-  inset-block-end: max(var(--wall-app-inset), env(safe-area-inset-bottom));
+  z-index: 2;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  min-block-size: 64px;
+  padding-inline: clamp(32px, 7vi, 60px);
   background: #161616eb;
   border-color: #ffffff80;
   color: #fff;
+  font-size: var(--type-section-title);
+  box-shadow: 0 3px 10px #0005, 0 12px 32px #0004;
 }
 
 .screen-saver-dismiss.ui-button:focus-visible {
@@ -118,39 +150,24 @@
 }
 
 .screen-saver-masonry {
+  --masonry-gap: 4px;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 4px;
-  padding: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--masonry-gap);
   inline-size: 100%;
   block-size: 100%;
-  box-sizing: border-box;
 }
 
-.screen-saver-masonry[data-count="1"] {
-  padding: 0;
-}
-
-.screen-saver-masonry > div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-block-size: 0;
-  min-inline-size: 0;
+.screen-saver-masonry:not([data-composition="current"]) {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--masonry-gap);
 }
 
 .screen-saver-tile {
   position: relative;
-  flex: 1;
   min-block-size: 0;
   overflow: hidden;
   background: #191919;
-}
-
-.screen-saver-masonry > div:first-child > .screen-saver-tile:first-child:not(:only-child),
-.screen-saver-masonry > div:last-child > .screen-saver-tile:last-child:not(:only-child) {
-  flex: 1.45;
 }
 
 .screen-saver-tile img {
@@ -159,10 +176,6 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
-}
-
-.screen-saver-tile-next {
-  opacity: 0;
 }
 
 .screen-saver-tile-current {
@@ -174,27 +187,31 @@
   to { opacity: 1; }
 }
 
-@media (orientation: portrait) {
-  .screen-saver-masonry[data-count="2"] {
-    grid-auto-flow: row;
-    grid-auto-rows: 1fr;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .screen-saver-tile-current { animation-duration: 1ms; }
+  .screen-saver-dismiss-toggle::before { transition: none; }
 }
 
 .screen-saver-clock {
+  --clock-gradient: to bottom;
+  --clock-slide: -24px;
   position: absolute;
   inset: 0 0 auto;
   padding: max(clamp(20px, 5dvh, 92px), env(safe-area-inset-top))
     var(--wall-app-inset-right) clamp(40px, 8dvh, 160px) var(--wall-app-inset-left);
-  background: linear-gradient(to bottom, #000a, #0007 38%, transparent);
+  background: linear-gradient(var(--clock-gradient), #000a, #0007 38%, transparent);
   color: #fff;
   text-align: center;
   text-shadow: 0 2px 8px #000b;
   pointer-events: none;
+}
+
+.screen-saver-clock[data-edge="bottom"] {
+  --clock-gradient: to top;
+  --clock-slide: 24px;
+  inset: auto 0 0;
+  padding-block: clamp(40px, 8dvh, 160px)
+    max(clamp(20px, 5dvh, 92px), env(safe-area-inset-bottom));
 }
 
 .screen-saver-clock::before {
@@ -203,7 +220,26 @@
   inset: 0;
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
-  mask-image: linear-gradient(to bottom, #000, #000 28%, transparent);
+  mask-image: linear-gradient(var(--clock-gradient), #000, #000 28%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .screen-saver-clock {
+    animation: screen-saver-clock-enter var(--clock-fade-duration) ease-out both;
+  }
+  .screen-saver-clock[data-leaving="true"] {
+    animation: screen-saver-clock-leave var(--clock-fade-duration) ease-in both;
+  }
+}
+
+@keyframes screen-saver-clock-enter {
+  from { opacity: 0; transform: translateY(var(--clock-slide)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes screen-saver-clock-leave {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(var(--clock-slide)); }
 }
 
 .screen-saver-clock > * {

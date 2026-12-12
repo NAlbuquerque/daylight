@@ -3,6 +3,7 @@ export const screenSaverStyles = ['letter-board', 'photos'] as const;
 export const maxScreenSaverPhotos = 24;
 export const maxScreenSaverPhotoBytes = 1024 * 1024;
 export const screenSaverEndpoint = '/api/screen-saver';
+export const screenSaverPhotoSizesEndpoint = screenSaverEndpoint + '/photo-sizes';
 
 export type ScreenSaverSettings = {
   enabled: boolean;
@@ -10,6 +11,7 @@ export type ScreenSaverSettings = {
   style: (typeof screenSaverStyles)[number];
   photoIds: string[];
   showClock?: boolean;
+  shufflePhotos?: boolean;
 };
 
 export const defaultScreenSaver: ScreenSaverSettings = {
@@ -22,9 +24,10 @@ export function isScreenSaverPhotoId(value: unknown): value is string {
 
 export function isScreenSaverSettings(value: unknown): value is ScreenSaverSettings {
   if (!value || typeof value !== 'object') return false;
-  const { enabled, delayMinutes, style, photoIds, showClock } = value as Partial<ScreenSaverSettings>;
+  const { enabled, delayMinutes, style, photoIds, showClock, shufflePhotos } = value as Partial<ScreenSaverSettings>;
   return typeof enabled === 'boolean' && delayMinutes !== undefined && screenSaverDelays.includes(delayMinutes)
     && (showClock === undefined || typeof showClock === 'boolean')
+    && (shufflePhotos === undefined || typeof shufflePhotos === 'boolean')
     && style !== undefined && screenSaverStyles.includes(style)
     && Array.isArray(photoIds) && photoIds.length <= maxScreenSaverPhotos && photoIds.every(isScreenSaverPhotoId)
     && new Set(photoIds).size === photoIds.length && (!enabled || style !== 'photos' || photoIds.length > 0);
