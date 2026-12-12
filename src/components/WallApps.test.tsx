@@ -17,6 +17,7 @@ import { SonosQueue } from '../modules/sonos/SonosQueue';
 import { Favorites } from '../modules/sonos/Favorites';
 import { installDragScroll } from '../ui/dragScroll';
 import { Dashboard } from './Dashboard';
+import { DashboardModuleView } from './DashboardModuleView';
 import { WallApps, type WallApp } from './WallApps';
 
 let container: HTMLDivElement;
@@ -864,6 +865,32 @@ it('previews a dashboard reorder during the drag and saves only when dropped', (
     expect(onChange).not.toHaveBeenCalled();
     touch(grid, 'pointerup', 165, 50, 640);
     expect(onChange.mock.calls[0][0].modules.slice(0, 2).map(({ id }: { id: string }) => id)).toEqual(['weather', 'clock']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('replaces an elapsed birthday countdown with balloons until local midnight', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-20T04:59:57Z'));
+    act(() => root.render(<DashboardModuleView id="countdown" size="small"
+      preferences={defaultConfiguration.regionalPreferences} data={{
+        upcoming: { status: 'ready', events: [
+          { id: 'birthday', calendar: 'family', dedicated: true, title: 'Alex’s birthday', eventType: 'Birthday', startsAt: '2026-12-20T04:59:58Z' },
+          { id: 'next', calendar: 'family', dedicated: true, title: 'Family trip', startsAt: '2026-12-21' },
+        ] },
+      }} />));
+    expect(container.querySelector('.countdown-time')).not.toBeNull();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(container.querySelector('.countdown-celebration-greeting')?.textContent).toBe('Happy birthday!');
+    expect(container.querySelectorAll('.countdown-balloon')).toHaveLength(3);
+    expect(container.querySelector('[data-hat="party"]')).not.toBeNull();
+    act(() => vi.advanceTimersByTime(1999));
+    expect(container.querySelector('.countdown-celebration-greeting')).not.toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(container.querySelector('.countdown-celebration-greeting')).toBeNull();
+    expect(container.querySelector('.countdown-title')?.textContent).toBe('Family trip');
   } finally {
     vi.useRealTimers();
   }

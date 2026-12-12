@@ -2,7 +2,7 @@ import { Temporal } from 'temporal-polyfill';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { LayoutSnapshot } from '../../src/domain/dashboard.ts';
 import { classifyCountdownEvent } from '../../src/modules/countdown/eventTypes.ts';
-import { countdownDeadline } from '../../src/modules/countdown/timing.ts';
+import { countdownWindow } from '../../src/modules/countdown/timing.ts';
 import { nextTravelEvent } from '../../src/modules/today/travel.ts';
 import { calendarPreference, upcomingDays, upcomingEventLimit, visibleTodayEvents, type CalendarSnapshot, type TodayData, type UpcomingData, type UpcomingEvent, type WeekAhead } from '../../src/modules/today/events.ts';
 import { iCloudCalendar, type ICloudEnvironment } from './icloud.ts';
@@ -29,7 +29,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
 
   const rangeCache = new Map<string, { until: number; result: Promise<TodayData> }>();
   let weekCache: { key: string; until: number; result: Promise<WeekAhead | undefined> } | undefined;
-  type UpcomingWindow = { entries: { event: UpcomingEvent; deadline: number }[]; partial: boolean };
+  type UpcomingWindow = { entries: { event: UpcomingEvent; deadline: number; expiresAt: number }[]; partial: boolean };
   let upcomingCache: { key: string; until: number; result: Promise<UpcomingWindow> } | undefined;
 
   async function load(day: ReturnType<typeof calendarDay>): Promise<TodayData> {
@@ -102,9 +102,9 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
           const dedicated = countdownCalendars.has(event.calendar);
           const countdown = classifyCountdownEvent(event.title, dedicated);
           if (!countdown) return [];
-          const deadline = countdownDeadline(event.startsAt, day.timeZone);
-          if (!(deadline > now.getTime())) return [];
-          return [{ event: { id: event.id, calendar: event.calendar, ...countdown, dedicated, startsAt: event.startsAt }, deadline }];
+          const timing = countdownWindow(event.startsAt, day.timeZone, countdown.eventType);
+          if (!(timing.expiresAt > now.getTime())) return [];
+          return [{ event: { id: event.id, calendar: event.calendar, ...countdown, dedicated, startsAt: event.startsAt }, ...timing }];
         }).sort((a, b) => a.deadline - b.deadline);
         return { entries, partial: !!data.unavailable?.length };
       }).catch((): UpcomingWindow => ({ entries: [], partial: true }));
@@ -113,8 +113,8 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
 
     const { entries, partial } = await upcomingCache.result;
     const counts = new Map<string, number>();
-    const events = entries.flatMap(({ event, deadline }) => {
-      if (deadline <= now.getTime()) return [];
+    const events = entries.flatMap(({ event, expiresAt }) => {
+      if (expiresAt <= now.getTime()) return [];
       const count = counts.get(event.calendar) ?? 0;
       if (count >= upcomingEventLimit) return [];
       counts.set(event.calendar, count + 1);

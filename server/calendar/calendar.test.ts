@@ -96,10 +96,11 @@ describe('calendar sources', () => {
   it('keeps same-day countdowns and rotates expired events out of the shared provider snapshot', async () => {
     const localFetch = fetch;
     const report = vi.fn(() => {
+      const birthday = 'BEGIN:VEVENT\r\nUID:birthday\r\nSUMMARY:Alex’s birthday\r\nDTSTART;VALUE=DATE:20261101\r\nEND:VEVENT\r\n';
       const items = Array.from({ length: 4 }, (_, index) =>
         `BEGIN:VEVENT\r\nUID:party-${index}\r\nSUMMARY:Party ${index} [Countdown]\r\nDTSTART:20261101T150${index + 1}00Z\r\nEND:VEVENT\r\n`).join('');
       return multiStatus(davResponse('/calendars/family/countdown.ics',
-        `<d:getetag>countdown</d:getetag><c:calendar-data><![CDATA[BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${items}END:VCALENDAR\r\n]]></c:calendar-data>`));
+        `<d:getetag>countdown</d:getetag><c:calendar-data><![CDATA[BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${birthday}${items}END:VCALENDAR\r\n]]></c:calendar-data>`));
     });
     vi.stubGlobal('fetch', async ({ pathname }: URL, { method }: RequestInit) => {
       if (pathname === '/.well-known/caldav') return new Response(null, {
@@ -128,10 +129,14 @@ describe('calendar sources', () => {
         return snapshot.upcoming?.status === 'ready' ? snapshot.upcoming.events.map(({ title }) => title) : [];
       }
 
-      expect(await countdownTitles()).toEqual(['Party 0', 'Party 1', 'Party 2']);
+      expect(await countdownTitles()).toEqual(['Alex’s birthday', 'Party 0', 'Party 1']);
       vi.setSystemTime(new Date('2026-11-01T15:01:00Z'));
-      expect(await countdownTitles()).toEqual(['Party 1', 'Party 2', 'Party 3']);
+      expect(await countdownTitles()).toEqual(['Alex’s birthday', 'Party 1', 'Party 2']);
       expect(report).toHaveBeenCalledTimes(2);
+      vi.setSystemTime(new Date('2026-11-02T04:59:59Z'));
+      expect(await countdownTitles()).toEqual(['Alex’s birthday']);
+      vi.setSystemTime(new Date('2026-11-02T05:00:00Z'));
+      expect(await countdownTitles()).toEqual([]);
     } finally {
       vi.useRealTimers();
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

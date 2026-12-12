@@ -1,13 +1,17 @@
 import { Temporal } from 'temporal-polyfill';
+import type { CountdownEventType } from './eventTypes.ts';
 
 const secondsPerMinute = 60;
 const secondsPerHour = 60 * secondsPerMinute;
 const secondsPerDay = 24 * secondsPerHour;
 
-export function countdownDeadline(startsAt: string, timeZone: string) {
-  return startsAt.length === 10
-    ? Temporal.PlainDate.from(startsAt).toZonedDateTime(timeZone).epochMilliseconds
-    : Date.parse(startsAt);
+export function countdownWindow(startsAt: string, timeZone: string, eventType?: CountdownEventType) {
+  const allDay = startsAt.length === 10;
+  const deadline = allDay ? Temporal.PlainDate.from(startsAt).toZonedDateTime(timeZone).epochMilliseconds : Date.parse(startsAt);
+  if (!eventType || !Number.isFinite(deadline)) return { deadline, expiresAt: deadline };
+  const date = Temporal.Instant.fromEpochMilliseconds(deadline).toZonedDateTimeISO(timeZone).toPlainDate();
+  const expiresAt = date.add({ days: 1 }).toZonedDateTime(timeZone).epochMilliseconds;
+  return { deadline, expiresAt };
 }
 
 export function countdownReading(remaining: number) {
