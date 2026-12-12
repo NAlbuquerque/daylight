@@ -75,3 +75,32 @@ export function fitPhotoSelection(library: readonly string[], visible: string[],
   const start = Math.floor(random * available.length);
   return [...retained, ...available.slice(start), ...available.slice(0, start)].slice(0, count);
 }
+
+export function replacePhotoSet(
+  portraits: readonly string[],
+  landscapes: readonly string[],
+  previous: { secondary: string[]; landscape: string[] },
+  count: number,
+  random = 0,
+) {
+  const outgoing = new Set([...previous.secondary, ...previous.landscape]);
+  const freshLandscapes = landscapes.filter((source) => !outgoing.has(source));
+  const landscape = freshLandscapes.length
+    ? [freshLandscapes[Math.floor(random * freshLandscapes.length)]]
+    : rotatePhotos(landscapes, previous.landscape, 0, random);
+  const candidates = [...portraits, ...landscapes].filter((source) => source !== landscape[0]);
+  const fresh = candidates.filter((source) => !outgoing.has(source));
+  const reused = candidates.filter((source) => outgoing.has(source));
+  const index = Math.floor(random * fresh.length);
+  const secondary = [...fresh.slice(index), ...fresh.slice(0, index), ...reused].slice(0, count);
+
+  // With a small library, move any reused photo away from its previous slot.
+  if (secondary.length > 1) {
+    for (let slot = 0; slot < secondary.length; slot++) {
+      if (secondary[slot] !== previous.secondary[slot]) continue;
+      const next = (slot + 1) % secondary.length;
+      [secondary[slot], secondary[next]] = [secondary[next], secondary[slot]];
+    }
+  }
+  return { landscape, secondary };
+}

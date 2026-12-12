@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import type { RegionalPreferences } from '../domain/dashboard';
 import { screenSaverPhotoSizesEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings } from '../domain/screenSaver';
 import { formatClock } from '../lib/format';
@@ -9,12 +10,13 @@ import { Button } from '../ui/Controls';
 import { DialogPanel } from '../ui/Panel';
 import {
   fitPhotoSelection, photoCompositionAt, photoRows, portraitColumnShare, portraitTileCount,
-  rotatePhotos, sixPhotoLayouts, startingPhotos,
+  replacePhotoSet, rotatePhotos, sixPhotoLayouts, startingPhotos,
 } from './screenSaverPhotos';
 import './screen-saver.css';
 
 const clockPositionInterval = 5 * 60_000;
 const clockFadeDuration = 1600;
+const layoutFadeDuration = 1200;
 
 function PhotoMasonry({ sources, shuffle }: { sources: string[]; shuffle: boolean }) {
   const [library] = useState(sources);
@@ -51,6 +53,7 @@ function PhotoPrints({ portraitLibrary, landscapeLibrary, ratios, shuffle }: {
   ratios: ReadonlyMap<string, number>;
   shuffle: boolean;
 }) {
+  const blackout = useRef<HTMLDivElement>(null);
   const currentCount = portraitTileCount(portraitLibrary.length, landscapeLibrary.length > 0);
   const canShowSix = portraitLibrary.length + landscapeLibrary.length >= 6 && landscapeLibrary.length > 0;
   const [frame, setFrame] = useState(() => {
@@ -58,13 +61,15 @@ function PhotoPrints({ portraitLibrary, landscapeLibrary, ratios, shuffle }: {
     const landscape = startingPhotos(landscapeLibrary, shuffle, 1);
     const count = composition === 'current' ? currentCount : 5;
     const portraits = startingPhotos(portraitLibrary, shuffle, count);
-    const secondary = composition === 'current' || portraitLibrary.length >= 5
+    const secondaryLibrary = composition === 'current' || portraitLibrary.length >= 5
       ? portraitLibrary : [...portraitLibrary, ...landscapeLibrary.filter((source) => source !== landscape[0])];
+    const secondary = fitPhotoSelection(secondaryLibrary, portraits, count, shuffle ? Math.random() : undefined);
     return {
       composition,
-      secondary: fitPhotoSelection(secondary, portraits, count, shuffle ? Math.random() : undefined),
+      secondary,
       landscape,
       landscapeRow: Math.floor(Math.ceil(currentCount / 2) / 2),
+      layout: { secondary, widePhoto: landscape[0] },
     };
   });
   useEffect(() => {
@@ -73,47 +78,87 @@ function PhotoPrints({ portraitLibrary, landscapeLibrary, ratios, shuffle }: {
     if (!rotatePortraits && !rotateLandscapes) return;
     let step = 0;
     let secondaryIndex = 0;
-    const timer = window.setInterval(() => {
+    let fade: Animation | undefined;
+    const timer = window.setInterval(async () => {
+      if (fade?.playState === 'running') return;
       const random = shuffle ? Math.random() : undefined;
+      const previousComposition = photoCompositionAt(step, canShowSix);
       const composition = photoCompositionAt(++step, canShowSix);
+      const rearrangeCurrent = composition === 'current' && currentCount > 0 && landscapeLibrary.length > 0 && step % 3 === 0;
+      const resetLayout = composition !== previousComposition || rearrangeCurrent;
       const count = composition === 'current' ? currentCount : 5;
-      const changeLandscape = rotateLandscapes && (!rotatePortraits || (step - 1) % (currentCount + 1) === 0);
-      const index = changeLandscape ? secondaryIndex : secondaryIndex++;
-      setFrame((previous) => {
+      const changeLandscape = !resetLayout && rotateLandscapes
+        && (!rotatePortraits || (step - 1) % (currentCount + 1) === 0);
+      const changeSecondary = !resetLayout && !changeLandscape;
+      const index = changeSecondary ? secondaryIndex++ : secondaryIndex;
+      function updateFrame(previous: typeof frame) {
+        if (resetLayout) {
+          const next = replacePhotoSet(portraitLibrary, landscapeLibrary, previous, count, random);
+          return {
+            ...next,
+            composition,
+            landscapeRow: previous.landscapeRow + (rearrangeCurrent ? 1 : 0),
+            layout: { secondary: next.secondary, widePhoto: next.landscape[0] },
+          };
+        }
         const otherLandscapes = landscapeLibrary.filter((source) => !previous.secondary.includes(source));
         const wideCandidates = otherLandscapes.length > 1 ? otherLandscapes : landscapeLibrary;
         const landscape = changeLandscape
           ? rotatePhotos(wideCandidates, previous.landscape, 0, random) : previous.landscape;
-        const secondaryLibrary = composition === 'current' || portraitLibrary.length >= 5
+        const portraitOnly = (composition === 'current' || portraitLibrary.length >= 5)
+          && previous.secondary.every((source) => portraitLibrary.includes(source));
+        const secondaryLibrary = portraitOnly
           ? portraitLibrary : [...portraitLibrary, ...landscapeLibrary.filter((source) => source !== landscape[0])];
         const secondary = fitPhotoSelection(secondaryLibrary, previous.secondary, count, random);
-        const moveWideRow = count > 0 && (changeLandscape || (!rotateLandscapes && (index + 1) % count === 0));
+
         return {
-          composition,
-          secondary: changeLandscape ? secondary : rotatePhotos(secondaryLibrary, secondary, index, random),
+          ...previous,
+          secondary: changeSecondary ? rotatePhotos(secondaryLibrary, secondary, index, random) : secondary,
           landscape,
-          landscapeRow: previous.landscapeRow + (moveWideRow ? 1 : 0),
         };
-      });
+      }
+
+      const shade = blackout.current;
+      if (!resetLayout || !shade || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setFrame(updateFrame);
+        return;
+      }
+      const timing = { duration: layoutFadeDuration, easing: 'ease-in-out' };
+      const fadeOut = shade.animate({ opacity: [0, 1] }, { ...timing, fill: 'forwards' });
+      fade = fadeOut;
+      try {
+        await fadeOut.finished;
+      } catch {
+        return;
+      }
+      // Commit the new grid while the completed outgoing fade still covers it.
+      flushSync(() => setFrame(updateFrame));
+      fade = shade.animate({ opacity: [1, 0] }, timing);
+      fadeOut.cancel();
     }, 12_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      fade?.cancel();
+    };
   }, [canShowSix, currentCount, portraitLibrary, landscapeLibrary, shuffle]);
 
-  const { composition, secondary, landscape, landscapeRow } = frame;
+  const { composition, secondary, landscape, landscapeRow, layout: geometry } = frame;
   const [widePhoto] = landscape;
   const aspect = (source: string) => ratios.get(source) ?? 1.4;
-  const wideTrack = widePhoto ? `minmax(0, min(48dvh, calc(100vi / ${aspect(widePhoto)})))` : '';
+  const wideTrack = geometry.widePhoto ? `minmax(0, min(48dvh, calc(100vi / ${aspect(geometry.widePhoto)})))` : '';
   let tracks: string[];
   let tiles: { source: string; style: CSSProperties }[];
   if (composition === 'current') {
     const rows = photoRows(secondary, widePhoto, landscapeRow);
-    tracks = rows.map(({ landscape: wide, sources }) => {
+    const sizingRows = photoRows(geometry.secondary, geometry.widePhoto, landscapeRow);
+    tracks = sizingRows.map(({ landscape: wide, sources }) => {
       if (wide && secondary.length) return wideTrack;
       const combined = sources.reduce((sum, source) => sum + Math.max(0.55, aspect(source)), 0);
       return `minmax(0, ${10 / combined}fr)`;
     });
     tiles = rows.flatMap(({ sources: row }, index) => {
-      const firstShare = row.length === 2 ? portraitColumnShare(aspect(row[0]), aspect(row[1])) : 1;
+      const [first, second] = sizingRows[index].sources;
+      const firstShare = second ? portraitColumnShare(aspect(first), aspect(second)) : 1;
       return row.map((source, column) => ({
         source,
         style: {
@@ -134,14 +179,17 @@ function PhotoPrints({ portraitLibrary, landscapeLibrary, ratios, shuffle }: {
     tiles.push({ source: widePhoto, style: { gridRow: layout.landscapeRow, gridColumn: '1 / -1' } });
   }
 
-  return <div className="screen-saver-masonry" data-composition={composition} data-count={tiles.length}
-    style={{ gridTemplateRows: tracks.join(' ') }}>
-    {tiles.map(({ source, style }) => (
-      <div className="screen-saver-tile" key={source} data-landscape={source === widePhoto} style={style}>
-        <img className="screen-saver-tile-current" src={source} alt="" decoding="async" />
-      </div>
-    ))}
-  </div>;
+  return <>
+    <div className="screen-saver-masonry" data-composition={composition} data-count={tiles.length}
+      style={{ gridTemplateRows: tracks.join(' ') }}>
+      {tiles.map(({ source, style }) => (
+        <div className="screen-saver-tile" key={source} data-landscape={source === widePhoto} style={style}>
+          <img className="screen-saver-tile-current" src={source} alt="" decoding="async" />
+        </div>
+      ))}
+    </div>
+    <div ref={blackout} className="screen-saver-blackout" aria-hidden="true" />
+  </>;
 }
 
 function PhotoClock({ preferences }: { preferences: RegionalPreferences }) {

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { fitPhotoSelection, photoCompositionAt, photoRows, portraitColumnShare, portraitTileCount, rotatePhotos, startingPhotos } from './screenSaverPhotos';
+import { fitPhotoSelection, photoCompositionAt, photoRows, portraitColumnShare, portraitTileCount, replacePhotoSet, rotatePhotos, startingPhotos } from './screenSaverPhotos';
 
 const library = ['coast', 'forest', 'mountains', 'sky', 'field', 'lake', 'garden', 'rock'];
 
@@ -59,4 +59,21 @@ it('resizes the portrait selection without repeating any photo and retains photo
 it('replaces a smaller tile when its photo moves into the full-width slot', () => {
   expect(fitPhotoSelection(['forest', 'lake', 'coast', 'dunes', 'falls'], ['forest', 'lake', 'sky', 'dunes', 'falls'], 5))
     .toEqual(['forest', 'lake', 'dunes', 'falls', 'coast']);
+});
+
+it('replaces all outgoing photos when enough off-screen photos are available', () => {
+  const portraits = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
+  const landscapes = ['l1', 'l2', 'l3', 'l4'];
+  const previous = { landscape: ['l1'], secondary: ['p1', 'p2', 'p3', 'p4', 'p5'] };
+  const next = replacePhotoSet(portraits, landscapes, previous, 5);
+  expect(next).toEqual({ landscape: ['l2'], secondary: ['p6', 'p7', 'p8', 'l3', 'l4'] });
+});
+
+it('maximizes fresh photos and changes reused slots in a small library', () => {
+  const previous = { landscape: ['coast'], secondary: ['forest', 'mountains', 'garden'] };
+  const next = replacePhotoSet(['forest', 'mountains', 'garden', 'rock'], ['coast'], previous, 3);
+  expect(next.landscape).toEqual(['coast']);
+  expect(next.secondary).toContain('rock');
+  expect(new Set([...next.landscape, ...next.secondary]).size).toBe(4);
+  expect(next.secondary.every((photo, index) => photo !== previous.secondary[index])).toBe(true);
 });
