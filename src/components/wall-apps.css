@@ -120,6 +120,22 @@
   inset-block-end: calc(env(safe-area-inset-bottom) + 12px);
 }
 
+.wall-app-shell:has(.wall-dock-layer[data-edge="top"]) {
+  --board-editor-top: calc(env(safe-area-inset-top) + 44px);
+}
+.wall-app-shell:has(.wall-dock-layer[data-edge="bottom"]) {
+  --board-editor-bottom: calc(env(safe-area-inset-bottom) + 44px);
+}
+.wall-app-shell:has(.wall-dock-layer[data-edge="top"][data-expanded="true"]) {
+  --board-editor-top: calc(env(safe-area-inset-top) + var(--wall-tray-inset) + 78px);
+}
+.wall-app-shell:has(.wall-dock-layer[data-edge="bottom"][data-expanded="true"]) {
+  --board-editor-bottom: var(--wall-tray-clearance);
+}
+.wall-app-shell:has(.wall-app-page[data-position="active"] > .letter-board-view[data-editing="true"]) .wall-dashboard-shortcut {
+  display: none;
+}
+
 .wall-dock-layer {
   --dock-outward: 1;
   position: absolute;

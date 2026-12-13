@@ -1,5 +1,5 @@
 export type BoardStyle = 'felt' | 'chalkboard';
-export const boardFinishes = ['original', 'natural', 'dark', 'black'] as const;
+export const boardFinishes = ['original', 'natural', 'dark', 'black', 'candy-cane', 'christmas-lights'] as const;
 export type BoardFinish = typeof boardFinishes[number];
 
 export type BoardSettings = {

@@ -58,7 +58,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'letter-board',
     title: 'Letter Board',
-    summary: 'Open Letter Board to write a message. Use the touch keyboard or type in the message field. In Board appearance, tap a style or border swatch, or adjust the size sliders. Tap Done to save.',
+    summary: 'Tap the board to reveal Edit. Drag letters within or between lines and follow the insertion marker to place them. Tap between letters to place the cursor and open the touch keyboard. Use the floating palette to switch between the keyboard and Board appearance. Under Border finish, try Candy cane or Christmas lights. Drag the palette by its grip or focus the grip and use the arrow keys. Tap Done, then Apply to save the shared board.',
   },
   {
     id: 'calendar-app',

@@ -331,6 +331,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
       as="section"
       settings={configuration.moduleSettings.letterBoard}
       canEdit={!layoutLocked}
+      status={wallApp === 'letter-board' && showStatus && <div className="wall-edit-overlay wall-layout-status">{layoutStatus}</div>}
       onChange={(letterBoard) => edit({
         ...configuration,
         moduleSettings: { ...configuration.moduleSettings, letterBoard },
@@ -384,7 +385,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} settings={homeSettings}
           thermostatHistory={thermostatHistory} controls={home} preferences={configuration.regionalPreferences} />}
         sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
-        status={showStatus && wallApp !== 'dashboard' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
+        status={showStatus && wallApp !== 'dashboard' && wallApp !== 'letter-board' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
       {idle.active && screenSaver && <WallScreenSaver style={screenSaver.style} photoSources={screenSaver.photoIds.map(screenSaverPhotoUrl)}
         board={applied.moduleSettings.letterBoard} shufflePhotos={screenSaver.shufflePhotos}
         clockPreferences={screenSaver.showClock ? applied.regionalPreferences : undefined} dismiss={idle.dismiss} />}

@@ -10,6 +10,7 @@
   --board-wood-mid: #dcb884;
   --board-wood-edge: #9a724d;
   --board-letter: #fff9eb;
+  position: relative;
   container-type: inline-size;
   width: var(--board-width);
   aspect-ratio: 3 / 4;
@@ -95,48 +96,130 @@
     2px 5px 4px #000c;
 }
 
+.letter-board-reveal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.letter-board-reveal:focus-visible {
+  outline: 3px solid var(--accent-fill);
+  outline-offset: -5px;
+}
+
 .letter-board-edit.ui-button {
   position: absolute;
-  inset-inline-end: max(6px, calc(var(--board-frame-depth) / 2));
-  inset-block-end: max(6px, calc(var(--board-frame-depth) / 2));
+  inset-inline-end: max(8px, calc(var(--board-frame-depth) / 2));
+  inset-block-start: max(8px, calc(var(--board-frame-depth) / 2));
   box-shadow: 0 2px 6px #0006;
 }
 
-.letter-board-view[data-editing="true"] {
-  display: grid;
-  align-content: start;
-  gap: clamp(10px, 1.5dvh, 20px);
-  width: min(100%, 980px);
-  padding: var(--wall-app-inset-top) var(--wall-app-inset-right) var(--wall-app-inset) var(--wall-app-inset-left);
+.letter-board-edit.ui-button[hidden] { display: none; }
+
+.letter-board-felt[data-direct-edit="true"] {
+  position: relative;
+  cursor: text;
+  touch-action: none;
+  user-select: none;
 }
-.letter-board-editor-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+.letter-board-letter {
+  position: relative;
+  display: inline-block;
+  text-indent: 0;
 }
-.letter-board-editor-header h1 { margin: 0; font-size: var(--type-app-title); font-weight: var(--type-heading-weight); line-height: 1.06; }
-.letter-board-view[data-editing="true"] .letter-board-frame {
-  aspect-ratio: auto;
-  width: 100%;
-  height: clamp(150px, 29dvh, 460px);
-  margin: 0;
+.letter-board-line-end { height: 1.15em; vertical-align: top; }
+.letter-board-letter[data-letter-start] { cursor: grab; }
+.letter-board-letter[data-grabbed="true"] { cursor: grabbing; opacity: .42; }
+.letter-board-line.letter-board-drag-letter {
+  position: absolute;
+  z-index: 1;
+  left: var(--drag-letter-x);
+  top: var(--drag-letter-y);
+  translate: -50% -50%;
+  text-indent: 0;
+  pointer-events: none;
 }
+.letter-board-line.letter-board-drag-letter[data-touch="true"] {
+  translate: -50% calc(-100% - 10px);
+}
+.letter-board-letter[data-board-caret="true"]::before {
+  content: '';
+  position: absolute;
+  inset-block-start: .13em;
+  inset-inline-start: -.075em;
+  height: .87em;
+  width: clamp(2px, .04em, 5px);
+  border-radius: 2px;
+  background: var(--accent-fill);
+  box-shadow: 0 0 0 1px var(--canvas);
+  pointer-events: none;
+}
+
 .letter-board-editor {
-  display: grid;
-  gap: 8px;
-  container-type: inline-size;
+  position: absolute;
+  --board-overlay-gap: clamp(8px, 2cqi, 20px);
+  inset-inline: var(--board-overlay-gap);
+  inset-block-start: max(var(--board-overlay-gap), var(--board-editor-top, env(safe-area-inset-top)));
+  inset-block-end: max(var(--board-overlay-gap), var(--board-editor-bottom, env(safe-area-inset-bottom)));
+  pointer-events: none;
   font-size: var(--type-body);
 }
-.letter-board-editor textarea {
+.letter-board-palette {
+  position: absolute;
+  left: var(--palette-x);
+  top: var(--palette-y);
+  /* Use the same percentage of the palette and its bounds so every position fits as it resizes. */
+  translate: calc(-1 * var(--palette-x)) calc(-1 * var(--palette-y));
+  display: grid;
+  grid-template-rows: auto minmax(0, auto);
+  width: max-content;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 4px;
+  border-radius: 22px;
+  box-shadow: 0 5px 20px var(--shadow);
+  pointer-events: auto;
+}
+.letter-board-palette[data-expanded="true"] { width: min(640px, 100%); }
+.letter-board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.letter-board-toolbar .ui-button { padding-inline: clamp(8px, 2cqi, 16px); }
+.letter-board-toolbar .ui-button[data-shape="circle"] { padding: 0; }
+.letter-board-toolbar .ui-button[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.letter-board-palette-handle.ui-button {
+  margin-inline-end: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.letter-board-palette-handle.ui-button:active { cursor: grabbing; }
+
+.letter-board-palette-body {
+  grid-area: 2 / 1;
+  align-content: start;
+  margin-block-start: 4px;
+  padding: clamp(6px, 1.2cqi, 12px);
+  border-block-start: 1px solid var(--line-subtle);
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+}
+/* Both views size the same row, keeping the grip and toolbar steady when switching views. */
+.letter-board-palette[data-expanded="true"] .letter-board-palette-body { display: grid; gap: 6px; }
+.letter-board-palette-body[hidden] { visibility: hidden; }
+.letter-board-palette-body textarea {
   width: 100%;
-  padding: 10px 14px;
-  resize: vertical;
+  resize: none;
   font-size: var(--type-body);
   line-height: 1.2;
 }
-.letter-board-editor small { color: var(--text-muted); font-size: var(--type-supporting); }
+.letter-board-palette-body small { color: var(--text-muted); font-size: var(--type-supporting); }
 .letter-board-keyboard {
   --key-gap: clamp(3px, .8cqi, 9px);
   display: grid;
@@ -158,29 +241,17 @@
 .letter-board-key-row .ui-button:active { background: var(--accent-soft); color: var(--accent); }
 .letter-board-key-actions .ui-button { flex-basis: 12%; }
 .letter-board-key-actions .letter-board-space { flex: 1; }
-.letter-board-options {
-  padding-inline: 12px;
-  border: 1px solid var(--line-subtle);
-  border-radius: 16px;
-}
-.letter-board-options summary {
-  min-height: var(--touch-target);
-  font-size: var(--type-control);
-  padding-block: 12px;
-  cursor: pointer;
-}
-.letter-board-options[open] { padding-bottom: 12px; }
 .letter-board-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .letter-board-view > .letter-board-actions { width: var(--board-width); margin: 0 auto; }
 @media (max-width: 450px) {
   .letter-board-view { --board-width: min(100%, 64dvh); }
 }
 
-.wall-app-page:has(> .letter-board-view[data-editing="false"]) {
+.wall-app-page:has(> .letter-board-view) {
   --wall-page-end: env(safe-area-inset-bottom, 0px);
 }
 
-.wall-app-page > .letter-board-view[data-editing="false"] {
+.wall-app-page > .letter-board-view {
   --board-width: 100%;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -189,13 +260,13 @@
   padding: 0;
 }
 
-.wall-app-page > .letter-board-view[data-editing="false"] .letter-board-frame {
+.wall-app-page > .letter-board-view .letter-board-frame {
   aspect-ratio: auto;
   margin: 0;
 }
 
 @media (orientation: portrait) {
-  .wall-app-page > .letter-board-view[data-editing="false"] { width: 100%; }
+  .wall-app-page > .letter-board-view { width: 100%; }
 }
 
 .letter-board-swatch {
@@ -234,9 +305,16 @@
 .letter-board-appearance {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
-  gap: 8px 20px;
+  gap: 18px 24px;
+  padding: 6px;
 }
-.letter-board-range { display: grid; gap: 2px; }
+.letter-board-appearance > .ui-setting-choices {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+.letter-board-appearance .ui-setting-options { gap: clamp(8px, 2cqi, 12px); }
+.letter-board-range { display: grid; gap: 6px; }
 .letter-board-range > span { display: flex; justify-content: space-between; gap: 8px; }
 .letter-board-range output { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .letter-board-range input[type="range"] { width: 100%; min-height: 44px; padding: 0; accent-color: var(--accent-fill); }
@@ -255,4 +333,91 @@
   --board-wood-pale: #45464a;
   --board-wood-mid: #2b2c30;
   --board-wood-edge: #17181b;
+}
+
+[data-board-finish="candy-cane"] .letter-board-frame,
+.letter-board-swatch[data-finish="candy-cane"] {
+  background: repeating-linear-gradient(135deg,
+    #fff8eb 0 calc(3 * var(--candy-stripe)),
+    #c21e32 0 calc(4 * var(--candy-stripe)),
+    #fff8eb 0 calc(6 * var(--candy-stripe)),
+    #c21e32 0 calc(10 * var(--candy-stripe)));
+}
+[data-board-finish="candy-cane"] .letter-board-frame { --candy-stripe: clamp(2px, .5cqi, 7px); }
+[data-board-finish="candy-cane"] .letter-board-rail { background: none; }
+.letter-board-swatch[data-finish="candy-cane"] { --candy-stripe: 1px; }
+
+[data-board-finish="christmas-lights"] .letter-board-frame {
+  --board-wood-mid: #2b3c30;
+  --board-wood-edge: #121e18;
+}
+[data-board-finish="christmas-lights"] .letter-board-rail {
+  --bulb-radius: min(12px, calc(var(--board-frame-depth) * .4));
+  --light-period: clamp(60px, 18cqi, 190px);
+  background: linear-gradient(var(--light-across),
+    var(--board-wood-edge), var(--board-wood-mid) 42%, #101913 49% 51%, var(--board-wood-mid) 58%, var(--board-wood-edge))
+    var(--light-edge) / var(--light-tile) var(--light-repeat);
+}
+[data-board-finish="christmas-lights"] :is(.rail-top, .rail-bottom) {
+  --light-across: 180deg;
+  --light-tile: var(--light-period) var(--board-frame-depth);
+  --light-repeat: repeat-x;
+  --red-at: 12.5% 50%;
+  --amber-at: 37.5% 50%;
+  --green-at: 62.5% 50%;
+  --blue-at: 87.5% 50%;
+}
+[data-board-finish="christmas-lights"] :is(.rail-left, .rail-right) {
+  --light-across: 90deg;
+  --light-tile: var(--board-frame-depth) var(--light-period);
+  --light-repeat: repeat-y;
+  --red-at: 50% 12.5%;
+  --amber-at: 50% 37.5%;
+  --green-at: 50% 62.5%;
+  --blue-at: 50% 87.5%;
+}
+[data-board-finish="christmas-lights"] :is(.rail-top, .rail-left) { --light-edge: top left; }
+[data-board-finish="christmas-lights"] .rail-bottom { --light-edge: bottom left; }
+[data-board-finish="christmas-lights"] .rail-right { --light-edge: top right; }
+
+[data-board-finish="christmas-lights"] .letter-board-rail::before,
+[data-board-finish="christmas-lights"] .letter-board-rail::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-size: var(--light-tile);
+  background-position: var(--light-edge);
+  background-repeat: var(--light-repeat);
+}
+[data-board-finish="christmas-lights"] .letter-board-rail::before {
+  background-image:
+    radial-gradient(circle var(--bulb-radius) at var(--red-at), #ffe3d5 0, #ff514a 38%, #ff24298c 52%, transparent),
+    radial-gradient(circle var(--bulb-radius) at var(--green-at), #ebffcc 0, #8ce65b 38%, #45d34b8c 52%, transparent);
+}
+[data-board-finish="christmas-lights"] .letter-board-rail::after {
+  background-image:
+    radial-gradient(circle var(--bulb-radius) at var(--amber-at), #fff5cc 0, #ffcb52 38%, #ff9e298c 52%, transparent),
+    radial-gradient(circle var(--bulb-radius) at var(--blue-at), #dff7ff 0, #62bdff 38%, #3699ff8c 52%, transparent);
+}
+
+.letter-board-swatch[data-finish="christmas-lights"] {
+  background:
+    radial-gradient(circle at 29% 37%, #ff7266 0 1.5px, transparent 2px),
+    radial-gradient(circle at 70% 34%, #ffcb52 0 1.5px, transparent 2px),
+    radial-gradient(circle at 39% 72%, #8ce65b 0 1.5px, transparent 2px),
+    radial-gradient(circle at 72% 70%, #62bdff 0 1.5px, transparent 2px),
+    #2b3c30;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-board-finish="christmas-lights"] .letter-board-rail:not(:where(.wall-app-page[inert] *))::before,
+  [data-board-finish="christmas-lights"] .letter-board-rail:not(:where(.wall-app-page[inert] *))::after {
+    animation: letter-board-christmas-lights 3.6s ease-in-out infinite;
+  }
+  [data-board-finish="christmas-lights"] .letter-board-rail::after { animation-delay: -1.8s; }
+
+  @keyframes letter-board-christmas-lights {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .25; }
+  }
 }

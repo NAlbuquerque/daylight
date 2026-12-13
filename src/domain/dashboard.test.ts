@@ -9,6 +9,10 @@ describe('dashboard layout', () => {
     });
     expect(readDashboardConfiguration(withBoard({ message: 'Old board' }))?.moduleSettings.letterBoard).toEqual({ message: 'Old board' });
     expect(readDashboardConfiguration(withBoard(letterBoard))?.moduleSettings.letterBoard).toEqual(letterBoard);
+    for (const borderFinish of ['candy-cane', 'christmas-lights']) {
+      const festiveBoard = { ...letterBoard, borderFinish };
+      expect(readDashboardConfiguration(withBoard(festiveBoard))?.moduleSettings.letterBoard).toEqual(festiveBoard);
+    }
     for (const invalid of [{ fontSize: 141 }, { fontSize: 80.5 }, { borderWidth: -1 }, { borderFinish: 'invalid' }]) {
       expect(readDashboardConfiguration(withBoard({ ...letterBoard, ...invalid }))).toBeNull();
     }
