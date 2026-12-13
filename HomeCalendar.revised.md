@@ -148,6 +148,8 @@ Priority describes delivery order, not value. Modules remain independently optio
 
 ### 6.1 Module platform
 
+See the [module and wall app specification](MODULES.md) for the proposed technical contract for built-in features.
+
 - Every module is enableable/disableable and has its own web-based configuration.
 - Provide a shared UI component library and design tokens for common controls (for example, buttons, navigation, cards, dialogs, toggles, lists, settings fields, and media controls). Modules must reuse these controls where suitable instead of creating inconsistent alternatives.
 - Every presentational module must support known display sizes/aspect ratios, both full-screen and dashboard-widget layouts, light/dark modes, optional themes, and the three visibility levels. Themes must be implemented through the shared design tokens so modules stay visually coherent.
