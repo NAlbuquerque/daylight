@@ -120,10 +120,10 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
 
   return (
     <section className="calendar-app" aria-labelledby="calendar-heading">
-      <header className="calendar-header">
-        <time className="calendar-clock" dateTime={time.toISOString()}><Clock3 aria-hidden="true" />{formatTime(time, preferences)}</time>
+      <header className="calendar-header" style={{ '--calendar-art': `url("/calendar/${month.month}.webp")` } as CSSProperties}>
         <div className="calendar-heading">
           <h1 id="calendar-heading" tabIndex={-1} ref={heading} aria-live="polite">{monthLabel}</h1>
+          <time className="calendar-clock" dateTime={time.toISOString()}><Clock3 aria-hidden="true" />{formatTime(time, preferences)}</time>
         </div>
       </header>
       <div className="calendar-toolbar">
@@ -179,8 +179,7 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
                 .add({ days: index }).toLocaleString(locale, { weekday: 'short' })}</span>
             ))}
           </div>
-          <div className="calendar-month" aria-label="Days of the month"
-            style={{ '--calendar-weeks': Math.ceil((month.dayOfWeek % 7 + month.daysInMonth) / 7) } as CSSProperties}>
+          <div className="calendar-month" aria-label="Days of the month">
             {Array.from({ length: month.dayOfWeek % 7 }, (_, index) => <span className="calendar-month-blank" aria-hidden="true" key={`blank-${index}`} />)}
             {Array.from({ length: month.daysInMonth }, (_, index) => {
               const day = month.add({ days: index });
