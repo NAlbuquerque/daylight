@@ -12,6 +12,25 @@ type TodayEventLimit = (typeof todayEventLimits)[number];
 export interface CalendarPreference {
   enabled: boolean;
   color: string;
+  countdown?: CountdownCalendarMode;
+}
+
+export const countdownCalendarModes = ['off', 'marked', 'all'] as const;
+export type CountdownCalendarMode = (typeof countdownCalendarModes)[number];
+
+export interface CalendarOption {
+  id: string;
+  label: string;
+  connected: boolean;
+  showInCalendar: boolean;
+  countdown: CountdownCalendarMode;
+}
+
+export interface CalendarSettingsSnapshot {
+  revision: number;
+  configured: boolean;
+  available: boolean;
+  calendars: CalendarOption[];
 }
 
 export function isCalendarColor(value: unknown): value is string {
@@ -49,5 +68,6 @@ function isCalendarPreferences(value: unknown): value is Record<string, Calendar
   return !!value && typeof value === 'object' && !Array.isArray(value)
     && Object.entries(value).every(([id, entry]) =>
       (todayCalendarIds.some((calendar) => calendar === id) || /^source-[0-9a-f]{24}$/.test(id))
-      && entry && typeof entry === 'object' && typeof entry.enabled === 'boolean' && isCalendarColor(entry.color));
+      && entry && typeof entry === 'object' && typeof entry.enabled === 'boolean' && isCalendarColor(entry.color)
+      && (entry.countdown === undefined || countdownCalendarModes.includes(entry.countdown)));
 }

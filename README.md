@@ -35,7 +35,7 @@ Requires Node.js 24 LTS (24.12 or newer). Use the unpacked release or run `npm r
 3. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/` in Chromium kiosk mode.
 4. On the wall, open **Settings → Administration** and scan the **Phone console** QR code. You can also open the Pi’s LAN address on port 4173 with `?view=manage`. Existing `?view=edit` bookmarks open the console.
 
-Use **Overview** for the installed version, uptime, software updates, and service restart. Use **Settings** to change the time zone, time format, and temperature unit, or inspect integration setup. Change the wall theme and text size directly on the wall. Use **Activity** to review the general log and events. Unlock the console with the edit PIN to manage the Pi. Restart and updates are available with the packaged Pi installation.
+Use **Overview** for the installed version, uptime, software updates, and service restart. Use **Settings** to change the time zone, time format, and temperature unit, manage connected calendars, or inspect integration setup. Change the wall theme and text size directly on the wall. Use **Activity** to review the general log and events. Unlock the console with the edit PIN to manage the Pi. Restart and updates are available with the packaged Pi installation.
 
 The server stores the shared layout in `.homecalendar/layout.sqlite` by default. Set `HOMECALENDAR_DATA_DIR` to an absolute persistent directory if you run from versioned release folders. Keep this directory across releases and reboots. For this HTTP demo, use a dedicated PIN and keep the app within the trusted LAN. Use HTTPS before sending credentials on an untrusted network.
 
@@ -144,6 +144,10 @@ Restart Daylight and confirm the location under **Settings → Server Setup**. D
 
 The full Weather view shows hourly temperature, precipitation chance, and wind, plus station readings, daylight, and daily ranges. In the contiguous United States, play or scrub the last hour of NOAA radar. Active National Weather Service alerts for the configured location appear in the full view and on the Weather and Time & Weather tiles. Current or forecast snow adds flurries to the full Weather view. Reduced-motion mode shows stationary flakes.
 
+### HTTPS for the phone console
+
+For encrypted phone access, run an HTTPS reverse proxy on the Pi with a certificate trusted by the phone. Bind Daylight to `127.0.0.1` and forward the entire site to `http://127.0.0.1:4173`. Preserve the original Host header including any port, and set X-Forwarded-For to the client address. Keep the edit PIN configured. Set `HOMECALENDAR_CONSOLE_ORIGIN=https://daylight.example.test` to your proxy’s HTTPS origin and restart once to update the wall QR code. The origin setting advertises the URL. The proxy provides TLS. The default LAN URL uses HTTP.
+
 ## Connect Apple Family Calendar
 
 1. Sign in to iCloud Calendar and check the exact name of the shared calendar. Start with the Apple Account that can already see **Family**.
@@ -156,9 +160,15 @@ HOMECALENDAR_ICLOUD_APP_PASSWORD=your-app-specific-password
 HOMECALENDAR_ICLOUD_CALENDARS=Family
 ```
 
-To show more than one iCloud calendar, list the exact names separated by commas. If two calendars share the same name, give the one you want a unique name. Daylight reads events directly from iCloud and keeps event details on the Pi's local dashboard.
+Once iCloud is connected, unlock **Phone console → Settings → Integrations → iCloud Calendar** and tap **Find calendars**. Select the calendars Daylight can read. Each must have a unique name and be visible through CalDAV to the configured Apple Account. Tap **Find calendars** again after sharing a new calendar.
 
-Open **Settings** and tap **Calendar** under **Modules** on the wall. Toggle each calendar or choose its color. Settings save automatically. If Daylight is locked, enter the edit PIN to unlock this browser. Use **Settings → Administration → Lock Daylight** when you are done. If the Calendar tile shows **Schedule unavailable**, check the Apple Account, app-specific password, and calendar name. A shared calendar must be visible through CalDAV to that account. The Module Lab uses sample calendars.
+- **Show in Calendar** controls the dashboard tile, agenda and month view. On the wall, **Settings → Modules → Calendar** also lets you change visibility, colors and event limit.
+- **Countdown** can use **All events**, **Marked & special dates**, or **Off** independently of Calendar visibility.
+- To connect **Mela** without displaying meals in either view, check **Mela**, leave **Show in Calendar** unchecked and leave **Countdown** off.
+
+Tap **Apply** to save to the Pi. The wall picks up new sources on its next calendar refresh, normally within 30 seconds. Daylight only reads events from iCloud. Disconnecting a calendar in Daylight leaves the iCloud calendar intact.
+
+Until the first phone save, Daylight uses the comma-separated names in `HOMECALENDAR_ICLOUD_CALENDARS` (default `Family`). After that, SQLite holds the connected list for that account, including an empty selection. Use the phone to change it. The app-specific password stays on the Pi. If discovery fails, check the credentials and the account’s access to the shared calendar.
 
 ## Browse the calendar
 
@@ -168,7 +178,7 @@ Open **Calendar** in the App Tray for a seven-day agenda starting today. Use the
 
 **Next up** shows up to three countdown events after today, ordered by date and up to 30 days ahead. To mark an individual event, put `[Countdown]` at the beginning or end of its title, for example `Family trip [countdown]`. Next up displays the title without the marker.
 
-To count down to all events on a dedicated iCloud calendar, add its exact name to `HOMECALENDAR_ICLOUD_CALENDARS`, then set `HOMECALENDAR_COUNTDOWN_CALENDAR` to the same name and restart Daylight. You can turn off that calendar in Calendar settings and keep its events in Next up. Individually marked events follow the Calendar tile’s calendar selection. Titles containing Birthday, Christmas, New Year, Halloween, or Valentine also qualify and are labeled by type. Matching ignores capitalization.
+For a dedicated countdown calendar, select **All events** in the phone calendar settings. Turn off **Show in Calendar** to keep the dates visible only in Next up. Existing installations use `HOMECALENDAR_COUNTDOWN_CALENDAR` as the initial dedicated calendar. Other calendars start with **Marked & special dates** when previously visible, or **Off** when hidden. Titles containing Birthday, Christmas, New Year, Halloween, or Valentine also qualify and are labeled by type. Matching ignores capitalization.
 
 ## Add Google Maps travel estimates
 

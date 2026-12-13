@@ -7,6 +7,7 @@ import { openActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 import { isWallAppearance } from '../src/domain/wallAppearance.ts';
 import { DatabaseSync } from 'node:sqlite';
+import type { CalendarPreference } from '../src/modules/today/settings.ts';
 import {
   defaultConfiguration,
   isDashboardConfiguration,
@@ -73,6 +74,44 @@ export function openLayout(dataDirectory: string, pin?: string) {
   const screenSaver = openScreenSaver(database, snapshot,
     (configuration, revision) => !!update.run(JSON.stringify(configuration), revision).changes,
     unlocked, Boolean(pinHash));
+
+  database.exec('CREATE TABLE IF NOT EXISTS calendar_sources (account TEXT PRIMARY KEY, names TEXT NOT NULL)');
+  const selectCalendarSources = database.prepare('SELECT names FROM calendar_sources WHERE account = ?');
+  const replaceCalendarSources = database.prepare(
+    'INSERT INTO calendar_sources VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET names = excluded.names',
+  );
+
+  function calendarSources(account: string): string[] | undefined {
+    const row = selectCalendarSources.get(account);
+    return row ? JSON.parse(String(row.names)) as string[] : undefined;
+  }
+
+  function saveCalendarSettings(account: string, names: string[], preferences: Record<string, CalendarPreference>, revision: number) {
+    const current = snapshot();
+    if (current.revision !== revision) return false;
+    const { configuration } = current;
+    const agenda = configuration.moduleSettings.agenda;
+    const next = {
+      ...configuration,
+      moduleSettings: {
+        ...configuration.moduleSettings,
+        agenda: { ...agenda, calendarPreferences: { ...agenda.calendarPreferences, ...preferences } },
+      },
+    };
+    database.exec('BEGIN IMMEDIATE');
+    try {
+      if (!update.run(JSON.stringify(next), revision).changes) {
+        database.exec('ROLLBACK');
+        return false;
+      }
+      replaceCalendarSources.run(account, JSON.stringify(names));
+      database.exec('COMMIT');
+      return true;
+    } catch (error) {
+      database.exec('ROLLBACK');
+      throw error;
+    }
+  }
 
   async function handle(request: IncomingMessage, response: ServerResponse, syncActivity?: () => void) {
     function send(status: number, body: unknown) {
@@ -251,6 +290,8 @@ export function openLayout(dataDirectory: string, pin?: string) {
     snapshot,
     activity,
     unlocked,
+    calendarSources,
+    saveCalendarSettings,
     handle(request: IncomingMessage, response: ServerResponse, syncActivity?: () => void) {
       void handle(request, response, syncActivity).catch((error: unknown) => {
         console.error('Layout request failed', error);

@@ -28,7 +28,7 @@ export function ServerSetup() {
       <dl>
         {rows.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
-      <p>To change integration settings, update the environment on the Daylight server and restart it.</p>
+      <p>Manage iCloud calendars in the phone console under Settings → Integrations. Change credentials in the server environment and restart Daylight.</p>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { openSonosRoute } from './sonos.ts';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { openCalendarRoute } from './calendar/route.ts';
+import { handlesCalendar, openCalendarIntegration } from './calendar/settings.ts';
 import { openLayout } from './layout.ts';
 import { openKioskRoute } from './kiosk.ts';
 import { openWeatherRoute } from './weather.ts';
@@ -31,7 +31,7 @@ const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STA
     existsSync('/etc/systemd/system/multi-user.target.wants/daylight-shutdown.path')
     ? process.env.RUNTIME_DIRECTORY : undefined,
 });
-const calendar = openCalendarRoute(process.env, layout.snapshot, layout.activity);
+const calendar = openCalendarIntegration(process.env, layout);
 const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP);
 const homeAssistant = openHomeAssistantRoute(process.env);
 const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
@@ -52,7 +52,7 @@ const server = createServer((request, response) => {
   if (path === '/api/weather') return void weather(request, response);
   if (path === '/api/home-assistant') return void homeAssistant(request, response);
   if (path === '/api/sonos') return void sonos(request, response);
-  if (path === '/api/calendars' || path === '/api/calendar-travel') return void calendar(request, response);
+  if (handlesCalendar(path)) return void calendar(request, response);
   if (path === '/api/activity') return layout.handle(request, response, appUpdate.syncUpdateResult);
   if (handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/preferences') return layout.handle(request, response);
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {

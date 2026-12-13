@@ -4,24 +4,25 @@ import type { LayoutSnapshot } from '../../src/domain/dashboard.ts';
 import { classifyCountdownEvent } from '../../src/modules/countdown/eventTypes.ts';
 import { countdownWindow } from '../../src/modules/countdown/timing.ts';
 import { nextTravelEvent } from '../../src/modules/today/travel.ts';
-import { calendarPreference, upcomingDays, upcomingEventLimit, visibleTodayEvents, type CalendarSnapshot, type TodayData, type UpcomingData, type UpcomingEvent, type WeekAhead } from '../../src/modules/today/events.ts';
+import { calendarPreference, countdownCalendarMode, upcomingDays, upcomingEventLimit, visibleTodayEvents, type CalendarSnapshot, type TodayData, type UpcomingData, type UpcomingEvent, type WeekAhead } from '../../src/modules/today/events.ts';
+import { defaultTodaySettings } from '../../src/modules/today/settings.ts';
 import { iCloudCalendar, type ICloudEnvironment } from './icloud.ts';
 import type { ModuleActivity } from '../activity.ts';
 import { estimateDrive } from './google-routes.ts';
 import { calendarDay } from './source.ts';
 import { onThisDevice } from '../device-access.ts';
 
-export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot, activity?: ModuleActivity) {
-  const sources = [iCloudCalendar(env)].filter((source) => source !== undefined);
-  const calendars = sources.flatMap((source) => source.calendars);
+export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot, activity?: ModuleActivity, source = iCloudCalendar(env)) {
+  const sources = source ? [source] : [];
+  const countdownName = env.HOMECALENDAR_COUNTDOWN_CALENDAR?.trim();
+  const calendars = sources.flatMap((source) => source.calendars).map((calendar) =>
+    calendar.label === countdownName ? { ...calendar, dedicatedCountdown: true } : calendar);
   const key = env.HOMECALENDAR_GOOGLE_MAPS_KEY?.trim();
   const origin = env.HOMECALENDAR_TRAVEL_ORIGIN?.trim();
   const approvedNames = new Set(env.HOMECALENDAR_TRAVEL_CALENDARS?.split(',').map((name) => name.trim()));
   const travelCalendars = key && origin && readLayout
     ? calendars.filter(({ label }) => approvedNames.has(label)).map(({ id }) => id)
     : [];
-  const countdownName = env.HOMECALENDAR_COUNTDOWN_CALENDAR?.trim();
-  const countdownCalendars = new Set(calendars.filter(({ label }) => label === countdownName).map(({ id }) => id));
   const buffer = Number(env.HOMECALENDAR_TRAVEL_BUFFER_MINUTES?.trim() || '10');
   const bufferMinutes = Number.isInteger(buffer) && buffer >= 0 && buffer <= 60 ? buffer : 10;
   let nextRouteRequest = 0;
@@ -52,8 +53,12 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   function recordCalendarHealth(data: TodayData) {
     if (!activity || data.status !== 'ready') return data;
     const settings = readLayout?.().configuration.moduleSettings.agenda;
-    const hasIssue = calendars.some((calendar) => data.unavailable?.includes(calendar.id)
-      && (!settings || calendarPreference(calendar, settings).enabled));
+    const hasIssue = calendars.some((calendar) => {
+      if (!data.unavailable?.includes(calendar.id)) return false;
+      if (!settings) return true;
+      const preference = calendarPreference(calendar, settings);
+      return preference.enabled || countdownCalendarMode(preference, calendar.dedicatedCountdown) !== 'off';
+    });
     if (lastCalendarIssue === hasIssue) return data;
     const logger = activity.logger('agenda');
     try {
@@ -93,20 +98,26 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   }
 
   async function readUpcoming(day: ReturnType<typeof calendarDay>, now: Date): Promise<UpcomingData> {
-    const cacheKey = `${day.timeZone}/${day.date}`;
+    const settings = readLayout?.().configuration.moduleSettings.agenda ?? defaultTodaySettings;
+    const modes = new Map(calendars.map((calendar) => [
+      calendar.id, countdownCalendarMode(calendarPreference(calendar, settings), calendar.dedicatedCountdown),
+    ]));
+    const cacheKey = `${day.timeZone}/${day.date}/${[...modes.values()].join(',')}`;
     if (upcomingCache?.key !== cacheKey || upcomingCache.until <= Date.now()) {
       const window = calendarDay(day.timeZone, now, 0, upcomingDays + 1);
       const result = load(window).then((data): UpcomingWindow => {
         if (data.status !== 'ready') return { entries: [], partial: true };
         const entries = data.events.flatMap((event) => {
-          const dedicated = countdownCalendars.has(event.calendar);
+          const mode = modes.get(event.calendar);
+          if (!mode || mode === 'off') return [];
+          const dedicated = mode === 'all';
           const countdown = classifyCountdownEvent(event.title, dedicated);
           if (!countdown) return [];
           const timing = countdownWindow(event.startsAt, day.timeZone, countdown.eventType);
           if (!(timing.expiresAt > now.getTime())) return [];
           return [{ event: { id: event.id, calendar: event.calendar, ...countdown, dedicated, startsAt: event.startsAt }, ...timing }];
         }).sort((a, b) => a.deadline - b.deadline);
-        return { entries, partial: !!data.unavailable?.length };
+        return { entries, partial: !!data.unavailable?.some((id) => modes.get(id) !== 'off') };
       }).catch((): UpcomingWindow => ({ entries: [], partial: true }));
       upcomingCache = { key: cacheKey, until: Date.now() + 5 * 60_000, result };
     }

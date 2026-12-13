@@ -7,6 +7,12 @@ import { readWeatherLocation } from './weather.ts';
 
 export function openUiConfigRoute(env: Record<string, string | undefined>, readInterfaces = networkInterfaces,
   unlocked: (request: IncomingMessage) => boolean = () => false) {
+  const consoleAddress = env.HOMECALENDAR_CONSOLE_ORIGIN?.trim();
+  const consoleURL = consoleAddress ? new URL(consoleAddress) : undefined;
+  if (consoleURL && (consoleURL.protocol !== 'https:' || consoleURL.username || consoleURL.password
+    || consoleURL.pathname !== '/' || consoleURL.search || consoleURL.hash)) {
+    throw new Error('HOMECALENDAR_CONSOLE_ORIGIN must be an HTTPS origin.');
+  }
   const location = readWeatherLocation(env);
   const arrangeHoldMs = readArrangeHoldMs(env.HOMECALENDAR_ARRANGE_HOLD_MS);
   const status = (configured: unknown) => configured ? 'Configured' : 'Not configured';
@@ -39,6 +45,7 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
         ? uniqueAddresses.filter((address) => host === '0.0.0.0' || host === '::' || host === address)
             .map((address) => `http://${address}:${port}/?view=manage`)
         : [];
+      if (consoleURL && env.HOMECALENDAR_PIN) phoneConsole = [consoleURL.origin + '/?view=manage'];
     }
     const body = JSON.stringify({ arrangeHoldMs, setup: local || unlocked(request) ? rows : undefined, phoneConsole });
     response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(body);

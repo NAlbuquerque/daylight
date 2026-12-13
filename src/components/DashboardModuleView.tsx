@@ -18,7 +18,7 @@ import { Clock } from './Clock';
 import { TimeWeather } from '../modules/weather/TimeWeather';
 import { TodayCard } from '../modules/today/TodayCard';
 import type { TravelEstimate } from '../modules/today/travel';
-import { calendarPreference, upcomingDays, upcomingEventLimit, type CalendarInfo, type TodayData, type UpcomingData, type WeekAhead } from '../modules/today/events';
+import { calendarPreference, countdownCalendarMode, upcomingDays, upcomingEventLimit, type CalendarInfo, type TodayData, type UpcomingData, type WeekAhead } from '../modules/today/events';
 import { todayFixtures } from '../modules/today/fixtures';
 import { defaultTodaySettings } from '../modules/today/settings';
 
@@ -68,8 +68,11 @@ function Countdown({ data, size, settings, preferences }: {
   const { agenda, calendars, upcoming } = data ?? {};
   const entries = useMemo(() => {
     if (upcoming?.status !== 'ready') return [];
-    const active = new Set(calendars?.filter((calendar) => calendarPreference(calendar, settings).enabled).map(({ id }) => id));
-    return upcoming.events.filter((event) => event.dedicated || active.has(event.calendar))
+    const preferences = new Map(calendars?.map((calendar) => [calendar.id, calendarPreference(calendar, settings)]));
+    return upcoming.events.filter((event) => {
+      const preference = preferences.get(event.calendar);
+      return preference ? countdownCalendarMode(preference, event.dedicated) !== 'off' : event.dedicated;
+    })
       .map((event) => ({ event, ...countdownWindow(event.startsAt, timeZone, event.eventType) }));
   }, [upcoming, calendars, settings, timeZone]);
   const limit = size === 'small' || size === 'medium' ? 1 : upcomingEventLimit;

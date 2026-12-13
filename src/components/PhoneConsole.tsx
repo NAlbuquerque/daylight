@@ -8,6 +8,7 @@ import { ReleaseControls } from './AdminSettings';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
 import { SystemPreferences } from './SystemPreferences';
 import { ScreenSaverSettings } from './ScreenSaverSettings';
+import { CalendarSettings } from './CalendarSettings';
 import { ServerSetup } from './ServerSetup';
 import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
 import { useAdminAccess, type AdminControls } from './useAdminAccess';
@@ -193,7 +194,8 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
           <ScreenSaverSettings admin={admin} />
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-setup-heading">
-          <h2 id="system-setup-heading">Server setup</h2>
+          <h2 id="system-setup-heading">Integrations</h2>
+          <CalendarSettings admin={admin} />
           <ServerSetup />
         </Panel>
       </>}

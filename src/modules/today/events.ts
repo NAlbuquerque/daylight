@@ -1,10 +1,11 @@
 import type { CountdownEventType } from '../countdown/eventTypes.ts';
-import { todayCalendarIds, todayCalendars, type CalendarPreference, type TodaySettings } from './settings.ts';
+import { todayCalendarIds, todayCalendars, type CalendarPreference, type CountdownCalendarMode, type TodaySettings } from './settings.ts';
 
 export interface CalendarInfo {
   id: string;
   label: string;
   color: string;
+  dedicatedCountdown?: boolean;
 }
 
 export interface TodayEvent {
@@ -60,6 +61,10 @@ export function calendarPreference(calendar: CalendarInfo, settings: TodaySettin
     enabled: calendar.id.startsWith('source-') || settings.calendars.some((id) => id === calendar.id),
     color: calendar.color,
   };
+}
+
+export function countdownCalendarMode(preference: CalendarPreference, dedicated = false): CountdownCalendarMode {
+  return preference.countdown ?? (dedicated ? 'all' : preference.enabled ? 'marked' : 'off');
 }
 
 export function visibleTodayEvents(events: readonly TodayEvent[], settings: TodaySettings, calendars = sampleCalendars) {

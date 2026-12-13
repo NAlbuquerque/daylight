@@ -1,6 +1,6 @@
 import { Input } from '../../ui/Controls';
 import { SettingChoices } from '../../ui/SettingChoices';
-import { calendarPreference, sampleCalendars, type CalendarInfo } from './events';
+import { calendarPreference, countdownCalendarMode, sampleCalendars, type CalendarInfo } from './events';
 import { todayEventLimits, type CalendarPreference, type TodaySettings } from './settings';
 import './settings.css';
 
@@ -18,7 +18,7 @@ export function TodaySettingsFields({ value, onChange, calendars = sampleCalenda
   return (
     <div className="today-settings-fields">
       <fieldset>
-        <legend>{calendars === sampleCalendars ? 'Sample calendars' : 'Calendars'}</legend>
+        <legend>{calendars === sampleCalendars ? 'Sample calendars' : 'Show in Calendar'}</legend>
         {calendars.length ? <ul className="today-calendar-settings">{calendars.map((calendar) => {
           const { id, label } = calendar;
           const preference = calendarPreference(calendar, value);
@@ -26,7 +26,11 @@ export function TodaySettingsFields({ value, onChange, calendars = sampleCalenda
             <li className="today-calendar-setting" key={id}>
               <label>
                 <Input type="checkbox" checked={preference.enabled} onChange={(event) => {
-                  updateCalendar(id, { ...preference, enabled: event.currentTarget.checked });
+                  updateCalendar(id, {
+                    ...preference,
+                    enabled: event.currentTarget.checked,
+                    countdown: countdownCalendarMode(preference, calendar.dedicatedCountdown),
+                  });
                 }} />
                 <span>{label}</span>
               </label>

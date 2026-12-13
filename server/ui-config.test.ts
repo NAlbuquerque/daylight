@@ -36,3 +36,18 @@ it('shows current IPv4 addresses on the wall and requires LAN sessions for setup
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+it('uses the configured HTTPS origin for the phone QR code with a loopback server', async () => {
+  const env = { HOMECALENDAR_PIN: '123456', HOMECALENDAR_CONSOLE_ORIGIN: 'https://daylight.example.test' };
+  const server = createServer(openUiConfigRoute(env)).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected a TCP address');
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/ui-config`);
+    expect(await response.json()).toMatchObject({ phoneConsole: ['https://daylight.example.test/?view=manage'] });
+    expect(() => openUiConfigRoute({ ...env, HOMECALENDAR_CONSOLE_ORIGIN: 'http://example.test' })).toThrow('HTTPS');
+  } finally {
+    server.close();
+  }
+});

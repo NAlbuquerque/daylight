@@ -68,7 +68,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-settings',
     title: 'Calendar settings',
-    summary: 'Open Settings and tap Calendar under Modules to choose calendars, colors, and the event limit. Changes save automatically. If prompted for the edit PIN, use the keyboard or tap Keypad on the wall.',
+    summary: 'In the phone console, open Settings → Integrations and tap Find calendars. Connect each iCloud calendar, choose Show in Calendar and Countdown independently, then tap Apply. On the wall, open Settings → Modules → Calendar to change visibility, colors, and the event limit.',
   },
   {
     id: 'today-look-ahead',
@@ -78,7 +78,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'next-up',
     title: 'Next up',
-    summary: 'The Narrow tile shows the nearest event. Wide and Tall show up to three. Tap the tile to see dates. The counter shows days, then hours and minutes, minutes and seconds, and finally seconds. All-day events count down to midnight at the start of the event date. When a birthday or recognized holiday countdown reaches zero, a themed greeting stays until local midnight. Drag a day counter up or down to flip through numbers. It flips back to the real count after you let go. Tap the pet to make it jump. It gets sleepy at 9 PM and falls asleep at 10 PM. Birthday and holiday titles count down automatically. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
+    summary: 'The Narrow tile shows the nearest event. Wide and Tall show up to three. Tap the tile to see dates. The counter shows days, then hours and minutes, minutes and seconds, and finally seconds. All-day events count down to midnight at the start of the event date. When a birthday or recognized holiday countdown reaches zero, a themed greeting stays until local midnight. Drag a day counter up or down to flip through numbers. It flips back to the real count after you let go. Tap the pet to make it jump. It gets sleepy at 9 PM and falls asleep at 10 PM. Marked & special dates includes birthdays and recognized holidays. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
   },
   {
     id: 'today-travel',

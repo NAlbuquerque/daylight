@@ -6,7 +6,7 @@ import { openUiConfigRoute } from './server/ui-config.ts';
 import { openSonosRoute } from './server/sonos.ts';
 import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
-import { openCalendarRoute } from './server/calendar/route.ts';
+import { handlesCalendar, openCalendarIntegration } from './server/calendar/settings.ts';
 import { openLayout } from './server/layout.ts';
 import { openWeatherRoute } from './server/weather.ts';
 
@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
         name: 'home-calendar-layout',
         configureServer(server) {
           const layout = openLayout(env.HOMECALENDAR_DATA_DIR || '.homecalendar', env.HOMECALENDAR_PIN);
-          const calendar = openCalendarRoute(env, layout.snapshot, layout.activity);
+          const calendar = openCalendarIntegration(env, layout);
           const sonos = openSonosRoute(env.HOMECALENDAR_SONOS_IP);
           const homeAssistant = openHomeAssistantRoute(env);
           const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked);
@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => {
             else if (path === '/api/weather') void weather(request, response);
             else if (path === '/api/home-assistant') void homeAssistant(request, response);
             else if (path === '/api/sonos') void sonos(request, response);
-            else if (path === '/api/calendars' || path === '/api/calendar-travel') void calendar(request, response);
+            else if (handlesCalendar(path)) void calendar(request, response);
             else if (handlesScreenSaver(path) || path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences') layout.handle(request, response);
             else next();
           });

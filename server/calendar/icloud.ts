@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createDAVClient, type DAVCalendar } from 'tsdav';
 import { readICalendar } from './ical.ts';
-import type { CalendarSource } from './source.ts';
+import type { CalendarDay, CalendarSource } from './source.ts';
 
 const appleURL = 'https://caldav.icloud.com/';
 const palette = ['#c73976', '#226dc9', '#cf6718', '#278453', '#8057c7'];
@@ -9,20 +9,25 @@ const palette = ['#c73976', '#226dc9', '#cf6718', '#278453', '#8057c7'];
 export type ICloudEnvironment = Record<string, string | undefined>;
 
 export function iCloudCalendar(env: ICloudEnvironment): CalendarSource | undefined {
+  const connection = iCloudConnection(env);
+  return connection?.source(connection.initialNames);
+}
+
+export function iCloudConnection(env: ICloudEnvironment) {
   const username = env.HOMECALENDAR_ICLOUD_ACCOUNT?.trim();
   const password = env.HOMECALENDAR_ICLOUD_APP_PASSWORD?.trim();
   const configuredNames = env.HOMECALENDAR_ICLOUD_CALENDARS?.trim();
   if (!username && !password && !configuredNames) return undefined;
 
-  const names = [...new Set((configuredNames || 'Family').split(',').map((name) => name.trim()).filter(Boolean))];
-  const calendars = names.map((label, index) => ({
+  const initialNames = [...new Set((configuredNames || 'Family').split(',').map((name) => name.trim()).filter(Boolean))];
+  const describe = (names: readonly string[]) => names.map((label, index) => ({
     id: `source-${createHash('sha256').update(JSON.stringify(['icloud', username, label])).digest('hex').slice(0, 24)}`,
     label,
     color: palette[index % palette.length],
   }));
 
   type Discovery = { client: Awaited<ReturnType<typeof createDAVClient>>; discovered: DAVCalendar[] };
-  let cached: { until: number; lookup: Promise<Discovery> } | undefined;
+  let cached: { until: number; lookup: Promise<Discovery>; pending: boolean } | undefined;
 
   async function discover(): Promise<Discovery> {
     if (!username || !password) throw new Error('iCloud credentials are incomplete.');
@@ -36,15 +41,21 @@ export function iCloudCalendar(env: ICloudEnvironment): CalendarSource | undefin
     return { client, discovered: await client.fetchCalendars({ fetchOptions: { signal: AbortSignal.timeout(12_000) } }) };
   }
 
-  return {
-    calendars,
-    async readDay(day) {
-      if (!cached || cached.until <= Date.now()) {
-        const lookup = discover();
-        cached = { until: Date.now() + 10 * 60_000, lookup };
-        void lookup.catch(() => { if (cached?.lookup === lookup) cached = undefined; });
-      }
-      const { lookup } = cached;
+  function readDiscovery(refresh = false) {
+    if (!cached || (!cached.pending && (refresh || cached.until <= Date.now()))) {
+      const lookup = discover();
+      const entry = { until: Date.now() + 10 * 60_000, lookup, pending: true };
+      cached = entry;
+      void lookup.then(() => { entry.pending = false; }, () => { if (cached === entry) cached = undefined; });
+    }
+    return cached.lookup;
+  }
+
+  function source(names: readonly string[]): CalendarSource {
+    const calendars = describe(names);
+    async function readDay(day: CalendarDay) {
+      if (!calendars.length) return { events: [], unavailable: [] };
+      const lookup = readDiscovery();
       const { client, discovered } = await lookup;
       const signal = AbortSignal.timeout(12_000);
       const results = await Promise.allSettled(calendars.map(async ({ id, label }) => {
@@ -71,8 +82,23 @@ export function iCloudCalendar(env: ICloudEnvironment): CalendarSource | undefin
           return result.status === 'rejected' || result.value === undefined;
         }).map(({ id }) => id),
       };
-    },
-  };
+    }
+    return { calendars, readDay };
+  }
+
+  async function findCalendars(refresh: boolean) {
+    const { discovered } = await readDiscovery(refresh);
+    const counts = new Map<string, number>();
+    for (const { displayName } of discovered) {
+      if (typeof displayName === 'string' && displayName.trim()) {
+        counts.set(displayName, (counts.get(displayName) ?? 0) + 1);
+      }
+    }
+    return describe([...counts].filter(([, count]) => count === 1).map(([name]) => name));
+  }
+
+  const account = createHash('sha256').update(username ?? '').digest('hex');
+  return { initialNames, describe, source, findCalendars, configured: Boolean(username && password), account };
 }
 
 // iCloud discovery can direct clients to an account-specific CalDAV host.

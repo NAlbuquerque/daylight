@@ -11,6 +11,10 @@ it('prompts for the edit PIN before loading the console and requires shutdown co
   Reflect.set(HTMLDialogElement.prototype, 'close', function (this: HTMLDialogElement) { this.open = false; });
   const fetcher = vi.fn<typeof fetch>(async (url, options) => {
     switch (url) {
+      case '/api/calendar-settings':
+        return Response.json({ revision: 3, configured: true, available: true, calendars: [
+          { id: 'mela', label: 'Mela', connected: options?.method === 'PUT', showInCalendar: false, countdown: 'off' },
+        ] });
       case '/api/access':
         return Response.json({ configured: true, unlocked: options?.method === 'PUT' });
       case '/api/system?view=manage':
@@ -57,6 +61,17 @@ it('prompts for the edit PIN before loading the console and requires shutdown co
     await act(async () => { button('Confirm shutdown')?.click(); });
     expect(fetcher).toHaveBeenCalledWith('/api/shutdown', expect.objectContaining({ method: 'POST' }));
     expect(container.textContent).toContain('Shutdown requested');
+    await act(async () => { button('Settings')?.click(); });
+    await act(async () => { button('Find calendars')?.click(); });
+    const picker = container.querySelector('.calendar-manager')!;
+    await act(async () => { picker.querySelector<HTMLInputElement>('[aria-label="Connect Mela"]')!.click(); });
+    expect(picker.querySelectorAll('input')[1].checked).toBe(false);
+    expect(picker.querySelector('select')?.value).toBe('off');
+    await act(async () => { picker.querySelector<HTMLButtonElement>('[data-variant="primary"]')!.click(); });
+    expect(fetcher).toHaveBeenCalledWith('/api/calendar-settings', expect.objectContaining({
+      method: 'PUT', body: JSON.stringify({ revision: 3, calendars: [{ id: 'mela', showInCalendar: false, countdown: 'off' }] }),
+    }));
+    expect(picker.textContent).toContain('Calendar settings saved.');
     await act(async () => { button('Video')?.click(); });
     expect(container.querySelector('h2 a')?.textContent).toBe('YouTube Player Demo');
     expect(container.querySelector('button[aria-label="Pause"]')).not.toBeNull();
