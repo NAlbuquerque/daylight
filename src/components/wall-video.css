@@ -16,7 +16,14 @@
 .wall-video header {
   display: flex;
   justify-content: flex-end;
-  padding: 0.5rem;
+  padding: 1rem;
+}
+
+.wall-video header .ui-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 56px;
 }
 
 .wall-video-stage {
@@ -30,13 +37,4 @@
   width: min(100cqw, 100cqh * 16 / 9);
   aspect-ratio: 16 / 9;
   border: 0;
-}
-
-@media (orientation: portrait) {
-  .wall-video.ui-panel:modal { grid-template-rows: minmax(0, 1fr); }
-
-  .wall-video header {
-    position: absolute;
-    inset: 0 0 auto;
-  }
 }

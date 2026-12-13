@@ -1,10 +1,11 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { openWallVideoRoute } from './wall-video.ts';
 
 it('delivers only valid YouTube videos from unlocked consoles to a local wall', async () => {
-  const server = createServer(openWallVideoRoute((request) => request.headers.cookie === 'admin=test'));
+  const metadata = vi.fn<typeof fetch>(async () => Response.json({ title: 'YouTube Player Demo' }));
+  const server = createServer(openWallVideoRoute((request) => request.headers.cookie === 'admin=test', metadata));
   server.listen(0, '127.0.0.1');
   try {
     await once(server, 'listening');
@@ -52,13 +53,21 @@ it('delivers only valid YouTube videos from unlocked consoles to a local wall', 
     const snapshot = async () => (await fetch(remote, { headers: phoneHeaders })).json();
 
     expect((await fetch(remote)).status).toBe(401);
-    expect(await snapshot()).toEqual({ connected: true, playbackId, player: { status: 'loading' } });
+    const video = { videoId: 'M7lc1UVf-VE', title: 'YouTube Player Demo' };
+    expect(await snapshot()).toEqual({ connected: true, playbackId, ...video, player: { status: 'loading' } });
+    expect(metadata).toHaveBeenCalledTimes(4);
+    expect(metadata.mock.lastCall?.[0].toString()).toBe(
+      'https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DM7lc1UVf-VE&format=json',
+    );
     expect((await control({ action: 'play' })).status).toBe(409);
+    expect((await control({ action: 'close' })).status).toBe(202);
+    const close = { playbackId, command: { action: 'close' } };
+    expect(decoder.decode((await reader.read()).value)).toBe(`event: command\ndata: ${JSON.stringify(close)}\n\n`);
     expect((await status(1, player, { Origin: origin, 'X-Forwarded-For': '192.168.1.2' })).status).toBe(403);
     expect((await status(1, player, { Origin: origin }, 'old-video')).status).toBe(409);
     expect((await status(2, player)).status).toBe(200);
     expect((await status(1, null)).status).toBe(409);
-    expect(await snapshot()).toEqual({ connected: true, playbackId, player });
+    expect(await snapshot()).toEqual({ connected: true, playbackId, ...video, player });
     expect((await control({ action: 'play' }, { Origin: origin })).status).toBe(401);
     expect((await control({ action: 'play' }, { ...phoneHeaders, Origin: 'https://elsewhere.test' })).status).toBe(403);
     expect((await control({ action: 'play' }, phoneHeaders, 'old-video')).status).toBe(409);
@@ -76,6 +85,18 @@ it('delivers only valid YouTube videos from unlocked consoles to a local wall', 
     expect((await status(3, null)).status).toBe(200);
     expect(await snapshot()).toEqual({ connected: true, playbackId, player: null });
     expect((await control({ action: 'play' })).status).toBe(409);
+    expect((await control({ action: 'close' })).status).toBe(409);
+
+    metadata.mockRejectedValueOnce(new Error('YouTube is offline'));
+    expect((await post('https://youtu.be/sRSZ1Fr3kxI')).status).toBe(202);
+    const replacement = JSON.parse(decoder.decode((await reader.read()).value).slice(6));
+    expect((await control({ action: 'close' })).status).toBe(409);
+    expect(await snapshot()).toEqual({
+      connected: true, playbackId: replacement.playbackId, videoId: 'sRSZ1Fr3kxI', player: { status: 'loading' },
+    });
+    expect((await status(4, player, { Origin: origin }, replacement.playbackId)).status).toBe(200);
+    expect(await snapshot()).toMatchObject({ player, videoId: 'sRSZ1Fr3kxI' });
+    expect(metadata).toHaveBeenCalledTimes(5);
     await reader.cancel();
   } finally {
     server.closeAllConnections();

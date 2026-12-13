@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'click'] as const;
 
 export function useWallIdle(delayMs: number | undefined) {
   const [idleDelay, setIdleDelay] = useState<number>();
+  const dismiss = useCallback(() => setIdleDelay(undefined), []);
   const active = delayMs !== undefined && idleDelay === delayMs;
 
   useEffect(() => {
@@ -36,7 +37,8 @@ export function useWallIdle(delayMs: number | undefined) {
     }
 
     function containsDialog(node: Node) {
-      return node instanceof Element && (node.matches('dialog[open]') || node.querySelector('dialog[open]') !== null);
+      // A dialog can be closed after detachment, before mutation records are delivered.
+      return node instanceof Element && (node.matches('dialog') || node.querySelector('dialog') !== null);
     }
 
     const observer = new MutationObserver((changes) => {
@@ -60,5 +62,5 @@ export function useWallIdle(delayMs: number | undefined) {
   // A delay change or disabling the feature also ends an active session.
   if (idleDelay !== undefined && idleDelay !== delayMs) setIdleDelay(undefined);
 
-  return { active, dismiss: () => setIdleDelay(undefined) };
+  return { active, dismiss };
 }

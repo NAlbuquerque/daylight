@@ -7,11 +7,13 @@ export type VideoPlayerState =
 export type VideoRemoteState = {
   connected: boolean;
   playbackId?: string;
+  videoId?: string;
+  title?: string;
   player: VideoPlayerState | null;
 };
 
 export type VideoCommand =
-  | { action: 'play' | 'pause' | 'rewind' | 'forward' | 'mute' | 'unmute' }
+  | { action: 'play' | 'pause' | 'rewind' | 'forward' | 'mute' | 'unmute' | 'close' }
   | { action: 'volume'; level: number };
 
 function validVolume(value: unknown): value is number {
@@ -21,7 +23,7 @@ function validVolume(value: unknown): value is number {
 export function parseVideoCommand(value: unknown): VideoCommand | undefined {
   if (typeof value !== 'object' || !value || !('action' in value)) return;
   switch (value.action) {
-    case 'play': case 'pause': case 'rewind': case 'forward': case 'mute': case 'unmute':
+    case 'play': case 'pause': case 'rewind': case 'forward': case 'mute': case 'unmute': case 'close':
       return { action: value.action };
     case 'volume':
       if ('level' in value && validVolume(value.level)) return { action: 'volume', level: value.level };

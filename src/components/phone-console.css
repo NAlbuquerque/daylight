@@ -25,7 +25,7 @@
 .phone-console-header p { margin: 4px 0 0; color: var(--text-muted); }
 .phone-console-nav {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   background: var(--surface-muted);
@@ -42,8 +42,12 @@
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
-@media (max-width: 380px) {
+@media (max-width: 540px) {
   .phone-console-nav .ui-button { flex-direction: column; }
+}
+@media (max-width: 360px) {
+  .phone-console-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .phone-console-nav .ui-button { flex-direction: row; }
 }
 .phone-console-panel {
   display: grid;
@@ -85,32 +89,95 @@
 .phone-wall-video .ui-field { width: 100%; }
 .phone-wall-video .ui-button { justify-self: start; }
 
-.video-remote-buttons {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.video-remote.phone-console-panel {
+  gap: 0;
+  padding: clamp(16px, 5vw, 28px);
+  border-radius: 26px;
 }
 
-.video-remote-buttons .ui-button, .video-remote-volume .ui-button {
+.video-remote-media {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.video-remote-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+@media (max-width: 360px) {
+  .video-remote-media { grid-template-columns: minmax(0, 1fr) auto; }
+  .video-remote-icon { display: none; }
+}
+
+.video-remote-status {
+  color: var(--text-muted);
+  font-size: var(--type-supporting);
+}
+
+.video-remote-info h2 { margin-block-start: 4px; }
+.video-remote-info a { color: inherit; text-decoration: none; }
+.video-remote-info a:hover, .video-remote-info a:focus-visible { text-decoration: underline; }
+
+.video-remote-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 5vw, 24px);
+  padding-block: 24px;
+}
+
+.video-remote .ui-button {
+  --remote-button-size: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 48px;
+  inline-size: var(--remote-button-size);
+  min-inline-size: var(--remote-button-size);
+  block-size: var(--remote-button-size);
+  padding: 0;
+  flex: none;
 }
 
-.video-remote-buttons svg, .video-remote-volume svg { flex: none; }
+.video-remote-buttons .ui-button {
+  --remote-button-size: 54px;
+  position: relative;
+  background: var(--surface-muted);
+}
+
+.video-remote-buttons .ui-button span {
+  position: absolute;
+  inset-block-start: 50%;
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 650;
+  transform: translateY(-30%);
+}
+
+.video-remote-buttons .video-remote-toggle {
+  --remote-button-size: clamp(64px, 18vw, 76px);
+  background: var(--accent-fill);
+}
 
 .video-remote-volume {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 14px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--line-subtle);
 }
 
 .video-remote-slider {
-  flex: 1 1 180px;
   display: grid;
+  min-width: 0;
 }
 
 .video-remote-slider > span {
@@ -121,10 +188,12 @@
 
 .video-remote-slider input {
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
   margin: 0;
   accent-color: var(--accent);
 }
+
+.video-remote .phone-console-error { margin-block-start: 12px; }
 
 .video-remote-slider input:focus-visible {
   outline: 2px solid var(--accent);

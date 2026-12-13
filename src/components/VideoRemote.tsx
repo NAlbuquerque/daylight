@@ -1,4 +1,4 @@
-import { Lock, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
+import { Clapperboard, Lock, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { VideoVolume } from './VideoVolume';
 import type { VideoCommand, VideoRemoteState } from '../domain/wallVideo';
@@ -38,7 +38,7 @@ export function VideoRemote() {
       </Button>}
     </header>
     {admin.error && <p role="alert" className="phone-console-error">{admin.error}</p>}
-    {checked && configured && unlocked ? <UnlockedRemote setUnlocked={setUnlocked} /> :
+    {checked && configured && unlocked ? <VideoRemoteControls setUnlocked={setUnlocked} /> :
       <Panel className="phone-console-panel">
         {!checked ? <p role="status">Checking access…</p> : configured
           ? <Button variant="primary" onClick={() => requestUnlock()}>Unlock with PIN</Button>
@@ -48,7 +48,7 @@ export function VideoRemote() {
   </main>;
 }
 
-function UnlockedRemote({ setUnlocked }: { setUnlocked: (unlocked: boolean) => void }) {
+export function VideoRemoteControls({ setUnlocked }: { setUnlocked: (unlocked: boolean) => void }) {
   const [state, setState] = useState<VideoRemoteState>();
   const [available, setAvailable] = useState(true);
   const [error, setError] = useState('');
@@ -135,36 +135,55 @@ function UnlockedRemote({ setUnlocked }: { setUnlocked: (unlocked: boolean) => v
 
   const player = available ? state?.player : null;
   const adjustable = player && 'volume' in player;
+  const playing = player?.status === 'playing' || player?.status === 'buffering';
+  const toggleLabel = playing ? 'Pause' : 'Play';
+  const muteLabel = adjustable && player.muted ? 'Unmute' : 'Mute';
   const status = !available ? 'Daylight is unreachable.' : !state ? 'Connecting to the wall…' :
     !state.connected ? 'Open Daylight on the Pi wall to connect.' :
       player ? statusMessages[player.status] : 'No video is open on the wall.';
   return <>
-    <SendWallVideo onLocked={() => setUnlocked(false)} />
-    <Panel as="section" className="phone-console-panel" aria-labelledby="video-controls-heading">
-      <h2 id="video-controls-heading">Playback</h2>
-      <p role="status">{status}</p>
+    <Panel as="section" className="phone-console-panel video-remote" aria-labelledby="video-controls-heading">
+      <div className="video-remote-media">
+        <span className="video-remote-icon"><Clapperboard size={24} aria-hidden="true" /></span>
+        <div className="video-remote-info">
+          <p className="video-remote-status" role="status">{status}</p>
+          <h2 id="video-controls-heading">
+            {player && state?.videoId
+              ? <a href={`https://www.youtube.com/watch?v=${state.videoId}`} target="_blank" rel="noreferrer">
+                {state.title || 'YouTube video'}
+              </a>
+              : 'Wall playback'}
+          </h2>
+        </div>
+        <Button shape="circle" className="video-remote-close" aria-label="Close video on wall" title="Close video on wall"
+          disabled={!player || sending} onClick={() => send({ action: 'close' })}>
+          <X size={21} aria-hidden="true" />
+        </Button>
+      </div>
       <div className="video-remote-buttons" role="group" aria-label="Playback controls">
-        <Button variant={player?.status === 'playing' ? 'secondary' : 'primary'} disabled={!adjustable || sending || player.status === 'playing'} onClick={() => void send({ action: 'play' })}>
-          <Play size={20} aria-hidden="true" /> Play
+        <Button shape="circle" disabled={!adjustable || sending} aria-label="Rewind 15 seconds" title="Rewind 15 seconds"
+          onClick={() => send({ action: 'rewind' })}>
+          <RotateCcw size={26} aria-hidden="true" /><span aria-hidden="true">15</span>
         </Button>
-        <Button variant={player?.status === 'playing' ? 'primary' : 'secondary'} disabled={!adjustable || sending || player.status === 'paused' || player.status === 'ended'} onClick={() => void send({ action: 'pause' })}>
-          <Pause size={20} aria-hidden="true" /> Pause
+        <Button shape="circle" variant="primary" className="video-remote-toggle" disabled={!adjustable || sending}
+          aria-label={toggleLabel} title={toggleLabel} onClick={() => send({ action: playing ? 'pause' : 'play' })}>
+          {playing ? <Pause size={30} fill="currentColor" aria-hidden="true" /> : <Play size={30} fill="currentColor" aria-hidden="true" />}
         </Button>
-        <Button disabled={!adjustable || sending} onClick={() => void send({ action: 'rewind' })}>
-          <RotateCcw size={20} aria-hidden="true" /> Rewind 15s
-        </Button>
-        <Button disabled={!adjustable || sending} onClick={() => void send({ action: 'forward' })}>
-          <RotateCw size={20} aria-hidden="true" /> Forward 15s
+        <Button shape="circle" disabled={!adjustable || sending} aria-label="Forward 15 seconds" title="Forward 15 seconds"
+          onClick={() => send({ action: 'forward' })}>
+          <RotateCw size={26} aria-hidden="true" /><span aria-hidden="true">15</span>
         </Button>
       </div>
       <div className="video-remote-volume">
         <VideoVolume key={state?.playbackId} volume={adjustable ? player.volume : undefined}
           onSetVolume={(level) => send({ action: 'volume', level })} />
-        <Button disabled={!adjustable || sending} onClick={() => void send({ action: adjustable && player.muted ? 'unmute' : 'mute' })}>
-          {adjustable && player.muted ? <><Volume2 size={20} aria-hidden="true" /> Unmute</> : <><VolumeX size={20} aria-hidden="true" /> Mute</>}
+        <Button shape="circle" disabled={!adjustable || sending} aria-label={muteLabel} title={muteLabel}
+          onClick={() => send({ action: muteLabel === 'Unmute' ? 'unmute' : 'mute' })}>
+          {muteLabel === 'Unmute' ? <VolumeX size={21} aria-hidden="true" /> : <Volume2 size={21} aria-hidden="true" />}
         </Button>
       </div>
       {error && <p role="alert" className="phone-console-error">{error}</p>}
     </Panel>
+    <SendWallVideo onLocked={() => setUnlocked(false)} />
   </>;
 }

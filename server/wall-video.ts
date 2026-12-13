@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { parseVideoCommand, parseVideoPlayerState, type VideoPlayerState, type VideoRemoteState } from '../src/domain/wallVideo.ts';
-import { youtubeVideoId } from '../src/domain/youtube.ts';
+import { isYouTubeVideoId, youtubeVideoId } from '../src/domain/youtube.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 
 type Wall = {
   response: ServerResponse;
   playbackId?: string;
+  videoId?: string;
+  title?: string;
+  metadataRequest?: AbortController;
   player: VideoPlayerState | null;
   revision: number;
 };
@@ -15,8 +18,32 @@ function writeEvent(response: ServerResponse, value: unknown, name?: string) {
   response.write(`${name ? `event: ${name}\n` : ''}data: ${JSON.stringify(value)}\n\n`);
 }
 
-export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boolean) {
+export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boolean, fetchMetadata = fetch) {
   const walls = new Map<string, Wall>();
+
+  async function loadTitle(wall: Wall, id: string) {
+    wall.metadataRequest?.abort();
+    const controller = new AbortController();
+    wall.metadataRequest = controller;
+    wall.videoId = id;
+    wall.title = undefined;
+    const url = new URL('https://www.youtube.com/oembed');
+    url.searchParams.set('url', `https://www.youtube.com/watch?v=${id}`);
+    url.searchParams.set('format', 'json');
+    try {
+      const response = await fetchMetadata(url, {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]),
+      });
+      if (!response.ok) return;
+      const data: unknown = await response.json();
+      if (!controller.signal.aborted && data && typeof data === 'object' && 'title' in data && typeof data.title === 'string') {
+        wall.title = data.title.trim().slice(0, 300) || undefined;
+      }
+    } catch { /* Keep playback available if the title lookup fails. */ }
+    finally {
+      if (wall.metadataRequest === controller) wall.metadataRequest = undefined;
+    }
+  }
 
   function currentWall() {
     return [...walls.values()].findLast(({ response }) => !response.destroyed && !response.writableEnded);
@@ -35,11 +62,13 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
       }
       const receiver = randomUUID();
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
-      walls.set(receiver, { response, player: null, revision: 0 });
+      const wall: Wall = { response, player: null, revision: 0 };
+      walls.set(receiver, wall);
       writeEvent(response, receiver, 'receiver');
       const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 20_000);
       response.once('close', () => {
         clearInterval(heartbeat);
+        wall.metadataRequest?.abort();
         walls.delete(receiver);
       });
       return;
@@ -48,7 +77,10 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
     if (request.method === 'GET') {
       if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to use the video remote.' });
       const wall = currentWall();
-      const state: VideoRemoteState = { connected: !!wall, playbackId: wall?.playbackId, player: wall?.player ?? null };
+      const state: VideoRemoteState = {
+        connected: !!wall, playbackId: wall?.playbackId, player: wall?.player ?? null,
+        videoId: wall?.player ? wall.videoId : undefined, title: wall?.player ? wall.title : undefined,
+      };
       return send(200, state);
     }
 
@@ -75,10 +107,11 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
     }
 
     if (request.method === 'PUT') {
-      const { receiver, playbackId, revision } = input;
+      const { receiver, playbackId, revision, videoId } = input;
       const player = parseVideoPlayerState(input.player);
       if (typeof receiver !== 'string' || typeof playbackId !== 'string' ||
-        typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision <= 0 || player === undefined) {
+        typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision <= 0 || player === undefined ||
+        (videoId !== undefined && (typeof videoId !== 'string' || !isYouTubeVideoId(videoId)))) {
         return send(400, { error: 'Invalid player status.' });
       }
       const wall = walls.get(receiver);
@@ -88,6 +121,9 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
       wall.playbackId = playbackId;
       wall.player = player;
       wall.revision = revision;
+      if (!player) wall.metadataRequest?.abort();
+      // A reconnected wall can report a video it was already playing.
+      else if (!wall.videoId && typeof videoId === 'string') void loadTitle(wall, videoId);
       return send(200, { accepted: true });
     }
 
@@ -96,7 +132,10 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
       if (!command || typeof input.playbackId !== 'string') return send(400, { error: 'Invalid video control.' });
       const wall = currentWall();
       if (!wall) return send(503, { error: 'Open Daylight on the Pi wall and try again.' });
-      if (wall.playbackId !== input.playbackId || !wall.player || !('volume' in wall.player)) {
+      if (wall.playbackId !== input.playbackId || !wall.player) {
+        return send(409, { error: 'This video is no longer open on the wall.' });
+      }
+      if (command.action !== 'close' && !('volume' in wall.player)) {
         return send(409, { error: 'Wait for the wall video to be ready and try again.' });
       }
       writeEvent(wall.response, { playbackId: wall.playbackId, command }, 'command');
@@ -111,6 +150,7 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
     wall.playbackId = randomUUID();
     wall.player = { status: 'loading' };
     writeEvent(wall.response, { id, playbackId: wall.playbackId });
+    void loadTitle(wall, id);
     return send(202, { accepted: true });
   };
 }

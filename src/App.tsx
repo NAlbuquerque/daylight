@@ -356,7 +356,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
 
   return (
     <>
-      {!mockWall && <WallVideo blocked={settingsOpen || !!frontDoor.view} />}
+      {!mockWall && <WallVideo blocked={settingsOpen || !!frontDoor.view} onOpen={idle.dismiss} />}
       {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
       <AdminUnlockDialog prompt={prompt} touch onCancel={() => setSettingsDraft(null)} />
       <SystemSettings admin={admin} phoneAddresses={phoneAddresses} open={settingsOpen}

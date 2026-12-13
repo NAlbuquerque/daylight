@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { parseVideoCommand, type VideoCommand, type VideoPlayerState, type WallVideo as Video } from '../domain/wallVideo';
 import { isYouTubeVideoId } from '../domain/youtube';
@@ -11,12 +12,17 @@ type PlayerControls = { playbackId: string; run(command: VideoCommand): void };
 const loading: VideoPlayerState = { status: 'loading' };
 const waiting: VideoPlayerState = { status: 'waiting' };
 
-export function WallVideo({ blocked }: { blocked: boolean }) {
+export function WallVideo({ blocked, onOpen }: { blocked: boolean; onOpen(): void }) {
   const [video, setVideo] = useState<Video & { closed?: boolean }>();
   const [receiver, setReceiver] = useState<string>();
   const [status, setStatus] = useState<PlayerStatus>();
   const controls = useRef<PlayerControls | null>(null);
   const revision = useRef(0);
+
+  function closeVideo(playbackId: string) {
+    if (controls.current?.playbackId === playbackId) controls.current = null;
+    setVideo((current) => current?.playbackId === playbackId && !current.closed ? { ...current, closed: true } : current);
+  }
 
   useEffect(() => {
     if (!['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) || !window.EventSource) return;
@@ -33,6 +39,10 @@ export function WallVideo({ blocked }: { blocked: boolean }) {
         stream.addEventListener('command', ({ data }) => {
           const { playbackId, command } = JSON.parse(data);
           const parsed = parseVideoCommand(command);
+          if (parsed?.action === 'close') {
+            closeVideo(playbackId);
+            return;
+          }
           const active = controls.current;
           if (active && active.playbackId === playbackId && parsed) active.run(parsed);
         });
@@ -54,12 +64,13 @@ export function WallVideo({ blocked }: { blocked: boolean }) {
   }, []);
 
   const playbackId = video?.playbackId;
+  const videoId = video?.id;
   const player = video?.closed ? null : blocked ? waiting : status?.playbackId === playbackId ? status?.player ?? loading : loading;
   useEffect(() => {
     if (!receiver || !playbackId) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
-    const body = JSON.stringify({ receiver, playbackId, player, revision: ++revision.current });
+    const body = JSON.stringify({ receiver, playbackId, videoId, player, revision: ++revision.current });
     async function publish() {
       try {
         const response = await fetch('/api/wall-video', {
@@ -74,19 +85,17 @@ export function WallVideo({ blocked }: { blocked: boolean }) {
     }
     void publish();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [receiver, playbackId, player]);
+  }, [receiver, playbackId, videoId, player]);
 
   return video && !video.closed && !blocked ? <VideoDialog video={video} controls={controls} report={setStatus}
-    key={video.playbackId} close={() => {
-      controls.current = null;
-      setVideo({ ...video, closed: true });
-    }} /> : null;
+    key={video.playbackId} onOpen={onOpen} close={() => closeVideo(video.playbackId)} /> : null;
 }
 
-function VideoDialog({ video, controls, report, close }: {
+function VideoDialog({ video, controls, report, onOpen, close }: {
   video: Video;
   controls: RefObject<PlayerControls | null>;
   report(status: PlayerStatus): void;
+  onOpen(): void;
   close(): void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -95,9 +104,10 @@ function VideoDialog({ video, controls, report, close }: {
 
   useEffect(() => {
     const element = dialog.current;
+    onOpen();
     element?.showModal();
     return () => element?.close();
-  }, []);
+  }, [onOpen]);
 
   useEffect(() => {
     const container = stage.current;
@@ -183,7 +193,7 @@ function VideoDialog({ video, controls, report, close }: {
 
   return <DialogPanel ref={dialog} className="wall-video" data-maximized="true" aria-label="YouTube video"
     onCancel={(event) => { event.preventDefault(); close(); }}>
-    <header><Button onClick={close} autoFocus>Close video</Button></header>
+    <header><Button onClick={close} autoFocus><X size={22} aria-hidden="true" /> Close video</Button></header>
     <div className="wall-video-stage" ref={stage} />
   </DialogPanel>;
 }

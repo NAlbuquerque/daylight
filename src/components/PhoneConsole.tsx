@@ -1,4 +1,4 @@
-import { Activity, Bell, List, Lock, RotateCw, Settings2, SlidersHorizontal } from 'lucide-react';
+import { Activity, Bell, List, Lock, RotateCw, Settings2, SlidersHorizontal, Tv } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
@@ -11,12 +11,14 @@ import { ScreenSaverSettings } from './ScreenSaverSettings';
 import { ServerSetup } from './ServerSetup';
 import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
 import { useAdminAccess, type AdminControls } from './useAdminAccess';
+import { VideoRemoteControls } from './VideoRemote';
 import './phone-console.css';
 
 const pages = [
   { id: 'overview', label: 'Overview', Icon: Settings2 },
   { id: 'configuration', label: 'Settings', Icon: SlidersHorizontal },
   { id: 'activity', label: 'Activity', Icon: Activity },
+  { id: 'video', label: 'Video', Icon: Tv },
 ] as const;
 const activityViews = [
   { value: 'log', label: 'General log', icon: <List size={19} /> },
@@ -201,6 +203,7 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
         <SettingChoices label="Activity view" value={activityMode} options={activityViews} onChange={setActivityMode} />
         <ActivityList mode={activityMode} authorize={admin.authorize} />
       </Panel>}
+      {page === 'video' && <VideoRemoteControls setUnlocked={setUnlocked} />}
     </main>
   );
 }

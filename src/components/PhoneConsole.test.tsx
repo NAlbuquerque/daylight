@@ -17,6 +17,11 @@ it('prompts for the edit PIN before loading the console and requires shutdown co
         return Response.json({ startedAt: Date.now(), restartEnabled: true, shutdownEnabled: true, shutdownPending: false });
       case '/api/update':
         return Response.json({ available: false });
+      case '/api/wall-video?view=remote':
+        return options?.method === 'POST' ? Response.json({ accepted: true }, { status: 202 }) : Response.json({
+          connected: true, playbackId: 'active-video', videoId: 'M7lc1UVf-VE', title: 'YouTube Player Demo',
+          player: { status: 'playing', volume: 72, muted: false },
+        });
       case '/api/shutdown':
         return Response.json({ startedAt: Date.now() }, { status: 202 });
       default:
@@ -52,6 +57,13 @@ it('prompts for the edit PIN before loading the console and requires shutdown co
     await act(async () => { button('Confirm shutdown')?.click(); });
     expect(fetcher).toHaveBeenCalledWith('/api/shutdown', expect.objectContaining({ method: 'POST' }));
     expect(container.textContent).toContain('Shutdown requested');
+    await act(async () => { button('Video')?.click(); });
+    expect(container.querySelector('h2 a')?.textContent).toBe('YouTube Player Demo');
+    expect(container.querySelector('button[aria-label="Pause"]')).not.toBeNull();
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="Close video on wall"]')?.click(); });
+    expect(fetcher).toHaveBeenCalledWith('/api/wall-video?view=remote', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ playbackId: 'active-video', command: { action: 'close' } }),
+    }));
   } finally {
     act(() => root.unmount());
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
