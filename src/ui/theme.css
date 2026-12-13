@@ -75,6 +75,21 @@ body, dialog {
 :root[data-appearance="dark"] { color-scheme: dark; }
 a { color: var(--accent); }
 
+/* Keep the gutter stable and reset the inherited color on nested scroll areas. */
+@media (forced-colors: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  [data-scrolling] {
+    scrollbar-color: color-mix(in srgb, var(--text) 45%, transparent) transparent;
+  }
+}
+
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  :where(:not([data-scrolling])) { transition: scrollbar-color 200ms ease-out; }
+}
+
 @media (min-width: 701px) {
   :root:has(.wall-app-shell) { --touch-target: 48px; }
 }

@@ -32,6 +32,24 @@ describe('drag scrolling', () => {
     target.dispatchEvent(event);
   }
 
+  it('shows scrollbars independently until each scrolling area has been idle for 600 ms', () => {
+    vi.useFakeTimers();
+    try {
+      panel.dispatchEvent(new Event('scroll'));
+      document.dispatchEvent(new Event('scroll'));
+      expect(panel.hasAttribute('data-scrolling')).toBe(true);
+      vi.advanceTimersByTime(400);
+      panel.dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(200);
+      expect(document.documentElement.hasAttribute('data-scrolling')).toBe(false);
+      expect(panel.hasAttribute('data-scrolling')).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(panel.hasAttribute('data-scrolling')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('scrolls from a tab and suppresses its click only after dragging', () => {
     const onClick = vi.fn();
     button.addEventListener('click', onClick);

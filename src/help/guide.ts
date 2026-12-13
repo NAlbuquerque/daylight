@@ -13,7 +13,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'scroll-panels',
     title: 'Scroll panels',
-    summary: 'Swipe directly inside a scrollable panel, such as the Settings topic list or calendar, to see more.',
+    summary: 'Swipe inside a panel to see more. Scrollbars appear while you scroll and hide shortly after you stop.',
   },
   {
     id: 'administration',

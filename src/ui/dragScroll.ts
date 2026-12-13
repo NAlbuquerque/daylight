@@ -28,6 +28,20 @@ export function installDragScroll(root: Document) {
   const view = window;
   const listeners = new AbortController();
   const options = { capture: true, signal: listeners.signal };
+  const scrollbarTimers = new Map<Element, number>();
+  // Capture native, keyboard and momentum scrolling, including nested lists.
+  root.addEventListener('scroll', (event) => {
+    const target = event.target === root ? root.documentElement : event.target;
+    if (!(target instanceof Element)) return;
+    const timer = scrollbarTimers.get(target);
+    if (timer === undefined) target.setAttribute('data-scrolling', '');
+    else view.clearTimeout(timer);
+    scrollbarTimers.set(target, view.setTimeout(() => {
+      target.removeAttribute('data-scrolling');
+      scrollbarTimers.delete(target);
+    }, 600));
+  }, { ...options, passive: true });
+
   let gesture: {
     pointer: number;
     touch: boolean;
@@ -159,5 +173,10 @@ export function installDragScroll(root: Document) {
   return () => {
     stopMomentum();
     listeners.abort();
+    for (const [target, timer] of scrollbarTimers) {
+      view.clearTimeout(timer);
+      target.removeAttribute('data-scrolling');
+    }
+    scrollbarTimers.clear();
   };
 }
