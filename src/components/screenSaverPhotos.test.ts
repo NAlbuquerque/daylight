@@ -1,24 +1,34 @@
 import { expect, it, vi } from 'vitest';
-import { fitPhotoSelection, photoCompositionAt, photoRows, portraitColumnShare, portraitTileCount, replacePhotoSet, rotatePhotos, startingPhotos } from './screenSaverPhotos';
+import { photoCompositionAt, photoOrder, photoRows, portraitColumnShare, portraitTileCount, replacePhotoSet, rotatePhotos } from './screenSaverPhotos';
 
 const library = ['coast', 'forest', 'mountains', 'sky', 'field', 'lake', 'garden', 'rock'];
 
-it('shuffles the initial tiles while keeping each source unique', () => {
+it('creates a fresh, unique order per start when shuffle is enabled', () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
-    expect(startingPhotos(library, false, 6)).toEqual(library.slice(0, 6));
-    expect(startingPhotos([...library, 'coast'], true, 6)).toEqual(library.slice(1, 7));
+    expect(photoOrder([...library, 'coast'], false)).toEqual(library);
+    const first = photoOrder([...library, 'coast'], true);
+    expect(first).toEqual([...library.slice(1), 'coast']);
+    random.mockReturnValue(0.999);
+    expect(photoOrder(library, true)).toEqual(library);
+    expect(first).toEqual([...library.slice(1), 'coast']);
   } finally {
     random.mockRestore();
   }
 });
 
-it('uses an off-screen photo when available and swaps positions when every photo is visible', () => {
-  const visible = library.slice(0, 6);
-  expect(rotatePhotos(library, visible, 0)).toEqual(['garden', ...visible.slice(1)]);
-  expect(rotatePhotos(library, visible, 0, 0.9)).toEqual(['rock', ...visible.slice(1)]);
-  expect(rotatePhotos(visible, visible, 0, 0.9)).toEqual(['lake', ...visible.slice(1, -1), 'coast']);
-  expect(rotatePhotos(['coast'], ['coast'], 0, 0.9)).toEqual(['coast']);
+it('reuses the same order on subsequent passes', () => {
+  const order = ['field', 'rock', 'garden', 'sky'];
+  const landscapes = new Set<string>();
+  let rotation = replacePhotoSet({ order, remaining: order, secondary: [] }, landscapes, 1);
+  const shown = [rotation.secondary[0]];
+
+  for (let step = 1; step < order.length * 2; step++) {
+    rotation = rotatePhotos(rotation, landscapes, step, false);
+    shown.push(rotation.secondary[0]);
+  }
+
+  expect(shown).toEqual([...order, ...order]);
 });
 
 it('places one landscape between pairs and keeps a single portrait when that is the whole group', () => {
@@ -49,31 +59,62 @@ it('alternates between the current and all three six-photo compositions when the
   expect(photoCompositionAt(6, false)).toBe('current');
 });
 
-it('resizes the portrait selection without repeating any photo and retains photos that still fit', () => {
-  const visible = library.slice(1, 5);
-  const increased = fitPhotoSelection(library, visible, 5, 0.75);
-  expect(increased).toEqual([...visible, 'rock']);
-  expect(fitPhotoSelection(library, increased, 4)).toEqual(visible);
+it('shows every photo before bringing a previous photo back across layouts', () => {
+  const order = Array.from({ length: 100 }, (_, index) => `photo-${index}`);
+  const landscapes = new Set(order.filter((_, index) => index % 5 === 3));
+  let rotation = replacePhotoSet({ order, remaining: order, secondary: [] }, landscapes, 5);
+  const initial = [rotation.widePhoto, ...rotation.secondary];
+  const seen = new Set(initial);
+  let visible = new Set(initial);
+  let step = 0;
+
+  while (seen.size < order.length && step < order.length) {
+    step++;
+    const composition = photoCompositionAt(step, true);
+    const count = composition === 'current' ? 4 : 5;
+    rotation = step % 3 === 0
+      ? replacePhotoSet(rotation, landscapes, count)
+      : rotatePhotos(rotation, landscapes, step, step % 2 === 0);
+    const next = [rotation.widePhoto, ...rotation.secondary];
+    expect(landscapes.has(rotation.widePhoto!)).toBe(true);
+    expect(new Set(next).size).toBe(count + 1);
+
+    for (const source of next.filter((source) => !visible.has(source))) {
+      expect(seen.has(source)).toBe(false);
+      seen.add(source);
+    }
+    visible = new Set(next);
+  }
+
+  expect(seen).toEqual(new Set(order));
 });
 
-it('replaces a smaller tile when its photo moves into the full-width slot', () => {
-  expect(fitPhotoSelection(['forest', 'lake', 'coast', 'dunes', 'falls'], ['forest', 'lake', 'sky', 'dunes', 'falls'], 5))
-    .toEqual(['forest', 'lake', 'dunes', 'falls', 'coast']);
+it('uses off-screen photos before reusing visible ones when a layout changes', () => {
+  const landscapes = new Set(['coast', 'lake']);
+  const rotation = replacePhotoSet({ order: library, remaining: library, secondary: [] }, landscapes, 5);
+  expect(rotation.widePhoto).toBe('coast');
+
+  const next = replacePhotoSet(rotation, landscapes, 5);
+  expect(next.secondary).toEqual(expect.arrayContaining(['garden', 'rock']));
+  expect(new Set([next.widePhoto, ...next.secondary]).size).toBe(6);
 });
 
-it('replaces all outgoing photos when enough off-screen photos are available', () => {
-  const portraits = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
-  const landscapes = ['l1', 'l2', 'l3', 'l4'];
-  const previous = { landscape: ['l1'], secondary: ['p1', 'p2', 'p3', 'p4', 'p5'] };
-  const next = replacePhotoSet(portraits, landscapes, previous, 5);
-  expect(next).toEqual({ landscape: ['l2'], secondary: ['p6', 'p7', 'p8', 'l3', 'l4'] });
+it('moves the only available photos between tiles when all are already visible', () => {
+  const order = ['coast', 'forest', 'garden'];
+  const landscapes = new Set(['coast']);
+  const rotation = replacePhotoSet({ order, remaining: order, secondary: [] }, landscapes, 2);
+  expect(rotatePhotos(rotation, landscapes, 0, false)).toMatchObject({
+    widePhoto: 'coast', secondary: ['garden', 'forest'],
+  });
 });
 
-it('maximizes fresh photos and changes reused slots in a small library', () => {
-  const previous = { landscape: ['coast'], secondary: ['forest', 'mountains', 'garden'] };
-  const next = replacePhotoSet(['forest', 'mountains', 'garden', 'rock'], ['coast'], previous, 3);
-  expect(next.landscape).toEqual(['coast']);
-  expect(next.secondary).toContain('rock');
-  expect(new Set([...next.landscape, ...next.secondary]).size).toBe(4);
-  expect(next.secondary.every((photo, index) => photo !== previous.secondary[index])).toBe(true);
+it('fills an expanding grid when only one photo remains in the pass', () => {
+  const landscapes = new Set(library);
+  const next = replacePhotoSet({
+    order: library, remaining: ['rock'], widePhoto: 'coast', secondary: [],
+  }, landscapes, 5);
+
+  expect(next.widePhoto).toBe('rock');
+  expect(next.secondary).toHaveLength(5);
+  expect(new Set([next.widePhoto, ...next.secondary]).size).toBe(6);
 });

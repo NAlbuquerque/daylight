@@ -1,4 +1,4 @@
-export function startingPhotos(library: readonly string[], shuffle: boolean, limit: number) {
+export function photoOrder(library: readonly string[], shuffle: boolean) {
   const order = [...new Set(library)];
   if (shuffle) {
     for (let index = order.length - 1; index > 0; index--) {
@@ -6,24 +6,7 @@ export function startingPhotos(library: readonly string[], shuffle: boolean, lim
       [order[index], order[other]] = [order[other], order[index]];
     }
   }
-  return order.slice(0, limit);
-}
-
-export function rotatePhotos(library: readonly string[], visible: string[], index: number, random?: number) {
-  if (visible.length === 0) return visible;
-  const tile = index % visible.length;
-  const first = library.indexOf(visible[tile]);
-  const available = [...library.slice(first + 1), ...library.slice(0, first)]
-    .filter((source) => !visible.includes(source));
-  const next = [...visible];
-  if (available.length) {
-    next[tile] = available[Math.floor((random ?? 0) * available.length)];
-  } else if (visible.length > 1) {
-    const offset = 1 + Math.floor((random ?? 0) * (visible.length - 1));
-    const other = (tile + offset) % visible.length;
-    [next[tile], next[other]] = [next[other], next[tile]];
-  }
-  return next;
+  return order;
 }
 
 export function portraitTileCount(available: number, hasLandscape: boolean) {
@@ -68,39 +51,69 @@ export function photoCompositionAt(step: number, canShowSix: boolean) {
   return canShowSix ? photoCompositions[Math.floor(step / 3) % photoCompositions.length] : 'current';
 }
 
-export function fitPhotoSelection(library: readonly string[], visible: string[], count: number, random = 0) {
-  const retained = visible.filter((source) => library.includes(source)).slice(0, count);
-  if (retained.length === count) return retained;
-  const available = library.filter((source) => !retained.includes(source));
-  const start = Math.floor(random * available.length);
-  return [...retained, ...available.slice(start), ...available.slice(0, start)].slice(0, count);
+type PhotoSelection = {
+  widePhoto?: string;
+  secondary: string[];
+};
+
+type PhotoRotation = PhotoSelection & {
+  order: readonly string[];
+  remaining: readonly string[];
+};
+
+function remainingPhotos(rotation: PhotoRotation) {
+  const visible = new Set([rotation.widePhoto, ...rotation.secondary]);
+  const available = rotation.remaining.filter((source) => !visible.has(source));
+  if (available.length) return { remaining: rotation.remaining, available };
+
+  // Keep visible photos in the next pass so they can return after leaving the grid.
+  const { order } = rotation;
+  return { remaining: order, available: order.filter((source) => !visible.has(source)) };
 }
 
-export function replacePhotoSet(
-  portraits: readonly string[],
-  landscapes: readonly string[],
-  previous: { secondary: string[]; landscape: string[] },
-  count: number,
-  random = 0,
-) {
-  const outgoing = new Set([...previous.secondary, ...previous.landscape]);
-  const freshLandscapes = landscapes.filter((source) => !outgoing.has(source));
-  const landscape = freshLandscapes.length
-    ? [freshLandscapes[Math.floor(random * freshLandscapes.length)]]
-    : rotatePhotos(landscapes, previous.landscape, 0, random);
-  const candidates = [...portraits, ...landscapes].filter((source) => source !== landscape[0]);
-  const fresh = candidates.filter((source) => !outgoing.has(source));
-  const reused = candidates.filter((source) => outgoing.has(source));
-  const index = Math.floor(random * fresh.length);
-  const secondary = [...fresh.slice(index), ...fresh.slice(0, index), ...reused].slice(0, count);
+function showPhotos(rotation: PhotoRotation, selection: PhotoSelection, remaining: readonly string[]): PhotoRotation {
+  const previous = new Set([rotation.widePhoto, ...rotation.secondary]);
+  const introduced = new Set([selection.widePhoto, ...selection.secondary].filter((source) => !previous.has(source)));
+  return { ...rotation, ...selection, remaining: remaining.filter((source) => !introduced.has(source)) };
+}
 
-  // With a small library, move any reused photo away from its previous slot.
+export function replacePhotoSet(rotation: PhotoRotation, landscapes: ReadonlySet<string>, count: number) {
+  const { remaining, available } = remainingPhotos(rotation);
+  // Reserve the full-width tile from the upcoming batch when possible.
+  const widePhoto = available.slice(0, count + 1).find((source) => landscapes.has(source))
+    ?? rotation.widePhoto ?? available.find((source) => landscapes.has(source));
+  // An expanding grid can exhaust the pass before filling every tile.
+  const outgoingWide = rotation.widePhoto ? [rotation.widePhoto] : [];
+  const candidates = new Set([...available, ...rotation.secondary, ...outgoingWide, ...rotation.order]);
+  if (widePhoto) candidates.delete(widePhoto);
+  const secondary = [...candidates].slice(0, count);
+
+  // Move reused photos to new slots when the library is smaller than the grid.
   if (secondary.length > 1) {
     for (let slot = 0; slot < secondary.length; slot++) {
-      if (secondary[slot] !== previous.secondary[slot]) continue;
+      if (secondary[slot] !== rotation.secondary[slot]) continue;
       const next = (slot + 1) % secondary.length;
       [secondary[slot], secondary[next]] = [secondary[next], secondary[slot]];
     }
   }
-  return { landscape, secondary };
+  return showPhotos(rotation, { widePhoto, secondary }, remaining);
+}
+
+export function rotatePhotos(rotation: PhotoRotation, landscapes: ReadonlySet<string>, index: number, changeWide: boolean) {
+  const { remaining, available } = remainingPhotos(rotation);
+  const [next] = available;
+  if (changeWide && next && landscapes.has(next)) {
+    return showPhotos(rotation, { widePhoto: next, secondary: rotation.secondary }, remaining);
+  }
+
+  const secondary = [...rotation.secondary];
+  if (!secondary.length) return rotation;
+  const tile = index % secondary.length;
+  if (next) {
+    secondary[tile] = next;
+  } else if (secondary.length > 1) {
+    const other = (tile + 1) % secondary.length;
+    [secondary[tile], secondary[other]] = [secondary[other], secondary[tile]];
+  }
+  return showPhotos(rotation, { widePhoto: rotation.widePhoto, secondary }, remaining);
 }
