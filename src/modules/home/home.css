@@ -379,7 +379,6 @@
   border-block-end: 1px solid var(--line-subtle);
   overflow-wrap: anywhere;
 }
-.home-settings-fields fieldset input { flex: none; width: 20px; height: 20px; }
 
 .home-front-door.ui-button { display: inline-flex; align-items: center; gap: 8px; margin-block-end: 16px; }
 .home-front-door svg { flex: none; }

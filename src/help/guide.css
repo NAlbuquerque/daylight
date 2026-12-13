@@ -36,7 +36,7 @@
 .system-settings-cog { flex: none; }
 .system-settings-layout {
   display: grid;
-  grid-template-columns: clamp(90px, 26%, 235px) minmax(0, 1fr);
+  grid-template-columns: clamp(100px, 32%, calc(72px + 11 * var(--type-supporting))) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -75,11 +75,17 @@
   padding: 4px 8px;
   gap: 8px;
   text-align: start;
-  overflow-wrap: anywhere;
   font-size: var(--type-supporting);
   color: var(--text);
 }
 .system-settings-rail .ui-button svg { flex: none; }
+.system-settings-rail .ui-button span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .system-settings-rail .ui-button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
 .system-settings-rail .ui-button:focus-visible, .system-settings-detail:focus-visible { outline-offset: -2px; }
 

@@ -1,0 +1,47 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+import { defaultConfiguration } from '../domain/dashboard';
+import { SystemPreferences } from './SystemPreferences';
+
+it('saves authorized appearance selections with the latest revision and restores the Pi choices on conflict', async () => {
+  const preferences = defaultConfiguration.regionalPreferences;
+  const initial = { revision: 1, preferences, wallAppearance: { theme: 'light' } };
+  const saved = { revision: 2, preferences, wallAppearance: { theme: 'dark' } };
+  const latest = { revision: 3, preferences, wallAppearance: { theme: 'light', textSize: 'large' } };
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(initial))
+    .mockResolvedValueOnce(Response.json(saved))
+    .mockResolvedValueOnce(Response.json({ latest, error: 'Settings changed.' }, { status: 409 }));
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', request);
+  const authorize = vi.fn<(action: () => void) => void>();
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const choice = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  try {
+    await act(async () => {
+      root.render(<SystemPreferences displayOnly admin={{ configured: true, unlocked: false, requestUnlock: vi.fn(),
+        authorize, lock: vi.fn(), error: '' }} />);
+    });
+    expect(container.textContent).not.toContain('Save settings');
+    act(() => choice('Dark').click());
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(choice('Light').getAttribute('aria-pressed')).toBe('true');
+    await act(async () => authorize.mock.calls[0][0]());
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({ revision: 1, wallAppearance: saved.wallAppearance });
+    expect(choice('Dark').getAttribute('aria-pressed')).toBe('true');
+    authorize.mockImplementation((action) => action());
+    await act(async () => choice('Large').click());
+    expect(JSON.parse(String(request.mock.calls[2][1]?.body))).toEqual({
+      revision: 2, wallAppearance: { theme: 'dark', textSize: 'extra-large' },
+    });
+    expect(choice('Light').getAttribute('aria-pressed')).toBe('true');
+    expect(choice('Medium').getAttribute('aria-pressed')).toBe('true');
+    expect(container.textContent).toContain('Settings changed.');
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

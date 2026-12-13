@@ -120,7 +120,7 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
                 <Button key={id} id={`${idPrefix}-tab-${id}`} variant="quiet" role="tab"
                   aria-selected={page === id} aria-controls={`${idPrefix}-panel-${id}`}
                   tabIndex={page === id ? 0 : -1} onClick={() => setPage(id)}>
-                  <Icon size={19} aria-hidden="true" /> <span>{itemLabel}</span>
+                  <Icon size={19} aria-hidden="true" /> <span title={itemLabel}>{itemLabel}</span>
                 </Button>
               ))}
             </div>

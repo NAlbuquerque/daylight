@@ -124,7 +124,6 @@
   cursor: pointer;
 }
 .calendar-filter-list label + label { border-block-start: 1px solid var(--line-subtle); }
-.calendar-filter-list input { width: 20px; height: 20px; margin: 0; }
 .calendar-app .calendar-status { padding: 7px var(--wall-app-inset-right) 7px var(--wall-app-inset-left); color: var(--text-muted); background: var(--surface-muted); }
 
 .calendar-timeline {

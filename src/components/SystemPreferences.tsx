@@ -70,7 +70,7 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
         const next = readSnapshot(response.ok ? result : result.latest);
         setSaved(next);
         setDraft(next);
-        setStatus(response.ok ? 'Settings saved to the Pi.' : result.error);
+        setStatus(response.ok ? (displayOnly ? '' : 'Settings saved to the Pi.') : result.error);
         return;
       }
       throw new Error(result.error || 'Could not save system preferences.');
@@ -85,38 +85,31 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
   const { preferences, wallAppearance } = draft;
   const regionalChanged = preferences.temperatureUnit !== saved.preferences.temperatureUnit
     || preferences.timeFormat !== saved.preferences.timeFormat || preferences.timeZone !== saved.preferences.timeZone;
-  const appearanceChanged = wallAppearance?.theme !== saved.wallAppearance?.theme
-    || wallAppearance?.textSize !== saved.wallAppearance?.textSize
-    || wallAppearance?.appTransition !== saved.wallAppearance?.appTransition;
-  const dirty = displayOnly ? appearanceChanged : regionalChanged;
 
   function changeRegional(changes: Partial<RegionalPreferences>) {
     setDraft((current) => current && { ...current, preferences: { ...current.preferences, ...changes } });
     setStatus('');
   }
 
-  function changeAppearance(changes: Partial<WallAppearance>) {
-    setDraft((current) => current && { ...current, wallAppearance: { ...current.wallAppearance, ...changes } });
-    setStatus('');
+  function changeAppearance<K extends keyof WallAppearance>(key: K, value: WallAppearance[K]) {
+    if (!saved || busy || wallAppearance?.[key] === value) return;
+    const next = { ...wallAppearance, [key]: value };
+    admin.authorize(() => void save(saved.revision, { wallAppearance: next }));
   }
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!saved || !dirty || busy) return;
-    const changes = {
-      preferences: !displayOnly && regionalChanged ? preferences : undefined,
-      wallAppearance: displayOnly && appearanceChanged ? wallAppearance ?? {} : undefined,
-    };
-    admin.authorize(() => void save(saved.revision, changes));
+    if (displayOnly || !saved || !regionalChanged || busy) return;
+    admin.authorize(() => void save(saved.revision, { preferences }));
   }
 
   return <form className="system-preferences" onSubmit={apply}>
     {displayOnly && <fieldset className="system-preferences-fields" disabled={busy}>
-      <WallThemeChoices value={wallAppearance?.theme} onChange={(theme) => changeAppearance({ theme })} />
+      <WallThemeChoices value={wallAppearance?.theme} onChange={(theme) => changeAppearance('theme', theme)} />
       <SettingChoices label="Wall text size" value={wallAppearance?.textSize ?? readTextSize()}
-        options={textSizeOptions} onChange={(textSize) => changeAppearance({ textSize })} />
+        options={textSizeOptions} onChange={(textSize) => changeAppearance('textSize', textSize)} />
       <SettingChoices label="App transition" value={wallAppearance?.appTransition ?? defaultAppTransition}
-        options={transitionOptions} onChange={(appTransition) => changeAppearance({ appTransition })} />
+        options={transitionOptions} onChange={(appTransition) => changeAppearance('appTransition', appTransition)} />
     </fieldset>}
     {!displayOnly && <fieldset className="system-preferences-fields" disabled={busy}>
       <SettingChoices label="Temperature unit" value={preferences.temperatureUnit}
@@ -130,7 +123,9 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
         </Select>
       </label>
     </fieldset>}
-    <Button type="submit" variant="primary" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save settings'}</Button>
+    {!displayOnly && <Button type="submit" variant="primary" disabled={busy || !regionalChanged}>
+      {busy ? 'Saving…' : 'Save settings'}
+    </Button>}
     {status && <p role="status">{status}</p>}
   </form>;
 }

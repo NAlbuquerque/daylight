@@ -224,6 +224,5 @@
   border-block-start: 1px solid var(--line-subtle);
 }
 .calendar-manager fieldset div { padding-inline-start: 16px; }
-.calendar-manager input[type="checkbox"] { flex: none; margin: 0; width: 20px; height: 20px; }
 .calendar-manager p { color: var(--text-muted); font-size: var(--type-supporting); }
 .calendar-manager .ui-select, .calendar-manager select { max-width: 100%; }

@@ -138,7 +138,15 @@ a { color: var(--accent); }
   font: inherit;
   font-size: var(--type-control);
 }
-.ui-field[type="checkbox"] { min-height: 0; accent-color: var(--accent-fill); }
+.ui-field[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent-fill);
+}
 .ui-select { position: relative; display: inline-grid; min-width: 0; }
 .ui-select select { appearance: none; width: 100%; padding-inline-end: 34px; }
 .ui-select-icon {

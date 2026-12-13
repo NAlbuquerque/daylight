@@ -28,7 +28,6 @@
   min-height: var(--touch-target);
 }
 .today-settings-fields label span { min-width: 0; overflow-wrap: anywhere; }
-.today-settings-fields input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; }
 
 .today-calendar-settings {
   list-style: none;
