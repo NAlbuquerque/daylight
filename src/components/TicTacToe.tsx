@@ -23,20 +23,24 @@ export function TicTacToe() {
   const confetti = useRef<HTMLCanvasElement>(null);
   const [celebrating, setCelebrating] = useState(false);
   const [board, setBoard] = useState(empty);
+  const [scores, setScores] = useState({ X: 0, O: 0 });
   const [draws, setDraws] = useState(0);
   const [limit, setLimit] = useState(0);
   const [timedOut, setTimedOut] = useState(false);
   const turn = board.filter(Boolean).length % 2 ? 'O' : 'X';
+  const opponent = turn === 'X' ? 'O' : 'X';
   const line = winningLine(board);
-  const winner = timedOut ? (turn === 'X' ? 'O' : 'X') : line && board[line[0]];
+  const winner = timedOut ? opponent : line && board[line[0]];
   const finished = !!winner || board.every(Boolean);
 
   const win = useCallback((timeout: boolean) => {
+    const player = timeout ? opponent : turn;
+    setScores((current) => ({ ...current, [player]: current[player] + 1 }));
     setTimedOut(timeout);
     setDraws(0);
     setLimit(0);
     setCelebrating(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  }, []);
+  }, [opponent, turn]);
   const onTimeout = useCallback(() => win(true), [win]);
   const clock = useTurnClock(board, finished ? 0 : limit, onTimeout);
 
@@ -95,6 +99,11 @@ export function TicTacToe() {
     <section className="tic-tac-toe" aria-labelledby="game-title" data-winner={winner}>
       {celebrating && <canvas ref={confetti} aria-hidden="true" />}
       <h1 id="game-title">Tic Tac Toe</h1>
+      <div className="tic-scores" role="group" aria-label="Wins">
+        <span>X <strong>{scores.X}</strong></span>
+        <Button variant="quiet" onClick={() => setScores({ X: 0, O: 0 })}>Reset scores</Button>
+        <span>O <strong>{scores.O}</strong></span>
+      </div>
       <p role="status" aria-atomic="true" data-celebrating={celebrating}>
         {winner ? Array.from(`${winner} wins!`, (letter, i) => (
           <span key={i} style={{ animationDelay: `${i * 65}ms` }}>{letter}</span>
@@ -104,7 +113,10 @@ export function TicTacToe() {
         {timedOut && !limit && <span role="status">{turn} ran out of time</span>}
         {limit > 0 && (finished ? <span role="status">Next round · {limit}s per turn</span> : (
           <>
-            <progress aria-label="Turn time remaining" value={clock.remaining} max={limit} />
+            <div className="tic-track" role="progressbar" aria-label="Turn time remaining"
+              aria-valuemin={0} aria-valuenow={clock.remaining} aria-valuemax={limit} aria-valuetext={`${clock.remaining}s`}>
+              <span ref={clock.fill} style={{ transform: `scaleX(${clock.remaining / limit})` }} />
+            </div>
             <span>{clock.remaining}s</span>
           </>
         ))}

@@ -1,6 +1,7 @@
 .wall-app-page[data-app="tic-tac-toe"] { padding-bottom: 0; }
 .tic-tac-toe {
   --winner-color: var(--accent);
+  --game-gap: clamp(12px, 2dvh, 32px);
   --win-size: clamp(40px, 8vw, 94px);
   position: relative;
   display: flex;
@@ -9,9 +10,39 @@
   justify-content: center;
   min-height: 100dvh;
   padding: var(--wall-tray-clearance) 12px;
-  gap: clamp(12px, 2dvh, 32px);
+  gap: var(--game-gap);
+}
+@media (max-height: 1480px) {
+  .tic-tac-toe {
+    --game-gap: 8px;
+    --win-size: 40px;
+    padding-block: 68px;
+  }
 }
 .tic-tac-toe h1 { margin: 0; font-size: var(--type-app-title); }
+.tic-scores {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 3vw, 36px);
+  flex-wrap: wrap;
+}
+.tic-scores span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .45em;
+  min-width: 3em;
+  padding: .2em .4em;
+  border-radius: var(--radius-pill);
+  font-size: var(--type-section-title);
+  font-weight: var(--type-heading-weight);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 10%, var(--surface));
+}
+.tic-scores span:last-child { color: var(--pink); }
+.tic-scores .ui-button { padding-inline: 6px; }
 .tic-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
 .tic-actions .ui-button { display: flex; align-items: center; gap: 8px; padding: 12px clamp(8px, 2vw, 24px); }
 .tic-clock {
@@ -20,15 +51,32 @@
   align-items: center;
   gap: 12px;
   height: 28px;
-  margin-top: calc(-1 * clamp(12px, 2dvh, 32px));
+  margin-top: calc(-1 * var(--game-gap));
   width: min(90%, 620px);
   font-size: var(--type-body);
   font-variant-numeric: tabular-nums;
   font-weight: var(--type-heading-weight);
 }
-.tic-clock progress { flex: 1; min-width: 0; height: 20px; accent-color: var(--accent); }
-.tic-clock[data-turn="O"] progress { accent-color: var(--pink); }
-.tic-clock progress + span { width: 4ch; text-align: end; }
+.tic-track {
+  flex: 1;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--surface-strong);
+  color: var(--accent);
+}
+.tic-clock[data-turn="O"] .tic-track { color: var(--pink); }
+.tic-track span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+}
+.tic-track + span { width: 4ch; text-align: end; }
+@media (forced-colors: active) {
+  .tic-track { background: Canvas; outline: 1px solid CanvasText; }
+  .tic-track span { background: Highlight; }
+}
 .tic-board {
   width: min(100%, 1080px, max(240px, 100dvh - 380px));
   aspect-ratio: 1;

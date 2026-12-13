@@ -882,7 +882,7 @@ describe('Quick Turn', () => {
 
   const toggle = () => act(() => container.querySelector<HTMLButtonElement>('.tic-actions [aria-pressed]')!.click());
   const restart = () => act(() => container.querySelector<HTMLButtonElement>('.tic-actions button')!.click());
-  const clock = () => container.querySelector<HTMLProgressElement>('.tic-clock progress');
+  const clock = () => container.querySelector('.tic-clock [role="progressbar"]');
   const status = () => container.querySelector('.tic-tac-toe p')!.textContent;
   const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
   function play(...moves: number[]) {
@@ -891,6 +891,66 @@ describe('Quick Turn', () => {
   }
   const draw = () => play(0, 1, 2, 4, 3, 5, 7, 6, 8);
 
+  it('counts wins across rounds and clears both scores without changing the current turn or clock', () => {
+    const scores = () => Array.from(container.querySelectorAll('.tic-scores strong'), (node) => Number(node.textContent));
+    const reset = () => act(() => container.querySelector<HTMLButtonElement>('.tic-scores button')!.click());
+    expect(scores()).toEqual([0, 0]);
+    play(0, 3, 1, 4, 2, 5);
+    expect(scores()).toEqual([1, 0]);
+    restart();
+    draw();
+    expect(scores()).toEqual([1, 0]);
+    restart();
+    play(0, 1, 2, 4, 3, 7);
+    restart();
+    toggle();
+    advance(15_000);
+    renderApps('dashboard');
+    renderApps('tic-tac-toe');
+    expect(scores()).toEqual([1, 2]);
+    restart();
+    toggle();
+    play(4);
+    advance(5_000);
+    reset();
+    expect(scores()).toEqual([0, 0]);
+    expect(status()).toBe('O’s turn');
+    expect(Number(clock()?.getAttribute('aria-valuenow'))).toBe(10);
+    advance(10_000);
+    expect(scores()).toEqual([1, 0]);
+    reset();
+    expect(scores()).toEqual([0, 0]);
+    expect(status()).toBe('X wins!');
+  });
+
+  it('animates once per move and resumes from the exact time left', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const cancel = vi.fn();
+    const animate = vi.fn(() => ({ cancel }));
+    const prototype = HTMLSpanElement.prototype;
+    const original = Object.getOwnPropertyDescriptor(prototype, 'animate');
+    Object.defineProperty(prototype, 'animate', { configurable: true, value: animate });
+    try {
+      toggle();
+      advance(3_750);
+      expect(animate).toHaveBeenCalledTimes(1);
+      renderApps('dashboard');
+      expect(cancel).toHaveBeenCalledOnce();
+      renderApps('tic-tac-toe');
+      expect(animate).toHaveBeenLastCalledWith(
+        [{ transform: 'scaleX(0.75)' }, { transform: 'scaleX(0)' }],
+        expect.objectContaining({ duration: 11_250, easing: 'linear' }),
+      );
+      play(4);
+      expect(animate).toHaveBeenLastCalledWith(expect.any(Array), expect.objectContaining({ duration: 15_000 }));
+      toggle();
+      expect(cancel).toHaveBeenCalledTimes(3);
+    } finally {
+      if (original) Object.defineProperty(prototype, 'animate', original);
+      else Reflect.deleteProperty(prototype, 'animate');
+    }
+  });
+
   it('starts after three draws, shortens to five seconds, then resets on a win', () => {
     for (const seconds of [0, 0, 15, 10, 5, 5]) {
       draw();
@@ -898,7 +958,7 @@ describe('Quick Turn', () => {
       expect(clock()).toBeNull();
       advance(20_000);
       restart();
-      expect(clock()?.max ?? 0).toBe(seconds);
+      expect(Number(clock()?.getAttribute('aria-valuemax') ?? 0)).toBe(seconds);
     }
     play(0, 3, 1, 4, 2);
     expect(status()).toBe('X wins!');
@@ -912,10 +972,10 @@ describe('Quick Turn', () => {
     toggle();
     advance(14_500);
     play(0);
-    expect(clock()?.value).toBe(15);
+    expect(Number(clock()?.getAttribute('aria-valuenow'))).toBe(15);
     advance(3_500);
     play(0);
-    expect(clock()?.value).toBe(12);
+    expect(Number(clock()?.getAttribute('aria-valuenow'))).toBe(12);
     renderApps('dashboard');
     advance(30_000);
     renderApps('tic-tac-toe');
@@ -933,7 +993,7 @@ describe('Quick Turn', () => {
     toggle();
     draw();
     restart();
-    expect(clock()?.max).toBe(10);
+    expect(Number(clock()?.getAttribute('aria-valuemax'))).toBe(10);
     advance(9_000);
     toggle();
     advance(20_000);
@@ -947,7 +1007,7 @@ describe('Quick Turn', () => {
     toggle();
     advance(14_000);
     restart();
-    expect(clock()?.value).toBe(15);
+    expect(Number(clock()?.getAttribute('aria-valuenow'))).toBe(15);
     advance(15_000);
     expect(status()).toBe('O wins!');
   });
