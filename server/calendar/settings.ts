@@ -11,12 +11,13 @@ export function handlesCalendar(path?: string) {
   return path === settingsPath || path === '/api/calendars' || path === '/api/calendar-travel';
 }
 
-type CalendarSelection = Pick<CalendarOption, 'id' | 'showInCalendar' | 'countdown'>;
+type CalendarSelection = Pick<CalendarOption, 'id' | 'showInCalendar' | 'countdown' | 'meals'>;
 
 function isSelection(value: unknown): value is CalendarSelection {
   if (!value || typeof value !== 'object') return false;
-  const { id, showInCalendar, countdown } = value as CalendarSelection;
+  const { id, showInCalendar, countdown, meals } = value as CalendarSelection;
   return typeof id === 'string' && /^source-[0-9a-f]{24}$/.test(id)
+    && (meals === undefined || typeof meals === 'boolean')
     && typeof showInCalendar === 'boolean' && countdownCalendarModes.includes(countdown);
 }
 
@@ -52,6 +53,7 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
       const preference = calendarPreference(calendar, configuration.moduleSettings.agenda);
       return {
         id, label, connected: isConnected,
+        meals: isConnected && !!preference.meals,
         showInCalendar: isConnected && preference.enabled,
         countdown: isConnected ? countdownCalendarMode(preference, label === legacyCountdown) : 'off' as const,
       };
@@ -131,9 +133,14 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
         ...calendarPreference(calendar, agenda),
         enabled: selection.showInCalendar,
         countdown: selection.countdown,
+        meals: selection.meals ?? agenda.calendarPreferences?.[calendar.id]?.meals,
       };
     }
 
+    for (const { id } of connected) {
+      const previous = agenda.calendarPreferences?.[id];
+      if (!preferences[id] && previous?.meals) preferences[id] = { ...previous, meals: false };
+    }
     if (!layout.saveCalendarSettings(connection.account, names, preferences, revision)) return conflict();
     return send(200, snapshot(discovery));
   }

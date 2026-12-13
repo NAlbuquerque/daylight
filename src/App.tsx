@@ -24,6 +24,7 @@ import { defaultConfiguration, readLayoutSnapshot, type DashboardConfiguration, 
 import { visibleTodayEvents } from './modules/today/events';
 import { nextTravelEvent } from './modules/today/travel';
 import { useTravelEstimate } from './modules/today/useTravelEstimate';
+import { useMeals } from './modules/meals/useMeals';
 import { useCalendar } from './modules/today/useCalendar';
 import { WeatherStationApp } from './modules/weather/WeatherStation';
 import { useWeather } from './modules/weather/useWeather';
@@ -126,9 +127,13 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const thermostatHistory = useThermostatHistory(thermostatId, homeVisible);
   const sonos = useSonos(wallVisible && sonosEnabled && (wallApp === 'sonos' || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled))), wallApp === 'sonos');
-  const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone, settingsOpen || (wallVisible && wallApp === 'dashboard'),
-    configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled),
-    configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled));
+  const dashboardActive = !!saved && wallVisible && wallApp === 'dashboard';
+  const showCountdown = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
+  const showAgenda = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled);
+  const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
+  const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
+  const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone,
+    settingsOpen || showCountdown || showAgenda, showCountdown, showAgenda);
   const calendar = calendarSnapshot?.data.status === 'demo' ? undefined
     : calendarSnapshot ?? { calendars: [], data: { status: 'loading' as const } };
   const travelEvent = wallVisible && wallApp === 'dashboard' && !draft && saved && calendar?.data.status === 'ready'
@@ -345,7 +350,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
       sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
       sonosControls={sonosEnabled ? sonos : undefined}
       onOpenSonos={sonosEnabled ? () => switchWallApp('sonos') : undefined}
-      configuration={configuration} calendar={calendar} travel={travel}
+      configuration={configuration} meals={meals} calendar={calendar} travel={travel}
       onChange={edit}
       onOpenWeather={() => switchWallApp('weather')}
       onOpenCalendar={() => switchWallApp('calendar')}

@@ -73,7 +73,7 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     expect((await apply([], 0, 'https://elsewhere.test')).status).toBe(403);
     expect((await apply([family, family])).status).toBe(400);
     expect((await apply([{ ...family, id: 'source-' + 'a'.repeat(24) }])).status).toBe(422);
-    const selected = [family, { ...countdowns, showInCalendar: false }, mela];
+    const selected = [family, { ...countdowns, showInCalendar: false }, { ...mela, meals: true }];
     const saved = await apply(selected);
     expect(saved.status).toBe(200);
     expect((await apply([])).status).toBe(409);
@@ -83,15 +83,36 @@ it('discovers privately, saves independent calendar uses and reloads them withou
       .map(({ title }) => title)).toEqual(['Family [Countdown]']);
     expect(data.upcoming).toMatchObject({ events: [{ title: 'Family' }, { title: 'Trip' }] });
     expect(provider.fetchCalendars).toHaveBeenCalledTimes(2);
-    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(15);
+    // Initially both sources appear in both modules (4 reads). After Apply,
+    // only Family needs an agenda read, and both still need countdowns (3).
+    await wall();
+    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(7);
+    const reads = provider.fetchCalendarObjects.mock.calls.map(([options]) => options.calendar.displayName);
+    expect(reads.filter((name) => name === 'Family')).toHaveLength(4);
+    expect(reads.filter((name) => name === 'Countdowns')).toHaveLength(3);
+    expect(reads).not.toContain('Mela');
     expect((await fetch(origin + '/api/calendars')).status).toBe(200);
     expect(await fetch(origin + '/api/calendars').then((response) => response.text())).not.toContain('Mela');
     layout.close();
     layout = openLayout(directory, '123456');
     calendar = openCalendarIntegration(env, layout);
+    const dashboard = (query: string) => fetch(origin + '/api/calendars?timeZone=UTC&today=0' + query,
+      { headers: { 'X-Daylight-Calendar': '1' } }).then((response) => response.json());
+    await dashboard('');
+    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(7);
+    await Promise.all([dashboard('&upcoming=1'), dashboard('&upcoming=1')]);
+    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(9);
+    await wall();
+    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(10);
     expect((await find()).calendars[2]).toMatchObject({ connected: true, showInCalendar: false, countdown: 'off' });
+    const mealData = await Promise.all([dashboard('&meals=1'), dashboard('&meals=1')]);
+    expect(mealData[0]).toMatchObject({ calendars: [{ label: 'Mela' }], data: { events: [{ title: 'Mela [Countdown]' }] } });
+    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(11);
+    expect((await apply([{ ...mela, meals: 'invalid' }], 1)).status).toBe(400);
     expect((await apply([], 1)).status).toBe(200);
     expect((await wall()).calendars).toEqual([]);
+    expect(await dashboard('&meals=1')).toMatchObject({ calendars: [], data: { events: [] } });
+    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(11);
   } finally {
     server.close();
     layout.close();

@@ -1,3 +1,5 @@
+import { Temporal } from 'temporal-polyfill';
+import { sampleMeals } from '../modules/meals/fixtures';
 import { defaultConfiguration, isRegionalPreferences, readDashboardConfiguration, type LayoutSnapshot } from '../domain/dashboard';
 import { isWallAppearance } from '../domain/wallAppearance';
 import type { HomeSnapshot, ThermostatHistory } from '../modules/home/types';
@@ -29,7 +31,11 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
   const now = Date.now();
   let layout: LayoutSnapshot = {
     revision: 1, requiresPin: false,
-    configuration: { ...defaultConfiguration, modules: defaultConfiguration.modules.map((module) =>
+    configuration: { ...defaultConfiguration, moduleSettings: {
+      ...defaultConfiguration.moduleSettings,
+      agenda: { ...defaultConfiguration.moduleSettings.agenda,
+        calendarPreferences: { family: { enabled: true, color: '#c73976', meals: true } } },
+    }, modules: defaultConfiguration.modules.map((module) =>
       module.id === 'sonos' ? { ...module, enabled: scenarios.sonos !== 'off' } : module) },
   };
   const home: Extract<HomeSnapshot, { status: 'ready' }> = {
@@ -83,6 +89,11 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
       case '/api/weather':
         return Response.json(query.has('radar') ? { status: 'offline' } : wallWeather(scenarios.weather, now, timeZone));
       case '/api/calendars':
+        if (query.has('meals')) {
+          const events = scenarios.calendar === 'empty' ? [] : sampleMeals(Temporal.Now.plainDateISO(timeZone), timeZone);
+          return Response.json({ calendars: [{ id: 'family', label: 'Family', color: '#c73976' }],
+            data: scenarios.calendar === 'offline' ? { status: 'offline' } : { status: 'ready', events } });
+        }
         return Response.json(wallCalendar(scenarios.calendar, query, now, timeZone));
       case '/api/calendar-travel': {
         if (scenarios.calendar !== 'travel' || query.get('event') !== 'mock-trip') return noContent();

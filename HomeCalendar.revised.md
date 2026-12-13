@@ -95,7 +95,10 @@ Priority describes delivery order, not value. Modules remain independently optio
 
 #### Meals and shared lists
 
-- Provide weekly meal planning for breakfast, lunch, and dinner.
+- Show a rolling seven-day Meals module with today highlighted first. Advance at midnight in the wall’s time zone. Keep every date visible in the list, including days with no planned meals.
+- Default to Wide, with one row per date and Breakfast, Lunch, and Dinner columns. Leave unplanned cells blank. In Narrow and Tall, stack planned meals under each date in meal order, omitting unused meal labels. Use the Narrow layout for legacy Small cards.
+- Allow vertical scrolling when the week exceeds the module height. Start at today and return to the top at the local midnight rollover.
+- Let the household plan in Mela on iOS. Read both recipe titles and free-form notes from a dedicated shared iCloud calendar selected for Meals, independently of Calendar visibility and Countdown. Use local event start times to assign meal slots and keep multiple dishes in the same slot together.
 - Support shared shopping and household lists. Apple Reminders should be evaluated as the source of truth for the family’s existing shopping lists, with a two-way display/edit/complete experience rather than a separate competing list database.
 
 #### Smart-home control and status

@@ -9,6 +9,7 @@ export const moduleCatalog = {
   countdown: { label: 'Countdown', defaultSize: 'medium' },
   sonos: { label: 'Sonos', defaultSize: 'medium' },
   'time-weather': { label: 'Time & Weather', defaultSize: 'wide' },
+  meals: { label: 'Meals', defaultSize: 'wide' },
 } as const satisfies Record<string, { label: string; defaultSize: ModuleSize }>;
 
 export type ModuleId = keyof typeof moduleCatalog;

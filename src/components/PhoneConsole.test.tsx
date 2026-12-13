@@ -13,7 +13,7 @@ it('prompts for the edit PIN before loading the console and requires shutdown co
     switch (url) {
       case '/api/calendar-settings':
         return Response.json({ revision: 3, configured: true, available: true, calendars: [
-          { id: 'mela', label: 'Mela', connected: options?.method === 'PUT', showInCalendar: false, countdown: 'off' },
+          { id: 'mela', label: 'Mela', meals: options?.method === 'PUT', connected: options?.method === 'PUT', showInCalendar: false, countdown: 'off' },
         ] });
       case '/api/access':
         return Response.json({ configured: true, unlocked: options?.method === 'PUT' });
@@ -66,10 +66,11 @@ it('prompts for the edit PIN before loading the console and requires shutdown co
     const picker = container.querySelector('.calendar-manager')!;
     await act(async () => { picker.querySelector<HTMLInputElement>('[aria-label="Connect Mela"]')!.click(); });
     expect(picker.querySelectorAll('input')[1].checked).toBe(false);
+    await act(async () => { picker.querySelectorAll('input')[2].click(); });
     expect(picker.querySelector('select')?.value).toBe('off');
     await act(async () => { picker.querySelector<HTMLButtonElement>('[data-variant="primary"]')!.click(); });
     expect(fetcher).toHaveBeenCalledWith('/api/calendar-settings', expect.objectContaining({
-      method: 'PUT', body: JSON.stringify({ revision: 3, calendars: [{ id: 'mela', showInCalendar: false, countdown: 'off' }] }),
+      method: 'PUT', body: JSON.stringify({ revision: 3, calendars: [{ id: 'mela', showInCalendar: false, meals: true, countdown: 'off' }] }),
     }));
     expect(picker.textContent).toContain('Calendar settings saved.');
     await act(async () => { button('Video')?.click(); });

@@ -23,7 +23,7 @@ export type CalendarDay = ReturnType<typeof calendarDay>;
 
 export interface CalendarSource {
   calendars: readonly CalendarInfo[];
-  readDay(day: CalendarDay): Promise<{
+  readDay(day: CalendarDay, selected?: ReadonlySet<string>): Promise<{
     events: TodayEvent[];
     unavailable: string[];
   }>;

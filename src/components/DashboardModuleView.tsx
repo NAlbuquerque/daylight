@@ -16,6 +16,8 @@ import type { DashboardConfiguration, ModuleId, ModuleSize, RegionalPreferences 
 import { Weather, type WeatherData } from '../modules/weather/Weather';
 import { Clock } from './Clock';
 import { TimeWeather } from '../modules/weather/TimeWeather';
+import { MealsCard } from '../modules/meals/MealsCard';
+import type { MealPlan } from '../modules/meals/plan';
 import { TodayCard } from '../modules/today/TodayCard';
 import type { TravelEstimate } from '../modules/today/travel';
 import { calendarPreference, countdownCalendarMode, upcomingDays, upcomingEventLimit, type CalendarInfo, type TodayData, type UpcomingData, type WeekAhead } from '../modules/today/events';
@@ -33,6 +35,7 @@ export interface DashboardModuleData {
   calendars?: readonly CalendarInfo[];
   upcoming?: UpcomingData;
   week?: WeekAhead;
+  meals?: MealPlan;
 }
 
 const countdownCelebrations = {
@@ -152,6 +155,7 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
       settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
     case 'home': return <HomeCard preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
       controls={homeControls} onOpen={onOpenHome} thermostatHistory={data?.thermostatHistory} />;
+    case 'meals': return <MealsCard plan={data?.meals} size={size} locale={preferences.locale} />;
     case 'countdown': return <Countdown data={data} size={size} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
   }
 }

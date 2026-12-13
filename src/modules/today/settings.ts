@@ -13,6 +13,7 @@ export interface CalendarPreference {
   enabled: boolean;
   color: string;
   countdown?: CountdownCalendarMode;
+  meals?: boolean;
 }
 
 export const countdownCalendarModes = ['off', 'marked', 'all'] as const;
@@ -23,6 +24,7 @@ export interface CalendarOption {
   label: string;
   connected: boolean;
   showInCalendar: boolean;
+  meals?: boolean;
   countdown: CountdownCalendarMode;
 }
 
@@ -69,5 +71,6 @@ function isCalendarPreferences(value: unknown): value is Record<string, Calendar
     && Object.entries(value).every(([id, entry]) =>
       (todayCalendarIds.some((calendar) => calendar === id) || /^source-[0-9a-f]{24}$/.test(id))
       && entry && typeof entry === 'object' && typeof entry.enabled === 'boolean' && isCalendarColor(entry.color)
+      && (entry.meals === undefined || typeof entry.meals === 'boolean')
       && (entry.countdown === undefined || countdownCalendarModes.includes(entry.countdown)));
 }

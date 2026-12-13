@@ -164,11 +164,17 @@ Once iCloud is connected, unlock **Phone console → Settings → Integrations �
 
 - **Show in Calendar** controls the dashboard tile, agenda and month view. On the wall, **Settings → Modules → Calendar** also lets you change visibility, colors and event limit.
 - **Countdown** can use **All events**, **Marked & special dates**, or **Off** independently of Calendar visibility.
-- To connect **Mela** without displaying meals in either view, check **Mela**, leave **Show in Calendar** unchecked and leave **Countdown** off.
+- **Use in Meals** includes timed entries in the seven-day meal plan independently of the other two choices.
 
 Tap **Apply** to save to the Pi. The wall picks up new sources on its next calendar refresh, normally within 30 seconds. Daylight only reads events from iCloud. Disconnecting a calendar in Daylight leaves the iCloud calendar intact.
 
 Until the first phone save, Daylight uses the comma-separated names in `HOMECALENDAR_ICLOUD_CALENDARS` (default `Family`). After that, SQLite holds the connected list for that account, including an empty selection. Use the phone to change it. The app-specific password stays on the Pi. If discovery fails, check the credentials and the account’s access to the shared calendar.
+
+## Plan meals with Mela
+
+Share a dedicated iCloud calendar with editing enabled for both planners and select that calendar in Mela. In the phone console, open **Settings → Integrations → Find calendars**. Connect **Mela**, check **Use in Meals**, clear **Show in Calendar**, set **Countdown** to **Off**, and tap **Apply**. On the wall, press and hold a dashboard card, add **Meals** from the Module Tray, and tap **Apply**.
+
+Plan recipes or notes in Mela. Daylight groups timed entries by their start time in the wall’s time zone. Breakfast starts before 11 AM, lunch runs from 11 AM to before 4 PM, and dinner starts at 4 PM. All-day events are skipped. The wall checks the plan every five minutes while Meals is visible. At local midnight, today moves to the top and the next date appears at the bottom.
 
 ## Browse the calendar
 

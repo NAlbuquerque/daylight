@@ -53,12 +53,13 @@ export function iCloudConnection(env: ICloudEnvironment) {
 
   function source(names: readonly string[]): CalendarSource {
     const calendars = describe(names);
-    async function readDay(day: CalendarDay) {
-      if (!calendars.length) return { events: [], unavailable: [] };
+    async function readDay(day: CalendarDay, selected?: ReadonlySet<string>) {
+      const requested = selected ? calendars.filter(({ id }) => selected.has(id)) : calendars;
+      if (!requested.length) return { events: [], unavailable: [] };
       const lookup = readDiscovery();
       const { client, discovered } = await lookup;
       const signal = AbortSignal.timeout(12_000);
-      const results = await Promise.allSettled(calendars.map(async ({ id, label }) => {
+      const results = await Promise.allSettled(requested.map(async ({ id, label }) => {
         const matches = discovered.filter((calendar) => calendar.displayName === label);
         if (matches.length !== 1) return undefined;
         const objects = await client.fetchCalendarObjects({
@@ -77,7 +78,7 @@ export function iCloudConnection(env: ICloudEnvironment) {
       }));
       return {
         events: results.flatMap((result) => result.status === 'fulfilled' ? result.value ?? [] : []),
-        unavailable: calendars.filter((_, index) => {
+        unavailable: requested.filter((_, index) => {
           const result = results[index];
           return result.status === 'rejected' || result.value === undefined;
         }).map(({ id }) => id),

@@ -38,7 +38,7 @@ export interface LayoutSnapshot {
 
 export const defaultConfiguration: DashboardConfiguration = {
   schemaVersion: 3,
-  modules: moduleIds.map((id) => ({ id, enabled: id !== 'sonos' && id !== 'time-weather', size: moduleCatalog[id].defaultSize })),
+  modules: moduleIds.map((id) => ({ id, enabled: id !== 'sonos' && id !== 'time-weather' && id !== 'meals', size: moduleCatalog[id].defaultSize })),
   regionalPreferences: {
     locale: 'en-US',
     temperatureUnit: 'F',
@@ -93,6 +93,9 @@ export function readDashboardConfiguration(value: unknown): DashboardConfigurati
   }
   if (!modules.some((module: unknown) => record(module) && module.id === 'sonos')) {
     modules = [...modules, { id: 'sonos', enabled: false, size: moduleCatalog.sonos.defaultSize }];
+  }
+  if (!modules.some((module: unknown) => record(module) && module.id === 'meals')) {
+    modules = [...modules, { id: 'meals', enabled: false, size: moduleCatalog.meals.defaultSize }];
   }
   let upgraded: unknown;
   if (value.schemaVersion === 1) {

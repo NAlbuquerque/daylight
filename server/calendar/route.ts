@@ -26,19 +26,25 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   const buffer = Number(env.HOMECALENDAR_TRAVEL_BUFFER_MINUTES?.trim() || '10');
   const bufferMinutes = Number.isInteger(buffer) && buffer >= 0 && buffer <= 60 ? buffer : 10;
   let nextRouteRequest = 0;
-  let cached: { key: string; until: number; result: Promise<TodayData> } | undefined;
+  type Agenda = { data: TodayData; week?: WeekAhead };
+  let cached: { key: string; until: number; result: Promise<Agenda> } | undefined;
 
+  let mealsCache: { key: string; until: number; result: Promise<TodayData> } | undefined;
   const rangeCache = new Map<string, { until: number; result: Promise<TodayData> }>();
-  let weekCache: { key: string; until: number; result: Promise<WeekAhead | undefined> } | undefined;
   type UpcomingWindow = { entries: { event: UpcomingEvent; deadline: number; expiresAt: number }[]; partial: boolean };
   let upcomingCache: { key: string; until: number; result: Promise<UpcomingWindow> } | undefined;
 
-  async function load(day: ReturnType<typeof calendarDay>): Promise<TodayData> {
+  function visibleIds() {
+    const settings = readLayout?.().configuration.moduleSettings.agenda ?? defaultTodaySettings;
+    return new Set(calendars.filter((calendar) => calendarPreference(calendar, settings).enabled).map(({ id }) => id));
+  }
+
+  async function load(day: ReturnType<typeof calendarDay>, selected: ReadonlySet<string>): Promise<TodayData> {
     const results = await Promise.all(sources.map(async (source) => {
       try {
-        return await source.readDay(day);
+        return await source.readDay(day, selected);
       } catch {
-        return { events: [], unavailable: source.calendars.map(({ id }) => id) };
+        return { events: [], unavailable: source.calendars.filter(({ id }) => selected.has(id)).map(({ id }) => id) };
       }
     }));
     const unavailable = results.flatMap((result) => result.unavailable);
@@ -77,23 +83,29 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
     return data;
   }
 
-  function readDay(day: ReturnType<typeof calendarDay>) {
-    const dayKey = `${day.timeZone}/${day.date}`;
-    if (!cached || cached.until <= Date.now() || cached.key !== dayKey) {
-      cached = { key: dayKey, until: Date.now() + 60_000, result: load(day).then(recordCalendarHealth) };
-    }
-    return cached.result;
-  }
-
-  function readWeek(day: ReturnType<typeof calendarDay>, now: Date) {
-    const cacheKey = `${day.timeZone}/${day.date}`;
-    if (weekCache?.key === cacheKey && weekCache.until > Date.now()) return weekCache.result;
-
-    const window = calendarDay(day.timeZone, now, 1, 7);
-    const result = load(window).then((data) => data.status === 'ready'
-      ? { fromDate: window.date, events: data.events, unavailable: data.unavailable }
-      : undefined).catch(() => undefined);
-    weekCache = { key: cacheKey, until: Date.now() + 60_000, result };
+  // The dashboard needs today plus seven future days. Split one provider range
+  // at local midnight so multi-day events already underway only appear today.
+  function readAgenda(day: ReturnType<typeof calendarDay>, now: Date) {
+    const selected = visibleIds();
+    const key = `${day.timeZone}/${day.date}/${[...selected].join(',')}`;
+    if (cached?.key === key && cached.until > now.getTime()) return cached.result;
+    const range = calendarDay(day.timeZone, now, 0, 8);
+    const tomorrow = Temporal.PlainDate.from(day.date).add({ days: 1 }).toString();
+    const result = load(range, selected).then((data): Agenda => {
+      if (data.status !== 'ready') return { data };
+      const today = [];
+      const future = [];
+      for (const event of data.events) {
+        const isToday = event.allDay ? event.startsAt < tomorrow : Date.parse(event.startsAt) < day.end.getTime();
+        if (isToday) today.push(event);
+        else future.push(event);
+      }
+      return {
+        data: recordCalendarHealth({ ...data, events: today }),
+        week: { fromDate: tomorrow, events: future, unavailable: data.unavailable },
+      };
+    });
+    cached = { key, until: now.getTime() + 60_000, result };
     return result;
   }
 
@@ -105,7 +117,8 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
     const cacheKey = `${day.timeZone}/${day.date}/${[...modes.values()].join(',')}`;
     if (upcomingCache?.key !== cacheKey || upcomingCache.until <= Date.now()) {
       const window = calendarDay(day.timeZone, now, 0, upcomingDays + 1);
-      const result = load(window).then((data): UpcomingWindow => {
+      const selected = new Set(calendars.filter(({ id }) => modes.get(id) !== 'off').map(({ id }) => id));
+      const result = load(window, selected).then((data): UpcomingWindow => {
         if (data.status !== 'ready') return { entries: [], partial: true };
         const entries = data.events.flatMap((event) => {
           const mode = modes.get(event.calendar);
@@ -147,7 +160,8 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       return;
     }
 
-    const data = await readDay(calendarDay(configuration.regionalPreferences.timeZone));
+    const now = new Date();
+    const { data } = await readAgenda(calendarDay(configuration.regionalPreferences.timeZone, now), now);
     const event = data.status === 'ready'
       ? nextTravelEvent(visibleTodayEvents(data.events, configuration.moduleSettings.agenda, calendars), travelCalendars, Date.now())
       : undefined;
@@ -196,6 +210,19 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
     let day: ReturnType<typeof calendarDay>;
     try {
       day = calendarDay(query.get('timeZone') || 'UTC', now);
+      if (query.get('meals') === '1') {
+        const settings = readLayout?.().configuration.moduleSettings.agenda;
+        const selected = calendars.filter(({ id }) => settings?.calendarPreferences?.[id]?.meals);
+        const ids = new Set(selected.map(({ id }) => id));
+        const key = `${day.timeZone}/${day.date}/${[...ids].join(',')}`;
+        if (mealsCache?.key !== key || mealsCache.until <= now.getTime()) {
+          const result = load(calendarDay(day.timeZone, now, 0, 7), ids);
+          mealsCache = { key, until: now.getTime() + 5 * 60_000, result };
+        }
+        const data = await mealsCache.result;
+        response.end(JSON.stringify({ calendars: selected, data } satisfies CalendarSnapshot));
+        return;
+      }
       const month = query.get('month');
       const weekOf = query.get('weekOf');
       if (month !== null || weekOf !== null) {
@@ -203,13 +230,14 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
         if (weekOf !== null && !/^\d{4}-\d{2}-\d{2}$/.test(weekOf)) throw new RangeError('Invalid week.');
         const first = Temporal.PlainDate.from(weekOf ?? `${month}-01`);
         const length = weekOf !== null ? 7 : first.daysInMonth;
-        const cacheKey = `${day.timeZone}/${first}/${length}`;
+        const selected = visibleIds();
+        const cacheKey = `${day.timeZone}/${first}/${length}/${[...selected].join(',')}`;
         let cachedRange = rangeCache.get(cacheKey);
         if (!cachedRange || cachedRange.until <= now.getTime()) {
           for (const [key, { until }] of rangeCache) if (until <= now.getTime()) rangeCache.delete(key);
           const offset = Temporal.PlainDate.from(day.date).until(first).days;
           const range = calendarDay(day.timeZone, now, offset, length);
-          const result = load({ ...range, includeOngoing: true });
+          const result = load({ ...range, includeOngoing: true }, selected);
           cachedRange = { until: now.getTime() + 60_000, result };
           rangeCache.set(cacheKey, cachedRange);
           if (rangeCache.size > 12) rangeCache.delete(rangeCache.keys().next().value!);
@@ -221,11 +249,12 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       return;
     }
 
-    const [data, upcoming, week] = await Promise.all([
-      readDay(day),
+    const includeWeek = query.get('week') === '1';
+    const [agenda, upcoming] = await Promise.all([
+      includeWeek || query.get('today') !== '0' ? readAgenda(day, now) : undefined,
       query.get('upcoming') === '1' ? readUpcoming(day, now) : undefined,
-      query.get('week') === '1' ? readWeek(day, now) : undefined,
     ]);
-    send(data, travelCalendars.length ? travelCalendars : undefined, upcoming, week);
+    send(agenda?.data ?? { status: 'ready', events: [] }, travelCalendars.length ? travelCalendars : undefined,
+      upcoming, includeWeek ? agenda?.week : undefined);
   };
 }

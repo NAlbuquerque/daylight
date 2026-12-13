@@ -66,6 +66,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Open Calendar from the App Tray and choose a 3-, 5-, or 7-day timeline. The month, year, controls, and grid headings stay visible as you scroll. All-day events sit above the hours. When weather is configured, dates with a forecast show a condition icon and high and low temperatures. Tap the Calendars filter icon to show or hide a calendar, or tap an event for details. Month shows up to four events per date. Tap the date or + more to open its timeline. Tap Today in the toolbar to jump back.',
   },
   {
+    id: 'meals',
+    title: 'Plan meals',
+    summary: 'In the phone console, open Settings → Integrations → Find calendars. Select your shared calendar, turn on Use in Meals and tap Apply. Add Meals from the wall’s Module Tray. Plan recipes and notes in Mela. Meals shows today and the next six days, including empty dates. Wide shows a table. Narrow and Tall stack meals by day. Scroll for more days.',
+  },
+  {
     id: 'today-settings',
     title: 'Calendar settings',
     summary: 'In the phone console, open Settings → Integrations and tap Find calendars. Connect each iCloud calendar, choose Show in Calendar and Countdown independently, then tap Apply. On the wall, open Settings → Modules → Calendar to change visibility, colors, and the event limit.',

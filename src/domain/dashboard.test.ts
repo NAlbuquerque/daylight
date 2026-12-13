@@ -43,9 +43,18 @@ describe('dashboard layout', () => {
     }
   });
 
+  it('adds Meals hidden and wide while preserving saved calendar settings and order', () => {
+    const modules = defaultConfiguration.modules.filter(({ id }) => id !== 'meals').reverse();
+    const agenda = { ...defaultConfiguration.moduleSettings.agenda, eventLimit: 1 };
+    const saved = { ...defaultConfiguration, modules, moduleSettings: { ...defaultConfiguration.moduleSettings, agenda } };
+    expect(readDashboardConfiguration(saved)).toEqual({
+      ...saved, modules: [...modules, { id: 'meals', enabled: false, size: 'wide' }],
+    });
+  });
+
   it('moves a module to the target module position', () => {
     const reordered = moveModuleTo(defaultConfiguration.modules, 'countdown', { target: 'agenda', side: 'before' });
-    expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home', 'sonos', 'time-weather']);
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home', 'sonos', 'time-weather', 'meals']);
   });
 
   it('inserts after a target and keeps hidden slots in place', () => {
@@ -53,7 +62,7 @@ describe('dashboard layout', () => {
       module.id === 'agenda' ? { ...module, enabled: false } : module,
     );
     const reordered = moveModuleTo(modules, 'weather', { target: 'home', side: 'after' });
-    expect(reordered.map((module) => module.id)).toEqual(['clock', 'home', 'agenda', 'weather', 'countdown', 'sonos', 'time-weather']);
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'home', 'agenda', 'weather', 'countdown', 'sonos', 'time-weather', 'meals']);
     expect(reordered[2]).toBe(modules[2]);
     expect(moveModuleTo(reordered, 'weather', { target: 'home', side: 'after' })).toBe(reordered);
   });

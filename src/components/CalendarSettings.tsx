@@ -4,8 +4,8 @@ import { Button, Input, Select } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
 
 function selections(options: CalendarOption[]) {
-  return options.filter((option) => option.connected).map(({ id, showInCalendar, countdown }) => ({
-    id, showInCalendar, countdown,
+  return options.filter((option) => option.connected).map(({ id, showInCalendar, meals, countdown }) => ({
+    id, showInCalendar, meals, countdown,
   }));
 }
 
@@ -63,7 +63,7 @@ export function CalendarSettings({ admin }: { admin: AdminControls }) {
       {!saved.available && <p>iCloud is unavailable. Showing saved calendars only.</p>}
       {saved.available && !draft.length && <p>No calendars found. Check that each calendar has a unique name.</p>}
       {!!draft.length && <p>Connect calendars to Daylight, then choose where their events appear.</p>}
-      {draft.map(({ id, label, connected, showInCalendar, countdown }) =>
+      {draft.map(({ id, label, connected, showInCalendar, meals, countdown }) =>
         <fieldset key={id} disabled={busy} aria-label={label}>
           <label><Input type="checkbox" checked={connected} aria-label={`Connect ${label}`}
             onChange={(event) => change(id, { connected: event.currentTarget.checked })} />
@@ -72,6 +72,9 @@ export function CalendarSettings({ admin }: { admin: AdminControls }) {
             <label><Input type="checkbox" checked={showInCalendar}
               onChange={(event) => change(id, { showInCalendar: event.currentTarget.checked })} />
               Show in Calendar</label>
+            <label><Input type="checkbox" checked={!!meals}
+              onChange={(event) => change(id, { meals: event.currentTarget.checked })} />
+              Use in Meals</label>
             <label>Countdown
               <Select value={countdown} onChange={(event) => change(id, { countdown: event.currentTarget.value as CountdownCalendarMode })}>
                 <option value="off">Off</option>
