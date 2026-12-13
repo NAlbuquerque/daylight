@@ -65,6 +65,8 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
     else if (row.bottom > bounds.bottom) container.scrollTop += row.bottom - bounds.bottom;
   }, [active, showingCurrentPage, current]);
 
+  if (!snapshot || snapshot.queue.status === 'unsupported') return null;
+
   return <Panel as="section" className="sonos-queue" aria-label="Sonos queue" data-expanded={expanded}>
     <header>
       <div className="sonos-queue-heading">
@@ -108,8 +110,7 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
             </Button>
           </li>)}
         </ol> : <p className="sonos-queue-status" role="status">{!target ? 'Queue will appear when Sonos connects.'
-          : !queue ? 'Loading queue…' : queue.status === 'unsupported' ? 'This source has no selectable Sonos queue.'
-            : queue.status === 'unavailable' ? 'Queue unavailable.' : 'The queue is empty.'}</p>}
+          : !queue ? 'Loading queue…' : queue.status === 'unavailable' ? 'Queue unavailable.' : 'The queue is empty.'}</p>}
       </div>
     </div>
   </Panel>;

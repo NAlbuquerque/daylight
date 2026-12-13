@@ -398,6 +398,24 @@ it('parks a Vinyl arm on drop, pauses once, and lets it seek back onto the recor
   expect(deck.dataset.playing).toBe('false');
 });
 
+it('hides the entire Sonos queue for radio and restores it for queued playback', async () => {
+  const empty = { status: 'ready', total: 0, tracks: [] };
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(Response.json(empty))
+    .mockResolvedValueOnce(Response.json({ status: 'unsupported' }))
+    .mockResolvedValueOnce(Response.json(empty)));
+  const render = (trackKey: string) => act(async () => {
+    root.render(<SonosQueue target="kitchen" trackKey={trackKey} pending={false} send={vi.fn()} />);
+  });
+
+  await render('queue');
+  expect(container.textContent).toContain('The queue is empty.');
+  await render('radio');
+  expect(container.childElementCount).toBe(0);
+  await render('queue');
+  expect(container.textContent).toContain('The queue is empty.');
+});
+
 it('follows the playing queue track across pages and lets the user return after browsing', async () => {
   let current = 38;
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {

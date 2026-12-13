@@ -10,7 +10,6 @@
 }
 .sonos-app-grid {
   display: grid;
-  grid-template-areas: 'queue' 'favorites';
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: clamp(12px, 2vw, 22px);
@@ -156,7 +155,7 @@
 .sonos-room-names { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sonos-track .sonos-rooms { margin-block-start: 4px; }
 .sonos-track .sonos-room-names { white-space: normal; overflow-wrap: anywhere; }
-.sonos-app .sonos-favorites { grid-area: favorites; display: grid; gap: 10px; container-type: inline-size; }
+.sonos-app .sonos-favorites { display: grid; gap: 10px; container-type: inline-size; }
 
 .sonos-speaker-pill.ui-button {
   display: flex;
@@ -547,7 +546,6 @@ span.sonos-speaker-icon {
 
 .sonos-queue {
   --sonos-queue-row-size: max(48px, calc(12px + (var(--type-control) + var(--type-supporting)) * 1.2 * var(--sonos-font-scale)));
-  grid-area: queue;
   display: grid;
   gap: 8px;
 }
