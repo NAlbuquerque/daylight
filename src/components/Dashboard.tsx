@@ -68,13 +68,12 @@ export function Dashboard({ configuration, meals, calendar, travel, weather, hom
   const placedModule = useRef<ModuleId | null>(null);
   const [drag, setDrag] = useState<{ source: ModuleId; drop: DropPreview | null; order?: DashboardModule[]; x: number; y: number } | null>(null);
   const gesture = useRef<Gesture | null>(null);
-  const arrangeHold = useRef<{ pointer: number; x: number; y: number; timer: number } | null>(null);
+  const arrangeHold = useRef<{ pointer: number; cancel: () => void } | null>(null);
   const ignoreHoldClick = useRef(false);
   const keyboardOrigin = useRef<HTMLElement | null>(null);
 
   useEffect(() => () => {
-    if (arrangeHold.current) window.clearTimeout(arrangeHold.current.timer);
-    arrangeHold.current = null;
+    arrangeHold.current?.cancel();
   }, [layoutLocked]);
   const grid = useRef<HTMLDivElement>(null);
   const modulePicker = useRef<HTMLDivElement>(null);
@@ -245,8 +244,7 @@ export function Dashboard({ configuration, meals, calendar, travel, weather, hom
   function cancelArrangeHold(pointer?: number) {
     const hold = arrangeHold.current;
     if (!hold || (pointer !== undefined && hold.pointer !== pointer)) return;
-    window.clearTimeout(hold.timer);
-    arrangeHold.current = null;
+    hold.cancel();
   }
 
   function startArrangeHold(event: PointerEvent<HTMLElement>) {
@@ -257,19 +255,25 @@ export function Dashboard({ configuration, meals, calendar, travel, weather, hom
       || (!target.closest('.module-content') && !target.closest('.dashboard-empty'))) return;
     if (target.closest('input, select, textarea, [contenteditable], [role="slider"], .sonos-favorites-gallery, .sonos-favorites-pagination')) return;
 
-    const timer = window.setTimeout(() => {
+    const { pointerId, clientX, clientY } = event;
+    // Drag scrolling consumes moves at document capture, before React sees them.
+    function watchMovement(move: globalThis.PointerEvent) {
+      if (move.pointerId === pointerId && Math.hypot(move.clientX - clientX, move.clientY - clientY) >= 8) {
+        cancelArrangeHold(pointerId);
+      }
+    }
+    function cancel() {
+      window.removeEventListener('pointermove', watchMovement, true);
+      window.clearTimeout(timer);
       arrangeHold.current = null;
+    }
+    const timer = window.setTimeout(() => {
+      cancel();
       ignoreHoldClick.current = true;
       enterArrange();
     }, arrangeHoldMs);
-    arrangeHold.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, timer };
-  }
-
-  function moveArrangeHold(event: PointerEvent<HTMLElement>) {
-    const hold = arrangeHold.current;
-    if (hold?.pointer === event.pointerId && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 8) {
-      cancelArrangeHold(event.pointerId);
-    }
+    arrangeHold.current = { pointer: pointerId, cancel };
+    window.addEventListener('pointermove', watchMovement, true);
   }
 
   const visibleModules = (drag?.order ?? configuration.modules).filter((module) => module.enabled);
@@ -281,7 +285,8 @@ export function Dashboard({ configuration, meals, calendar, travel, weather, hom
 
   return (
     <Panel as="section" surface="frame" className={`wall-preview ${isArranging ? 'arranging' : ''}`} aria-label="Portrait wall display preview" data-edit-overlay={overlay}
-      onPointerDownCapture={startArrangeHold} onPointerMoveCapture={moveArrangeHold}
+      onPointerDownCapture={startArrangeHold}
+      onScrollCapture={() => cancelArrangeHold()}
       onPointerMove={moveGesture} onPointerUp={finishGesture} onLostPointerCapture={clearGesture}
       onPointerCancel={clearGesture}
       onPointerUpCapture={(event) => cancelArrangeHold(event.pointerId)}

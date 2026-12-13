@@ -16,6 +16,7 @@ import { Sonos, SonosCard } from '../modules/sonos/Sonos';
 import { SonosQueue } from '../modules/sonos/SonosQueue';
 import { Favorites } from '../modules/sonos/Favorites';
 import { installDragScroll } from '../ui/dragScroll';
+import { mealFixtures } from '../modules/meals/fixtures';
 import { Dashboard } from './Dashboard';
 import { DashboardModuleView } from './DashboardModuleView';
 import { WallApps, type WallApp } from './WallApps';
@@ -831,6 +832,34 @@ it('enters dashboard Arrange on a hold without activating the tile or mistaking 
     click(done);
     expect(panel.classList.contains('arranging')).toBe(false);
   } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('cancels Arrange when the Meals list takes over a drag, even if the finger pauses', () => {
+  vi.useFakeTimers();
+  const cleanup = installDragScroll(document);
+  try {
+    const configuration = { ...defaultConfiguration, modules: defaultConfiguration.modules.map((module) => ({
+      ...module, size: 'medium' as const, enabled: module.id === 'meals',
+    })) };
+    act(() => root.render(<Dashboard configuration={configuration} meals={mealFixtures.typical.data.meals}
+      layoutLocked={false} onChange={() => {}} />));
+    const list = container.querySelector<HTMLElement>('.meal-week')!;
+    list.style.overflowY = 'auto';
+    Object.defineProperties(list, { scrollHeight: { value: 500 }, clientHeight: { value: 200 } });
+    const dish = list.querySelector('.meal-entry')!;
+    touch(dish, 'pointerdown', 40, 90, 0);
+    touch(dish, 'pointermove', 40, 82, 50);
+    expect(list.scrollTop).toBe(8);
+    act(() => { vi.advanceTimersByTime(800); });
+    expect(container.querySelector('.arranging')).toBeNull();
+    touch(dish, 'pointerup', 40, 82, 850);
+    touch(dish, 'pointerdown', 40, 82, 900);
+    act(() => { vi.advanceTimersByTime(650); });
+    expect(container.querySelector('.arranging')).not.toBeNull();
+  } finally {
+    cleanup();
     vi.useRealTimers();
   }
 });
