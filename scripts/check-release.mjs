@@ -88,6 +88,15 @@ try {
     assert.equal(Buffer.from(await image.arrayBuffer()).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   }
 
+  for (let month = 1; month <= 12; month++) {
+    const file = assets.find((name) => name.startsWith(`americana-${month}-`) && name.endsWith('.webp'));
+    assert.ok(file, `Expected Americana banner for month ${month}`);
+    const image = await fetch(`${base}/assets/${file}`, { signal: AbortSignal.timeout(5000) });
+    assert.equal(image.status, 200, file);
+    assert.equal(image.headers.get('content-type'), 'image/webp');
+    assert.equal(Buffer.from(await image.arrayBuffer()).subarray(8, 12).toString(), 'WEBP');
+  }
+
   const layout = await fetch(`${base}/api/layout`, { signal: AbortSignal.timeout(5000) });
   assert.equal(layout.status, 200);
   const snapshot = await layout.json();
@@ -106,7 +115,7 @@ try {
   const calendars = await fetch(`${base}/api/calendars`, { signal: AbortSignal.timeout(5000) });
   assert.equal(calendars.status, 200);
   assert.deepEqual(await calendars.json(), { calendars: [], data: { status: 'demo' } });
-  console.log('Pi archive verified: wall view, browser bundle, Letter Board fonts, Sonos graphics, SQLite layout API, calendar API, phone system console, and video remote.');
+  console.log('Pi archive verified: wall view, browser bundle, Letter Board fonts, Sonos graphics, calendar banners, SQLite layout API, calendar API, phone system console, and video remote.');
 } finally {
   if (server && server.exitCode === null && server.signalCode === null) {
     const exited = once(server, 'exit');

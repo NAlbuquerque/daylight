@@ -704,6 +704,24 @@ describe('dock dismissal', () => {
   });
 });
 
+it('uses the selected month for Americana and removes the artwork for None', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-06T12:00:00-05:00'));
+  const renderCalendar = (headerTheme?: 'americana' | 'none') => act(() => root.render(
+    <CalendarApp active={false} preferences={defaultConfiguration.regionalPreferences}
+      settings={{ ...defaultConfiguration.moduleSettings.agenda, headerTheme }} />,
+  ));
+  const image = () => container.querySelector<HTMLElement>('.calendar-header')!.style.backgroundImage;
+  renderCalendar();
+  expect(image()).toContain('americana-12');
+  act(() => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Month')!.click());
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Next month"]')!.click());
+  expect(image()).toContain('americana-1.');
+  renderCalendar('none');
+  expect(image()).toBe('');
+  renderCalendar('americana');
+  expect(image()).toContain('americana-1.');
+});
+
 it('shows calendar weather only on matching forecast dates', () => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-06T12:00:00-05:00'));
   const preferences = { ...defaultConfiguration.regionalPreferences, temperatureUnit: 'F' as const };

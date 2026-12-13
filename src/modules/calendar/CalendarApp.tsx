@@ -15,6 +15,7 @@ import { eventsByDay } from './eventsByDay';
 import { calendarEventKey, eventTime } from './timeline';
 import './calendar.css';
 
+const banners = import.meta.glob<string>('./banners/*.webp', { eager: true, import: 'default', query: '?url' });
 const dayCounts = [3, 5, 7] as const;
 const monthEventLimit = 4;
 type DayCount = (typeof dayCounts)[number];
@@ -72,6 +73,7 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
 
   const selected = selection ? Temporal.PlainDate.from(selection) : today;
   const month = selected.with({ day: 1 });
+  const banner = settings.headerTheme === 'none' ? undefined : banners[`./banners/americana-${month.month}.webp`];
   const first = monthView ? month : selected;
   const end = monthView ? first.add({ months: 1 }) : first.add({ days: dayCount });
   const daysQuery = new URLSearchParams({ timeZone, weekOf: selected.toString() }).toString();
@@ -120,7 +122,8 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
 
   return (
     <section className="calendar-app" aria-labelledby="calendar-heading">
-      <header className="calendar-header" style={{ '--calendar-art': `url("/calendar/${month.month}.webp")` } as CSSProperties}>
+      <header className="calendar-header" data-theme={settings.headerTheme ?? 'americana'}
+        style={banner ? { backgroundImage: `url("${banner}")` } : undefined}>
         <div className="calendar-heading">
           <h1 id="calendar-heading" tabIndex={-1} ref={heading} aria-live="polite">{monthLabel}</h1>
           <time className="calendar-clock" dateTime={time.toISOString()}><Clock3 aria-hidden="true" />{formatTime(time, preferences)}</time>

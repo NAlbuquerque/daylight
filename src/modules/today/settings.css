@@ -11,6 +11,8 @@
   border: 0;
 }
 
+.today-settings-fields > label { justify-content: space-between; flex-wrap: wrap; }
+.today-settings-fields > label > span:first-child,
 .today-settings-fields legend, .today-settings-fields > .ui-setting-choices > span {
   padding: 0;
   color: var(--text);

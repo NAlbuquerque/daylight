@@ -44,6 +44,7 @@ export interface TodaySettings {
   eventLimit: TodayEventLimit;
   showLocations: boolean;
   showTravelEstimates?: boolean;
+  headerTheme?: 'americana' | 'none';
   calendarPreferences?: Record<string, CalendarPreference>;
 }
 
@@ -56,13 +57,14 @@ export const defaultTodaySettings: TodaySettings = {
 
 export function isTodaySettings(value: unknown): value is TodaySettings {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const { calendars, eventLimit, showLocations, showTravelEstimates, calendarPreferences } = value as Record<string, unknown>;
+  const { calendars, eventLimit, showLocations, showTravelEstimates, headerTheme, calendarPreferences } = value as Record<string, unknown>;
   return Array.isArray(calendars)
     && calendars.every((calendar) => todayCalendarIds.some((id) => id === calendar))
     && new Set(calendars).size === calendars.length
     && todayEventLimits.some((limit) => limit === eventLimit)
     && typeof showLocations === 'boolean'
     && (showTravelEstimates === undefined || typeof showTravelEstimates === 'boolean')
+    && (headerTheme === undefined || headerTheme === 'americana' || headerTheme === 'none')
     && (calendarPreferences === undefined || isCalendarPreferences(calendarPreferences));
 }
 

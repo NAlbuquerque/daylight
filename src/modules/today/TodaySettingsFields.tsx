@@ -1,4 +1,4 @@
-import { Input } from '../../ui/Controls';
+import { Input, Select } from '../../ui/Controls';
 import { SettingChoices } from '../../ui/SettingChoices';
 import { calendarPreference, countdownCalendarMode, sampleCalendars, type CalendarInfo } from './events';
 import { todayEventLimits, type CalendarPreference, type TodaySettings } from './settings';
@@ -17,6 +17,14 @@ export function TodaySettingsFields({ value, onChange, calendars = sampleCalenda
 
   return (
     <div className="today-settings-fields">
+      <label>
+        <span>Header theme</span>
+        <Select value={value.headerTheme ?? 'americana'} onChange={(event) =>
+          onChange({ ...value, headerTheme: event.currentTarget.value === 'none' ? 'none' : 'americana' })}>
+          <option value="americana">Americana</option>
+          <option value="none">None</option>
+        </Select>
+      </label>
       <fieldset>
         <legend>{calendars === sampleCalendars ? 'Sample calendars' : 'Show in Calendar'}</legend>
         {calendars.length ? <ul className="today-calendar-settings">{calendars.map((calendar) => {

@@ -43,6 +43,14 @@ describe('Today settings', () => {
     expect(isTodaySettings({ ...legacy, showTravelEstimates: 'off' })).toBe(false);
   });
 
+  it('keeps older layouts valid and accepts only supported header themes', () => {
+    const legacy = { calendars: ['family'], eventLimit: 2, showLocations: false };
+    expect(isTodaySettings(legacy)).toBe(true);
+    expect(isTodaySettings({ ...legacy, headerTheme: 'americana' })).toBe(true);
+    expect(isTodaySettings({ ...legacy, headerTheme: 'none' })).toBe(true);
+    expect(isTodaySettings({ ...legacy, headerTheme: 'unknown' })).toBe(false);
+  });
+
   it('rejects unsupported calendars, duplicate calendars, and event limits', () => {
     expect(isTodaySettings(defaultTodaySettings)).toBe(true);
     expect(isTodaySettings({ ...defaultTodaySettings, calendars: ['school', 'school'] })).toBe(false);

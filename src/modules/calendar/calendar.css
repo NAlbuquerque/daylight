@@ -50,9 +50,9 @@
   align-items: center;
   min-height: clamp(120px, min(21cqi, 24dvh), 320px);
   padding: var(--wall-app-inset-top) var(--wall-app-inset-right) var(--wall-app-inset) var(--wall-app-inset-left);
-  background: var(--calendar-art) center / cover var(--calendar-header);
+  background: center / cover var(--calendar-header);
 }
-.calendar-header::before {
+.calendar-header[data-theme="americana"]::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -100,6 +100,15 @@
     /* Keep the toolbar steady when the year wraps. */
     min-height: calc(2.2em + var(--type-section-title) * 1.2 + 8px);
   }
+}
+.calendar-header[data-theme="none"] { min-height: auto; }
+.calendar-header[data-theme="none"] .calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  max-width: none;
+  min-height: auto;
 }
 .calendar-navigation {
   display: flex;
