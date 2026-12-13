@@ -25,6 +25,7 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
 const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request));
 const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked, {
+  activity: layout.activity,
   restart: process.env.INVOCATION_ID ? restartService : undefined,
   shutdownDirectory: process.platform === 'linux' && process.env.INVOCATION_ID &&
     existsSync('/etc/systemd/system/multi-user.target.wants/daylight-shutdown.path')
@@ -43,7 +44,7 @@ const assetTypes: Record<string, string> = {
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
   if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/system') {
-    return void appUpdate(request, response);
+    return void appUpdate.handle(request, response);
   }
   if (path === '/api/wall-video') return void wallVideo(request, response);
   if (path === '/api/kiosk') return void kiosk(request, response);
@@ -52,7 +53,8 @@ const server = createServer((request, response) => {
   if (path === '/api/home-assistant') return void homeAssistant(request, response);
   if (path === '/api/sonos') return void sonos(request, response);
   if (path === '/api/calendars' || path === '/api/calendar-travel') return void calendar(request, response);
-  if (handlesScreenSaver(path) || path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences') return layout.handle(request, response);
+  if (path === '/api/activity') return layout.handle(request, response, appUpdate.syncUpdateResult);
+  if (handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/preferences') return layout.handle(request, response);
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {
     response.writeHead(404).end();
     return;
@@ -72,11 +74,6 @@ const server = createServer((request, response) => {
   else createReadStream(filename).on('error', () => response.destroy()).pipe(response);
 });
 function restartService() {
-  try {
-    layout.activity.logger('system').log('info', 'Daylight service restart requested.');
-  } catch {
-    console.error('Daylight could not record the restart.');
-  }
   // Let systemd restart this process after responding to the console. Close long-lived camera connections as well.
   server.close(() => process.exit(75));
   setTimeout(() => server.closeAllConnections(), 1500).unref();
@@ -84,6 +81,7 @@ function restartService() {
 
 server.once('close', layout.close);
 server.listen(port, host, () => {
+  appUpdate.serviceStarted();
   const address = server.address();
   console.log(`Daylight is listening on ${host}:${typeof address === 'object' && address ? address.port : port}`);
 });

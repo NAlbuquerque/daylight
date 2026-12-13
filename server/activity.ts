@@ -10,9 +10,16 @@ export function openActivity(database: DatabaseSync) {
       id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, message TEXT NOT NULL, lifetime TEXT NOT NULL,
       createdAt INTEGER NOT NULL, expiresAt INTEGER, dismissedAt INTEGER, conditionKey TEXT, UNIQUE (source, conditionKey)
     );
+    CREATE TABLE IF NOT EXISTS updater_log_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1), resultKey TEXT NOT NULL
+    );
   `);
   const insertLog = database.prepare('INSERT INTO module_logs(source, message, level, createdAt) VALUES (?, ?, ?, ?)');
   const trimLogs = database.prepare('DELETE FROM module_logs WHERE id <= (SELECT id FROM module_logs ORDER BY id DESC LIMIT 1 OFFSET 300)');
+  const rememberUpdateResult = database.prepare(`
+    INSERT INTO updater_log_state VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET resultKey = excluded.resultKey
+    WHERE resultKey <> excluded.resultKey
+  `);
   const insertEvent = database.prepare(`
     INSERT INTO module_events(source, message, lifetime, createdAt, expiresAt, conditionKey)
     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(source, conditionKey) DO NOTHING
@@ -48,6 +55,19 @@ export function openActivity(database: DatabaseSync) {
 
   return {
     logger,
+    recordUpdateResult(key: string, level: LogLevel, message: string, createdAt: number) {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        if (rememberUpdateResult.run(key).changes) {
+          insertLog.run('system', message, level, createdAt);
+          trimLogs.run();
+        }
+        database.exec('COMMIT');
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
+    },
     snapshot() {
       const now = Date.now();
       return { logs: listLogs.all() as unknown as LogEntry[], events: listEvents.all(now) as unknown as ModuleEvent[] };

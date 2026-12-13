@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import type { ModuleActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 
 const latestUrl = 'https://api.github.com/repos/NAlbuquerque/daylight/releases/latest';
@@ -23,8 +24,11 @@ function read(path: string) {
 
 export function openAppUpdate(root: string, stateDirectory: string | undefined, unlocked: (request: IncomingMessage) => boolean, {
   requestProvider = fetch, servicePath = '/etc/systemd/system/daylight-update.path', statusPath = '/var/lib/daylight-updater/status',
-  restart, shutdownDirectory,
-}: { requestProvider?: typeof fetch; servicePath?: string; statusPath?: string; restart?: () => void; shutdownDirectory?: string } = {}) {
+  restart, shutdownDirectory, activity,
+}: {
+  requestProvider?: typeof fetch; servicePath?: string; statusPath?: string; restart?: () => void; shutdownDirectory?: string;
+  activity?: Pick<ModuleActivity, 'logger' | 'recordUpdateResult'>;
+} = {}) {
   const current = read(join(root, 'deploy/release-version'));
   const trigger = stateDirectory && join(stateDirectory, 'update-request');
   let latest: { tag?: string; notes?: string; expires: number } | undefined;
@@ -33,7 +37,50 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
   const restartEnabled = !!restart && !!current && !!stateDirectory;
   const shutdownTrigger = current && shutdownDirectory ? join(shutdownDirectory, 'shutdown-request') : undefined;
   const shutdownPending = () => !!shutdownTrigger && existsSync(shutdownTrigger);
+  const logger = activity?.logger('system');
   let restartQueued = false;
+  let syncedResult: string | undefined;
+
+  function log(level: 'info' | 'error', message: string) {
+    try {
+      logger?.log(level, message);
+    } catch {
+      console.error('Daylight could not record system activity.', message);
+    }
+  }
+
+  function syncUpdateResult() {
+    if (!activity || !trigger || !current) return;
+    // The updater finishes its health check after restarting Daylight and leaves the result in its own state directory.
+    let file: number;
+    try {
+      file = openSync(statusPath, 'r');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.error('Daylight could not open the updater status.', error);
+      return;
+    }
+    try {
+      const { mtimeNs } = fstatSync(file, { bigint: true });
+      const message = readFileSync(file, 'utf8').trim();
+      if (fstatSync(file, { bigint: true }).mtimeNs !== mtimeNs) return;
+      const failed = message === 'Update failed. The previous version was kept.';
+      if (failed || message === 'Daylight is up to date.' || /^Updated to v\d+\.\d+\.\d+\.$/.test(message)) {
+        const key = `${mtimeNs}:${message}`;
+        if (key === syncedResult) return;
+        activity.recordUpdateResult(key, failed ? 'error' : 'info', message, Number(mtimeNs / 1_000_000n));
+        syncedResult = key;
+      }
+    } catch (error) {
+      console.error('Daylight could not record the updater result.', error);
+    } finally {
+      closeSync(file);
+    }
+  }
+
+  function serviceStarted() {
+    syncUpdateResult();
+    if (restartEnabled) log('info', `Daylight service started (${current}).`);
+  }
 
   async function refresh(force: boolean) {
     let tag: string | undefined;
@@ -57,7 +104,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     latest = { tag, notes, expires: Date.now() + (tag ? 5 * 60_000 : 45_000) };
   }
 
-  return async (request: IncomingMessage, response: ServerResponse) => {
+  async function handle(request: IncomingMessage, response: ServerResponse) {
     function send(code: number, value: unknown) {
       response.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(value));
     }
@@ -87,7 +134,10 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       if (shutdownPending()) return send(409, { error: 'The Raspberry Pi is shutting down.' });
       if (restartQueued || (trigger && existsSync(trigger))) return send(409, { error: 'Daylight is already restarting or updating.' });
       restartQueued = true;
-      response.once('finish', restart);
+      response.once('finish', () => {
+        log('info', 'Daylight service restart requested.');
+        restart();
+      });
       response.once('close', () => { if (!response.writableFinished) restartQueued = false; });
       return send(202, { startedAt });
     }
@@ -101,8 +151,10 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
         writeFileSync(shutdownTrigger, '', { flag: 'wx', mode: 0o600 });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'EEXIST') return send(409, { error: 'The Raspberry Pi is already shutting down.' });
+        log('error', 'Could not request Raspberry Pi shutdown.');
         return send(500, { error: 'Could not request shutdown. Check the Daylight service log.' });
       }
+      log('info', 'Raspberry Pi shutdown requested.');
       return send(202, { startedAt });
     }
 
@@ -122,19 +174,28 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       if (shutdownPending()) return send(409, { error: 'The Raspberry Pi is shutting down.' });
       if (restartQueued) return send(409, { error: 'Daylight is restarting. Try again when it is back online.' });
       if (!available || !trigger) return send(409, { error: 'No newer verified release is available.' });
+      if (existsSync(trigger)) return send(202, { status: 'Installing update…' });
+      // Preserve the previous result before the updater can replace the status file.
+      syncUpdateResult();
       try {
         writeFileSync(trigger, '', { flag: 'wx', mode: 0o600 });
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return send(500, { error: 'Could not queue the update.' });
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') return send(202, { status: 'Installing update…' });
+        log('error', 'Could not queue the Daylight update.');
+        return send(500, { error: 'Could not queue the update.' });
       }
+      log('info', `Daylight update requested from ${current} to ${tag}.`);
       return send(202, { status: 'Installing update…' });
     }
     const updating = enabled && !!trigger && existsSync(trigger);
     const status = updating ? 'Installing update…' : enabled ? read(statusPath) : '';
+    if (!updating) syncUpdateResult();
     return send(200, {
       current: current || undefined, latest: tag, available, enabled, updating, status,
       releaseNotes: available ? latest?.notes : undefined,
       error: tag ? undefined : 'GitHub release information is unavailable.',
     });
-  };
+  }
+
+  return { handle, serviceStarted, syncUpdateResult };
 }

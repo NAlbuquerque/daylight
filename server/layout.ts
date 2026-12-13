@@ -74,7 +74,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     (configuration, revision) => !!update.run(JSON.stringify(configuration), revision).changes,
     unlocked, Boolean(pinHash));
 
-  async function handle(request: IncomingMessage, response: ServerResponse) {
+  async function handle(request: IncomingMessage, response: ServerResponse, syncActivity?: () => void) {
     function send(status: number, body: unknown) {
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
@@ -91,6 +91,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
       return { preferences: configuration.regionalPreferences, wallAppearance: configuration.wallAppearance, revision };
     }
     function sendActivity() {
+      syncActivity?.();
       return send(200, { ...activity.snapshot(), requiresPin: Boolean(pinHash) });
     }
     if (request.method === 'GET') {
@@ -250,8 +251,8 @@ export function openLayout(dataDirectory: string, pin?: string) {
     snapshot,
     activity,
     unlocked,
-    handle(request: IncomingMessage, response: ServerResponse) {
-      void handle(request, response).catch((error: unknown) => {
+    handle(request: IncomingMessage, response: ServerResponse, syncActivity?: () => void) {
+      void handle(request, response, syncActivity).catch((error: unknown) => {
         console.error('Layout request failed', error);
         if (!response.headersSent) response.writeHead(500);
         response.end();

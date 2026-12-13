@@ -1,9 +1,11 @@
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync, utimesSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { expect, it, vi } from 'vitest';
+import { openActivity } from './activity';
 import { isNewerRelease, openAppUpdate } from './app-update';
 
 it('compares release tags numerically and rejects unsupported tags', () => {
@@ -24,9 +26,11 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
     tag_name: 'v0.1.4', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'a'.repeat(64) }],
     body: '\n## What’s new\n\n- See upcoming changes.\n',
   }));
-  const handler = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test',
-    { requestProvider, servicePath, statusPath: join(dir, 'status') });
-  const server = createServer((request, response) => void handler(request, response)).listen(0, '127.0.0.1');
+  const database = new DatabaseSync(':memory:');
+  const activity = openActivity(database);
+  const { handle } = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test',
+    { activity, requestProvider, servicePath, statusPath: join(dir, 'status') });
+  const server = createServer((request, response) => void handle(request, response)).listen(0, '127.0.0.1');
   try {
     await once(server, 'listening');
     const address = server.address();
@@ -45,9 +49,15 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
     expect((await fetch(endpoint, { headers: { 'X-Forwarded-For': '192.168.1.10' } })).status).toBe(401);
     expect((await queue('https://unrelated.test', 'admin=test')).status).toBe(403);
     expect(existsSync(trigger)).toBe(false);
+    expect(activity.snapshot().logs).toEqual([]);
+    writeFileSync(join(dir, 'status'), 'Daylight is up to date.\n');
     expect((await queue(origin, 'admin=test')).status).toBe(202);
     expect((await queue(origin, 'admin=test')).status).toBe(202);
     expect(existsSync(trigger)).toBe(true);
+    expect(activity.snapshot().logs).toMatchObject([
+      { source: 'system', level: 'info', message: 'Daylight update requested from v0.1.3 to v0.1.4.' },
+      { source: 'system', level: 'info', message: 'Daylight is up to date.' },
+    ]);
     expect(await (await fetch(endpoint)).json()).toMatchObject({ status: 'Installing update…' });
     expect(requestProvider).toHaveBeenCalledTimes(1);
     requestProvider.mockResolvedValueOnce(Response.json({
@@ -67,6 +77,7 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
     expect(unverified).not.toHaveProperty('releaseNotes');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    database.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -77,13 +88,16 @@ it('protects diagnostics and queues a single authenticated restart without racin
   writeFileSync(join(dir, 'deploy/release-version'), 'v0.1.9\n');
   const trigger = join(dir, 'update-request');
   const restart = vi.fn();
-  const handler = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test', {
+  const database = new DatabaseSync(':memory:');
+  const activity = openActivity(database);
+  const { handle } = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test', {
+    activity,
     restart, servicePath: join(dir, 'deploy/release-version'),
     requestProvider: vi.fn(async () => Response.json({
       tag_name: 'v0.1.10', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'a'.repeat(64) }],
     })),
   });
-  const server = createServer((request, response) => void handler(request, response)).listen(0, '127.0.0.1');
+  const server = createServer((request, response) => void handle(request, response)).listen(0, '127.0.0.1');
   try {
     await once(server, 'listening');
     const address = server.address();
@@ -105,6 +119,7 @@ it('protects diagnostics and queues a single authenticated restart without racin
     writeFileSync(trigger, '');
     expect((await request('/api/restart', authorized)).status).toBe(409);
     expect(restart).not.toHaveBeenCalled();
+    expect(activity.snapshot().logs).toEqual([]);
     rmSync(trigger);
 
     const accepted = await request('/api/restart', authorized);
@@ -114,8 +129,12 @@ it('protects diagnostics and queues a single authenticated restart without racin
     expect((await request('/api/restart', authorized)).status).toBe(409);
     expect((await request('/api/update', authorized)).status).toBe(409);
     expect(existsSync(trigger)).toBe(false);
+    expect(activity.snapshot().logs).toMatchObject([
+      { source: 'system', level: 'info', message: 'Daylight service restart requested.' },
+    ]);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    database.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -129,13 +148,16 @@ it('only queues Pi shutdown for an unlocked same-origin POST and coordinates wit
   mkdirSync(join(dir, 'deploy'));
   const release = join(dir, 'deploy/release-version');
   writeFileSync(release, 'v0.1.9\n');
-  const handler = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test', {
+  const database = new DatabaseSync(':memory:');
+  const activity = openActivity(database);
+  const { handle } = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test', {
+    activity,
     restart: vi.fn(), shutdownDirectory: runtime, servicePath: release,
     requestProvider: vi.fn(async () => Response.json({
       tag_name: 'v0.1.10', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'a'.repeat(64) }],
     })),
   });
-  const server = createServer((request, response) => void handler(request, response)).listen(0, '127.0.0.1');
+  const server = createServer((request, response) => void handle(request, response)).listen(0, '127.0.0.1');
   try {
     await once(server, 'listening');
     const address = server.address();
@@ -151,6 +173,7 @@ it('only queues Pi shutdown for an unlocked same-origin POST and coordinates wit
     writeFileSync(updateTrigger, '');
     expect((await post('shutdown')).status).toBe(409);
     expect(existsSync(shutdownTrigger)).toBe(false);
+    expect(activity.snapshot().logs).toEqual([]);
     rmSync(updateTrigger);
     expect((await post('shutdown')).status).toBe(202);
     expect(existsSync(shutdownTrigger)).toBe(true);
@@ -159,12 +182,64 @@ it('only queues Pi shutdown for an unlocked same-origin POST and coordinates wit
     expect((await post('restart')).status).toBe(409);
     expect((await post('update')).status).toBe(409);
     expect(existsSync(updateTrigger)).toBe(false);
+    expect(activity.snapshot().logs).toMatchObject([
+      { source: 'system', level: 'info', message: 'Raspberry Pi shutdown requested.' },
+    ]);
     rmSync(shutdownTrigger);
     expect(await system()).toMatchObject({ shutdownPending: false });
     expect((await post('restart')).status).toBe(202);
     expect((await post('shutdown')).status).toBe(409);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    database.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('records updater outcomes with their original timestamps and deduplicates them across restarts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'daylight-updater-log-'));
+  const dbPath = join(dir, 'layout.sqlite');
+  const statusPath = join(dir, 'status');
+  const start = (database: DatabaseSync) => {
+    const activity = openActivity(database);
+    return {
+      activity,
+      ...openAppUpdate(dir, dir, () => false, { activity, statusPath, restart: vi.fn() }),
+    };
+  };
+  let database = new DatabaseSync(dbPath);
+  try {
+    mkdirSync(join(dir, 'deploy'));
+    writeFileSync(join(dir, 'deploy/release-version'), 'v0.1.4\n');
+    const first = start(database);
+    writeFileSync(statusPath, 'Installing update…\n');
+    first.serviceStarted();
+    expect(first.activity.snapshot().logs.map(({ message }) => message)).toEqual(['Daylight service started (v0.1.4).']);
+
+    const installedAt = 1_767_225_600;
+    writeFileSync(statusPath, 'Updated to v0.1.4.\n');
+    utimesSync(statusPath, installedAt, installedAt);
+    first.syncUpdateResult();
+    first.syncUpdateResult();
+    expect(first.activity.snapshot().logs).toMatchObject([
+      { source: 'system', level: 'info', message: 'Updated to v0.1.4.', createdAt: installedAt * 1000 },
+      { source: 'system', level: 'info', message: 'Daylight service started (v0.1.4).' },
+    ]);
+
+    database.close();
+    database = new DatabaseSync(dbPath);
+    const restarted = start(database);
+    restarted.syncUpdateResult();
+    expect(restarted.activity.snapshot().logs).toHaveLength(2);
+
+    const failure = 'Update failed. The previous version was kept.';
+    writeFileSync(statusPath, failure + '\n');
+    restarted.syncUpdateResult();
+    restarted.syncUpdateResult();
+    expect(restarted.activity.snapshot().logs).toHaveLength(3);
+    expect(restarted.activity.snapshot().logs[0]).toMatchObject({ source: 'system', level: 'error', message: failure });
+  } finally {
+    database.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

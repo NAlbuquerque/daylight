@@ -88,7 +88,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'activity',
     title: 'Events and general log',
-    summary: 'Open Settings to review module activity, dismiss events, or clear the event list.',
+    summary: 'Open the General log in Settings or the phone console to see module activity, Daylight update results, and restart and shutdown requests. Use Events to dismiss or clear alerts.',
   },
   {
     id: 'appearance',
