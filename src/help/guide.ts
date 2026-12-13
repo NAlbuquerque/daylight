@@ -58,7 +58,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'tic-tac-toe',
     title: 'Play Tic Tac Toe',
-    summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Get three in a row across, down, or diagonally to win. You can switch apps and come back to the same game until the page reloads.',
+    summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Each mark has its own sound. Get three in a row across, down, or diagonally to win and see confetti in your color. You can switch apps and come back to the same game until the page reloads.',
+  },
+  {
+    id: 'quick-turn',
+    title: 'Quick Turn in Tic Tac Toe',
+    summary: 'Tap Quick Turn to start a 15-second clock for each move. It also starts automatically after three straight draws. Each further draw cuts the next round to 10 seconds, then 5. Run out of time and the other player wins. A win ends Quick Turn. Tap Quick Turn again to turn it off at any time.',
   },
   {
     id: 'letter-board',

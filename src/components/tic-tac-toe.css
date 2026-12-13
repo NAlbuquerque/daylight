@@ -1,18 +1,36 @@
 .wall-app-page[data-app="tic-tac-toe"] { padding-bottom: 0; }
 .tic-tac-toe {
+  --winner-color: var(--accent);
+  --win-size: clamp(40px, 8vw, 94px);
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   min-height: 100dvh;
-  padding: var(--wall-tray-clearance) 16px;
+  padding: var(--wall-tray-clearance) 12px;
   gap: clamp(12px, 2dvh, 32px);
 }
 .tic-tac-toe h1 { margin: 0; font-size: var(--type-app-title); }
-.tic-tac-toe p { margin: 0; font-size: var(--type-section-title); font-weight: var(--type-heading-weight); }
-.tic-tac-toe > .ui-button { display: flex; align-items: center; gap: 10px; padding: 12px 24px; }
+.tic-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.tic-actions .ui-button { display: flex; align-items: center; gap: 8px; padding: 12px clamp(8px, 2vw, 24px); }
+.tic-clock {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  height: 28px;
+  margin-top: calc(-1 * clamp(12px, 2dvh, 32px));
+  width: min(90%, 620px);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--type-heading-weight);
+}
+.tic-clock progress { flex: 1; min-width: 0; height: 20px; accent-color: var(--accent); }
+.tic-clock[data-turn="O"] progress { accent-color: var(--pink); }
+.tic-clock progress + span { width: 4ch; text-align: end; }
 .tic-board {
-  width: min(100%, 680px, max(240px, 100dvh - 400px));
+  width: min(100%, 1080px, max(240px, 100dvh - 380px));
   aspect-ratio: 1;
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
@@ -35,4 +53,58 @@
 }
 @media (hover: hover) {
   .tic-board [aria-disabled="false"]:hover { background: var(--accent-soft); }
+}
+
+.tic-tac-toe[data-winner="O"] { --winner-color: var(--pink); }
+.tic-tac-toe canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--winner-color);
+  z-index: 1;
+  pointer-events: none;
+}
+.tic-tac-toe p {
+  margin: 0;
+  font-size: var(--type-section-title);
+  font-weight: var(--type-heading-weight);
+  line-height: calc(1.25 * var(--win-size));
+  height: calc(1.25 * var(--win-size));
+}
+.tic-tac-toe[data-winner] p {
+  position: relative;
+  z-index: 2;
+  font-size: var(--win-size);
+  font-weight: 900;
+  color: var(--winner-color);
+  white-space: pre;
+  text-shadow: 0 3px 8px var(--shadow);
+}
+.tic-tac-toe p span { display: inline-block; }
+@media (prefers-reduced-motion: no-preference) {
+  .tic-board svg { animation: tic-glow 680ms ease-out; }
+  .tic-tac-toe [data-celebrating="true"] span {
+    animation: tic-dance 740ms ease-in-out 5 backwards;
+  }
+  .tic-tac-toe [data-celebrating="true"] {
+    animation: tic-entrance 480ms ease-out;
+  }
+}
+@keyframes tic-entrance {
+  from { opacity: 0; transform: translateY(25%) scale(.4); }
+  70% { transform: translateY(-6%) scale(1.12); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tic-dance {
+  25% { transform: translateY(-16%) rotate(-9deg); }
+  50% { transform: translateY(4%) scaleY(.94); }
+  75% { transform: translateY(-9%) rotate(8deg); }
+}
+@keyframes tic-glow {
+  0%, 18% {
+    stroke: color-mix(in srgb, currentColor 30%, white);
+    filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 14px currentColor);
+  }
+  to { stroke: currentColor; filter: none; }
 }

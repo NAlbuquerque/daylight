@@ -821,6 +821,7 @@ it('opens unpinned apps temporarily and remembers tray edits without losing save
 });
 
 it('keeps turns across app switches, locks winning boards, and handles a draw after replay', () => {
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   renderApps('tic-tac-toe');
   const cells = container.querySelectorAll<HTMLButtonElement>('.tic-board button');
   const play = (...moves: number[]) => moves.forEach((index) => act(() => cells[index].click()));
@@ -831,11 +832,107 @@ it('keeps turns across app switches, locks winning boards, and handles a draw af
   expect(status.textContent).toBe('O’s turn');
   play(1, 4, 2, 8, 5);
   expect(status.textContent).toBe('X wins!');
+  expect(context).toHaveBeenCalledOnce();
+  expect(container.querySelector('.tic-tac-toe[data-winner="X"] canvas')).not.toBeNull();
   expect(cells[5].getAttribute('aria-label')).toContain('empty');
   expect(container.querySelectorAll('[data-winning="true"]')).toHaveLength(3);
-  act(() => container.querySelector<HTMLButtonElement>('.tic-tac-toe > button')!.click());
+  act(() => container.querySelector<HTMLButtonElement>('.tic-actions button')!.click());
   play(0, 1, 2, 4, 3, 5, 7, 6, 8);
   expect(status.textContent).toBe('Draw!');
+  expect(container.querySelector('.tic-tac-toe canvas')).toBeNull();
+  expect(context).toHaveBeenCalledOnce();
+});
+
+it('shows the winning color without animation for reduced motion', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  renderApps('tic-tac-toe');
+  const cells = container.querySelectorAll<HTMLButtonElement>('.tic-board button');
+  for (const index of [0, 1, 2, 4, 3, 7]) act(() => cells[index].click());
+  const game = container.querySelector('.tic-tac-toe')!;
+  expect(game.getAttribute('data-winner')).toBe('O');
+  expect(game.querySelector('[role="status"]')?.textContent).toBe('O wins!');
+  expect(game.querySelector('[data-celebrating="true"], canvas')).toBeNull();
+});
+
+describe('Quick Turn', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    renderApps('tic-tac-toe');
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const toggle = () => act(() => container.querySelector<HTMLButtonElement>('.tic-actions [aria-pressed]')!.click());
+  const restart = () => act(() => container.querySelector<HTMLButtonElement>('.tic-actions button')!.click());
+  const clock = () => container.querySelector<HTMLProgressElement>('.tic-clock progress');
+  const status = () => container.querySelector('.tic-tac-toe p')!.textContent;
+  const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+  function play(...moves: number[]) {
+    const cells = container.querySelectorAll<HTMLButtonElement>('.tic-board button');
+    moves.forEach((index) => act(() => cells[index].click()));
+  }
+  const draw = () => play(0, 1, 2, 4, 3, 5, 7, 6, 8);
+
+  it('starts after three draws, shortens to five seconds, then resets on a win', () => {
+    for (const seconds of [0, 0, 15, 10, 5, 5]) {
+      draw();
+      expect(status()).toBe('Draw!');
+      expect(clock()).toBeNull();
+      advance(20_000);
+      restart();
+      expect(clock()?.max ?? 0).toBe(seconds);
+    }
+    play(0, 3, 1, 4, 2);
+    expect(status()).toBe('X wins!');
+    restart();
+    draw();
+    restart();
+    expect(clock()).toBeNull();
+  });
+
+  it('resets only on a valid move, pauses offscreen and awards the game on expiry', () => {
+    toggle();
+    advance(14_500);
+    play(0);
+    expect(clock()?.value).toBe(15);
+    advance(3_500);
+    play(0);
+    expect(clock()?.value).toBe(12);
+    renderApps('dashboard');
+    advance(30_000);
+    renderApps('tic-tac-toe');
+    advance(11_499);
+    expect(status()).toBe('O’s turn');
+    advance(1);
+    play(1);
+    expect(status()).toBe('X wins!');
+    expect(container.querySelector('.tic-clock')?.textContent).toContain('O ran out of time');
+    restart();
+    expect(clock()).toBeNull();
+  });
+
+  it('can disable a timed round or a pending automatic clock and restart at 15 seconds', () => {
+    toggle();
+    draw();
+    restart();
+    expect(clock()?.max).toBe(10);
+    advance(9_000);
+    toggle();
+    advance(20_000);
+    expect(status()).toBe('X’s turn');
+    for (let i = 0; i < 3; i++) {
+      draw();
+      if (i === 2) toggle();
+      restart();
+    }
+    expect(clock()).toBeNull();
+    toggle();
+    advance(14_000);
+    restart();
+    expect(clock()?.value).toBe(15);
+    advance(15_000);
+    expect(status()).toBe('O wins!');
+  });
 });
 
 it('shifts icons on hold and drag, persists the order, and keeps Settings fixed', () => {
