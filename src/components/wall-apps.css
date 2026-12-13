@@ -1,6 +1,7 @@
 .app.wall-view.wall-app-shell {
   --display-scale: 1.6;
-  --wall-page-end: max(36px, calc(env(safe-area-inset-bottom) + 24px));
+  --wall-page-inset: max(36px, calc(env(safe-area-inset-bottom) + 24px));
+  --wall-page-end: var(--wall-page-inset);
   --wall-tray-inset: 24px;
   --wall-tray-clearance: calc(env(safe-area-inset-bottom) + var(--wall-tray-inset) + 78px);
   max-width: none;

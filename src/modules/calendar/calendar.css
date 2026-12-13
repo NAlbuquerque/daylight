@@ -1,4 +1,8 @@
-.wall-app-page:has(> .calendar-app) { overflow: clip; }
+.wall-app-page:has(> .calendar-app) {
+  /* The tray floats over Calendar without changing hour or week heights. */
+  --wall-page-end: var(--wall-page-inset);
+  overflow: clip;
+}
 
 .calendar-app {
   --calendar-paper: color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
