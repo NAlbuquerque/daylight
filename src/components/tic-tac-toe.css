@@ -1,0 +1,38 @@
+.wall-app-page[data-app="tic-tac-toe"] { padding-bottom: 0; }
+.tic-tac-toe {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: var(--wall-tray-clearance) 16px;
+  gap: clamp(12px, 2dvh, 32px);
+}
+.tic-tac-toe h1 { margin: 0; font-size: var(--type-app-title); }
+.tic-tac-toe p { margin: 0; font-size: var(--type-section-title); font-weight: var(--type-heading-weight); }
+.tic-tac-toe > .ui-button { display: flex; align-items: center; gap: 10px; padding: 12px 24px; }
+.tic-board {
+  width: min(100%, 680px, max(240px, 100dvh - 400px));
+  aspect-ratio: 1;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  gap: clamp(6px, 1vw, 14px);
+}
+.tic-board .ui-button {
+  display: grid;
+  place-items: center;
+  border-radius: 16%;
+  padding: 0;
+  box-shadow: 0 3px 8px var(--shadow);
+  color: var(--accent);
+}
+.tic-board svg { width: 70%; height: 70%; stroke-width: 2.5; }
+.tic-board [data-mark="O"] { color: var(--pink); }
+.tic-board [aria-disabled="true"] { cursor: default; }
+.tic-board [data-winning="true"] {
+  background: color-mix(in srgb, currentColor 14%, var(--surface));
+  border: 3px solid currentColor;
+}
+@media (hover: hover) {
+  .tic-board [aria-disabled="false"]:hover { background: var(--accent-soft); }
+}

@@ -782,6 +782,62 @@ it('peeks at tomorrow while dragging and opens Weather only on a tap', () => {
   expect(onOpen).toHaveBeenCalledOnce();
 });
 
+it('opens unpinned apps temporarily and remembers tray edits without losing saved order', () => {
+  const render = (active: WallApp) => root.render(<WallApps active={active} dashboard="Dashboard"
+    home="Home" letterBoard="Board" onSwitch={render} onSettings={() => {}} keepDockOpen />);
+  const tray = () => Array.from(container.querySelectorAll('nav button'), (button) => button.textContent);
+  const click = (scope: string, name: string) => act(() => {
+    Array.from(container.querySelectorAll<HTMLButtonElement>(scope + ' button')).find((button) => button.textContent === name)!.click();
+  });
+  localStorage.setItem('daylight.app-tray-order', JSON.stringify(['letter-board', 'home', 'dashboard']));
+  try {
+    act(() => render('dashboard'));
+    expect(tray()).toEqual(['Letter Board', 'Dashboard', 'Apps', 'Settings']);
+    const dialog = container.querySelector('dialog')!;
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new Event('close')); };
+    click('nav', 'Apps');
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).not.toContain('Sonos');
+    click('dialog', 'Home');
+    expect(dialog.open).toBe(false);
+    expect(tray()).toContain('Home');
+    click('nav', 'Dashboard');
+    expect(tray()).not.toContain('Home');
+    click('nav', 'Apps');
+    click('dialog', 'Edit tray');
+    click('dialog', 'Letter Board');
+    click('dialog', 'Tic Tac Toe');
+    click('dialog', 'Done');
+    click('dialog', 'Tic Tac Toe');
+    expect(container.querySelector('[data-position="active"] h1')?.textContent).toBe('Tic Tac Toe');
+    act(() => root.render(null));
+    act(() => render('dashboard'));
+    expect(tray()).toEqual(['Dashboard', 'Tic Tac Toe', 'Apps', 'Settings']);
+  } finally {
+    localStorage.removeItem('daylight.app-tray-order');
+    localStorage.removeItem('daylight.app-tray-pins');
+  }
+});
+
+it('keeps turns across app switches, locks winning boards, and handles a draw after replay', () => {
+  renderApps('tic-tac-toe');
+  const cells = container.querySelectorAll<HTMLButtonElement>('.tic-board button');
+  const play = (...moves: number[]) => moves.forEach((index) => act(() => cells[index].click()));
+  const status = container.querySelector('.tic-tac-toe [role="status"]')!;
+  play(0, 0);
+  renderApps('dashboard');
+  renderApps('tic-tac-toe');
+  expect(status.textContent).toBe('O’s turn');
+  play(1, 4, 2, 8, 5);
+  expect(status.textContent).toBe('X wins!');
+  expect(cells[5].getAttribute('aria-label')).toContain('empty');
+  expect(container.querySelectorAll('[data-winning="true"]')).toHaveLength(3);
+  act(() => container.querySelector<HTMLButtonElement>('.tic-tac-toe > button')!.click());
+  play(0, 1, 2, 4, 3, 5, 7, 6, 8);
+  expect(status.textContent).toBe('Draw!');
+});
+
 it('shifts icons on hold and drag, persists the order, and keeps Settings fixed', () => {
   vi.useFakeTimers();
   const storageKey = 'daylight.app-tray-order';
@@ -805,9 +861,10 @@ it('shifts icons on hold and drag, persists the order, and keeps Settings fixed'
       .toEqual(['letter-board', 'dashboard']);
     touch(row, 'pointerup', 130, 25, 400);
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(
-      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home'],
+      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'tic-tac-toe'],
     );
-    expect(row.nextElementSibling?.textContent).toBe('Settings');
+    expect(row.nextElementSibling?.textContent).toBe('Apps');
+    expect(row.parentElement?.lastElementChild?.textContent).toBe('Settings');
     expect(onSwitch).not.toHaveBeenCalled();
   } finally {
     vi.useRealTimers();

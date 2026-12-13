@@ -8,7 +8,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'wall-dock',
     title: 'Switch apps',
-    summary: 'Choose Top or Bottom under App Tray position in wall Settings. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it. Swipe sideways on the canvas to switch apps.',
+    summary: 'Choose Top or Bottom under App Tray position in wall Settings. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it. Tap Apps to open any available app.',
   },
   {
     id: 'scroll-panels',
@@ -52,8 +52,13 @@ export const guideTopics: readonly GuideTopic[] = [
   },
   {
     id: 'app-tray-order',
-    title: 'Reorder the App Tray',
-    summary: 'Press and hold an app icon, then drag it left or right. With a keyboard, focus an icon and use Alt and the arrow keys.',
+    title: 'Customize the App Tray',
+    summary: 'Tap Apps → Edit tray. Select the apps to keep in the tray, then tap Done. Other apps appear only while open. Your choices and order stay on this browser. Press and hold an app icon in the tray, then drag it left or right. With a keyboard, focus an icon and use Alt and the arrow keys.',
+  },
+  {
+    id: 'tic-tac-toe',
+    title: 'Play Tic Tac Toe',
+    summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Get three in a row across, down, or diagonally to win. You can switch apps and come back to the same game until the page reloads.',
   },
   {
     id: 'letter-board',
@@ -108,7 +113,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'indoor-home',
     title: 'Indoor climate & lights',
-    summary: 'Open Home in the App Tray to see your dashboard climate reading and selected light controls in Dashboard devices. Browse all connected devices by room or type below. Tap the Climate & lights tile to reveal its Home shortcut. In Settings, choose Indoor climate & lights to pick a dashboard climate reading and the lights to control together. A thermostat shows its indoor temperature, setpoint, and eight-hour history. Colored bars show when Home Assistant recorded heating and cooling within the last eight hours. Below the graph, see when the latest run began and how long it lasted. Drag across the graph to inspect an earlier run, or turn off Show eight-hour temperature graph in Settings. Selections save automatically.',
+    summary: 'Tap Apps → Home to see your dashboard climate reading and selected light controls in Dashboard devices. Browse all connected devices by room or type below. Tap the Climate & lights tile to reveal its Home shortcut. In Settings, choose Indoor climate & lights to pick a dashboard climate reading and the lights to control together. A thermostat shows its indoor temperature, setpoint, and eight-hour history. Colored bars show when Home Assistant recorded heating and cooling within the last eight hours. Below the graph, see when the latest run began and how long it lasted. Drag across the graph to inspect an earlier run, or turn off Show eight-hour temperature graph in Settings. Selections save automatically.',
   },
   {
     id: 'front-door',

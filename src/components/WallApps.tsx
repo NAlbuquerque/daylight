@@ -1,10 +1,11 @@
-import { ArrowLeft, CalendarDays, CloudSun, House, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, CloudSun, Gamepad2, Grip, House, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
-import { Button } from '../ui/Controls';
+import { Button, DialogCloseButton } from '../ui/Controls';
 import { defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
-import { Panel } from '../ui/Panel';
+import { DialogPanel, Panel } from '../ui/Panel';
 import { useAppTrayOrder } from './useAppTrayOrder';
 import { WallPageActivity } from '../lib/wallPageActivity';
+import { TicTacToe } from './TicTacToe';
 import './wall-apps.css';
 
 const apps = [
@@ -14,9 +15,24 @@ const apps = [
   { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
   { id: 'sonos', label: 'Sonos', Icon: Music2 },
   { id: 'home', label: 'Home', Icon: House },
+  { id: 'tic-tac-toe', label: 'Tic Tac Toe', Icon: Gamepad2 },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
 const defaultOrder = apps.map(({ id }) => id);
+
+const pinsKey = 'daylight.app-tray-pins';
+
+function loadPins(persist: boolean): WallApp[] {
+  if (persist) {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(pinsKey) ?? 'null');
+      if (Array.isArray(saved) && saved.every((id) => defaultOrder.includes(id))) {
+        return defaultOrder.filter((id) => saved.includes(id));
+      }
+    } catch { /* Storage is optional. */ }
+  }
+  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe');
+}
 
 function DashboardShortcut({ onBack }: { onBack: () => void }) {
   const [visible, setVisible] = useState(true);
@@ -58,6 +74,23 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   const dockSwipe = useRef<{ pointer: number; x: number; y: number; action: 'hide' | 'show'; dragging: boolean } | null>(null);
   const ignoreLipClick = useRef(false);
   const tray = useAppTrayOrder(defaultOrder, persistTrayOrder);
+  const [pins, setPins] = useState(() => loadPins(persistTrayOrder));
+  const picker = useRef<HTMLDialogElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [editingPins, setEditingPins] = useState(false);
+
+  function togglePin(id: WallApp) {
+    const next = pins.includes(id) ? pins.filter((pin) => pin !== id) : [...pins, id];
+    setPins(next);
+    if (persistTrayOrder) {
+      try { localStorage.setItem(pinsKey, JSON.stringify(next)); } catch { /* Storage is optional. */ }
+    }
+  }
+
+  useEffect(() => {
+    if (paused && picker.current?.open) picker.current.close();
+  }, [paused]);
+
   const expanded = dockOpen || keepDockOpen;
   const inward = trayEdge === 'top' ? 1 : -1;
   const [appChange, setAppChange] = useState<{ current: WallApp; previous?: WallApp; transition: AppTransition }>({
@@ -74,10 +107,10 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   }, []);
 
   useEffect(() => {
-    if (!expanded || keepDockOpen || tray.dragging) return;
+    if (!expanded || keepDockOpen || pickerOpen || tray.dragging) return;
     const timeout = window.setTimeout(hideDock, 10_000);
     return () => window.clearTimeout(timeout);
-  }, [dockActivity, expanded, hideDock, keepDockOpen, tray.dragging]);
+  }, [dockActivity, expanded, hideDock, keepDockOpen, pickerOpen, tray.dragging]);
 
   function resetDockTimeout() {
     setDockOpen(true);
@@ -142,11 +175,12 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     },
   };
 
-  const pages = { dashboard, 'letter-board': letterBoard, weather, calendar, sonos, home };
+  const pages = { dashboard, 'letter-board': letterBoard, weather, calendar, sonos, home, 'tic-tac-toe': <TicTacToe /> };
   const available = tray.order.flatMap((id) => {
     const app = apps.find((entry) => entry.id === id);
     return app && pages[id] != null ? [app] : [];
   });
+  const visible = available.filter(({ id }) => pins.includes(id) || id === active);
   return (
     <main className="app wall-view wall-app-shell">
       <section className="wall-app-viewport" data-transition={transition} aria-label="App Canvas"
@@ -165,7 +199,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
       {overlayRef && <div ref={overlayRef} />}
       {status && <div className="wall-edit-overlay wall-layout-status">{status}</div>}
       {active !== 'dashboard' && <DashboardShortcut key={active} onBack={() => onSwitch('dashboard')} />}
-      <div className="wall-dock-layer" data-edge={trayEdge} data-expanded={expanded} data-sonos={!!sonos} data-calendar={!!calendar} data-home={!!home}>
+      <div className="wall-dock-layer" data-edge={trayEdge} data-expanded={expanded}>
         <div ref={dock} className="wall-dock-controls" inert={!expanded}
           {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, 'hide')}
           onKeyDown={resetDockTimeout}
@@ -173,7 +207,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
           <Panel surface="overlay" className="wall-dock">
             <nav id="wall-dock-apps" className="wall-dock-items" aria-label="App Tray">
               <div className="wall-dock-apps" ref={tray.row}>
-                {available.map(({ id, label, Icon }) => (
+                {visible.map(({ id, label, Icon }) => (
                   <div key={id} className="app-tray-slot" data-tray-app={id} data-lifted={tray.dragging === id}>
                     <Button variant={active === id ? 'soft' : 'quiet'} aria-current={active === id ? 'page' : undefined}
                       aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
@@ -183,7 +217,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
                         if (event.key === 'Escape' && tray.finish(undefined, true)) return;
                         if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
                         event.preventDefault();
-                        tray.moveByKey(id, event.key === 'ArrowLeft' ? -1 : 1, available.map((app) => app.id));
+                        tray.moveByKey(id, event.key === 'ArrowLeft' ? -1 : 1, visible.map((app) => app.id));
                       }}
                       onClick={(event) => {
                         if (event.detail && tray.suppressClick.current) {
@@ -198,6 +232,13 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
                   </div>
                 ))}
               </div>
+              <Button variant="quiet" aria-haspopup="dialog" onClick={() => {
+                picker.current?.showModal();
+                setPickerOpen(true);
+              }}>
+                <Grip size={23} aria-hidden="true" />
+                <span>Apps</span>
+              </Button>
               <Button variant="quiet" onClick={onSettings}>
                 <Settings size={22} aria-hidden="true" />
                 <span>Settings</span>
@@ -218,6 +259,32 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
           <span aria-hidden="true" />
         </Button>
       </div>
+      <DialogPanel ref={picker} className="wall-app-picker" aria-labelledby="wall-app-picker-title"
+        onClose={() => { setPickerOpen(false); setEditingPins(false); }}>
+        <header>
+          <h2 id="wall-app-picker-title">Apps</h2>
+          <Button variant={editingPins ? 'primary' : 'soft'} onClick={() => setEditingPins(!editingPins)}>
+            {editingPins ? 'Done' : 'Edit tray'}
+          </Button>
+          <form method="dialog"><DialogCloseButton /></form>
+        </header>
+        {editingPins && <p>Choose which apps stay in the tray. The current app always appears.</p>}
+        <div className="wall-app-grid">
+          {available.map(({ id, label, Icon }) => (
+            <Button key={id} variant="quiet" aria-pressed={editingPins ? pins.includes(id) : undefined}
+              aria-current={!editingPins && active === id ? 'page' : undefined}
+              onClick={() => {
+                if (editingPins) return togglePin(id);
+                picker.current?.close();
+                onSwitch(id);
+              }}>
+              <Icon size={36} aria-hidden="true" />
+              {label}
+              {editingPins && <span>{pins.includes(id) && <Check size={18} aria-hidden="true" />}</span>}
+            </Button>
+          ))}
+        </div>
+      </DialogPanel>
     </main>
   );
 }
