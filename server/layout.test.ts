@@ -289,3 +289,43 @@ it('saves screen saver settings and private photos together and rejects stale ch
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+it('shares board presets with the saver and restores current mode when the selected preset is deleted', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-board-'));
+  const client = await startTestServer(directory);
+  try {
+    const pin = '123456';
+    const access = await client.access({ action: 'unlock', pin });
+    const cookie = access.headers.get('set-cookie')!.split(';')[0];
+    const preset = {
+      id: '0123456789abcdef', name: 'Music',
+      board: { message: '♪ ♫', style: 'tan', borderFinish: 'rustic', fontSize: 105, borderWidth: 80 },
+    };
+    const configuration = structuredClone(defaultConfiguration);
+    const second = { id: '1111111111111111', name: 'Hello', board: { message: 'HELLO' } };
+    const letterBoard = { message: 'Current', presets: [preset, second] };
+    const applied = { ...configuration, moduleSettings: { ...configuration.moduleSettings, letterBoard } };
+    expect((await client.write({ revision: 0, configuration: applied, pin })).status).toBe(200);
+    const save = (boardSource: string) => client.writeScreenSaver(1, { ...defaultScreenSaver, boardSource }, [], cookie);
+    expect((await save('0000000000000000')).status).toBe(400);
+    expect(await (await save(preset.id)).json()).toMatchObject({ board: letterBoard, settings: { boardSource: preset.id } });
+    const selection = { presetIds: [preset.id, second.id], randomize: true };
+    const saveSelection = (presetIds: string[]) => client.writeScreenSaver(2, {
+      ...defaultScreenSaver, boardSource: { ...selection, presetIds },
+    }, [], cookie);
+    expect((await saveSelection([second.id, '0000000000000000'])).status).toBe(400);
+    expect(await (await saveSelection(selection.presetIds)).json()).toMatchObject({ settings: { boardSource: selection } });
+    const remaining = { ...configuration, moduleSettings: {
+      ...configuration.moduleSettings, letterBoard: { ...letterBoard, presets: [second] },
+    } };
+    expect(await (await client.write({ revision: 3, configuration: remaining, pin })).json()).toMatchObject({
+      configuration: { screenSaver: { boardSource: { presetIds: [second.id], randomize: true } } },
+    });
+    expect(await (await client.write({ revision: 4, configuration, pin })).json()).toMatchObject({
+      configuration: { screenSaver: { boardSource: 'current' } },
+    });
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

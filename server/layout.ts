@@ -1,3 +1,4 @@
+import { availableBoardSource } from '../src/domain/screenSaver.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -170,7 +171,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     try {
       for await (const chunk of request.setEncoding('utf8').iterator({ destroyOnReturn: false })) {
         body += chunk;
-        if (body.length > 8192) {
+        if (body.length > (path === '/api/layout' ? 32_768 : 8192)) {
           request.resume();
           return send(413, { error: 'Layout request is too large.' });
         }
@@ -255,7 +256,13 @@ export function openLayout(dataDirectory: string, pin?: string) {
     if (!preferencesRequest && appearanceChanged && revision === previousRevision) {
       return send(403, { error: 'Change appearance directly on the wall under Appearance.' });
     }
-    const nextConfiguration = { ...configuration, screenSaver: previous.screenSaver };
+    const saver = previous.screenSaver;
+    const nextConfiguration = {
+      ...configuration,
+      screenSaver: saver && {
+        ...saver, boardSource: availableBoardSource(configuration.moduleSettings.letterBoard, saver.boardSource),
+      },
+    };
     if (!update.run(JSON.stringify(nextConfiguration), revision).changes) {
       if (preferencesRequest) return send(409, { error: 'Settings changed on another screen. Review the latest values and try again.', latest: preferencesSnapshot() });
       return send(409, { error: 'Another screen saved a newer layout.', latest: snapshot() });

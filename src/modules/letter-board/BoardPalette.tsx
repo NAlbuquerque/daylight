@@ -13,9 +13,8 @@ function positionWithin(distance: number, travel: number, current: number) {
   return travel > 0 ? Math.max(0, Math.min(1, distance / travel)) : current;
 }
 
-export function BoardPalette({ controls, expanded, children, onSubmit }: {
+export function BoardPalette({ controls, children, onSubmit }: {
   controls: ReactNode;
-  expanded: boolean;
   children: ReactNode;
   onSubmit: ComponentProps<'form'>['onSubmit'];
 }) {
@@ -27,18 +26,18 @@ export function BoardPalette({ controls, expanded, children, onSubmit }: {
     const element = palette.current;
     const bounds = element?.parentElement?.getBoundingClientRect();
     if (!element || !bounds) return;
-    const { width, height } = element.getBoundingClientRect();
+    const { width } = element.getBoundingClientRect();
     setPosition((current) => ({
       x: positionWithin(left - bounds.left, bounds.width - width, current.x),
-      y: positionWithin(top - bounds.top, bounds.height - height, current.y),
+      y: Math.max(0, top - bounds.top),
     }));
   }
 
   return (
     <div className="letter-board-editor">
-      <form ref={palette} className="letter-board-palette ui-panel" data-surface="overlay" data-expanded={expanded}
+      <form ref={palette} className="letter-board-palette ui-panel" data-surface="overlay"
         aria-label="Edit Letter Board" onSubmit={onSubmit}
-        style={{ '--palette-x': `${position.x * 100}%`, '--palette-y': `${position.y * 100}%` } as CSSProperties}>
+        style={{ '--palette-x': `${position.x * 100}%`, '--palette-y': `${position.y}px` } as CSSProperties}>
         <div className="letter-board-toolbar">
           <Button shape="circle" variant="quiet" className="letter-board-palette-handle" aria-label="Move editing palette"
             title="Move editing palette" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"

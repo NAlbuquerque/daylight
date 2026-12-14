@@ -70,8 +70,9 @@ try {
     await script.body?.cancel();
   }
 
-  for (const name of ['nunito', 'kalam']) {
-    const path = new RegExp(`/assets/${name}-latin-700-normal-[a-zA-Z0-9_-]+[.]woff2`).exec(css)?.[0];
+  for (const [name, weight] of [['nunito', 700], ['kalam', 700], ['amatic-sc', 400], ['courier-prime', 700]]) {
+    assert.ok((await stat(join(unpacked, 'licenses', name + '-LICENSE'))).size > 0, `Expected bundled ${name} license`);
+    const path = new RegExp(`/assets/${name}-latin-${weight}-normal-[a-zA-Z0-9_-]+[.]woff2`).exec(css)?.[0];
     assert.ok(path, `Expected bundled ${name} font`);
     const font = await fetch(base + path, { signal: AbortSignal.timeout(5000) });
     assert.equal(font.status, 200);

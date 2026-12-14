@@ -2,7 +2,7 @@ import { isScreenSaverSettings, type ScreenSaverSettings } from './screenSaver.t
 import { isWallAppearance, type WallAppearance } from './wallAppearance.ts';
 import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
 import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
-import { defaultBoardMessage, isBoardAppearance, isBoardMessage, type BoardSettings } from '../modules/letter-board/message.ts';
+import { defaultBoardMessage, isBoardSettings, type BoardSettings } from '../modules/letter-board/message.ts';
 import { isHomeSettings, type HomeSettings } from '../modules/home/settings.ts';
 import type { SonosLayout } from '../modules/sonos/types.ts';
 
@@ -55,9 +55,8 @@ function record(value: unknown): value is Record<string, unknown> {
 export function isDashboardConfiguration(value: unknown): value is DashboardConfiguration {
   if (!record(value) || value.schemaVersion !== 3 || !Array.isArray(value.modules)
     || !record(value.moduleSettings) || !isTodaySettings(value.moduleSettings.agenda)
-    || !record(value.moduleSettings.letterBoard) || !isBoardMessage(value.moduleSettings.letterBoard.message)) return false;
+    || !isBoardSettings(value.moduleSettings.letterBoard)) return false;
   if (value.moduleSettings.home !== undefined && !isHomeSettings(value.moduleSettings.home)) return false;
-  if (!isBoardAppearance(value.moduleSettings.letterBoard)) return false;
   const sonos = value.moduleSettings.sonos;
   if (sonos !== undefined && (!record(sonos) || (sonos.layout !== 'compact' && sonos.layout !== 'vinyl'))) return false;
   if (value.modules.length !== moduleIds.length) return false;

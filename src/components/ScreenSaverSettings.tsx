@@ -6,18 +6,19 @@ import mountains from '../assets/screen-saver/mountains.jpg';
 import waterfall from '../assets/screen-saver/waterfall.jpg';
 import wildflowers from '../assets/screen-saver/wildflowers.jpg';
 import {
-  isScreenSaverSettings, maxScreenSaverPhotoBytes, maxScreenSaverPhotos, screenSaverDelays,
+  boardSelection, isScreenSaverSettings, missingBoardPreset, maxScreenSaverPhotoBytes, maxScreenSaverPhotos, screenSaverDelays,
   screenSaverEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings as Settings,
 } from '../domain/screenSaver';
 import { isRegionalPreferences, type RegionalPreferences } from '../domain/dashboard';
-import { isBoardAppearance, isBoardMessage, type BoardSettings } from '../modules/letter-board/message';
+import { isBoardSettings, type BoardSettings } from '../modules/letter-board/message';
 import { Button, Input, Select } from '../ui/Controls';
+import { SettingChoices } from '../ui/SettingChoices';
 import { WallScreenSaver } from './WallScreenSaver';
 import type { AdminControls } from './useAdminAccess';
 import './screen-saver.css';
 
 type Snapshot = { settings: Settings; board: BoardSettings; preferences: RegionalPreferences; revision: number };
-type Draft = Pick<Settings, 'enabled' | 'delayMinutes' | 'style'> & { photos: string[]; showClock: boolean; shufflePhotos: boolean };
+type Draft = Pick<Settings, 'enabled' | 'delayMinutes' | 'style' | 'boardSource'> & { photos: string[]; showClock: boolean; shufflePhotos: boolean };
 const samplePhotos = [
   { url: coast, name: 'coast.jpg' }, { url: forest, name: 'forest.jpg' }, { url: mountains, name: 'mountains.jpg' },
   { url: dunes, name: 'dunes.jpg' }, { url: waterfall, name: 'waterfall.jpg' }, { url: wildflowers, name: 'wildflowers.jpg' },
@@ -27,18 +28,19 @@ const acceptedPhotos = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.h
 function readSnapshot(value: Snapshot): Snapshot {
   if (!isScreenSaverSettings(value?.settings) || !Number.isSafeInteger(value.revision)
     || !isRegionalPreferences(value.preferences)
-    || !value.board || !isBoardMessage(value.board.message) || !isBoardAppearance(value.board)) {
+    || !isBoardSettings(value.board)) {
     throw new Error('Screen saver settings are unavailable.');
   }
   return value;
 }
 
-function toDraft({ settings: { enabled, delayMinutes, style, photoIds, showClock, shufflePhotos } }: Snapshot): Draft {
-  return { enabled, delayMinutes, style, photos: photoIds, showClock: showClock ?? false, shufflePhotos: shufflePhotos ?? false };
+function toDraft({ settings: { enabled, delayMinutes, style, photoIds, boardSource, showClock, shufflePhotos } }: Snapshot): Draft {
+  return { enabled, delayMinutes, style, boardSource: boardSource ?? 'current', photos: photoIds, showClock: showClock ?? false, shufflePhotos: shufflePhotos ?? false };
 }
 
 function sameChoices(a: Draft | Settings, b: Settings) {
   return a.enabled === b.enabled && a.delayMinutes === b.delayMinutes && a.style === b.style
+    && JSON.stringify(a.boardSource ?? 'current') === JSON.stringify(b.boardSource ?? 'current')
     && (a.showClock ?? false) === (b.showClock ?? false)
     && (a.shufflePhotos ?? false) === (b.shufflePhotos ?? false);
 }
@@ -115,6 +117,10 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
   const working = busy || preparing || uploading;
   const emptyPhotos = draft.style === 'photos' && draft.photos.length === 0;
   const needsPhotos = draft.enabled && emptyPhotos;
+  const presets = board.presets ?? [];
+  const selection = boardSelection(board, draft.boardSource);
+  const needsPreset = draft.style === 'letter-board' && selection !== undefined && !selection.presetIds.length;
+  const canApply = dirty && !working && !needsPhotos && !needsPreset;
 
   function change(changes: Partial<Draft>) {
     setDraft((current) => current && { ...current, ...changes });
@@ -134,7 +140,7 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
       const result = await response.json();
       if (!response.ok && response.status !== 409) throw new Error(result.error || 'Could not upload photos to the Pi.');
       const next = readSnapshot(response.ok ? result : result.latest);
-      const choicesChanged = !sameChoices(settings, next.settings);
+      const choicesChanged = !sameChoices(settings, next.settings) || missingBoardPreset(next.board, draft?.boardSource);
       setSaved(next);
       setDraft((current) => {
         if (!current || choicesChanged) return toDraft(next);
@@ -206,7 +212,7 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
       if (response.status === 409) {
         const latest = readSnapshot(result.latest);
         setSaved(latest);
-        if (JSON.stringify(latest.settings) !== JSON.stringify(settings)) {
+        if (JSON.stringify(latest.settings) !== JSON.stringify(settings) || missingBoardPreset(latest.board, draft?.boardSource)) {
           setDraft(toDraft(latest));
           setStatus('Screen saver settings changed on another screen. The latest settings are shown.');
         } else {
@@ -228,7 +234,7 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
 
   return <><form className="screen-saver-settings" onSubmit={(event) => {
     event.preventDefault();
-    if (!dirty || working || needsPhotos) return;
+    if (!canApply) return;
     const { photos, ...choices } = draft;
     const form = new FormData();
     form.set('revision', String(revision));
@@ -252,11 +258,44 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
         </Select>
       </label>
       <label>Screen saver
-        <Select value={draft.style} onChange={(event) => change({ style: event.currentTarget.value === 'photos' ? 'photos' : 'letter-board' })}>
+        <Select value={draft.style} onChange={(event) => change({
+          style: event.currentTarget.value === 'photos' ? 'photos' : 'letter-board',
+          boardSource: needsPreset ? 'current' : draft.boardSource,
+        })}>
           <option value="letter-board">Letter Board</option>
           <option value="photos">Photos</option>
         </Select>
       </label>
+      {draft.style === 'letter-board' && <>
+        <SettingChoices label="Letter Board" value={selection ? 'presets' : 'current'}
+          options={[{ value: 'current', label: 'Current' }, { value: 'presets', label: 'Select presets' }] as const}
+          onChange={(mode) => change({ boardSource: mode === 'current' ? 'current'
+            : selection ?? boardSelection(board, settings.boardSource) ?? { presetIds: [], randomize: false } })} />
+        {selection && (presets.length ? <>
+          <div className="screen-saver-presets" role="group" aria-label="Saved boards">
+            {presets.map(({ id, name, board: design }) => {
+              const checked = selection.presetIds.includes(id);
+              return <label key={id} className="screen-saver-toggle">
+                <input type="checkbox" checked={checked} aria-label={name} onChange={() => {
+                  const presetIds = presets.filter((preset) => preset.id === id ? !checked : selection.presetIds.includes(preset.id))
+                    .map((preset) => preset.id);
+                  change({ boardSource: { ...selection, presetIds } });
+                }} />
+                <span>{name}<small>{design.message.trim().replace(/\n/g, ' · ') || 'Blank board'}</small></span>
+              </label>;
+            })}
+          </div>
+          <label className="screen-saver-toggle">
+            <input type="checkbox" role="switch" checked={selection.randomize}
+              onChange={(event) => change({ boardSource: { ...selection, randomize: event.currentTarget.checked } })} />
+            Randomize on each start
+          </label>
+          <small role="status">{needsPreset ? 'Select at least one preset.'
+            : selection.presetIds.length === 1 ? 'The selected board will appear every time.'
+              : selection.randomize ? 'Each start picks one of the selected boards at random.'
+                : 'Each start shows the next selected board in the order above.'}</small>
+        </> : <small>Use Save a copy in Letter Board, then tap Done and Apply to add a preset.</small>)}
+      </>}
       {draft.style === 'photos' && <>
         <label className="screen-saver-toggle">
           <input type="checkbox" role="switch" checked={draft.showClock}
@@ -290,15 +329,15 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
       </>}
     </fieldset>
     <div className="screen-saver-settings-actions">
-      <Button disabled={working || emptyPhotos} onClick={() => setPreviewOpen(true)}>Preview Screen Saver</Button>
-      <Button variant="primary" type="submit" disabled={!dirty || working || needsPhotos}>{busy ? 'Applying…' : 'Apply'}</Button>
+      <Button disabled={working || emptyPhotos || needsPreset} onClick={() => setPreviewOpen(true)}>Preview Screen Saver</Button>
+      <Button variant="primary" type="submit" disabled={!canApply}>{busy ? 'Applying…' : 'Apply'}</Button>
     </div>
     {(preparing || uploading || needsPhotos || status) && <p role="status">
       {preparing ? 'Preparing photos…' : uploading ? 'Uploading photos to the Pi…'
         : status || 'Upload a photo to enable the Photos screen saver.'}
     </p>}
   </form>
-  {previewOpen && <WallScreenSaver preview style={draft.style} board={board} photoSources={draft.photos.map(screenSaverPhotoUrl)}
+  {previewOpen && <WallScreenSaver preview style={draft.style} boardSource={draft.boardSource} board={board} photoSources={draft.photos.map(screenSaverPhotoUrl)}
     shufflePhotos={draft.shufflePhotos} clockPreferences={draft.showClock ? preferences : undefined} dismiss={() => setPreviewOpen(false)} />}
   </>;
 }

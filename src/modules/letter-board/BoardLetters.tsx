@@ -1,7 +1,6 @@
 import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { isBoardMessage } from './message';
+import { boardGraphemes, isBoardMessage, type BoardFont } from './message';
 
-const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const letterSelector = '[data-letter-start]';
 
 function insertionAt(board: HTMLElement, x: number, y: number) {
@@ -24,8 +23,9 @@ function insertionAt(board: HTMLElement, x: number, y: number) {
   return Number(closest.dataset.lineEnd);
 }
 
-export function BoardLetters({ message, caret, onSelect, onMove }: {
+export function BoardLetters({ message, font, caret, onSelect, onMove }: {
   message: string;
+  font: BoardFont;
   caret?: number;
   onSelect?: (offset: number) => void;
   onMove?: (message: string, caret: number) => void;
@@ -34,7 +34,16 @@ export function BoardLetters({ message, caret, onSelect, onMove }: {
   const suppressClick = useRef(false);
   const [drop, setDrop] = useState<{ start: number; offset?: number; letter: string; touch: boolean } | null>(null);
   const lines = message.split('\n');
-  const columns = Math.max(1, ...lines.map((line) => Array.from(line.toUpperCase()).length));
+  // Narrow letters leave room for a taller face. Reserve full width for fallback symbols.
+  const columns = Math.max(1, ...lines.map((line) => {
+    const letters = Array.from(line.toUpperCase());
+    if (font !== 'skinny') return letters.length;
+    return letters.reduce((width, letter) => {
+      if (/[MW@]/.test(letter)) return width + .58;
+      if (/[A-Z0-9 ]/.test(letter)) return width + .43;
+      return width + 1.15;
+    }, 0);
+  }));
 
   function targetAt(event: PointerEvent<HTMLDivElement>) {
     const board = event.currentTarget;
@@ -122,7 +131,7 @@ export function BoardLetters({ message, caret, onSelect, onMove }: {
       if (!onSelect) return <div className="letter-board-line" key={row}>{line || '\u00a0'}</div>;
       const cursor = drop ? drop.offset : caret;
       return <div className="letter-board-line" key={row} data-line-end={end}>
-        {Array.from(segmenter.segment(line), ({ segment, index }) => {
+        {Array.from(boardGraphemes.segment(line), ({ segment, index }) => {
           const offset = start + index;
           return <span className="letter-board-letter" key={offset} data-letter-start={offset} data-letter-end={offset + segment.length}
             data-board-caret={offset === cursor} data-grabbed={drop?.start === offset}>{segment}</span>;

@@ -17,7 +17,8 @@ esac
   --outfile="$staging/server/start.ts"
 
 mkdir "$staging/licenses"
-for dependency in node-ical rrule-temporal sax temporal-polyfill temporal-spec temporal-utils tsdav xml-js heic-to @fontsource/nunito @fontsource/kalam; do
+for dependency in node-ical rrule-temporal sax temporal-polyfill temporal-spec temporal-utils tsdav xml-js heic-to \
+  @fontsource/nunito @fontsource/kalam @fontsource/amatic-sc @fontsource/courier-prime; do
   for license in node_modules/"$dependency"/LICENSE* node_modules/"$dependency"/dist/LICENSE*; do
     if [ -f "$license" ]; then cp "$license" "$staging/licenses/${dependency##*/}-$(basename "$license")"; fi
   done

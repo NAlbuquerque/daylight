@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import type { RegionalPreferences } from '../domain/dashboard';
-import { screenSaverPhotoSizesEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings } from '../domain/screenSaver';
+import { pickBoardPreset, screenSaverPhotoSizesEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings } from '../domain/screenSaver';
 import { formatClock } from '../lib/format';
 import { useClockTime } from '../lib/useClockTime';
 import { LetterBoard } from '../modules/letter-board/LetterBoard';
@@ -198,12 +198,34 @@ function PhotoClock({ preferences }: { preferences: RegionalPreferences }) {
   </div>;
 }
 
-export function WallScreenSaver({ style, photoSources, board, shufflePhotos = false, clockPreferences, dismiss, preview = false }: {
+function SaverBoard({ board, source, preview }: {
+  board: BoardSettings;
+  source: ScreenSaverSettings['boardSource'];
+  preview: boolean;
+}) {
+  // Previews have their own sequence and never advance the wall's rotation.
+  const key = preview ? 'daylight.board-preview-last' : 'daylight.board-saver-last';
+  const [start] = useState(() => {
+    let previous: string | undefined;
+    try { previous = localStorage.getItem(key) ?? undefined; } catch { /* Storage may be disabled. */ }
+    return { previous, random: Math.random() };
+  });
+  const id = pickBoardPreset(board, source, start.random, start.previous);
+  useEffect(() => {
+    if (!id) return;
+    try { localStorage.setItem(key, id); } catch { /* The board still displays without storage. */ }
+  }, [id, key]);
+  const preset = board.presets?.find((candidate) => candidate.id === id);
+  return <LetterBoard as="section" settings={preset?.board ?? board} />;
+}
+
+export function WallScreenSaver({ style, photoSources, board, boardSource, shufflePhotos = false, clockPreferences, dismiss, preview = false }: {
   style: ScreenSaverSettings['style'];
   photoSources: string[];
   shufflePhotos?: boolean;
   preview?: boolean;
   board: BoardSettings;
+  boardSource?: ScreenSaverSettings['boardSource'];
   clockPreferences?: RegionalPreferences;
   dismiss: () => void;
 }) {
@@ -229,7 +251,7 @@ export function WallScreenSaver({ style, photoSources, board, shufflePhotos = fa
         <PhotoMasonry sources={photoSources} shuffle={shufflePhotos} />
         {clockPreferences && <PhotoClock preferences={clockPreferences} />}
       </>
-      : <LetterBoard as="section" settings={board} />}
+      : <SaverBoard board={board} source={boardSource} preview={preview} />}
     <button ref={toggle} type="button" className="screen-saver-dismiss-toggle"
       aria-label={showDismiss ? 'Hide dismiss control' : 'Show dismiss control'}
       aria-expanded={showDismiss} aria-controls={dismissId} tabIndex={showDismiss ? -1 : 0}

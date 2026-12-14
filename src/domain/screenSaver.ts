@@ -1,3 +1,5 @@
+import { isPresetId, maxBoardPresets, type BoardSettings } from '../modules/letter-board/message.ts';
+
 export const screenSaverDelays = [5, 10, 15, 30, 45, 60, 120, 240, 480] as const;
 export const screenSaverStyles = ['letter-board', 'photos'] as const;
 export const maxScreenSaverPhotos = 100;
@@ -10,9 +12,53 @@ export type ScreenSaverSettings = {
   delayMinutes: (typeof screenSaverDelays)[number];
   style: (typeof screenSaverStyles)[number];
   photoIds: string[];
+  // Older layouts store "current", "random", or a single preset ID.
+  boardSource?: string | BoardSelection;
   showClock?: boolean;
   shufflePhotos?: boolean;
 };
+
+export type BoardSelection = { presetIds: string[]; randomize: boolean };
+type BoardSource = ScreenSaverSettings['boardSource'];
+
+function validBoardSource(source: BoardSource) {
+  if (typeof source !== 'object' || !source) {
+    return source === undefined || source === 'current' || source === 'random' || isPresetId(source);
+  }
+  const { presetIds, randomize } = source;
+  return typeof randomize === 'boolean' && Array.isArray(presetIds)
+    && presetIds.length > 0 && presetIds.length <= maxBoardPresets
+    && presetIds.every(isPresetId) && new Set(presetIds).size === presetIds.length;
+}
+
+export function boardSelection(board: BoardSettings, source: BoardSource): BoardSelection | undefined {
+  if (typeof source === 'object') return source;
+  if (source === 'random') return { presetIds: board.presets?.map(({ id }) => id) ?? [], randomize: true };
+  if (isPresetId(source)) return { presetIds: [source], randomize: false };
+}
+
+// Keep the original source when every selected preset still exists.
+export function availableBoardSource(board: BoardSettings, source: BoardSource): BoardSource {
+  const selection = boardSelection(board, source);
+  if (!selection) return source;
+  const ids = new Set(board.presets?.map(({ id }) => id));
+  const presetIds = selection.presetIds.filter((id) => ids.has(id));
+  if (presetIds.length === selection.presetIds.length) return source;
+  return presetIds.length ? { presetIds, randomize: selection.randomize } : 'current';
+}
+
+export function missingBoardPreset(board: BoardSettings, source: BoardSource) {
+  return availableBoardSource(board, source) !== source;
+}
+
+export function pickBoardPreset(board: BoardSettings, source: BoardSource, random: number, previous?: string) {
+  const selection = boardSelection(board, availableBoardSource(board, source));
+  if (!selection?.presetIds.length) return;
+  const { presetIds, randomize } = selection;
+  const index = randomize ? Math.floor(random * presetIds.length)
+    : (presetIds.indexOf(previous ?? '') + 1) % presetIds.length;
+  return presetIds[index];
+}
 
 export const defaultScreenSaver: ScreenSaverSettings = {
   enabled: false, delayMinutes: 15, style: 'letter-board', photoIds: [],
@@ -24,8 +70,9 @@ export function isScreenSaverPhotoId(value: unknown): value is string {
 
 export function isScreenSaverSettings(value: unknown): value is ScreenSaverSettings {
   if (!value || typeof value !== 'object') return false;
-  const { enabled, delayMinutes, style, photoIds, showClock, shufflePhotos } = value as Partial<ScreenSaverSettings>;
+  const { enabled, delayMinutes, style, photoIds, boardSource, showClock, shufflePhotos } = value as Partial<ScreenSaverSettings>;
   return typeof enabled === 'boolean' && delayMinutes !== undefined && screenSaverDelays.includes(delayMinutes)
+    && validBoardSource(boardSource)
     && (showClock === undefined || typeof showClock === 'boolean')
     && (shufflePhotos === undefined || typeof shufflePhotos === 'boolean')
     && style !== undefined && screenSaverStyles.includes(style)

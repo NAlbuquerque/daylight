@@ -9,11 +9,19 @@ describe('dashboard layout', () => {
     });
     expect(readDashboardConfiguration(withBoard({ message: 'Old board' }))?.moduleSettings.letterBoard).toEqual({ message: 'Old board' });
     expect(readDashboardConfiguration(withBoard(letterBoard))?.moduleSettings.letterBoard).toEqual(letterBoard);
-    for (const borderFinish of ['candy-cane', 'christmas-lights']) {
+    for (const borderFinish of ['candy-cane', 'christmas-lights', 'warm-white-lights', 'multicolor-leds', 'warm-white-leds']) {
       const festiveBoard = { ...letterBoard, borderFinish };
       expect(readDashboardConfiguration(withBoard(festiveBoard))?.moduleSettings.letterBoard).toEqual(festiveBoard);
     }
-    for (const invalid of [{ fontSize: 141 }, { fontSize: 80.5 }, { borderWidth: -1 }, { borderFinish: 'invalid' }]) {
+    for (const font of ['sans', 'typewriter', 'skinny', 'handwritten']) {
+      const styled = { ...letterBoard, font };
+      expect(readDashboardConfiguration(withBoard(styled))?.moduleSettings.letterBoard).toEqual(styled);
+    }
+    for (const fontColor of ['black', 'white']) {
+      const styled = { ...letterBoard, style: 'warm-gray', fontColor };
+      expect(readDashboardConfiguration(withBoard(styled))?.moduleSettings.letterBoard).toEqual(styled);
+    }
+    for (const invalid of [{ fontColor: 'invalid' }, { font: 'invalid' }, { fontSize: 141 }, { fontSize: 80.5 }, { borderWidth: -1 }, { borderWidth: 201 }, { borderFinish: 'invalid' }]) {
       expect(readDashboardConfiguration(withBoard({ ...letterBoard, ...invalid }))).toBeNull();
     }
   });

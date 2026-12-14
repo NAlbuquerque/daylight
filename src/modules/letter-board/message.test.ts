@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { boardLineLength, defaultBoardMessage, isBoardMessage } from './message';
+import { boardLineLength, defaultBoardMessage, isBoardMessage, isBoardSettings } from './message';
 
 it('accepts a multiline message, empty board, and touch-tray symbols', () => {
   expect(isBoardMessage(defaultBoardMessage)).toBe(true);
@@ -11,4 +11,13 @@ it('rejects overflow and control characters', () => {
   expect(isBoardMessage('X'.repeat(boardLineLength + 1))).toBe(false);
   expect(isBoardMessage('A\nB\nC\nD\nE')).toBe(false);
   expect(isBoardMessage('A\tB')).toBe(false);
+});
+
+it('validates complete, distinct presets without nested libraries', () => {
+  const preset = { id: '0123456789abcdef', name: 'Rustic', board: { message: '☺ ♪ →', style: 'tan', borderFinish: 'rustic', borderWidth: 200 } };
+  const board = { message: 'Current', presets: [preset] };
+  expect(isBoardSettings(board)).toBe(true);
+  expect(isBoardSettings({ ...board, presets: [preset, preset] })).toBe(false);
+  expect(isBoardSettings({ ...board, presets: [{ ...preset, board }] })).toBe(false);
+  expect(isBoardSettings({ ...board, presets: [{ ...preset, board: { message: '', fontSize: 500 } }] })).toBe(false);
 });

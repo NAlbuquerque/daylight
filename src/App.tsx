@@ -1,4 +1,4 @@
-import { screenSaverPhotoUrl } from './domain/screenSaver';
+import { boardSelection, screenSaverPhotoUrl } from './domain/screenSaver';
 import { WallScreenSaver } from './components/WallScreenSaver';
 import { useWallIdle } from './lib/useWallIdle';
 import { WallVideo } from './components/WallVideo';
@@ -211,10 +211,10 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     return () => window.removeEventListener('storage', sync);
   }, [wallAppearance?.theme, wallAppearance?.textSize]);
 
-  function edit(next: DashboardConfiguration) {
+  function edit(next: DashboardConfiguration, baseRevision?: number) {
     if (saving || !saved) return;
     setError('');
-    setDraft((current) => ({ configuration: next, revision: current?.revision ?? saved.revision }));
+    setDraft((current) => ({ configuration: next, revision: current?.revision ?? baseRevision ?? saved.revision }));
   }
 
   function discard() {
@@ -335,12 +335,14 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     <LetterBoard
       as="section"
       settings={configuration.moduleSettings.letterBoard}
+      revision={draft?.revision ?? saved?.revision}
+      screenSaverIds={boardSelection(applied.moduleSettings.letterBoard, screenSaver?.boardSource)?.presetIds}
       canEdit={!layoutLocked}
       status={wallApp === 'letter-board' && showStatus && <div className="wall-edit-overlay wall-layout-status">{layoutStatus}</div>}
-      onChange={(letterBoard) => edit({
+      onChange={(letterBoard, baseRevision) => edit({
         ...configuration,
         moduleSettings: { ...configuration.moduleSettings, letterBoard },
-      })}
+      }, baseRevision)}
     />
   );
   const dashboard = (
@@ -392,7 +394,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
         status={showStatus && wallApp !== 'dashboard' && wallApp !== 'letter-board' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
       {idle.active && screenSaver && <WallScreenSaver style={screenSaver.style} photoSources={screenSaver.photoIds.map(screenSaverPhotoUrl)}
-        board={applied.moduleSettings.letterBoard} shufflePhotos={screenSaver.shufflePhotos}
+        board={applied.moduleSettings.letterBoard} boardSource={screenSaver.boardSource} shufflePhotos={screenSaver.shufflePhotos}
         clockPreferences={screenSaver.showClock ? applied.regionalPreferences : undefined} dismiss={idle.dismiss} />}
     </>
   );

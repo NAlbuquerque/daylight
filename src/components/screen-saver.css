@@ -31,6 +31,27 @@
   accent-color: var(--accent);
 }
 
+.screen-saver-presets {
+  display: grid;
+  max-block-size: min(38dvh, 360px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.screen-saver-presets label { padding: 8px 12px; }
+.screen-saver-presets label + label { border-top: 1px solid var(--line-subtle); }
+.screen-saver-presets label:has(:checked) { background: var(--accent-soft); }
+.screen-saver-presets span { min-width: 0; overflow-wrap: anywhere; }
+.screen-saver-presets small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--type-supporting);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .screen-saver-settings input[type="file"] {
   inline-size: 100%;
 }

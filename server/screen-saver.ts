@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   defaultScreenSaver, isScreenSaverPhotoId, isScreenSaverSettings, maxScreenSaverPhotoBytes,
-  maxScreenSaverPhotos, screenSaverEndpoint, screenSaverPhotoSizesEndpoint,
+  maxScreenSaverPhotos, missingBoardPreset, screenSaverEndpoint, screenSaverPhotoSizesEndpoint,
 } from '../src/domain/screenSaver.ts';
 import type { DashboardConfiguration, LayoutSnapshot } from '../src/domain/dashboard.ts';
 import { jpegAspectRatio } from './photo-orientation.ts';
@@ -135,8 +135,8 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
       uploads.set(id, bytes);
       photoIds.push(id);
     }
-    const { enabled, delayMinutes, style, showClock, shufflePhotos } = (settings ?? {}) as Record<string, unknown>;
-    const replacement = applying ? { enabled, delayMinutes, style, photoIds, showClock, shufflePhotos } : undefined;
+    const { enabled, delayMinutes, style, boardSource, showClock, shufflePhotos } = (settings ?? {}) as Record<string, unknown>;
+    const replacement = applying ? { enabled, delayMinutes, style, photoIds, boardSource, showClock, shufflePhotos } : undefined;
     if (replacement && !isScreenSaverSettings(replacement)) return send(400, { error: 'Invalid screen saver settings.' });
 
     database.exec('BEGIN IMMEDIATE');
@@ -153,10 +153,14 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
       const updatedSettings = replacement
         ? {
             ...replacement,
+            boardSource: replacement.boardSource ?? previous.boardSource,
             showClock: replacement.showClock ?? previous.showClock,
             shufflePhotos: replacement.shufflePhotos ?? previous.shufflePhotos,
           }
         : { ...previous, photoIds: [...previousIds, ...photoIds] };
+      if (missingBoardPreset(current.configuration.moduleSettings.letterBoard, updatedSettings.boardSource)) {
+        return send(400, { error: 'Choose an available Letter Board preset.' });
+      }
       if (updatedSettings.photoIds.length > maxScreenSaverPhotos) {
         return send(409, { error: 'The photo library is full. Remove photos and tap Apply to make room.', latest: settingsSnapshot() });
       }
