@@ -11,6 +11,7 @@ const sources: Record<ActivitySource, string> = {
   agenda: moduleCatalog.agenda.label,
   home: moduleCatalog.home.label,
   countdown: 'Next up',
+  photos: moduleCatalog.photos.label,
   meals: moduleCatalog.meals.label,
   sonos: moduleCatalog.sonos.label,
   'letter-board': 'Letter Board',

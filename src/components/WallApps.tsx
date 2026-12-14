@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Check, CloudSun, Gamepad2, Grip, House, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, CloudSun, Gamepad2, Grip, House, Images, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button, DialogCloseButton } from '../ui/Controls';
 import { defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
@@ -15,6 +15,7 @@ const apps = [
   { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
   { id: 'sonos', label: 'Sonos', Icon: Music2 },
   { id: 'home', label: 'Home', Icon: House },
+  { id: 'photos', label: 'Photos', Icon: Images },
   { id: 'tic-tac-toe', label: 'Tic Tac Toe', Icon: Gamepad2 },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
@@ -31,7 +32,7 @@ function loadPins(persist: boolean): WallApp[] {
       }
     } catch { /* Storage is optional. */ }
   }
-  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe');
+  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos');
 }
 
 function DashboardShortcut({ onBack }: { onBack: () => void }) {
@@ -49,7 +50,7 @@ function DashboardShortcut({ onBack }: { onBack: () => void }) {
   ) : null;
 }
 
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef, persistTrayOrder = true, paused = false }: {
+export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, photos, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef, persistTrayOrder = true, paused = false }: {
   transition?: AppTransition;
   trayEdge?: 'top' | 'bottom';
   active: WallApp;
@@ -57,6 +58,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   onSettings: () => void;
   dashboard: ReactNode;
   letterBoard: ReactNode;
+  photos?: ReactNode;
   weather?: ReactNode;
   calendar?: ReactNode;
   sonos?: ReactNode;
@@ -175,7 +177,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     },
   };
 
-  const pages = { dashboard, 'letter-board': letterBoard, weather, calendar, sonos, home, 'tic-tac-toe': <TicTacToe /> };
+  const pages = { dashboard, 'letter-board': letterBoard, photos, weather, calendar, sonos, home, 'tic-tac-toe': <TicTacToe /> };
   const available = tray.order.flatMap((id) => {
     const app = apps.find((entry) => entry.id === id);
     return app && pages[id] != null ? [app] : [];

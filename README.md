@@ -148,6 +148,12 @@ The full Weather view shows hourly temperature, precipitation chance, and wind, 
 
 For encrypted phone access, run an HTTPS reverse proxy on the Pi with a certificate trusted by the phone. Bind Daylight to `127.0.0.1` and forward the entire site to `http://127.0.0.1:4173`. Preserve the original Host header including any port, and set X-Forwarded-For to the client address. Keep the edit PIN configured. Set `HOMECALENDAR_CONSOLE_ORIGIN=https://daylight.example.test` to your proxy’s HTTPS origin and restart once to update the wall QR code. The origin setting advertises the URL. The proxy provides TLS. The default LAN URL uses HTTP.
 
+### Photos
+
+Open **Apps → Photos** on the Pi or visit `?view=photos` on the wall. The + tile uses the phone console’s LAN or HTTPS address. Scan the code to upload without entering an edit PIN. Anyone with the link can add photos until Daylight restarts. Only the wall and unlocked console can read or manage saved photos. You can also upload from **Phone console → Settings → Photos**.
+
+The browser converts images up to 30 MB each to JPEG at up to 2560 pixels on the longer side. The Pi stores these display copies in `layout.sqlite`, separately from screen saver photos. Keep originals elsewhere. Uploads pause at 100 active photos. Removing a photo moves it to **Removed** and keeps the saved copy on disk.
+
 ## Connect Apple Family Calendar
 
 1. Sign in to iCloud Calendar and check the exact name of the shared calendar. Start with the Apple Account that can already see **Family**.

@@ -1,3 +1,4 @@
+import coast from '../assets/screen-saver/coast.jpg';
 import { mealFixtures } from '../modules/meals/fixtures';
 import { Sonos } from '../modules/sonos/Sonos';
 import type { SonosControls, SonosFavoriteControls, SonosLayout } from '../modules/sonos/types';
@@ -30,6 +31,7 @@ function countdownFixture(eventType: CountdownEventType, title: string, startsAt
 }
 
 const fixtures: Record<ModuleId, Record<string, Fixture>> = {
+  photos: { typical: { label: 'Latest photo', data: { photo: coast } }, empty: { label: 'Empty' } },
   meals: mealFixtures,
   clock: { typical: { ...typical, data: { clock: new Date('2026-12-06T07:42:00-05:00') } } },
   'time-weather': {

@@ -1,4 +1,5 @@
-import { Ghost, Heart, Sparkles, TreePine } from 'lucide-react';
+import '../modules/photos/photos.css';
+import { Ghost, Heart, Images, Sparkles, TreePine } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { HomeCard } from '../modules/home/HomeCard';
 import type { HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
@@ -35,6 +36,7 @@ export interface DashboardModuleData {
   calendars?: readonly CalendarInfo[];
   upcoming?: UpcomingData;
   week?: WeekAhead;
+  photo?: string;
   meals?: MealPlan;
 }
 
@@ -130,9 +132,10 @@ function Countdown({ data, size, settings, preferences }: {
   );
 }
 
-export function DashboardModuleView({ id, size, preferences, data, moduleSettings, onOpenHome, homeControls, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
+export function DashboardModuleView({ id, size, preferences, data, moduleSettings, onOpenPhotos, onOpenHome, homeControls, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
   id: ModuleId;
   size: ModuleSize;
+  onOpenPhotos?: () => void;
   onOpenHome?: () => void;
   homeControls?: HomeControls;
   onOpenWeather?: () => void;
@@ -155,6 +158,11 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
       settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
     case 'home': return <HomeCard preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
       controls={homeControls} onOpen={onOpenHome} thermostatHistory={data?.thermostatHistory} />;
+    case 'photos': return <Panel as="article" className="module photos-card">
+      {data?.photo ? <img src={data.photo} alt="" /> : <Images size={36} aria-hidden="true" />}
+      <h2>Photos</h2>
+      {onOpenPhotos && <Button className="ui-module-trigger" variant="quiet" aria-label="Open Photos" onClick={onOpenPhotos} />}
+    </Panel>;
     case 'meals': return <MealsCard plan={data?.meals} size={size} locale={preferences.locale} />;
     case 'countdown': return <Countdown data={data} size={size} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
   }

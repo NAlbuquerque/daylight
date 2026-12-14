@@ -1,0 +1,65 @@
+import { ArrowLeft, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { PhoneConsoleAccess } from '../../components/PhoneConsoleAccess';
+import { photosEndpoint } from '../../domain/photos';
+import { Button } from '../../ui/Controls';
+import { useWallPageActive } from '../../lib/wallPageActivity';
+import type { usePhotos } from './usePhotos';
+import { PhotoUpload } from './PhotoUpload';
+import './photos.css';
+
+type Props = ReturnType<typeof usePhotos> & { addresses?: string[] };
+
+export function Photos(props: Props) {
+  return useWallPageActive() ? <Gallery {...props} /> : null;
+}
+
+function Gallery({ addresses, library, pending, error, setRemoved }: Props) {
+  const [removed, showRemoved] = useState(false);
+  const [selected, select] = useState<string>();
+  const [failure, setFailure] = useState('');
+  const viewer = useRef<HTMLDialogElement>(null);
+  const ids = removed ? library?.removed : library?.photos;
+
+  async function move(id: string) {
+    setFailure('');
+    if (!await setRemoved(id, !removed)) setFailure('Couldn’t move the photo. Try again.');
+  }
+
+  return <section className="photos-app">
+    <header>
+      <h1>{removed ? 'Removed photos' : 'Photos'}</h1>
+      {removed ? <Button onClick={() => showRemoved(false)}><ArrowLeft /> Photos</Button>
+        : !!library?.removed.length && <Button variant="quiet" onClick={() => showRemoved(true)}>
+          <Trash2 size={20} /> Removed
+        </Button>}
+    </header>
+    {(failure || error) && <p role="alert">{failure || error}</p>}
+    {!library && !error && <p role="status">Loading photos…</p>}
+    {removed && !ids?.length && <p>No removed photos.</p>}
+    <div className="photos-grid">
+      {ids?.map((id, index) => <div key={id} className="photo-tile">
+        <button className="photo-thumbnail" aria-label={`View photo ${index + 1}`} onClick={() => {
+          select(id);
+          viewer.current?.showModal();
+        }}>
+          <img src={photosEndpoint + '/' + id} alt="" loading="lazy" draggable={false} />
+        </button>
+        <Button className="photo-move" shape="circle" disabled={pending}
+          aria-label={`${removed ? 'Restore' : 'Remove'} photo ${index + 1}`} onClick={() => void move(id)}>
+          {removed ? <RotateCcw size={21} /> : <Trash2 size={21} />}
+        </Button>
+      </div>)}
+      {!removed && library && <div className="photo-add">
+        <h2><Plus aria-hidden="true" /> Add photos</h2>
+        <PhoneConsoleAccess addresses={addresses ?? []} view="upload" uploadKey={library.uploadKey} />
+        {!addresses?.length && <PhotoUpload compact />}
+      </div>}
+    </div>
+    <dialog ref={viewer} className="photo-viewer" aria-label="Full-screen photo" onClose={() => select(undefined)}>
+      <button aria-label="Return to photo grid" onClick={() => viewer.current?.close()}>
+        {selected && <img src={photosEndpoint + '/' + selected} alt="Selected photo" />}
+      </button>
+    </dialog>
+  </section>;
+}

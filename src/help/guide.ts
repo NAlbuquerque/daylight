@@ -56,6 +56,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Tap Apps → Edit tray. Select the apps to keep in the tray, then tap Done. Other apps appear only while open. Your choices and order stay on this browser. Press and hold an app icon in the tray, then drag it left or right. With a keyboard, focus an icon and use Alt and the arrow keys.',
   },
   {
+    id: 'photos',
+    title: 'Photos',
+    summary: 'Open Apps → Photos. On the same network, scan the + tile with your phone and choose one or more photos. You can also upload from Settings in the phone console. Tap a photo to fit it on a black screen. Tap again to return. The trash icon moves photos to Removed, where you can restore them. The optional dashboard card shows the latest photo.',
+  },
+  {
     id: 'tic-tac-toe',
     title: 'Play Tic Tac Toe',
     summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Each mark has its own sound. Get three in a row across, down, or diagonally to win and see confetti in your color. The score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',

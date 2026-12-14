@@ -1,3 +1,4 @@
+import { acceptedPhotos, preparePhoto } from '../lib/preparePhoto';
 import { useEffect, useState } from 'react';
 import coast from '../assets/screen-saver/coast.jpg';
 import dunes from '../assets/screen-saver/dunes.jpg';
@@ -23,8 +24,6 @@ const samplePhotos = [
   { url: coast, name: 'coast.jpg' }, { url: forest, name: 'forest.jpg' }, { url: mountains, name: 'mountains.jpg' },
   { url: dunes, name: 'dunes.jpg' }, { url: waterfall, name: 'waterfall.jpg' }, { url: wildflowers, name: 'wildflowers.jpg' },
 ];
-const acceptedPhotos = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif';
-
 function readSnapshot(value: Snapshot): Snapshot {
   if (!isScreenSaverSettings(value?.settings) || !Number.isSafeInteger(value.revision)
     || !isRegionalPreferences(value.preferences)
@@ -43,34 +42,6 @@ function sameChoices(a: Draft | Settings, b: Settings) {
     && JSON.stringify(a.boardSource ?? 'current') === JSON.stringify(b.boardSource ?? 'current')
     && (a.showClock ?? false) === (b.showClock ?? false)
     && (a.shufflePhotos ?? false) === (b.shufflePhotos ?? false);
-}
-
-async function preparePhoto(file: File) {
-  if (file.size > 30 * 1024 * 1024) throw new Error('Choose photos under 30 MB.');
-  const image = await createImageBitmap(file).catch(async (error: unknown) => {
-    if (!/^image\/hei[cf](?:-sequence)?$/i.test(file.type) && !/\.hei[cf]$/i.test(file.name)) throw error;
-    const { heicTo } = await import('heic-to/csp');
-    return heicTo({ blob: file, type: 'bitmap' });
-  });
-  const canvas = document.createElement('canvas');
-  try {
-    const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-    canvas.width = Math.max(1, Math.round(image.width * scale));
-    canvas.height = Math.max(1, Math.round(image.height * scale));
-    const context = canvas.getContext('2d', { alpha: false });
-    if (!context) throw new Error('Photo processing is unavailable.');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.85, 0.65]) {
-      const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-      if (jpeg && jpeg.size <= maxScreenSaverPhotoBytes) {
-        const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-        return new File([jpeg], name, { type: 'image/jpeg' });
-      }
-    }
-    throw new Error('A photo could not be resized.');
-  } finally {
-    image.close();
-  }
 }
 
 export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
@@ -167,7 +138,7 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
     try {
       for (const file of files.slice(0, available)) {
         try {
-          prepared.push(await preparePhoto(file));
+          prepared.push(await preparePhoto(file, 1600, maxScreenSaverPhotoBytes));
         } catch {
           failures++;
         }

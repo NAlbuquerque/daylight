@@ -4,7 +4,7 @@ import { defaultArrangeHoldMs } from '../domain/uiConfig';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
-import { CalendarDays, Check, Clock, CloudSun, EyeOff, House, Music2, Timer, Utensils } from 'lucide-react';
+import { CalendarDays, Check, Clock, CloudSun, EyeOff, House, Images, Music2, Timer, Utensils } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -26,6 +26,8 @@ interface Props {
   weather?: WeatherData;
   configuration: DashboardConfiguration;
   calendar?: CalendarSnapshot;
+  photo?: string;
+  onOpenPhotos?: () => void;
   meals?: MealPlan;
   home?: HomeSnapshot;
   thermostatHistory?: ThermostatHistory | null;
@@ -51,7 +53,7 @@ interface Props {
 type Gesture = { source: ModuleId; x: number; y: number; kind: 'move' | 'add' };
 
 type DropPreview = ModuleDrop & { axis: 'horizontal' | 'vertical' };
-const moduleIcons = { clock: Clock, weather: CloudSun, 'time-weather': CloudSun, agenda: CalendarDays, home: House, countdown: Timer, sonos: Music2, meals: Utensils };
+const moduleIcons = { clock: Clock, weather: CloudSun, 'time-weather': CloudSun, agenda: CalendarDays, home: House, countdown: Timer, sonos: Music2, photos: Images, meals: Utensils };
 const arrangeSizes = [
   { size: 'medium', label: 'Narrow' },
   { size: 'wide', label: 'Wide' },
@@ -62,7 +64,7 @@ function arrangeSize(size: ModuleSize) {
   return size === 'small' ? 'medium' : size;
 }
 
-export function Dashboard({ configuration, meals, calendar, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
   const [isArranging, setIsArranging] = useState(false);
   const suppressAddClick = useRef(false);
   const placedModule = useRef<ModuleId | null>(null);
@@ -335,6 +337,7 @@ export function Dashboard({ configuration, meals, calendar, travel, weather, hom
                   id={module.id}
                   size={module.size}
                   homeControls={homeControls}
+                  onOpenPhotos={onOpenPhotos}
                   onOpenHome={onOpenHome}
                   onOpenWeather={onOpenWeather}
                   onOpenCalendar={onOpenCalendar}
@@ -342,6 +345,7 @@ export function Dashboard({ configuration, meals, calendar, travel, weather, hom
                   sonosControls={sonosControls}
                   sonosFavorites={sonosFavorites}
                   data={module.id === 'weather' || module.id === 'time-weather' ? { weather }
+                    : module.id === 'photos' ? { photo }
                     : module.id === 'meals' ? { meals }
                     : module.id === 'sonos' ? { sonos } : module.id === 'home' ? { home, thermostatHistory } : (module.id === 'agenda' || module.id === 'countdown') && calendar
                     ? { agenda: calendar.data, calendars: calendar.calendars, travel, upcoming: calendar.upcoming, week: calendar.week } : undefined}

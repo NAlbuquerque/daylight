@@ -135,6 +135,7 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
       }
       case '/api/access': return Response.json({ configured: false, unlocked: true });
       case '/api/activity': return Response.json({ events: [], logs: [], requiresPin: false });
+      case '/api/photos': return Response.json({ photos: [], removed: [], uploadKey: '' });
       case '/api/ui-config': return Response.json({});
       default: return Response.json({ error: 'This endpoint is unavailable in the mock wall.' }, { status: 404 });
     }

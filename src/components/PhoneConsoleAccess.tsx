@@ -16,9 +16,10 @@ function qrCode(url: string) {
   return { size: size + 8, path: modules.join('') };
 }
 
-export function PhoneConsoleAccess({ addresses, view = 'manage' }: {
+export function PhoneConsoleAccess({ addresses, view = 'manage', uploadKey }: {
   addresses?: string[];
-  view?: 'manage' | 'video';
+  view?: 'manage' | 'video' | 'upload';
+  uploadKey?: string;
 }) {
   const [selected, setSelected] = useState('');
   const address = addresses?.includes(selected) ? selected : addresses?.[0];
@@ -26,10 +27,11 @@ export function PhoneConsoleAccess({ addresses, view = 'manage' }: {
     if (!address) return;
     const link = new URL(address);
     link.searchParams.set('view', view);
+    if (uploadKey) link.hash = uploadKey;
     return link.href;
-  }, [address, view]);
+  }, [address, view, uploadKey]);
   const code = useMemo(() => url ? qrCode(url) : undefined, [url]);
-  const destination = view === 'video' ? 'video remote' : 'phone console';
+  const destination = view === 'upload' ? 'photo uploader' : view === 'video' ? 'video remote' : 'phone console';
 
   if (!addresses) return view === 'video' ? <p>Open Settings on the Pi wall to find the Video QR code.</p> : null;
   return <>
@@ -44,7 +46,7 @@ export function PhoneConsoleAccess({ addresses, view = 'manage' }: {
         {addresses.length > 1 && <Select aria-label="Pi network address" value={address} onChange={(event) => setSelected(event.currentTarget.value)}>
           {addresses.map((entry) => <option key={entry} value={entry}>{new URL(entry).host}</option>)}
         </Select>}
-        <a href={url}>{url}</a>
+        {view !== 'upload' && <a href={url}>{url}</a>}
       </div>
     </div> : <p>Phone access requires a LAN connection and an edit PIN. Enable LAN access and set the PIN in the Pi’s Daylight configuration.</p>}
   </>;

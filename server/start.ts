@@ -1,3 +1,4 @@
+import { handlesPhotos } from './photos.ts';
 import { handlesScreenSaver } from './screen-saver.ts';
 import { openWallVideoRoute } from './wall-video.ts';
 import { openAppUpdate } from './app-update.ts';
@@ -55,7 +56,7 @@ const server = createServer((request, response) => {
   if (path === '/api/sonos') return void sonos(request, response);
   if (handlesCalendar(path)) return void calendar(request, response);
   if (path === '/api/activity') return layout.handle(request, response, appUpdate.syncUpdateResult);
-  if (handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/preferences') return layout.handle(request, response);
+  if (handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/preferences') return layout.handle(request, response);
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {
     response.writeHead(404).end();
     return;

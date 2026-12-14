@@ -1,3 +1,6 @@
+import { Photos } from './modules/photos/Photos';
+import { usePhotos } from './modules/photos/usePhotos';
+import { photosEndpoint } from './domain/photos';
 import { boardSelection, screenSaverPhotoUrl } from './domain/screenSaver';
 import { WallScreenSaver } from './components/WallScreenSaver';
 import { useWallIdle } from './lib/useWallIdle';
@@ -69,7 +72,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     try { return localStorage.getItem('daylight.app-tray-edge') === 'bottom' ? 'bottom' : 'top'; }
     catch { return 'top'; }
   });
-  const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'weather' || initialView === 'calendar' || initialView === 'home' || initialView === 'tic-tac-toe' ? initialView : 'dashboard');
+  const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'photos' || initialView === 'weather' || initialView === 'calendar' || initialView === 'home' || initialView === 'tic-tac-toe' ? initialView : 'dashboard');
 
   const [sonosEnabled, setSonosEnabled] = useState(false);
 
@@ -130,6 +133,10 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const dashboardActive = !!saved && wallVisible && wallApp === 'dashboard';
   const showCountdown = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
   const showAgenda = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled);
+  const photosActive = wallVisible && wallApp === 'photos';
+  const showPhotos = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'photos' && enabled);
+  const photos = usePhotos(photosActive ? 3000 : showPhotos ? 30000 : undefined);
+  const latestPhoto = photos.library?.photos.at(-1);
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
   const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone,
@@ -347,6 +354,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   );
   const dashboard = (
     <Dashboard weather={weather} home={homeSnapshot} homeControls={home} thermostatHistory={thermostatHistory}
+      photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : undefined} onOpenPhotos={() => switchWallApp('photos')}
       onOpenHome={() => switchWallApp('home')}
       sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
       sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
@@ -386,6 +394,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
       <WallApps transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
         persistTrayOrder={!mockWall} paused={!wallVisible}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
+        photos={<Photos {...photos} addresses={phoneAddresses} />}
         weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallVisible && wallApp === 'weather'} />}
         calendar={<CalendarApp active={wallVisible && wallApp === 'calendar'} preferences={configuration.regionalPreferences}
           settings={configuration.moduleSettings.agenda} weather={weather} persistView={!mockWall} />}

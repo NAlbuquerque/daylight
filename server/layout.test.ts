@@ -1,3 +1,4 @@
+import type { PhotoLibrary } from '../src/domain/photos.ts';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -18,6 +19,7 @@ async function startTestServer(directory: string) {
   if (!address || typeof address === 'string') throw new Error('Expected a TCP port.');
   const origin = `http://127.0.0.1:${address.port}`;
   return {
+    origin,
     access: (data: object, cookie?: string) => fetch(`${origin}/api/access`, {
       method: 'PUT', headers: { Origin: origin, 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
       body: JSON.stringify(data),
@@ -324,6 +326,44 @@ it('shares board presets with the saver and restores current mode when the selec
     expect(await (await client.write({ revision: 4, configuration, pin })).json()).toMatchObject({
       configuration: { screenSaver: { boardSource: 'current' } },
     });
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('keeps Photos across restarts and grants QR visitors upload-only access', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-photos-'));
+  let client = await startTestServer(directory);
+  const request = (path = '', method = 'GET', headers = {}, body?: Uint8Array<ArrayBuffer>) =>
+    fetch(client.origin + '/api/photos' + path, { method, headers: { Origin: client.origin, ...headers }, body });
+  try {
+    const { uploadKey } = await (await request()).json() as PhotoLibrary;
+    const phone = { 'X-Forwarded-For': '192.168.1.10', 'Content-Type': 'image/jpeg' };
+    const qr = { ...phone, 'X-Upload-Key': uploadKey };
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 8, 8, 0, 7, 0, 5, 0, 0xff, 0xd9]);
+    expect((await request('', 'GET', qr)).status).toBe(401);
+    expect((await request('', 'POST', phone, jpeg)).status).toBe(401);
+    expect((await request('', 'POST', { ...qr, Origin: 'https://other.example' }, jpeg)).status).toBe(403);
+    expect((await request('', 'POST', qr, jpeg.slice(0, 2))).status).toBe(415);
+    expect((await request('', 'POST', qr, jpeg)).status).toBe(201);
+    const access = await client.access({ action: 'unlock', pin: '123456' });
+    const cookie = access.headers.get('set-cookie')!.split(';')[0];
+    expect((await request('', 'POST', { ...phone, Cookie: cookie }, jpeg)).status).toBe(201);
+    const { photos } = await (await request()).json() as PhotoLibrary;
+    expect(photos).toHaveLength(2);
+    const path = '/' + photos[0];
+    expect((await request(path, 'GET', qr)).status).toBe(401);
+    expect((await request(path, 'DELETE', qr)).status).toBe(401);
+    expect((await request(path, 'DELETE')).status).toBe(204);
+    await client.close();
+    client = await startTestServer(directory);
+    expect((await request('', 'POST', qr, jpeg)).status).toBe(401);
+    expect(await (await request()).json()).toMatchObject({ photos: [photos[1]], removed: [photos[0]] });
+    expect((await request(path, 'PUT')).status).toBe(204);
+    expect(await (await request()).json()).toMatchObject({ photos, removed: [] });
+    expect(new Uint8Array(await (await request(path)).arrayBuffer())).toEqual(jpeg);
+    expect(await (await client.read()).json()).toMatchObject({ revision: 0 });
   } finally {
     await client.close();
     rmSync(directory, { recursive: true, force: true });

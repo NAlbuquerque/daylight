@@ -1,3 +1,4 @@
+import { handlesPhotos, openPhotos } from './photos.ts';
 import { availableBoardSource } from '../src/domain/screenSaver.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -72,6 +73,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     return readLayout().snapshot;
   }
 
+  const photos = openPhotos(database, unlocked);
   const screenSaver = openScreenSaver(database, snapshot,
     (configuration, revision) => !!update.run(JSON.stringify(configuration), revision).changes,
     unlocked, Boolean(pinHash));
@@ -121,6 +123,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
 
     const path = request.url?.split('?')[0] ?? '';
+    if (handlesPhotos(path)) return photos(request, response, path);
     if (handlesScreenSaver(path)) return screenSaver(request, response, path);
 
     const activityRequest = request.url === '/api/activity';
