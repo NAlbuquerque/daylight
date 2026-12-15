@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { AdminSettings } from './AdminSettings';
 import type { AdminControls } from './useAdminAccess';
@@ -73,7 +74,7 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
   dialogRef: Ref<HTMLDialogElement>;
   onClose: () => void;
   preferences: RegionalPreferences;
-  calendars?: readonly CalendarInfo[];
+  calendars?: readonly CalendarInfo[] | null;
   todaySettings: TodaySettings;
   onTodaySettingsChange: (settings: TodaySettings) => void;
   layoutLocked: boolean;
@@ -143,7 +144,8 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
               {(page === 'events' || page === 'log') && <ActivityList mode={page} preferences={preferences} authorize={admin.authorize} />}
               {page === 'agenda' && (
                 <fieldset className="system-module-fields" aria-label="Calendar options" disabled={layoutLocked}>
-                  <TodaySettingsFields calendars={calendars} value={todaySettings} onChange={onTodaySettingsChange} />
+                  {calendars === null ? <Skeleton label="Loading calendars" />
+                    : <TodaySettingsFields calendars={calendars} value={todaySettings} onChange={onTodaySettingsChange} />}
                 </fieldset>
               )}
               {page === 'home' && (

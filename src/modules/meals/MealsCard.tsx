@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { Moon, Sun, Sunrise, Utensils } from 'lucide-react';
 import type { ModuleSize } from '../../domain/moduleCatalog';
 import { Panel } from '../../ui/Panel';
@@ -11,7 +12,7 @@ export function MealsCard({ plan, size, locale }: { plan?: MealPlan; size: Modul
   const days = plan && 'days' in plan ? plan.days : undefined;
   const title = <h2><Utensils size={17} aria-hidden="true" />Meals</h2>;
   return <Panel as="article" className="module meals" aria-label="Meals">
-    {!days && <>{title}<p role="status">{plan && 'message' in plan ? plan.message : 'Loading meals…'}</p></>}
+    {!days && <>{title}{plan && 'message' in plan ? <p role="status">{plan.message}</p> : <Skeleton label="Loading meals" />}</>}
     {plan && 'stale' in plan && plan.stale && <p role="status">Meals may be out of date.</p>}
     {days && <div className="meal-week" key={days[0].date.toString()} tabIndex={0} data-touch-scroll=""
       role="region" aria-label="Seven-day meal plan">

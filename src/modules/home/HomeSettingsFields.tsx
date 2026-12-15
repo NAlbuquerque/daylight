@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { Input, Select } from '../../ui/Controls';
 import { homeStatus } from './presentation';
 import { defaultHomeSettings, type HomeSettings } from './settings';
@@ -8,7 +9,8 @@ export function HomeSettingsFields({ snapshot, value, onChange }: {
   value?: HomeSettings;
   onChange: (value: HomeSettings) => void;
 }) {
-  if (snapshot?.status !== 'ready') return <p role="status">{homeStatus(snapshot)}</p>;
+  if (!snapshot) return <Skeleton label="Loading devices" />;
+  if (snapshot.status !== 'ready') return <p role="status">{homeStatus(snapshot)}</p>;
 
   const { readings, lights } = snapshot;
   const selected = value ?? defaultHomeSettings(readings, lights);

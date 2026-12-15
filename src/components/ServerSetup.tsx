@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useState } from 'react';
 
 export function ServerSetup() {
@@ -22,7 +23,7 @@ export function ServerSetup() {
     return () => controller.abort();
   }, []);
 
-  if (!rows) return <p role="status">{rows === null ? 'Server setup is unavailable.' : 'Loading server setup…'}</p>;
+  if (!rows) return rows === null ? <p role="status">Server setup is unavailable.</p> : <Skeleton label="Loading server setup" />;
   return (
     <div className="server-setup">
       <dl>

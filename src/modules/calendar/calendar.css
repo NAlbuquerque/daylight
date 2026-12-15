@@ -417,3 +417,10 @@
 .calendar-detail p { margin-block: 3px; overflow-wrap: anywhere; }
 .calendar-detail-location svg { flex: none; }
 .calendar-detail-list { display: grid; gap: 5px; }
+
+.calendar-lane > .ui-skeleton {
+  box-sizing: border-box;
+  padding: 10px;
+  gap: calc(var(--calendar-hour) * .65);
+}
+.calendar-lane > .ui-skeleton > span { height: calc(var(--calendar-hour) * .75); }

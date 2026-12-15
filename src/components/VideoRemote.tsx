@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import { Clapperboard, Lock, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { VideoVolume } from './VideoVolume';
@@ -40,7 +41,7 @@ export function VideoRemote() {
     {admin.error && <p role="alert" className="phone-console-error">{admin.error}</p>}
     {checked && configured && unlocked ? <VideoRemoteControls setUnlocked={setUnlocked} /> :
       <Panel className="phone-console-panel">
-        {!checked ? <p role="status">Checking access…</p> : configured
+        {!checked ? <Skeleton label="Checking access" /> : configured
           ? <Button variant="primary" onClick={() => requestUnlock()}>Unlock with PIN</Button>
           : <p>Set an edit PIN on the Pi to enable the video remote.</p>}
       </Panel>}
@@ -146,7 +147,7 @@ export function VideoRemoteControls({ setUnlocked }: { setUnlocked: (unlocked: b
       <div className="video-remote-media">
         <span className="video-remote-icon"><Clapperboard size={24} aria-hidden="true" /></span>
         <div className="video-remote-info">
-          <p className="video-remote-status" role="status">{status}</p>
+          {available && !state ? <Skeleton label="Connecting to the wall" rows={1} /> : <p className="video-remote-status" role="status">{status}</p>}
           <h2 id="video-controls-heading">
             {player && state?.videoId
               ? <a href={`https://www.youtube.com/watch?v=${state.videoId}`} target="_blank" rel="noreferrer">

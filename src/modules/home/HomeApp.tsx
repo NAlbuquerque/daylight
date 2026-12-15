@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { Video } from 'lucide-react';
 import { useState } from 'react';
 import type { RegionalPreferences } from '../../domain/dashboard';
@@ -63,6 +64,6 @@ export function HomeApp({ snapshot, settings, thermostatHistory, controls, prefe
             </li>)}</ul>
         </Panel>
       ))}
-    </div> : !onOpenCamera || snapshot?.status === 'offline' ? <p role="status">{homeStatus(snapshot)}</p> : null}
+    </div> : !snapshot ? <Skeleton label="Loading devices" /> : !onOpenCamera || snapshot?.status === 'offline' ? <p role="status">{homeStatus(snapshot)}</p> : null}
   </section>;
 }

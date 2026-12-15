@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, DialogCloseButton } from '../../ui/Controls';
@@ -118,7 +119,7 @@ export function FrontDoor({ ringing, onClose }: { ringing: boolean; onClose: () 
       ? <img alt="Front-door camera snapshot" src={endpoint + `?camera-feed=snapshot&frame=${frame}`}
           onLoad={() => setImageFailed(false)} onError={() => setImageFailed(true)} />
       : <video ref={video} aria-label="Front-door live camera" autoPlay muted playsInline />}
-    {!snapshot && !playing && <p role="status">Connecting to the live camera…</p>}
+    {!snapshot && !playing && <Skeleton label="Connecting to the live camera" />}
     {snapshot && <footer>
       <span role="status">{imageFailed ? 'Camera unavailable' : 'Live video interrupted. Reconnecting…'}</span>
       <Button variant="quiet" onClick={() => { retryCount.current = 0; setPlaying(false); setSnapshot(false); }}>Retry live feed</Button>

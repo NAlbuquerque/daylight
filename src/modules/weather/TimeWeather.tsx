@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { Sun } from 'lucide-react';
 import type { RegionalPreferences } from '../../domain/dashboard';
 import { formatClock, formatTemperature } from '../../lib/format';
@@ -48,7 +49,7 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
             <p>{current.label}{rainSoon && ' · Rain soon'}</p>
             <p>High {temp(data.high)}{data.low !== undefined && <> · Low {temp(data.low)}</>}</p>
           </div>
-        ) : <p>Weather unavailable</p>}
+        ) : data.status === 'loading' ? <Skeleton label="Loading weather" /> : <p>Weather unavailable</p>}
       </div>
       <WeatherAlertBadge alerts={data.alerts} />
       {data.status === 'ready' && data.tomorrow && (

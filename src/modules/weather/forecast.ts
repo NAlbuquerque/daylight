@@ -46,7 +46,7 @@ export type WeatherStation = {
 
 export type WeatherData = (
   | { status: 'ready'; condition: keyof typeof weatherConditions; current: number; high: number; low?: number; tomorrow?: DailyForecast; week?: readonly DailyForecast[]; station?: WeatherStation; rainExpectedBy?: number }
-  | { status: 'offline' }
+  | { status: 'offline' | 'loading' }
 ) & {
   location?: string;
   alerts?: WeatherAlert[];

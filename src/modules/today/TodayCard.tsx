@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import type { RegionalPreferences } from '../../domain/dashboard';
 import { useLayoutEffect, useRef } from 'react';
 import { useClockTime } from '../../lib/useClockTime';
@@ -41,9 +42,10 @@ function fitAgenda(content: HTMLDivElement) {
   showRows(low);
 }
 
-export function TodayCard({ preferences, data, settings, calendars = sampleCalendars, travel, previewTime, week, fillUpcoming, onOpen }: {
+export function TodayCard({ preferences, data, refreshFailed, settings, calendars = sampleCalendars, travel, previewTime, week, fillUpcoming, onOpen }: {
   preferences: RegionalPreferences;
   data: TodayData;
+  refreshFailed?: boolean;
   calendars?: readonly CalendarInfo[];
   settings: TodaySettings;
   travel?: TravelEstimate | null;
@@ -79,7 +81,6 @@ export function TodayCard({ preferences, data, settings, calendars = sampleCalen
   const messages = {
     ready: !enabled.length ? 'No calendars selected.' : partial ? 'Schedule unavailable.' : 'No events today.',
     offline: 'Schedule unavailable.',
-    loading: 'Loading schedule…',
     'wall-only': 'Schedule available on the wall display.',
     demo: 'No events today.',
   };
@@ -124,10 +125,10 @@ export function TodayCard({ preferences, data, settings, calendars = sampleCalen
       <div className="agenda-tile-content" ref={content}>
       <header>
         <h2>{tomorrowFirst ? 'Tomorrow' : 'Today'} <span className="agenda-heading-date">· {tomorrowFirst ? tomorrowLabel : todayLabel}</span></h2>
-        {partial || lookAhead?.partial ? <span>Some calendars unavailable</span>
+        {refreshFailed ? <span>Schedule may be out of date</span> : partial || lookAhead?.partial ? <span>Some calendars unavailable</span>
           : todayEvents.length ? <span>{todayEvents.length === 1 ? '1 event' : `${todayEvents.length} events`}</span> : null}
       </header>
-      {!tomorrowFirst && (todayEvents.length ? renderEvents(todayEvents) : <p>{messages[data.status]}</p>)}
+      {data.status === 'loading' ? <Skeleton label="Loading schedule" /> : !tomorrowFirst && (todayEvents.length ? renderEvents(todayEvents) : <p>{messages[data.status]}</p>)}
       {lookAhead && (evening || lookAhead.tomorrow.length > 0) && (
         <section data-agenda-optional={!tomorrowFirst && lookAhead.tomorrow.length > 0 ? '' : undefined}>
           {!tomorrowFirst && <h3>Tomorrow <span className="agenda-heading-date">· {tomorrowLabel}</span></h3>}

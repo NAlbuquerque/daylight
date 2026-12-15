@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { useId, useState, type CSSProperties } from 'react';
 import type { RegionalPreferences } from '../../domain/dashboard';
 import { formatTime } from '../../lib/format';
@@ -47,7 +48,7 @@ function TemperatureTrend({ data, preferences }: {
   if (!data || data.temperatures.length < 2 || !data.temperatures.some((value) => value !== null)) {
     return <div className="home-thermostat-trend">
       <h4>Last 8 hr</h4>
-      <p>{data === undefined ? 'Loading history…' : data === null ? 'History unavailable' : 'No recorded history'}</p>
+      {data === undefined ? <Skeleton label="Loading history" /> : <p>{data === null ? 'History unavailable' : 'No recorded history'}</p>}
     </div>;
   }
   return <TemperatureChart data={data} preferences={preferences} />;

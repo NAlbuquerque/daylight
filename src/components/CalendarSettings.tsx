@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useRef, useState } from 'react';
 import type { CalendarOption, CalendarSettingsSnapshot, CountdownCalendarMode } from '../modules/today/settings';
 import { Button, Input, Select } from '../ui/Controls';
@@ -91,6 +92,6 @@ export function CalendarSettings({ admin }: { admin: AdminControls }) {
         <Button variant="primary" disabled={busy || !dirty} onClick={() => void sync(true)}>Apply</Button>
       </div>}
     </>}
-    {status && <p role="status">{status}</p>}
+    {busy && !saved ? <Skeleton label="Finding iCloud calendars" /> : status && <p role="status">{status}</p>}
   </div>;
 }

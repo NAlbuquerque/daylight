@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { MapPin, Pause, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { RegionalPreferences } from '../../domain/dashboard';
@@ -27,7 +28,7 @@ function hasRadarEchoes(image: HTMLImageElement): boolean | undefined {
   }
 }
 
-export function WeatherRadar({ location, preferences }: { location?: string; preferences: RegionalPreferences }) {
+export function WeatherRadar({ enabled, location, preferences }: { enabled: boolean; location?: string; preferences: RegionalPreferences }) {
   const [catalog, setCatalog] = useState<RadarFrames>();
   const [selected, setSelected] = useState<number>();
   const [frame, setFrame] = useState<{ time: number; echoes?: boolean }>();
@@ -40,6 +41,7 @@ export function WeatherRadar({ location, preferences }: { location?: string; pre
   const target = selected && frames?.includes(selected) ? selected : frames?.at(-1);
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
@@ -56,10 +58,10 @@ export function WeatherRadar({ location, preferences }: { location?: string; pre
     }
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
-    if (target === undefined) return;
+    if (!enabled || target === undefined) return;
     let active = true;
     const image = new Image();
     image.src = frameUrl(target);
@@ -75,15 +77,16 @@ export function WeatherRadar({ location, preferences }: { location?: string; pre
       }
     });
     return () => { active = false; };
-  }, [retry, target]);
+  }, [enabled, retry, target]);
 
   useEffect(() => {
-    if (!playing || !frames?.length || displayed === undefined || displayed !== target) return;
+    if (!enabled || !playing || !frames?.length || displayed === undefined || displayed !== target) return;
     const index = frames.indexOf(displayed);
     const timer = setTimeout(() => setSelected(frames[(index + 1) % frames.length]), index === frames.length - 1 ? 1000 : 450);
     return () => clearTimeout(timer);
-  }, [displayed, frames, playing, target]);
+  }, [enabled, displayed, frames, playing, target]);
 
+  if (!enabled) return null;
   return <Panel as="section" className="weather-station-panel weather-radar" aria-labelledby="weather-radar-heading">
     <header className="weather-station-heading">
       <h2 id="weather-radar-heading">Local radar</h2>
@@ -100,7 +103,7 @@ export function WeatherRadar({ location, preferences }: { location?: string; pre
         {imageError ? <div className="weather-station-heading">
           <p role="status">The selected radar frame is unavailable.</p>
           <Button variant="quiet" onClick={() => setRetry((count) => count + 1)}>Retry frame</Button>
-        </div> : displayed === undefined ? <p role="status">Loading radar image…</p>
+        </div> : displayed === undefined ? <Skeleton label="Loading radar image" rows={1} />
           : frame?.echoes === false ? <p>No radar echoes in this frame.</p> : null}
         {mapError && <p role="status">Radar basemap unavailable.</p>}
       </div>
@@ -119,7 +122,7 @@ export function WeatherRadar({ location, preferences }: { location?: string; pre
         </>}
       </div>
       <small>Radar: NOAA / National Weather Service · Basemap: USGS The National Map</small>
-    </> : <p role="status">{catalog?.status === 'unavailable' ? 'Local radar is available for configured locations in the contiguous United States.'
-      : catalog ? 'Radar currently unavailable.' : 'Loading local radar…'}</p>}
+    </> : !catalog ? <Skeleton label="Loading local radar" /> : <p role="status">{catalog.status === 'unavailable' ? 'Local radar is available for configured locations in the contiguous United States.'
+      : 'Radar currently unavailable.'}</p>}
   </Panel>;
 }

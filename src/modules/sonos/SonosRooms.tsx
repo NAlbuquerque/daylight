@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { ChevronDown, GripVertical, Speaker } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useWallPageActive } from '../../lib/wallPageActivity';
@@ -106,7 +107,7 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
                   </div>
                   {room.volume === undefined ? (
                     <small className="sonos-room-volume-placeholder">
-                      {current && roomControls.volumesReady === false ? 'Loading volume…' : 'Volume unavailable'}
+                      {current && roomControls.volumesReady === false ? <Skeleton label="Loading volume" rows={1} /> : 'Volume unavailable'}
                     </small>
                   ) : <GroupVolume volume={room.volume} room={room} pending={pending || !current} send={send} />}
                 </li>)}

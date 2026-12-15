@@ -26,7 +26,7 @@ interface Props {
   weather?: WeatherData;
   configuration: DashboardConfiguration;
   calendar?: CalendarSnapshot;
-  photo?: string;
+  photo?: string | null;
   onOpenPhotos?: () => void;
   meals?: MealPlan;
   home?: HomeSnapshot;
@@ -348,7 +348,7 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
                     : module.id === 'photos' ? { photo }
                     : module.id === 'meals' ? { meals }
                     : module.id === 'sonos' ? { sonos } : module.id === 'home' ? { home, thermostatHistory } : (module.id === 'agenda' || module.id === 'countdown') && calendar
-                    ? { agenda: calendar.data, calendars: calendar.calendars, travel, upcoming: calendar.upcoming, week: calendar.week } : undefined}
+                    ? { agenda: calendar.data, refreshFailed: calendar.refreshFailed, calendars: calendar.calendars, travel, upcoming: calendar.upcoming, week: calendar.week } : undefined}
                   preferences={configuration.regionalPreferences}
                   moduleSettings={configuration.moduleSettings}
                 />

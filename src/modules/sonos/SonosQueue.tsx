@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { ChevronDown, ChevronLeft, ChevronRight, Disc3 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useWallPageActive } from '../../lib/wallPageActivity';
@@ -65,7 +66,7 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
     else if (row.bottom > bounds.bottom) container.scrollTop += row.bottom - bounds.bottom;
   }, [active, showingCurrentPage, current]);
 
-  if (!snapshot || snapshot.queue.status === 'unsupported') return null;
+  if ((!snapshot && !target) || snapshot?.queue.status === 'unsupported') return null;
 
   return <Panel as="section" className="sonos-queue" aria-label="Sonos queue" data-expanded={expanded}>
     <header>
@@ -109,8 +110,8 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
               </span>
             </Button>
           </li>)}
-        </ol> : <p className="sonos-queue-status" role="status">{!target ? 'Queue will appear when Sonos connects.'
-          : !queue ? 'Loading queue…' : queue.status === 'unavailable' ? 'Queue unavailable.' : 'The queue is empty.'}</p>}
+        </ol> : target && !queue ? <Skeleton label="Loading queue" /> : <p className="sonos-queue-status" role="status">{!target ? 'Queue will appear when Sonos connects.'
+          : queue?.status === 'unavailable' ? 'Queue unavailable.' : 'The queue is empty.'}</p>}
       </div>
     </div>
   </Panel>;

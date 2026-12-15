@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ActivitySnapshot, ActivitySource } from '../domain/activity';
 import type { RegionalPreferences } from '../domain/dashboard';
@@ -97,7 +98,7 @@ export function ActivityList({ mode, preferences, authorize }: { mode: 'events' 
   return (
     <form className="activity-list" onSubmit={(event) => { void update(event); }}>
       {error ? <p role="status">{error}</p> : null}
-      {!entries ? <p>{error ? 'Try again in a moment.' : 'Loading…'}</p> : null}
+      {!entries ? error ? <p>Try again in a moment.</p> : <Skeleton label="Loading activity" /> : null}
       {entries?.length === 0 ? <p>{mode === 'events' ? 'No events.' : 'No log entries.'}</p> : null}
       {mode === 'events' && !!snapshot?.events.length ? (
         <div className="activity-actions">

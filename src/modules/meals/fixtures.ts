@@ -23,5 +23,5 @@ export const mealFixtures = {
   empty: { label: 'Empty week', data: { meals: { days: mealWeek(date, zone, []) } } },
   stale: { label: 'Last synced meals', data: { meals: { days, stale: true } } },
   offline: { label: 'Offline', data: { meals: { message: 'Meal plan unavailable.' } } },
-  loading: { label: 'Loading', data: { meals: { message: 'Loading meals…' } } },
+  loading: { label: 'Loading', data: {} },
 };

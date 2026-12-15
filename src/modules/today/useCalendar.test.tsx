@@ -3,7 +3,9 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CalendarSnapshot } from './events';
-import { useCalendarSnapshot } from './useCalendar';
+import { defaultConfiguration } from '../../domain/dashboard';
+import { CalendarApp } from '../calendar/CalendarApp';
+import { useCalendar, useCalendarSnapshot } from './useCalendar';
 
 const calendars = [{ id: 'family', label: 'Family', color: '#456744' }, { id: 'school', label: 'School', color: '#664788' }];
 const event = (title: string, calendar = 'family') => ({ id: title, title, calendar, startsAt: '2026-12-03T12:00:00Z' });
@@ -17,8 +19,14 @@ const later = 'weekOf=2026-12-09';
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
-function Range({ query, active = true, fallbackKey }: { query: string; active?: boolean; fallbackKey?: string }) {
-  const result = useCalendarSnapshot(query, active, { keepRanges: true, fallbackKey });
+function deferredResponse() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>((complete) => { resolve = complete; });
+  return { promise, resolve };
+}
+
+function Range({ query, active = true }: { query: string; active?: boolean }) {
+  const result = useCalendarSnapshot(query, active);
   const data = result?.data;
   return <output>{data?.status === 'ready' ? data.events.map(({ title }) => title).join(',') : data?.status}
     {result?.refreshFailed && ' (refresh failed)'}</output>;
@@ -40,8 +48,7 @@ afterEach(() => {
 });
 
 it('shows a visited range immediately and replaces it after its new response arrives', async () => {
-  let complete!: (response: Response) => void;
-  const refreshed = new Promise<Response>((resolve) => { complete = resolve; });
+  const { promise: refreshed, resolve: complete } = deferredResponse();
   request.mockResolvedValueOnce(respond(ready([event('First week')])));
   request.mockResolvedValueOnce(respond(ready([event('Later week')])));
   request.mockReturnValueOnce(refreshed);
@@ -69,15 +76,92 @@ it('keeps the last events when refresh fails and replaces only calendars that re
   expect(host.textContent).toBe('');
 });
 
-it('shows a cached covering month while refreshing the visible week and stops when the app is hidden', async () => {
-  const month = 'month=2026-12';
-  request.mockResolvedValueOnce(respond(ready([event('Month appointment')])));
-  request.mockRejectedValueOnce(new Error('offline'));
-  await act(async () => root.render(<Range query={month} />));
-  await act(async () => root.render(<Range query={week} fallbackKey={month} />));
-  expect(host.textContent).toBe('Month appointment (refresh failed)');
-  expect(request.mock.calls.map(([url]) => url)).toEqual([`/api/calendars?${month}`, `/api/calendars?${week}`]);
-  await act(async () => root.render(<Range query={week} fallbackKey={month} active={false} />));
+function Calendar({ active = true, agenda }: { active?: boolean; agenda?: CalendarSnapshot }) {
+  return <CalendarApp preferences={{ ...defaultConfiguration.regionalPreferences, timeZone: 'UTC' }}
+    settings={defaultConfiguration.moduleSettings.agenda} active={active} agenda={agenda} persistView={false} />;
+}
+
+function switchView(label: string) {
+  const button = [...host.querySelectorAll('button')].find((button) => button.textContent === label)!;
+  button.click();
+}
+
+it('uses the agenda and recent weeks during month loads and accepts a successful empty response', async () => {
+  vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+  const agenda = { ...ready([]), week: { fromDate: '2026-12-03', events: [event('School trip')] } };
+  const weekResponse = deferredResponse();
+  const monthResponse = deferredResponse();
+  request.mockReturnValueOnce(weekResponse.promise).mockReturnValueOnce(monthResponse.promise);
+  await act(async () => root.render(<Calendar />));
+  expect(host.querySelectorAll('.calendar-lane .ui-skeleton')).toHaveLength(3);
+  expect(host.textContent).not.toContain('No events scheduled');
+  await act(async () => root.render(<Calendar agenda={agenda} />));
+  expect(host.textContent).toContain('School trip');
+  expect(host.querySelector('.ui-skeleton')).toBeNull();
+  await act(async () => weekResponse.resolve(respond(ready([event('Field trip')]))));
+  await act(async () => switchView('Month'));
+  expect(host.textContent).toContain('Field trip');
+  expect(host.querySelectorAll('.calendar-month-day .ui-skeleton')).toHaveLength(23);
+  await act(async () => monthResponse.resolve(respond(ready([]))));
+  expect(host.querySelector('.ui-skeleton')).toBeNull();
+  expect(host.textContent).not.toContain('Field trip');
+  expect(host.textContent).toContain('No events scheduled.');
+});
+
+it('keeps a covering month when a week fails and stops polling while hidden', async () => {
+  vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+  request.mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValueOnce(respond(ready([event('Month appointment')])))
+    .mockRejectedValueOnce(new Error('offline'));
+  await act(async () => root.render(<Calendar />));
+  await act(async () => switchView('Month'));
+  expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  await act(async () => switchView('3 Days'));
+  expect(host.textContent).toContain('Month appointment');
+  expect(host.textContent).toContain('Calendar could not refresh');
+  expect(host.textContent).not.toContain('No events scheduled');
+  await act(async () => root.render(<Calendar active={false} />));
   await act(async () => vi.advanceTimersByTimeAsync(60_000));
-  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('clears cached ranges when wall access is denied', async () => {
+  request.mockResolvedValueOnce(respond(ready([event('Private')])))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockReturnValueOnce(new Promise(() => {}));
+  await act(async () => root.render(<Range query={week} />));
+  await act(async () => root.render(<Range query={later} />));
+  expect(host.textContent).toBe('wall-only');
+  await act(async () => root.render(<Range query={week} />));
+  expect(host.textContent).toBe('loading');
+});
+
+function Agenda({ includeWeek = true }: { includeWeek?: boolean }) {
+  const result = useCalendar('UTC', true, true, includeWeek);
+  return <output>{result?.data.status === 'ready' && result.data.events[0]?.title}
+    {result?.week?.events[0]?.title}
+    {result?.upcoming?.status === 'ready' && result.upcoming.events[0]?.title}
+    {result?.refreshFailed && ' (stale)'}</output>;
+}
+
+it('isolates dashboard queries and retries with the last successful schedule until midnight', async () => {
+  vi.setSystemTime(new Date('2026-12-03T23:59:10Z'));
+  request.mockResolvedValueOnce(respond({ ...ready([event('Today')]),
+    week: { fromDate: '2026-12-04', events: [event('Tomorrow')] },
+    upcoming: { status: 'ready', events: [event('Birthday')] } }))
+    .mockResolvedValueOnce(respond(ready([])))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(respond({ ...ready([], ['family']),
+      week: { fromDate: '2026-12-04', events: [], unavailable: ['family'] }, upcoming: { status: 'offline' } }))
+    .mockReturnValueOnce(new Promise(() => {}));
+  await act(async () => root.render(<Agenda />));
+  await act(async () => root.render(<Agenda includeWeek={false} />));
+  expect(host.textContent).toBe('');
+  await act(async () => root.render(<Agenda />));
+  expect(host.textContent).toBe('TodayTomorrowBirthday (stale)');
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  expect(host.textContent).toBe('TodayTomorrowBirthday');
+  await act(async () => vi.advanceTimersByTimeAsync(20_000));
+  expect(host.textContent).toBe('');
+  expect(request).toHaveBeenCalledTimes(5);
 });

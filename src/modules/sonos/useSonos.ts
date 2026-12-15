@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { SonosCommand, SonosFavorites, SonosState, SonosSystem } from './types';
 
 export function useSonos(active: boolean, fullScreen = false) {
-  const [snapshot, setSnapshot] = useState<{ query: string; state: SonosState; includesRoomVolumes: boolean }>();
+  const [snapshots, setSnapshots] = useState<{
+    dashboard?: SonosState;
+    player?: { target?: string; state: SonosState; includesRoomVolumes: boolean };
+  }>({});
   const [system, setSystem] = useState<SonosSystem>();
   const [selectedRoom, setSelectedRoom] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -16,8 +19,9 @@ export function useSonos(active: boolean, fullScreen = false) {
   const target = fullScreen ? selectedRoom : undefined;
   const stateQuery = fullScreen ? new URLSearchParams({ rooms: '', ...(target && { target }) }).toString() : '';
   // Carry the dashboard playback into the full player while its room details load.
-  const state = snapshot && (snapshot.query === stateQuery || (fullScreen && !target && snapshot.query === ''))
-    ? snapshot.state : undefined;
+  const snapshot = snapshots.player;
+  const state = fullScreen && snapshot && snapshot.target === target ? snapshot.state
+    : !target ? snapshots.dashboard : undefined;
 
   useEffect(() => {
     if (!active || pending) return;
@@ -25,7 +29,12 @@ export function useSonos(active: boolean, fullScreen = false) {
     let timer: ReturnType<typeof setTimeout>;
     function observe(state: SonosState) {
       if (controller.signal.aborted || sending.current) return;
-      setSnapshot({ query: stateQuery, state, includesRoomVolumes: !!stateQuery && roomVolumesVisible });
+      setSnapshots((previous) => {
+        const player = { target, state, includesRoomVolumes: roomVolumesVisible };
+        if (state.status === 'disabled') return { dashboard: state, player };
+        if (!fullScreen) return { dashboard: state, player: previous.player?.target ? previous.player : undefined };
+        return { player, dashboard: target ? previous.dashboard : state };
+      });
       if (state.status === 'ready' && state.system) setSystem(state.system);
       setChangingTrack(false);
     }
@@ -43,7 +52,7 @@ export function useSonos(active: boolean, fullScreen = false) {
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [active, pending, refresh, roomVolumesVisible, stateQuery]);
+  }, [active, fullScreen, pending, refresh, roomVolumesVisible, stateQuery, target]);
 
   useEffect(() => {
     if (!active) return;
@@ -125,7 +134,7 @@ export function useSonos(active: boolean, fullScreen = false) {
     state, pending, changingTrack, error, send,
     roomControls: {
       system, selectRoom, applyRooms, setVolumesVisible: setRoomVolumesVisible,
-      volumesReady: snapshot?.query === stateQuery && snapshot.includesRoomVolumes,
+      volumesReady: fullScreen && snapshot?.target === target && !!snapshot?.includesRoomVolumes,
     },
     favorites: { list, play: (id: string) => run(new URLSearchParams({ favorite: id }), 'Sonos could not play that favorite. Try again.') },
   };

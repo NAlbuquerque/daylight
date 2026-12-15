@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import { acceptedPhotos, preparePhoto } from '../lib/preparePhoto';
 import { useEffect, useState } from 'react';
 import coast from '../assets/screen-saver/coast.jpg';
@@ -81,7 +82,7 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
     setLocked(false);
     setLoadAttempt((attempt) => attempt + 1);
   }, true)}>Unlock screen saver settings</Button>;
-  if (!saved || !draft) return <p role="status">{status || 'Loading screen saver settings…'}</p>;
+  if (!saved || !draft) return status ? <p role="status">{status}</p> : <Skeleton label="Loading screen saver settings" />;
   const { settings, board, preferences, revision } = saved;
   const dirty = !sameChoices(draft, settings)
     || draft.photos.length !== settings.photoIds.length || draft.photos.some((photo, index) => photo !== settings.photoIds[index]);

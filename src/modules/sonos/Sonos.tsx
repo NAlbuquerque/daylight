@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { ArrowUpRight, LibraryBig, Music2, Pause, Play, SkipBack, SkipForward, Speaker } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Button } from '../../ui/Controls';
@@ -233,7 +234,7 @@ function CompactCard({ state, onOpen, controls, onBrowseFavorites }: CardProps &
   const ready = state?.status === 'ready' ? state : undefined;
   const stopped = ready?.transport === 'STOPPED' || ready?.transport === 'NO_MEDIA_PRESENT';
   const title = stopped ? 'Nothing playing' : ready ? playbackTitle(ready) : state?.status === 'unavailable' ? 'Sonos unavailable'
-    : state?.status === 'disabled' ? 'Available on the configured wall' : 'Connecting…';
+    : state?.status === 'disabled' ? 'Available on the configured wall' : <Skeleton label="Connecting to Sonos" rows={1} />;
   const art = stopped ? undefined : ready?.artwork;
   const subtitle = ready && !stopped ? playbackSubtitle(ready) : '';
   const browseInActions = onBrowseFavorites && (!ready || stopped || ready.transport === 'PAUSED_PLAYBACK') ? onBrowseFavorites : undefined;
@@ -485,7 +486,7 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
     <Panel as="article" className="module sonos-vinyl" aria-label="Sonos">
       {deck}
       <div className="sonos-vinyl-copy">
-        <h2>{ready ? playbackTitle(ready) : state?.status === 'disabled' ? 'Available on the configured wall' : 'Sonos unavailable'}</h2>
+        <h2>{!state ? <Skeleton label="Connecting to Sonos" rows={1} /> : ready ? playbackTitle(ready) : state?.status === 'disabled' ? 'Available on the configured wall' : 'Sonos unavailable'}</h2>
         {ready && playbackSubtitle(ready) && <p className="sonos-vinyl-artist" title={playbackSubtitle(ready)}>{playbackSubtitle(ready)}</p>}
         <PlaybackSource context={ready?.playbackContext} />
         {(!!ready?.rooms.length || (quickPlayback && controls)) && <div className="sonos-vinyl-footer">
@@ -540,7 +541,7 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
                 {ready ? <>
                   {!stopped && playbackSubtitle(ready) && <p>{playbackSubtitle(ready)}</p>}
                   {!stopped && <PlaybackSource context={ready.playbackContext} />}
-                </> : <p role="status">{!state ? 'Connecting to Sonos…' : 'Sonos is unavailable. Check that the speakers are on your home network.'}</p>}
+                </> : !state ? <Skeleton label="Connecting to Sonos" /> : <p role="status">Sonos is unavailable. Check that the speakers are on your home network.</p>}
                 {error && <p className="sonos-app-error" role="alert">{error}</p>}
               </div>
             </div>

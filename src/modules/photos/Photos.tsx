@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { ArrowLeft, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { PhoneConsoleAccess } from '../../components/PhoneConsoleAccess';
@@ -35,7 +36,7 @@ function Gallery({ addresses, library, pending, error, setRemoved }: Props) {
         </Button>}
     </header>
     {(failure || error) && <p role="alert">{failure || error}</p>}
-    {!library && !error && <p role="status">Loading photos…</p>}
+    {!library && !error && <Skeleton label="Loading photos" />}
     {removed && !ids?.length && <p>No removed photos.</p>}
     <div className="photos-grid">
       {ids?.map((id, index) => <div key={id} className="photo-tile">

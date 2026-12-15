@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Music2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -108,7 +109,7 @@ export function Favorites({ list, pending, startingId, error, showLogo, crate = 
     else setSelectedId(items[index * itemsPerSlide].id);
   }
 
-  const empty = !list ? 'Loading favorites…' : list.status === 'unavailable'
+  const empty = list?.status === 'unavailable'
     ? 'Favorites are unavailable.' : 'Save a favorite in the Sonos app to see it here.';
 
   const pagination = selected && (
@@ -184,7 +185,7 @@ export function Favorites({ list, pending, startingId, error, showLogo, crate = 
           </div>
         </div>
         {!crate && pagination}
-      </> : <p role="status">{empty}</p>}
+      </> : !list ? <Skeleton label="Loading favorites" /> : <p role="status">{empty}</p>}
     </Panel>
   );
 }

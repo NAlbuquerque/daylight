@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { Sun } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { Temporal } from 'temporal-polyfill';
@@ -11,6 +12,9 @@ import { allDaySpans, calendarEventKey, eventTime, minuteOfDay, timedGroups, tim
 export type CalendarLabels = ReadonlyMap<string, CalendarInfo>;
 
 type TimelineProps = {
+  pending: ReadonlySet<string>;
+  loading: boolean;
+  showEmpty: boolean;
   dates: readonly Temporal.PlainDate[];
   days: ReadonlyMap<string, readonly TodayEvent[]>;
   forecast: ReadonlyMap<string, DailyForecast>;
@@ -58,7 +62,7 @@ export function CalendarDayWeather({ forecast, preferences }: {
   </span>;
 }
 
-export function CalendarTimeline({ dates, days, forecast, now, preferences, calendars, onDetails }: TimelineProps) {
+export function CalendarTimeline({ pending, loading, showEmpty, dates, days, forecast, now, preferences, calendars, onDetails }: TimelineProps) {
   const { locale, timeZone } = preferences;
   const today = now.toPlainDate();
   const lanes = dates.map((date) => ({ date, groups: timedGroups(days.get(date.toString()) ?? [], date, timeZone) }));
@@ -106,6 +110,7 @@ export function CalendarTimeline({ dates, days, forecast, now, preferences, cale
           {lanes.map(({ date, groups }) => (
             <div className="calendar-lane" role="group" aria-label={dayLabel(date)} key={date.toString()} data-today={date.equals(today)}>
               {date.equals(today) && showNow && <span className="calendar-now-line" aria-hidden="true" />}
+              {loading && pending.has(date.toString()) && <Skeleton />}
               {groups.map((group) => (
                 <div key={group.start} className="calendar-event-group" data-overlap={group.columns > 1} data-crowded={group.columns > 2}
                   style={position(group.start, group.end) as CSSProperties}>
@@ -132,7 +137,9 @@ export function CalendarTimeline({ dates, days, forecast, now, preferences, cale
               <CalendarDayWeather forecast={forecast.get(date.toString())} preferences={preferences} />
             </header>
             {events.length ? events.map((event) => <CalendarEventButton key={calendarEventKey(event)} event={event} calendars={calendars}
-              preferences={preferences} onDetails={onDetails} />) : <p>No events scheduled.</p>}
+              preferences={preferences} onDetails={onDetails} />) : pending.has(date.toString())
+              ? loading ? <Skeleton label="Loading events" /> : <p>Schedule unavailable.</p>
+              : showEmpty && <p>No events scheduled.</p>}
           </section>;
         })}
       </div>

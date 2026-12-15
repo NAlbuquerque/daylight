@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import '../modules/photos/photos.css';
 import { Ghost, Heart, Images, Sparkles, TreePine } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
@@ -32,11 +33,12 @@ export interface DashboardModuleData {
   sonos?: SonosState;
   weather?: WeatherData;
   agenda?: TodayData;
+  refreshFailed?: boolean;
   travel?: TravelEstimate | null;
   calendars?: readonly CalendarInfo[];
   upcoming?: UpcomingData;
   week?: WeekAhead;
-  photo?: string;
+  photo?: string | null;
   meals?: MealPlan;
 }
 
@@ -86,11 +88,11 @@ function Countdown({ data, size, settings, preferences }: {
   const message = !agenda ? 'Connect a calendar to see what’s next.'
     : agenda.status === 'wall-only' ? 'Upcoming events are available on the wall display.'
     : agenda.status === 'offline' || upcoming?.status === 'offline' ? 'Upcoming events unavailable.'
-    : !upcoming ? 'Checking upcoming events…'
     : `No countdown events in the next ${upcomingDays} days.`;
   return (
     <Panel as="article" className="module countdown" aria-label="Next up">
-      {events.length ? (
+      {(data?.refreshFailed || (upcoming?.status === 'ready' && upcoming.stale)) && <small role="status">Countdown may be out of date.</small>}
+      {agenda?.status === 'loading' || (agenda?.status === 'ready' && !upcoming) ? <Skeleton label="Loading upcoming events" /> : events.length ? (
         <ul className="countdown-events" id={eventListId} role="list">
           {events.map(({ event, deadline }, index) => {
             const celebration = now >= deadline && event.eventType ? countdownCelebrations[event.eventType] : undefined;
@@ -154,12 +156,12 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
     case 'time-weather': return <TimeWeather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
     case 'weather': return <Weather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
     case 'agenda': return <TodayCard preferences={preferences} data={data?.agenda ?? todayFixtures.typical.data} calendars={data?.calendars}
-      travel={data?.travel} previewTime={data?.clock} week={data?.week} fillUpcoming={size === 'tall'}
+      refreshFailed={data?.refreshFailed} travel={data?.travel} previewTime={data?.clock} week={data?.week} fillUpcoming={size === 'tall'}
       settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
     case 'home': return <HomeCard preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
       controls={homeControls} onOpen={onOpenHome} thermostatHistory={data?.thermostatHistory} />;
     case 'photos': return <Panel as="article" className="module photos-card">
-      {data?.photo ? <img src={data.photo} alt="" /> : <Images size={36} aria-hidden="true" />}
+      {data?.photo === null ? <Skeleton label="Loading photos" /> : data?.photo ? <img src={data.photo} alt="" /> : <Images size={36} aria-hidden="true" />}
       <h2>Photos</h2>
       {onOpenPhotos && <Button className="ui-module-trigger" variant="quiet" aria-label="Open Photos" onClick={onOpenPhotos} />}
     </Panel>;

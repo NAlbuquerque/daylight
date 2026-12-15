@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useState, type FormEvent } from 'react';
 import { isRegionalPreferences, type RegionalPreferences } from '../domain/dashboard';
 import { appTransitions, defaultAppTransition, isWallAppearance, textSizes, type WallAppearance } from '../domain/wallAppearance';
@@ -81,7 +82,7 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
     }
   }
 
-  if (!saved || !draft) return <p role="status">{status || 'Loading system preferences…'}</p>;
+  if (!saved || !draft) return status ? <p role="status">{status}</p> : <Skeleton label="Loading system preferences" />;
   const { preferences, wallAppearance } = draft;
   const regionalChanged = preferences.temperatureUnit !== saved.preferences.temperatureUnit
     || preferences.timeFormat !== saved.preferences.timeFormat || preferences.timeZone !== saved.preferences.timeZone;

@@ -4,7 +4,7 @@ import type { WeatherData } from './forecast';
 const offline = { status: 'offline' } as const;
 
 export function useWeather(active = true) {
-  const [weather, setWeather] = useState<WeatherData>(offline);
+  const [weather, setWeather] = useState<WeatherData>({ status: 'loading' });
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();

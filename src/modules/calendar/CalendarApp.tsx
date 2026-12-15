@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { ChevronLeft, ChevronRight, Clock3, ListFilter, MapPin } from 'lucide-react';
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Temporal } from 'temporal-polyfill';
@@ -6,12 +7,12 @@ import { formatTime } from '../../lib/format';
 import { useClockTime } from '../../lib/useClockTime';
 import { Button, DialogCloseButton, Input } from '../../ui/Controls';
 import { DialogPanel, Panel } from '../../ui/Panel';
-import { calendarPreference, type TodayEvent } from '../today/events';
+import { calendarPreference, type CalendarSnapshot, type TodayEvent } from '../today/events';
 import type { TodaySettings } from '../today/settings';
-import { useCalendarSnapshot } from '../today/useCalendar';
+import { useCalendarCache } from '../today/useCalendar';
 import type { DailyForecast, WeatherData } from '../weather/forecast';
 import { CalendarDayWeather, CalendarEventButton, CalendarTimeline } from './CalendarTimeline';
-import { eventsByDay } from './eventsByDay';
+import { calendarDays } from './calendarDays';
 import { calendarEventKey, eventTime } from './timeline';
 import './calendar.css';
 
@@ -41,7 +42,8 @@ function eventDateLabel(event: TodayEvent, preferences: RegionalPreferences) {
   return Temporal.PlainDate.compare(last, start) > 0 ? `${label(start)} – ${label(last)}` : label(start);
 }
 
-export const CalendarApp = memo(function CalendarApp({ active, preferences, settings, weather, persistView = true }: {
+export const CalendarApp = memo(function CalendarApp({ agenda, active, preferences, settings, weather, persistView = true }: {
+  agenda?: CalendarSnapshot;
   active: boolean;
   preferences: RegionalPreferences;
   settings: TodaySettings;
@@ -78,27 +80,28 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
   const end = monthView ? first.add({ months: 1 }) : first.add({ days: dayCount });
   const daysQuery = new URLSearchParams({ timeZone, weekOf: selected.toString() }).toString();
   const monthQuery = new URLSearchParams({ timeZone, month: month.toString().slice(0, 7) }).toString();
-  const coveredByMonth = !monthView && Temporal.PlainDate.compare(end, month.add({ months: 1 })) <= 0;
-  const value = useCalendarSnapshot(monthView ? monthQuery : daysQuery, active, {
-    keepRanges: true, fallbackKey: coveredByMonth ? monthQuery : undefined,
-  });
-  const { data, calendars = [] } = value ?? {};
+  const query = monthView ? monthQuery : daysQuery;
+  const cache = useCalendarCache(query, active);
+  const value = cache?.entries.get(query);
+  const data = value?.data;
+  const loading = !data || data.status === 'loading';
+  const calendars = cache?.calendars ?? agenda?.calendars ?? [];
   const enabled = calendars.flatMap((calendar) => {
     const preference = calendarPreference(calendar, settings);
     return preference.enabled ? [{ ...calendar, color: preference.color }] : [];
   });
   const visible = enabled.filter(({ id }) => !hidden.includes(id));
   const calendarLabels = new Map(enabled.map((calendar) => [calendar.id, calendar]));
-  const days = data?.status === 'ready' ? eventsByDay(first, end, timeZone, data.events, visible) : undefined;
-  const partial = data?.status === 'ready' && visible.some(({ id }) => data.unavailable?.includes(id));
+  const { days, pending, partial, stale: cachedStale } = calendarDays(first, end, timeZone, visible, cache?.entries, agenda, data?.status);
+  const stale = cachedStale || value?.refreshFailed;
   const dayLabel = (date: Temporal.PlainDate) => date.toLocaleString(locale, { weekday: 'long', month: 'long', day: 'numeric' });
   const monthLabel = month.toLocaleString(locale, { month: 'long', year: 'numeric' });
-  const message = !data || data.status === 'loading' ? 'Loading calendar…'
+  const message = loading ? undefined
     : data.status === 'demo' ? 'Connect a calendar to see your events.'
       : data.status === 'wall-only' ? 'Calendar events are available on the wall device.'
-        : data.status !== 'ready' ? 'Calendar unavailable.'
+        : data.status !== 'ready' ? stale ? undefined : 'Calendar unavailable.'
           : !visible.length ? 'No calendars selected.'
-            : !days?.size && !partial ? 'No events scheduled.' : undefined;
+            : !days.size && !partial && !stale ? 'No events scheduled.' : undefined;
   const detail = details?.length === 1 ? details[0] : undefined;
   const detailCalendar = detail && calendarLabels.get(detail.calendar);
 
@@ -170,11 +173,11 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
           </details>}
         </div>
       </div>
-      {value?.refreshFailed && <p className="calendar-status" role="status">Calendar could not refresh. Showing the last available events.</p>}
+      {stale && <p className="calendar-status" role="status">Calendar could not refresh. Showing the last available events.</p>}
       {partial && <p className="calendar-status" role="status">Some calendars are unavailable.</p>}
       {message && <p className="calendar-status" role="status">{message}</p>}
 
-      <div className="calendar-rows" tabIndex={0} role="region" aria-label="Calendar rows">
+      <div className="calendar-rows" aria-busy={loading && !!pending.size} tabIndex={0} role="region" aria-label="Calendar rows">
         {monthView ? <>
           <div className="calendar-month-head">
             {Array.from({ length: 7 }, (_, index) => (
@@ -186,7 +189,7 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
             {Array.from({ length: month.dayOfWeek % 7 }, (_, index) => <span className="calendar-month-blank" aria-hidden="true" key={`blank-${index}`} />)}
             {Array.from({ length: month.daysInMonth }, (_, index) => {
               const day = month.add({ days: index });
-              const items = [...(days?.get(day.toString()) ?? [])].sort((left, right) =>
+              const items = [...(days.get(day.toString()) ?? [])].sort((left, right) =>
                 Number(!!right.allDay) - Number(!!left.allDay) || left.startsAt.localeCompare(right.startsAt));
               const more = items.length - monthEventLimit;
               return (
@@ -197,6 +200,7 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
                       onClick={() => showDate(day)}>{day.toLocaleString(locale, { day: 'numeric' })}</Button>
                     <CalendarDayWeather forecast={forecast.get(day.toString())} preferences={preferences} />
                   </div>
+                  {loading && pending.has(day.toString()) && <Skeleton rows={1} />}
                   {items.slice(0, monthEventLimit).map((event) => (
                     <CalendarEventButton key={calendarEventKey(event)} event={event} calendars={calendarLabels}
                       preferences={preferences} onDetails={setDetails} compact />
@@ -211,7 +215,9 @@ export const CalendarApp = memo(function CalendarApp({ active, preferences, sett
             ))}
           </div>
         </> : <CalendarTimeline dates={Array.from({ length: dayCount }, (_, index) => first.add({ days: index }))}
-          days={days ?? new Map()} forecast={forecast} now={now} preferences={preferences} calendars={calendarLabels} onDetails={setDetails} />}
+          days={days} pending={pending} loading={loading}
+          showEmpty={!partial && !stale && data?.status === 'ready' && !!visible.length}
+          forecast={forecast} now={now} preferences={preferences} calendars={calendarLabels} onDetails={setDetails} />}
       </div>
 
       <DialogPanel ref={dialog} className="calendar-detail" aria-labelledby="calendar-detail-heading" onClose={() => setDetails(undefined)}>

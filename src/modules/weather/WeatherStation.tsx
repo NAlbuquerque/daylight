@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { ArrowUp, CloudSnow, Droplets, Eye, Gauge, MapPin, Sun, Sunrise, Sunset } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { RegionalPreferences } from '../../domain/dashboard';
@@ -133,11 +134,11 @@ export function WeatherStationApp({ preferences, data = sampleWeather, active = 
         <strong>{windDirection && `${windDirection} `}{formatWind(station.wind, preferences)}</strong>
         {station.gusts !== undefined && <p>Gusts to {formatWind(station.gusts, preferences)}</p>}
       </div>}
-    </Panel> : <Panel className="weather-station-panel"><p>Forecast unavailable.</p></Panel>}
+    </Panel> : <Panel className="weather-station-panel">{data.status === 'loading' ? <Skeleton label="Loading forecast" /> : <p>Forecast unavailable.</p>}</Panel>}
     {hours.length > 0 && <HourlyWeatherChart hours={hours} preferences={preferences} />}
     {station && <StationReadings station={station} preferences={preferences} now={now.getTime()} />}
     {days.length > 0 && <WeekOutlook days={days} now={now} preferences={preferences} />}
-    {active && <WeatherRadar location={data.location} preferences={preferences} />}
+    <WeatherRadar enabled={active} location={data.location} preferences={preferences} />
     {active && snow && snowLayer}
   </section>;
 }

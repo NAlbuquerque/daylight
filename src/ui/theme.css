@@ -214,3 +214,22 @@ dialog.ui-panel:modal:not([data-maximized="true"]) {
   background: transparent;
   outline-offset: -4px;
 }
+
+.ui-skeleton {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: .65em;
+  padding-block: .4em;
+  pointer-events: none;
+}
+
+.ui-skeleton > span {
+  display: block;
+  height: .85em;
+  border-radius: .3em;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.ui-skeleton > span:nth-child(3n + 1) { width: 77%; }
+.ui-skeleton > span:nth-child(3n) { width: 54%; }

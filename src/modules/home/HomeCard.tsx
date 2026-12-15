@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { ArrowUpRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { RegionalPreferences } from '../../domain/dashboard';
@@ -35,7 +36,7 @@ export function HomeCard({ preferences, snapshot, settings, controls, onOpen, th
       {snapshot?.status === 'ready' ? <>
         <HomeSummary snapshot={snapshot} preferences={preferences} settings={settings} controls={controls} thermostatHistory={thermostatHistory} />
         {controls?.error && <p className="indoor-home-status" role="alert">{controls.error}</p>}
-      </> : <p className="indoor-home-status" role="status">{homeStatus(snapshot)}</p>}
+      </> : !snapshot ? <Skeleton label="Loading devices" /> : <p className="indoor-home-status" role="status">{homeStatus(snapshot)}</p>}
     </Panel>
   );
 }

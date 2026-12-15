@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import { Activity, Bell, List, Lock, RotateCw, Settings2, SlidersHorizontal, Tv } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
@@ -55,7 +56,7 @@ export function PhoneConsole() {
       <main className="phone-console">
         <header className="phone-console-header"><h1>Daylight</h1><p>System console</p></header>
         <Panel className="phone-console-panel">
-          {!checked ? <p role="status">Checking access…</p> : configured
+          {!checked ? <Skeleton label="Checking access" /> : configured
             ? <Button variant="primary" onClick={() => requestUnlock()}>Unlock with PIN</Button>
             : <p>Set an edit PIN on the Pi to enable the phone console.</p>}
         </Panel>
@@ -153,13 +154,13 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
               {restart ? 'Restarting' : connected === undefined ? 'Connecting' : connected ? 'Online' : 'Offline'}
             </span>
           </header>
-          <dl className="phone-console-details">
+          {connected === undefined ? <Skeleton label="Loading system status" /> : <dl className="phone-console-details">
             <div><dt>Installed version</dt><dd>{system ? system.version || 'Development build' : 'Unavailable'}</dd></div>
             {system && <div><dt>Service uptime</dt><dd>{connected ? formatUptime(system.startedAt) : 'Unavailable'}</dd></div>}
             {system?.nodeVersion && <div><dt>Node.js</dt><dd>{system.nodeVersion}</dd></div>}
             {system?.platform && <div><dt>Platform</dt><dd>{system.platform} · {system.architecture}</dd></div>}
             {system?.residentBytes !== undefined && <div><dt>Service memory</dt><dd>{Math.round(system.residentBytes / 1024 ** 2)} MiB</dd></div>}
-          </dl>
+          </dl>}
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-software-heading">
           <h2 id="system-software-heading">Software update</h2>

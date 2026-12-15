@@ -1,3 +1,4 @@
+import { Skeleton } from '../ui/Skeleton';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
@@ -100,15 +101,15 @@ export function ReleaseControls({ admin, showInstalled = true, restarting = fals
   }
 
   return <>
-    {showInstalled
+    {!info && checking ? <Skeleton label="Checking for updates" /> : showInstalled
       ? <p>{info?.current ? `Installed ${info.current}` : 'Installed version unavailable'}{info?.latest ? ` · Latest ${info.latest}` : ''}</p>
       : info?.latest && <p>Latest release {info.latest}</p>}
-    <p role="status">{installing ? info?.updating ? info.status : 'Installing the update. Daylight may restart.' : checking ? 'Checking GitHub for updates…' : error || info?.error || info?.status
-      || (info?.available ? 'An update is available.' : info?.latest ? 'Daylight is up to date.' : 'Checking GitHub for updates…')}</p>
+    {(info || !checking) && <p role="status">{installing ? info?.updating ? info.status : 'Installing the update. Daylight may restart.' : error || info?.error || info?.status
+      || (info?.available ? 'An update is available.' : info?.latest ? 'Daylight is up to date.' : 'Release information unavailable.')}</p>}
     {info?.available && (info.releaseNotes ? <details key={info.latest} className="release-notes">
       <summary>What’s new in {info.latest}</summary>
       <div className="release-notes-content">
-        <Suspense fallback={<p>Loading release notes…</p>}>
+        <Suspense fallback={<Skeleton label="Loading release notes" />}>
           <Markdown skipHtml disallowedElements={['img']} urlTransform={(url) => url.startsWith('https://') ? url : undefined}
             components={{ a: ({ href, children }) => href ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <>{children}</> }}>
             {info.releaseNotes}

@@ -32,7 +32,7 @@ export type UpcomingEvent = Pick<TodayEvent, 'id' | 'calendar' | 'title' | 'star
 };
 
 export type UpcomingData =
-  | { status: 'ready'; events: UpcomingEvent[] }
+  | { status: 'ready'; events: UpcomingEvent[]; stale?: boolean }
   | { status: 'offline' };
 
 export interface WeekAhead {
@@ -42,6 +42,7 @@ export interface WeekAhead {
 }
 
 export interface CalendarSnapshot {
+  refreshFailed?: boolean;
   calendars: CalendarInfo[];
   travelCalendars?: string[];
   upcoming?: UpcomingData;

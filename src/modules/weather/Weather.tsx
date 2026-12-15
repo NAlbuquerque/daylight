@@ -1,3 +1,4 @@
+import { Skeleton } from '../../ui/Skeleton';
 import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import type { RegionalPreferences } from '../../domain/dashboard';
 import { formatGreeting, formatTemperature, weatherHandoff } from '../../lib/format';
@@ -107,9 +108,9 @@ export function Weather({ preferences, data = sampleWeather, sampleTime, onOpen 
     if (!suppressTap.current || event.detail === 0) onOpen?.();
   }
 
-  if (data.status === 'offline') {
+  if (data.status !== 'ready') {
     return <Panel as="article" className="module weather" data-condition="offline" onClick={onOpen}>
-      <h2>Weather</h2><p>Forecast unavailable.</p>
+      <h2>Weather</h2>{data.status === 'loading' ? <Skeleton label="Loading weather" /> : <p>Forecast unavailable.</p>}
       <WeatherAlertBadge alerts={data.alerts} />
       {onOpen ? <Button className="ui-module-trigger weather-open" variant="quiet" aria-label="Open Weather" /> : null}
     </Panel>;

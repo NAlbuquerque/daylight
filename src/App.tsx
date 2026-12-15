@@ -131,8 +131,8 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const sonos = useSonos(wallVisible && sonosEnabled && (wallApp === 'sonos' || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled))), wallApp === 'sonos');
   const dashboardActive = !!saved && wallVisible && wallApp === 'dashboard';
-  const showCountdown = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
-  const showAgenda = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled);
+  const showCountdown = !!saved && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
+  const showAgenda = !!saved && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled);
   const photosActive = wallVisible && wallApp === 'photos';
   const showPhotos = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'photos' && enabled);
   const photos = usePhotos(photosActive ? 3000 : showPhotos ? 30000 : undefined);
@@ -140,7 +140,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
   const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone,
-    settingsOpen || showCountdown || showAgenda, showCountdown, showAgenda);
+    settingsOpen || (dashboardActive && (showCountdown || showAgenda)), showCountdown, showAgenda);
   const calendar = calendarSnapshot?.data.status === 'demo' ? undefined
     : calendarSnapshot ?? { calendars: [], data: { status: 'loading' as const } };
   const travelEvent = wallVisible && wallApp === 'dashboard' && !draft && saved && calendar?.data.status === 'ready'
@@ -354,7 +354,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   );
   const dashboard = (
     <Dashboard weather={weather} home={homeSnapshot} homeControls={home} thermostatHistory={thermostatHistory}
-      photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : undefined} onOpenPhotos={() => switchWallApp('photos')}
+      photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : photos.library || photos.error ? undefined : null} onOpenPhotos={() => switchWallApp('photos')}
       onOpenHome={() => switchWallApp('home')}
       sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
       sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
@@ -388,7 +388,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
             try { localStorage.setItem('daylight.app-tray-edge', edge); } catch { /* Keep the current selection. */ }
           }
         }}
-        onClose={closeSettings} calendars={calendar?.calendars} todaySettings={moduleSettings.agenda}
+        onClose={closeSettings} calendars={calendar?.data.status === 'loading' && !calendar.calendars.length ? null : calendar?.calendars} todaySettings={moduleSettings.agenda}
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
       <WallApps transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
@@ -396,7 +396,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
         photos={<Photos {...photos} addresses={phoneAddresses} />}
         weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallVisible && wallApp === 'weather'} />}
-        calendar={<CalendarApp active={wallVisible && wallApp === 'calendar'} preferences={configuration.regionalPreferences}
+        calendar={<CalendarApp agenda={calendarSnapshot} active={wallVisible && wallApp === 'calendar'} preferences={configuration.regionalPreferences}
           settings={configuration.moduleSettings.agenda} weather={weather} persistView={!mockWall} />}
         home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} settings={homeSettings}
           thermostatHistory={thermostatHistory} controls={home} preferences={configuration.regionalPreferences} />}
