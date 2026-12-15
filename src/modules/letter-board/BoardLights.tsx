@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
-export function BoardLights({ led }: { led: boolean }) {
+export function BoardLights({ led, warm }: { led: boolean; warm: boolean }) {
   const wire = useRef<HTMLDivElement>(null);
   const [counts, setCounts] = useState({ across: 14, down: 22 });
 
@@ -15,7 +15,7 @@ export function BoardLights({ led }: { led: boolean }) {
 
   const { across, down } = counts;
   let index = 0;
-  return <div ref={wire} className="board-wire" data-led={led} aria-hidden="true">
+  return <div ref={wire} className="board-wire" data-led={led} data-warm={warm} aria-hidden="true">
     {['top', 'right', 'bottom', 'left'].map((side, i) =>
       <span key={side} className={'board-string string-' + side}>
         {Array.from({ length: (i % 2 ? down : across) + 1 }, (_, position) => {

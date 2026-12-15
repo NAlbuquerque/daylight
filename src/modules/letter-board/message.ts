@@ -1,7 +1,8 @@
 export type BoardStyle = 'felt' | 'tan' | 'warm-gray' | 'chalkboard';
 export const boardFonts = ['sans', 'typewriter', 'skinny', 'handwritten'] as const;
 export type BoardFont = typeof boardFonts[number];
-export const boardFinishes = ['original', 'natural', 'rustic', 'dark', 'black', 'candy-cane', 'christmas-lights', 'warm-white-lights', 'multicolor-leds', 'warm-white-leds'] as const;
+export const boardFinishes = ['original', 'natural', 'rustic', 'dark', 'black', 'candy-cane', 'evergreen', 'walnut'] as const;
+export const christmasLights = ['christmas-lights', 'warm-white-lights', 'multicolor-leds', 'warm-white-leds'] as const;
 export type BoardFinish = typeof boardFinishes[number];
 
 export type BoardDesign = {
@@ -12,6 +13,8 @@ export type BoardDesign = {
   fontSize?: number;
   borderWidth?: number;
   borderFinish?: BoardFinish;
+  theme?: 'christmas';
+  lights?: typeof christmasLights[number];
 };
 
 export const boardFontSize = { min: 65, max: 140, defaultValue: 100 } as const;
@@ -24,6 +27,8 @@ export function isBoardAppearance(value: Record<string, unknown>) {
     && (value.fontColor === undefined || value.fontColor === 'white' || value.fontColor === 'black')
     && (value.font === undefined || boardFonts.some((font) => font === value.font))
     && validRange(value.fontSize, boardFontSize) && validRange(value.borderWidth, boardBorderWidth)
+    && (value.theme === undefined || value.theme === 'christmas')
+    && (value.lights === undefined || christmasLights.some((lights) => lights === value.lights))
     && (value.borderFinish === undefined || boardFinishes.some((finish) => finish === value.borderFinish));
 }
 
@@ -71,7 +76,8 @@ export function isBoardSettings(value: unknown): value is BoardSettings {
 export function sameBoard(a: BoardDesign, b: BoardDesign) {
   return a.message === b.message && a.style === b.style && a.font === b.font
     && a.fontColor === b.fontColor && a.fontSize === b.fontSize
-    && a.borderWidth === b.borderWidth && a.borderFinish === b.borderFinish;
+    && a.borderWidth === b.borderWidth && a.borderFinish === b.borderFinish
+    && a.theme === b.theme && a.lights === b.lights;
 }
 
 export function samePresets(a: BoardPreset[] = [], b: BoardPreset[] = []) {
@@ -93,4 +99,21 @@ export function boardMessageError(message: string) {
   const long = lines.findIndex((line) => Array.from(line).length > boardLineLength);
   if (long >= 0) return `Line ${long + 1} is too long. Use up to ${boardLineLength} characters per line.`;
   return isBoardMessage(message) ? '' : 'Remove tabs or other control characters.';
+}
+
+// Older boards stored a light string and its matching wood color as one finish.
+export function upgradeBoardFinishes(value: unknown): unknown {
+  function upgrade(board: unknown) {
+    if (!board || typeof board !== 'object' || !('borderFinish' in board)) return board;
+    const lights = christmasLights.find((option) => option === board.borderFinish);
+    if (!lights || 'theme' in board || 'lights' in board) return board;
+    return { ...board, borderFinish: lights.startsWith('warm-white') ? 'walnut' : 'evergreen', theme: 'christmas', lights };
+  }
+  const board = upgrade(value);
+  if (!board || typeof board !== 'object' || !('presets' in board) || !Array.isArray(board.presets)) return board;
+  return {
+    ...board,
+    presets: board.presets.map((preset: unknown) => preset && typeof preset === 'object' && 'board' in preset
+      ? { ...preset, board: upgrade(preset.board) } : preset),
+  };
 }

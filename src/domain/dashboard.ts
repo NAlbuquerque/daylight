@@ -2,7 +2,7 @@ import { isScreenSaverSettings, type ScreenSaverSettings } from './screenSaver.t
 import { isWallAppearance, type WallAppearance } from './wallAppearance.ts';
 import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
 import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
-import { defaultBoardMessage, isBoardSettings, type BoardSettings } from '../modules/letter-board/message.ts';
+import { defaultBoardMessage, isBoardSettings, upgradeBoardFinishes, type BoardSettings } from '../modules/letter-board/message.ts';
 import { isHomeSettings, type HomeSettings } from '../modules/home/settings.ts';
 import type { SonosLayout } from '../modules/sonos/types.ts';
 
@@ -112,8 +112,9 @@ export function readDashboardConfiguration(value: unknown): DashboardConfigurati
       modules,
       moduleSettings: { ...value.moduleSettings, letterBoard: defaultConfiguration.moduleSettings.letterBoard },
     };
-  } else if (value.schemaVersion === 3) {
-    upgraded = { ...value, modules };
+  } else if (value.schemaVersion === 3 && record(value.moduleSettings)) {
+    const letterBoard = upgradeBoardFinishes(value.moduleSettings.letterBoard);
+    upgraded = { ...value, modules, moduleSettings: { ...value.moduleSettings, letterBoard } };
   }
   return isDashboardConfiguration(upgraded) ? upgraded : null;
 }

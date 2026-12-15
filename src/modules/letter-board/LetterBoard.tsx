@@ -1,20 +1,20 @@
-import { Bookmark, BookmarkPlus, ChevronDown, ChevronLeft, ChevronRight, CornerDownLeft, Delete, Keyboard, Pencil, SwatchBook } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Button, Input, Textarea } from '../../ui/Controls';
+import { Bookmark, ChevronLeft, ChevronRight, CornerDownLeft, Delete, Pencil, Type, SwatchBook } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Input, Select, Textarea } from '../../ui/Controls';
 import { SettingChoices } from '../../ui/SettingChoices';
 import {
   boardBorderWidth, boardFinishes, boardFonts, boardFontSize, boardGraphemes, boardLineLength, boardLineLimit,
-  boardMessageError, maxBoardPresets, presetNameLength, sameBoard, samePresets, suggestBoardName,
+  boardMessageError, christmasLights, maxBoardPresets, presetNameLength, sameBoard, samePresets, suggestBoardName,
   type BoardPreset, type BoardSettings,
 } from './message';
-import { BoardLights } from './BoardLights';
+import { boardAppearance, BoardFace } from './BoardFace';
 import { BoardLetters } from './BoardLetters';
 import { BoardPresets } from './BoardPresets';
 import { BoardPalette } from './BoardPalette';
 import '@fontsource/nunito/700.css';
 import '@fontsource/kalam/700.css';
 import '@fontsource/amatic-sc/400.css';
-import '@fontsource/courier-prime/700.css';
+import '@fontsource/courier-prime/400.css';
 import './letter-board.css';
 
 const keyboardRows = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM!?'];
@@ -23,19 +23,28 @@ const symbolRows = ['☺☻☹♡♥☆★☀☾☁', '♪♫♬♩←↑→↓�
 
 const finishLabels = {
   original: 'Match board style', natural: 'Natural wood', rustic: 'Rustic white', dark: 'Dark wood', black: 'Black',
-  'candy-cane': 'Candy cane', 'christmas-lights': 'Multicolor bulbs', 'warm-white-lights': 'Warm white bulbs',
+  'candy-cane': 'Candy cane', evergreen: 'Evergreen', walnut: 'Walnut',
+};
+const lightLabels = {
+  'christmas-lights': 'Multicolor bulbs', 'warm-white-lights': 'Warm white bulbs',
   'multicolor-leds': 'Multicolor LEDs', 'warm-white-leds': 'Warm white LEDs',
 };
-const isLightFinish = (value: string) => value.endsWith('-lights') || value.endsWith('-leds');
-const lightOptions = boardFinishes.filter(isLightFinish).map((value) => ({ value, label: finishLabels[value] }));
-const finishOptions = boardFinishes.filter((value) => !isLightFinish(value)).map((value) => ({
-  value, label: finishLabels[value],
-  icon: value === 'original' ? <SwatchBook size={19} /> : <span className="letter-board-swatch" data-finish={value} />,
-}));
 const fontLabels = { sans: 'Sans', typewriter: 'Typewriter', skinny: 'Skinny', handwritten: 'Handwritten' };
-const fontOptions = boardFonts.map((value) => ({ value, label: fontLabels[value] }));
 const colorOptions = [{ value: 'white', label: 'White letters' }, { value: 'black', label: 'Black letters' }] as const;
 const styleOptions = [{ value: 'felt', label: 'Felt' }, { value: 'tan', label: 'Tan felt' }, { value: 'warm-gray', label: 'Warm gray felt' }, { value: 'chalkboard', label: 'Chalkboard' }] as const;
+
+function BoardSelect<T extends string>({ label, value, options, onChange }: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return <label className="letter-board-select">{label}
+    <Select aria-label={label} value={value} onChange={(event) => onChange(options[event.currentTarget.selectedIndex].value)}>
+      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </Select>
+  </label>;
+}
 
 function newPresetId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -54,19 +63,17 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
   const editorId = useId();
   const messageField = useRef<HTMLTextAreaElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
-  const [presetName, setPresetName] = useState('');
+  const [enteredName, setPresetName] = useState<string | null>('');
   const [naming, setNaming] = useState(false);
   const revealButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const keyboardButton = useRef<HTMLButtonElement>(null);
+  const textButton = useRef<HTMLButtonElement>(null);
   const focusControls = useRef(false);
   const [showEdit, setShowEdit] = useState(false);
   const [panel, setPanel] = useState<'keyboard' | 'appearance' | 'presets' | null>(null);
-  const [messageCollapsed, setMessageCollapsed] = useState(true);
   const [editingPreset, setEditingPreset] = useState<{
-    id?: string;
     original: BoardSettings;
-    from: 'keyboard' | 'presets';
+    source: 'blank' | 'copy' | BoardPreset;
   } | null>(null);
   const [notice, setNotice] = useState('');
   const [keyError, setKeyError] = useState('');
@@ -78,6 +85,11 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
   const [caret, setCaret] = useState<number>();
   const [base, setBase] = useState({ settings, revision });
   const [draft, setDraft] = useState<BoardSettings | null>(null);
+  const presetName = enteredName ?? (draft ? suggestBoardName(draft) : '');
+  const source = editingPreset?.source;
+  const existing = typeof source === 'object' ? source : undefined;
+  const mode = existing ? 'Editing saved board “' + existing.name + '”' : source === 'blank' ? 'New board'
+    : source === 'copy' ? 'New copy' : 'Editing current board';
   const pendingCursor = useRef<number | null>(null);
   useLayoutEffect(() => {
     const cursor = pendingCursor.current;
@@ -97,21 +109,16 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
   const currentLine = draft?.message.slice(0, caret).split('\n').length ?? 1;
   const lineLength = Array.from(draft?.message.split('\n')[currentLine - 1] ?? '').length;
   const nameError = !editingPreset ? '' : !presetName.trim() ? 'Enter a board name.'
-    : presets.some((preset) => preset.id !== editingPreset.id && preset.name.toLowerCase() === presetName.trim().toLowerCase())
+    : presets.some((preset) => preset.id !== existing?.id && preset.name.toLowerCase() === presetName.trim().toLowerCase())
       ? 'That name is already in use.' : '';
-  const appearance = draft ?? settings;
-  const style = appearance.style ?? 'felt';
-  const font = appearance.font ?? (style === 'chalkboard' ? 'handwritten' : 'sans');
-  const fontColor = appearance.fontColor ?? (style === 'warm-gray' ? 'black' : 'white');
-  const fontSize = appearance.fontSize ?? boardFontSize.defaultValue;
-  const borderWidth = appearance.borderWidth ?? boardBorderWidth.defaultValue;
-  const borderFinish = appearance.borderFinish ?? 'original';
+  const appearance = boardAppearance(draft ?? settings);
+  const { style, font, fontColor, fontSize, borderWidth, borderFinish, theme, lights } = appearance;
   const message = valid ? draft.message : settings.message;
 
   useLayoutEffect(() => {
     if (!focusControls.current) return;
     focusControls.current = false;
-    (isEditing ? keyboardButton : showEdit ? editButton : revealButton).current?.focus({ preventScroll: true });
+    (isEditing ? textButton : showEdit ? editButton : revealButton).current?.focus({ preventScroll: true });
   }, [isEditing, showEdit]);
 
   useLayoutEffect(() => {
@@ -124,10 +131,10 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
       nameField.current?.focus({ preventScroll: true });
       if (selectName.current) nameField.current?.select();
       selectName.current = false;
-    } else if (!messageCollapsed) {
+    } else {
       messageField.current?.focus({ preventScroll: true });
     }
-  }, [panel, naming, messageCollapsed, editingPreset]);
+  }, [panel, naming, editingPreset]);
 
   function placeCaret(offset: number) {
     setNaming(false);
@@ -151,10 +158,9 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
   function openEditor() {
     focusControls.current = true;
     setBase({ settings, revision });
-    setMessageCollapsed(true);
     previewBoard(settings);
     setPresetName('');
-    setPanel(null);
+    setPanel('keyboard');
   }
 
   function closeEditor() {
@@ -176,19 +182,28 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
     setDraft(board);
   }
 
-  function editCopy(preset?: BoardPreset) {
-    if (!draft || (!preset && presets.length >= maxBoardPresets)) return;
-    setEditingPreset({ id: preset?.id, original: draft, from: panel === 'presets' ? 'presets' : 'keyboard' });
-    previewBoard(preset ? { ...preset.board, presets } : draft);
-    setPresetName(preset?.name ?? suggestBoardName(draft));
-    selectName.current = !preset;
-    setNaming(!preset);
+  function editSavedBoard(source: 'blank' | 'copy' | BoardPreset) {
+    if (!draft || (typeof source === 'string' && presets.length >= maxBoardPresets)) return;
+    setEditingPreset({ source, original: draft });
+    if (source === 'blank') {
+      previewBoard({ message: '', presets });
+      setPresetName(null);
+    } else if (source === 'copy') {
+      previewBoard(draft);
+      setPresetName(suggestBoardName(draft));
+      selectName.current = true;
+      setNaming(true);
+    } else {
+      previewBoard({ ...source.board, presets });
+      setPresetName(source.name);
+    }
     setPanel('keyboard');
   }
 
   function finishPresetEdit(save: boolean) {
     if (!editingPreset || !draft) return;
-    const { original, id, from } = editingPreset;
+    const { original } = editingPreset;
+    const id = existing?.id;
     let next = original;
     if (save) {
       const { presets: library = [], ...board } = draft;
@@ -202,8 +217,8 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
     previewBoard(next);
     setEditingPreset(null);
     setPresetName('');
-    focusPresets.current = save || from === 'presets';
-    setPanel(save ? 'presets' : from);
+    focusPresets.current = true;
+    setPanel('presets');
   }
 
   function togglePanel(next: typeof panel) {
@@ -253,18 +268,9 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
   }
 
   return (
-    <Container className="letter-board-view" data-editing={isEditing} data-board-style={style} data-board-font={font}
-      data-font-color={fontColor} data-board-finish={borderFinish} aria-label="Letter board">
-      <figure className="letter-board-frame" style={{
-          '--board-font-scale': fontSize / 100,
-          '--board-frame-scale': borderWidth / 100,
-        } as CSSProperties} aria-label={message.replaceAll('\n', ' ').trim() || 'Blank letter board'}>
-        <div className="letter-board-face">
-          <span className="letter-board-rail rail-top" aria-hidden="true" />
-          <span className="letter-board-rail rail-right" aria-hidden="true" />
-          <span className="letter-board-rail rail-bottom" aria-hidden="true" />
-          <span className="letter-board-rail rail-left" aria-hidden="true" />
-          {borderWidth > 0 && isLightFinish(borderFinish) && <BoardLights led={borderFinish.endsWith('-leds')} />}
+    <Container className="letter-board-view" data-editing={isEditing} aria-label="Letter board">
+      <figure className="letter-board-frame" aria-label={message.replaceAll('\n', ' ').trim() || 'Blank letter board'}>
+        <BoardFace appearance={appearance}>
           <BoardLetters key={valid ? 'edit' : 'display'} message={message} font={font} caret={naming ? undefined : caret}
             onSelect={valid && !confirmDiscard ? (offset) => {
               placeCaret(offset);
@@ -282,8 +288,8 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
               <Pencil size={20} aria-hidden="true" />
             </Button>
           </>}
-        </div>
-        {draft && <BoardPalette onSubmit={(event) => {
+        </BoardFace>
+        {draft && <BoardPalette title={confirmDiscard ? 'Discard all edits?' : mode} onSubmit={(event) => {
           event.preventDefault();
           if (confirmDiscard || !valid || !canEdit || nameError) return;
           if (editingPreset) return finishPresetEdit(true);
@@ -294,51 +300,51 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
           }
           closeEditor();
         }} controls={confirmDiscard ? <>
-          <strong>Discard all edits?</strong>
           <Button autoFocus onClick={() => setConfirmDiscard(false)}>Keep editing</Button>
           <Button onClick={closeEditor}>Discard</Button>
         </> : <>
-          <Button ref={keyboardButton} shape="circle" aria-label="Touch keyboard" title="Touch keyboard"
-            aria-expanded={panel === 'keyboard'} aria-controls={editorId + '-keyboard'}
-            onClick={() => togglePanel('keyboard')}><Keyboard size={21} aria-hidden="true" /></Button>
-          <Button shape="circle" aria-label="Board appearance" title="Board appearance"
-            aria-expanded={panel === 'appearance'} aria-controls={editorId + '-appearance'}
-            onClick={() => togglePanel('appearance')}><SwatchBook size={20} aria-hidden="true" /></Button>
-          <Button disabled={!!editingPreset} ref={presetsButton} shape="circle" aria-label="Board presets" title="Board presets"
-            aria-expanded={panel === 'presets'} aria-controls={editorId + '-presets'}
-            onClick={() => togglePanel('presets')}><Bookmark size={20} aria-hidden="true" /></Button>
-          <Button onClick={() => {
+          <Button variant="quiet" onClick={() => {
             if (editingPreset) finishPresetEdit(false);
             else if (libraryChanged) setConfirmDiscard(true);
             else closeEditor();
           }}>Cancel</Button>
           <Button variant="primary" type="submit" disabled={!valid || !canEdit || !!nameError}>
-            {editingPreset ? 'Save' : 'Done'}
+            {existing ? 'Update' : editingPreset ? 'Create' : 'Save'}
           </Button>
         </>}>
+          {!confirmDiscard && <div className="letter-board-tools" role="group" aria-label="Board tools">
+            <Button ref={textButton} variant="quiet" aria-expanded={panel === 'keyboard'}
+              aria-controls={editorId + '-keyboard'} onClick={() => togglePanel('keyboard')}>
+              <Type size={18} aria-hidden="true" />Text
+            </Button>
+            <Button variant="quiet" aria-expanded={panel === 'appearance'}
+              aria-controls={editorId + '-appearance'} onClick={() => togglePanel('appearance')}>
+              <SwatchBook size={18} aria-hidden="true" />Style
+            </Button>
+            {!editingPreset && <Button ref={presetsButton} variant="quiet" aria-expanded={panel === 'presets'}
+              aria-controls={editorId + '-presets'} onClick={() => togglePanel('presets')}>
+              <Bookmark size={18} aria-hidden="true" />Saved
+            </Button>}
+          </div>}
           <div className="letter-board-palette-body" id={editorId + '-keyboard'}
             hidden={confirmDiscard || panel !== 'keyboard'}>
             {boardChangedElsewhere && <small role="alert">Another screen changed the board. You can still review your draft, but it cannot replace the newer board.</small>}
             {editingPreset && <>
-              <label htmlFor={editorId + '-name'}>{editingPreset.id ? 'Saved board name' : 'New copy name'}</label>
+              <label htmlFor={editorId + '-name'}>Board name</label>
               <Input id={editorId + '-name'} ref={nameField} value={presetName} maxLength={presetNameLength}
+                inputMode="none" enterKeyHint="next" onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    messageField.current?.focus();
+                  }
+                }}
                 data-target={naming} onFocus={() => { setNaming(true); setKeyError(''); }} aria-invalid={!!nameError}
                 onChange={(event) => { setKeyError(''); setPresetName(event.currentTarget.value); }} />
-              <small role="status">{nameError || 'Changes here affect only the saved copy.'}</small>
+              <small role={nameError ? 'alert' : undefined}>{nameError || 'The current board will stay unchanged.'}</small>
             </>}
-            <div className="letter-board-panel-heading">
-              <Button variant="quiet" className="letter-board-disclosure" aria-expanded={!messageCollapsed}
-                aria-controls={editorId + '-message'} onClick={() => {
-                  if (messageCollapsed) setNaming(false);
-                  setMessageCollapsed(!messageCollapsed);
-                }}>
-                Board message <ChevronDown size={18} aria-hidden="true" />
-              </Button>
-              {!editingPreset && <Button disabled={!valid || presets.length >= maxBoardPresets} onClick={() => editCopy()}>
-                <BookmarkPlus size={18} aria-hidden="true" />Save a copy
-              </Button>}
-            </div>
-            <Textarea ref={messageField} aria-label="Board message" hidden={messageCollapsed} id={editorId + '-message'}
+            <label htmlFor={editorId + '-message'}>Board message</label>
+            <Textarea ref={messageField} id={editorId + '-message'} placeholder="Type your message"
+              inputMode="none"
               value={draft.message} rows={boardLineLimit} wrap="off" spellCheck={false}
               data-target={!naming} onFocus={() => { setNaming(false); setKeyError(''); }}
               aria-describedby={editorId + '-limit'} aria-invalid={!valid}
@@ -355,12 +361,10 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
                   : <small>Line {currentLine} of {boardLineLimit} · {lineLength}/{boardLineLength} characters</small>}
               <Button variant="quiet" onClick={() => {
                 setKeyError('');
-                if (naming) nameField.current?.select();
-                else {
-                  setMessageCollapsed(false);
-                  messageField.current?.select();
-                }
-              }}>Select all</Button>
+                const field = naming ? nameField.current : messageField.current;
+                field?.focus();
+                field?.select();
+              }}>{naming ? 'Select name' : 'Select all'}</Button>
             </div>
             <div className="letter-board-keyboard" role="group" aria-label="Touch keyboard"
               onMouseDown={(event) => event.preventDefault()}>
@@ -381,51 +385,55 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
           </div>
           <section className="letter-board-palette-body" id={editorId + '-appearance'}
             aria-label="Board appearance" hidden={confirmDiscard || panel !== 'appearance'}>
-            {(nameError || messageError) && <small role="alert">{nameError || messageError} Open the keyboard to fix it.</small>}
-            {editingPreset && <strong>Editing copy · {presetName}</strong>}
+            {(nameError || messageError) && <small role="alert">{nameError || messageError} Open Text to fix it.</small>}
             <div className="letter-board-appearance">
-              <SettingChoices label="Board style" value={style} options={styleOptions}
+              <BoardSelect label="Board style" value={style} options={styleOptions}
                 onChange={(style) => setDraft({ ...draft, style })} />
-              <SettingChoices label="Font" value={font} options={fontOptions}
+              <BoardSelect label="Font" value={font} options={boardFonts.map((value) => ({ value, label: fontLabels[value] }))}
                 onChange={(font) => setDraft({ ...draft, font })} />
               <SettingChoices label="Font color" value={fontColor} options={colorOptions}
                 onChange={(fontColor) => setDraft({ ...draft, fontColor })} />
-              <SettingChoices label="Border finish" value={borderFinish} options={finishOptions}
-                onChange={(borderFinish) => setDraft({ ...draft, borderFinish })} />
-              <SettingChoices label="Christmas lights" value={borderFinish} options={lightOptions}
-                onChange={(borderFinish) => setDraft({ ...draft, borderFinish })} />
               <label className="letter-board-range">
                 <span>Font size <output>{fontSize}%</output></span>
                 <Input type="range" min={boardFontSize.min} max={boardFontSize.max} step={5}
                   aria-label="Font size" aria-valuetext={`${fontSize}%`} value={fontSize}
                   onChange={(event) => setDraft({ ...draft, fontSize: event.currentTarget.valueAsNumber })} />
               </label>
+              <BoardSelect label="Border finish" value={borderFinish}
+                options={boardFinishes.map((value) => ({ value, label: finishLabels[value] }))}
+                onChange={(borderFinish) => setDraft({ ...draft, borderFinish })} />
               <label className="letter-board-range">
                 <span>Border thickness <output>{borderWidth === 0 ? 'None' : `${borderWidth}%`}</output></span>
                 <Input type="range" min={boardBorderWidth.min} max={boardBorderWidth.max} step={5}
                   aria-label="Border thickness" aria-valuetext={borderWidth === 0 ? 'None' : `${borderWidth}%`} value={borderWidth}
                   onChange={(event) => setDraft({ ...draft, borderWidth: event.currentTarget.valueAsNumber })} />
               </label>
+              <BoardSelect label="Theme" value={theme ?? 'none'}
+                options={[{ value: 'none', label: 'None' }, { value: 'christmas', label: 'Christmas' }] as const}
+                onChange={(value) => setDraft({ ...draft, theme: value === 'none' ? undefined : value })} />
+              {theme === 'christmas' && <BoardSelect label="Christmas lights" value={lights}
+                options={christmasLights.map((value) => ({ value, label: lightLabels[value] }))}
+                onChange={(lights) => setDraft({ ...draft, lights })} />}
+              {theme && !borderWidth && <small>Increase border thickness to show the lights.</small>}
             </div>
           </section>
           <section className="letter-board-palette-body" id={editorId + '-presets'}
             aria-label="Board presets" hidden={confirmDiscard || panel !== 'presets'}>
             {panel === 'presets' && <BoardPresets presets={presets} protectDraft={protectDraft}
               screenSaverIds={screenSaverIds} messageError={messageError}
-              notice={libraryChanged ? `${notice} Tap Done, then Apply to keep your changes.`.trim() : ''}
+              notice={libraryChanged ? `${notice} Tap Save to keep your changes.`.trim() : ''}
               onDelete={(preset) => {
                 setDraft({ ...draft, presets: presets.filter(({ id }) => id !== preset.id) });
                 setNotice(`Removed “${preset.name}”.`);
                 presetsButton.current?.focus({ preventScroll: true });
               }}
-              onCreate={() => editCopy()}
+              onCreate={editSavedBoard}
               onLoad={(preset) => {
                 previewBoard({ ...preset.board, presets });
                 setNotice('');
-                setPanel(null);
-                keyboardButton.current?.focus({ preventScroll: true });
+                setPanel('keyboard');
               }}
-              onEdit={editCopy} />}
+              onEdit={editSavedBoard} />}
           </section>
         </BoardPalette>}
       </figure>

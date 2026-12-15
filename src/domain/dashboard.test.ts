@@ -9,8 +9,13 @@ describe('dashboard layout', () => {
     });
     expect(readDashboardConfiguration(withBoard({ message: 'Old board' }))?.moduleSettings.letterBoard).toEqual({ message: 'Old board' });
     expect(readDashboardConfiguration(withBoard(letterBoard))?.moduleSettings.letterBoard).toEqual(letterBoard);
-    for (const borderFinish of ['candy-cane', 'christmas-lights', 'warm-white-lights', 'multicolor-leds', 'warm-white-leds']) {
-      const festiveBoard = { ...letterBoard, borderFinish };
+    for (const lights of ['christmas-lights', 'warm-white-lights', 'multicolor-leds', 'warm-white-leds']) {
+      const borderFinish = lights.startsWith('warm-white') ? 'walnut' : 'evergreen';
+      const festiveBoard = { ...letterBoard, borderFinish, theme: 'christmas', lights };
+      const old = { ...letterBoard, borderFinish: lights };
+      const preset = { id: '0123456789abcdef', name: 'Holiday', board: old };
+      expect(readDashboardConfiguration(withBoard({ ...old, presets: [preset] }))?.moduleSettings.letterBoard)
+        .toEqual({ ...festiveBoard, presets: [{ ...preset, board: festiveBoard }] });
       expect(readDashboardConfiguration(withBoard(festiveBoard))?.moduleSettings.letterBoard).toEqual(festiveBoard);
     }
     for (const font of ['sans', 'typewriter', 'skinny', 'handwritten']) {
@@ -21,7 +26,7 @@ describe('dashboard layout', () => {
       const styled = { ...letterBoard, style: 'warm-gray', fontColor };
       expect(readDashboardConfiguration(withBoard(styled))?.moduleSettings.letterBoard).toEqual(styled);
     }
-    for (const invalid of [{ fontColor: 'invalid' }, { font: 'invalid' }, { fontSize: 141 }, { fontSize: 80.5 }, { borderWidth: -1 }, { borderWidth: 201 }, { borderFinish: 'invalid' }]) {
+    for (const invalid of [{ theme: 'invalid' }, { lights: 'invalid' }, { fontColor: 'invalid' }, { font: 'invalid' }, { fontSize: 141 }, { fontSize: 80.5 }, { borderWidth: -1 }, { borderWidth: 201 }, { borderFinish: 'invalid' }]) {
       expect(readDashboardConfiguration(withBoard({ ...letterBoard, ...invalid }))).toBeNull();
     }
   });

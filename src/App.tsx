@@ -283,12 +283,12 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     return () => window.clearTimeout(timer);
   }, [settingsDraft, connected, saving, needsSettingsPin, setUnlocked]);
 
-  async function apply() {
-    if (!draft || !connected || saving || conflict || settingsDraft) return;
+  async function apply(change = draft) {
+    if (!change || !connected || saving || conflict || settingsDraft) return;
     setSaving(true);
     setError('');
     try {
-      const result = await saveLayout(draft);
+      const result = await saveLayout(change);
       if (result.status === 401) { setUnlocked(false); promptUnlock(); return; }
       if (result.ok && result.latest) {
         setSaved(result.latest);
@@ -314,6 +314,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   }
 
   function renderLayoutStatus(onFinish?: () => void) {
+    if (saving && draft && !settingsDraft) return <div className="layout-sync" role="status">Saving…</div>;
     const message = conflict ? 'Another screen saved a newer layout. Discard this draft to load it.'
       : error || settingsError || (!connected ? 'Connecting to the shared layout…'
         : onFinish ? '' : draft ? 'Previewing changes on this screen.' : 'Shared layout synced.');
@@ -346,10 +347,14 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
       screenSaverIds={boardSelection(applied.moduleSettings.letterBoard, screenSaver?.boardSource)?.presetIds}
       canEdit={!layoutLocked}
       status={wallApp === 'letter-board' && showStatus && <div className="wall-edit-overlay wall-layout-status">{layoutStatus}</div>}
-      onChange={(letterBoard, baseRevision) => edit({
-        ...configuration,
-        moduleSettings: { ...configuration.moduleSettings, letterBoard },
-      }, baseRevision)}
+      onChange={(letterBoard, baseRevision) => {
+        if (!saved || saving) return;
+        const next = { ...configuration, moduleSettings: { ...configuration.moduleSettings, letterBoard } };
+        edit(next, baseRevision);
+        // Keep the shared review flow for other pending edits and stale or offline drafts.
+        if (draft || settingsDraft || !connected || baseRevision !== undefined) return;
+        admin.authorize(() => void apply({ configuration: next, revision: saved.revision }));
+      }}
     />
   );
   const dashboard = (

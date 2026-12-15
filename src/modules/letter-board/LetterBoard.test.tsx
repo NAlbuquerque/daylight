@@ -4,7 +4,16 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { LetterBoard } from './LetterBoard';
 
-it('previews appearance without saving until Done and discards changes on Cancel', () => {
+function choose(container: HTMLElement, label: string, value: string) {
+  const select = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+  act(() => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(select.value).toBe(value);
+}
+
+it('previews appearance without saving until Save and discards changes on Cancel', () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const container = document.createElement('div');
   document.body.append(container);
@@ -13,7 +22,7 @@ it('previews appearance without saving until Done and discards changes on Cancel
   const button = (name: string) => Array.from(container.querySelectorAll('button')).find((el) =>
     el.getAttribute('aria-label') === name || el.textContent === name)!;
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  const board = () => container.querySelector('.letter-board-view')!;
+  const board = () => container.querySelector('.letter-board-face')!;
 
   try {
     act(() => root.render(<LetterBoard settings={{ message: 'A long message', fontSize: 120, borderWidth: 65 }} canEdit onChange={onChange} />));
@@ -30,16 +39,16 @@ it('previews appearance without saving until Done and discards changes on Cancel
     palette.getBoundingClientRect = () => new DOMRect(176, 0, 200, 100);
     act(() => grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
     expect(palette.style.getPropertyValue('--palette-y')).toBe('24px');
-    expect(palette.contains(button('Done'))).toBe(true);
-    act(() => button('Board appearance').click());
-    expect(palette.contains(button('Black'))).toBe(true);
+    expect(palette.contains(button('Save'))).toBe(true);
+    act(() => button('Style').click());
+    expect(palette.querySelector('select[aria-label="Border finish"]')).not.toBeNull();
     expect(palette.style.getPropertyValue('--palette-x')).toBe('88%');
     expect(container.querySelector<HTMLInputElement>('[aria-label="Font size"]')?.value).toBe('120');
     expect(container.querySelector<HTMLInputElement>('[aria-label="Border thickness"]')?.value).toBe('65');
-    act(() => button('Touch keyboard').click());
+    act(() => button('Text').click());
     const field = palette.querySelector('textarea')!;
     expect(palette.style.getPropertyValue('--palette-y')).toBe('24px');
-    expect(field.hidden).toBe(true);
+    expect(field.hidden).toBe(false);
     expect(field.rows).toBe(4);
     field.setSelectionRange(2, 6);
     act(() => button('Q').click());
@@ -48,11 +57,10 @@ it('previews appearance without saving until Done and discards changes on Cancel
     expect(field.value).toBe('A  message');
     act(() => button('New line').click());
     expect(field.value).toBe('A \n message');
-    act(() => button('Board appearance').click());
-    act(() => button('Candy cane').click());
+    act(() => button('Style').click());
+    choose(container, 'Border finish', 'candy-cane');
     expect(board().getAttribute('data-board-finish')).toBe('candy-cane');
-    act(() => button('Black').click());
-    expect(button('Black').getAttribute('aria-pressed')).toBe('true');
+    choose(container, 'Border finish', 'black');
     expect(board().getAttribute('data-board-finish')).toBe('black');
     expect(onChange).not.toHaveBeenCalled();
     act(() => button('Cancel').click());
@@ -60,19 +68,27 @@ it('previews appearance without saving until Done and discards changes on Cancel
     expect(button('Edit letter board').hidden).toBe(true);
     act(() => button('Show edit control').click());
     act(() => button('Edit letter board').click());
-    act(() => button('Board appearance').click());
-    act(() => button('Warm white bulbs').click());
-    expect(board().getAttribute('data-board-finish')).toBe('warm-white-lights');
+    act(() => button('Style').click());
+    choose(container, 'Border finish', 'rustic');
+    choose(container, 'Theme', 'christmas');
+    choose(container, 'Christmas lights', 'warm-white-lights');
+    expect(board().getAttribute('data-board-finish')).toBe('rustic');
     expect(board().querySelectorAll('.board-string')).toHaveLength(4);
-    for (const label of ['Multicolor LEDs', 'Warm white LEDs']) {
-      act(() => button(label).click());
-      expect(button(label).getAttribute('aria-pressed')).toBe('true');
+    for (const lights of ['multicolor-leds', 'warm-white-leds']) {
+      choose(container, 'Christmas lights', lights);
       expect(board().querySelector('.board-wire')?.getAttribute('data-led')).toBe('true');
     }
-    act(() => button('Multicolor bulbs').click());
-    expect(board().getAttribute('data-board-finish')).toBe('christmas-lights');
-    act(() => button('Done').click());
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ message: 'A long message', fontSize: 120, borderWidth: 65, borderFinish: 'christmas-lights' });
+    choose(container, 'Theme', 'none');
+    expect(board().querySelector('.board-wire')).toBeNull();
+    expect(board().getAttribute('data-board-finish')).toBe('rustic');
+    choose(container, 'Theme', 'christmas');
+    choose(container, 'Christmas lights', 'christmas-lights');
+    choose(container, 'Border finish', 'black');
+    expect(board().querySelector('.board-wire')?.getAttribute('data-warm')).toBe('false');
+    act(() => button('Save').click());
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      message: 'A long message', fontSize: 120, borderWidth: 65, borderFinish: 'black', theme: 'christmas', lights: 'christmas-lights',
+    });
   } finally {
     act(() => root.unmount());
     container.remove();
@@ -120,13 +136,12 @@ it('moves a letter across rows and inserts a keyboard character at the drop poin
     expect(felt.querySelector('.letter-board-drag-letter')).toBeNull();
     const field = container.querySelector('textarea')!;
     expect(field.value).toBe('A\nCDB');
-    expect(field.parentElement?.hidden).toBe(true);
+    expect(field.parentElement?.hidden).toBe(false);
 
-    act(() => button('Touch keyboard').click());
     act(() => button('Q').click());
     expect(field.value).toBe('A\nCDBQ');
     expect(onChange).not.toHaveBeenCalled();
-    act(() => button('Done').click());
+    act(() => button('Save').click());
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ message: 'A\nCDBQ' });
   } finally {
     if (hitTest) Object.defineProperty(document, 'elementFromPoint', hitTest);
@@ -163,7 +178,6 @@ it('loads a saved design including symbols without nesting the preset library', 
     act(() => root.render(<LetterBoard settings={{ message: 'Hi', fontSize: 110 }} canEdit onChange={onChange} />));
     click('Show edit control');
     click('Edit letter board');
-    click('Touch keyboard');
     click('Show symbols');
     click('♫');
     click('Move cursor left');
@@ -176,16 +190,16 @@ it('loads a saved design including symbols without nesting the preset library', 
     expect(container.querySelector('textarea')?.value).toBe('Hi♫♥★');
     click('Backspace');
     click('Backspace');
-    click('Board appearance');
-    click('Warm gray felt');
-    expect(container.querySelector('.letter-board-view')?.getAttribute('data-font-color')).toBe('black');
+    click('Style');
+    choose(container, 'Board style', 'warm-gray');
+    expect(container.querySelector('.letter-board-face')?.getAttribute('data-font-color')).toBe('black');
     click('White letters');
     click('Black letters');
-    click('Rustic white');
-    click('Skinny');
-    click('Board presets');
+    choose(container, 'Border finish', 'rustic');
+    choose(container, 'Font', 'skinny');
+    click('Saved');
     expect(container.textContent).toContain('No saved boards yet');
-    click('Save a copy');
+    click('Copy current');
     const name = container.querySelector<HTMLInputElement>('input[maxlength]')!;
     expect(name.closest('[hidden]')).toBeNull();
     expect(document.activeElement).toBe(name);
@@ -198,22 +212,27 @@ it('loads a saved design including symbols without nesting the preset library', 
     expect(name.selectionStart).toBe(2);
     expect(name.value).toBe('MY');
     expect(container.querySelector('textarea')?.value).toBe('Hi♫');
-    click('Save');
+    click('Create');
     expect(container.querySelector('.letter-board-preview strong')?.textContent).toBe('MY');
-    click('Touch keyboard');
+    click('Text');
     click('Backspace');
-    click('Board appearance');
-    click('Felt');
+    click('Style');
+    choose(container, 'Board style', 'felt');
     click('White letters');
-    click('Black');
-    click('Typewriter');
-    click('Board presets');
+    choose(container, 'Border finish', 'black');
+    choose(container, 'Font', 'typewriter');
+    click('Saved');
     expect(container.textContent).not.toContain('No saved boards yet');
+    const preview = container.querySelector('.letter-board-thumbnail .letter-board-face')!;
+    expect(preview.getAttribute('data-board-finish')).toBe('rustic');
+    expect(preview.getAttribute('data-board-font')).toBe('skinny');
+    expect(preview.getAttribute('data-board-style')).toBe('warm-gray');
+    expect(preview.querySelector('.letter-board-line')?.textContent).toBe('Hi♫');
     click('Load MY');
     click('Replace');
-    expect(container.querySelector('.letter-board-view')?.getAttribute('data-board-font')).toBe('skinny');
+    expect(container.querySelector('.letter-board-face')?.getAttribute('data-board-font')).toBe('skinny');
     expect(onChange).not.toHaveBeenCalled();
-    click('Done');
+    click('Save');
     const board = { message: 'Hi♫', fontSize: 110, font: 'skinny', fontColor: 'black', style: 'warm-gray', borderFinish: 'rustic' };
     expect(onChange).toHaveBeenCalledExactlyOnceWith({
       ...board, presets: [{ id: expect.any(String), name: 'MY', board }],
@@ -223,7 +242,7 @@ it('loads a saved design including symbols without nesting the preset library', 
   }
 });
 
-it('collapses the message and edits a saved board in place without changing the live board', () => {
+it('focuses the message and edits a saved board in place without changing the live board', () => {
   const { container, root, onChange, click, cleanup } = mountEditor();
   const preset = { id: '0123456789abcdef', name: 'Party', board: { message: 'HELLO\nALL' } };
   const settings = { message: 'Current', borderWidth: 75, presets: [preset] };
@@ -231,10 +250,8 @@ it('collapses the message and edits a saved board in place without changing the 
     act(() => root.render(<LetterBoard settings={settings} canEdit onChange={onChange} />));
     click('Show edit control');
     click('Edit letter board');
-    click('Touch keyboard');
-    expect(container.querySelector('textarea')?.hidden).toBe(true);
-    click('Board message');
-    click('Board presets');
+    expect(document.activeElement).toBe(container.querySelector('textarea'));
+    click('Saved');
     expect(container.querySelector('.letter-board-preview span')?.textContent).toBe(preset.board.message);
     click('Edit Party');
     expect(container.querySelector('textarea')?.hidden).toBe(false);
@@ -247,13 +264,13 @@ it('collapses the message and edits a saved board in place without changing the 
     act(() => name.focus());
     name.setSelectionRange(0, name.value.length);
     click('A');
-    click('Board appearance');
-    click('Tan felt');
-    click('Save');
+    click('Style');
+    choose(container, 'Board style', 'tan');
+    click('Update');
     expect(container.querySelector('.letter-board-preview span')?.textContent).toBe('HELLO\nALL!');
     expect(container.querySelector('textarea')?.value).toBe('Current');
     expect(onChange).not.toHaveBeenCalled();
-    click('Done');
+    click('Save');
     expect(onChange).toHaveBeenCalledExactlyOnceWith({
       ...settings, presets: [{ id: preset.id, name: 'A', board: { message: 'HELLO\nALL!', style: 'tan' } }],
     });
@@ -270,17 +287,17 @@ it('keeps the name target across panels and guards deletion and discard until co
     act(() => root.render(<LetterBoard settings={settings} screenSaverIds={[preset.id]} canEdit onChange={onChange} />));
     click('Show edit control');
     click('Edit letter board');
-    click('Touch keyboard');
-    click('Save a copy');
+    click('Saved');
+    click('Copy current');
     const name = container.querySelector<HTMLInputElement>('input[maxlength]')!;
     expect(name.value).toBe('Current');
     click('A');
-    click('Board appearance');
-    click('Touch keyboard');
+    click('Style');
+    click('Text');
     click('B');
     expect(name.value).toBe('AB');
     expect(container.querySelector('textarea')?.value).toBe('Current');
-    click('Save');
+    click('Create');
     click('Delete Party');
     expect(container.textContent).toContain('screen saver will switch to the current board');
     click('Keep');
@@ -291,7 +308,7 @@ it('keeps the name target across panels and guards deletion and discard until co
     expect(container.textContent).toContain('Discard all edits?');
     click('Keep editing');
     expect(onChange).not.toHaveBeenCalled();
-    click('Done');
+    click('Save');
     expect(onChange).toHaveBeenCalledExactlyOnceWith({
       message: 'Current', presets: [{ id: expect.any(String), name: 'AB', board: { message: 'Current' } }],
     });
@@ -307,7 +324,6 @@ it('reports line limits, supports replacing all text and keeps the starting revi
     act(() => root.render(<LetterBoard settings={{ message }} revision={8} canEdit onChange={onChange} />));
     click('Show edit control');
     click('Edit letter board');
-    click('Touch keyboard');
     click('B');
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('Line 1');
     click('Select all');
@@ -315,8 +331,42 @@ it('reports line limits, supports replacing all text and keeps the starting revi
     expect(container.querySelector('textarea')?.value).toBe('C');
     act(() => root.render(<LetterBoard settings={{ message: 'From another screen' }} revision={9} canEdit onChange={onChange} />));
     expect(container.textContent).toContain('Another screen changed the board');
-    click('Done');
+    click('Save');
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ message: 'C' }, 8);
+  } finally {
+    cleanup();
+  }
+});
+
+it('starts blank with a visible touch keyboard and suggests a name without changing the current board', () => {
+  const { container, root, onChange, click, cleanup } = mountEditor();
+  const settings = { message: 'Current', fontSize: 110 };
+  try {
+    act(() => root.render(<LetterBoard settings={settings} canEdit onChange={onChange} />));
+    click('Show edit control');
+    click('Edit letter board');
+    const mode = () => container.querySelector('.letter-board-mode')?.textContent;
+    expect(mode()).toBe('Editing current board');
+    click('Saved');
+    click('New board');
+    expect(mode()).toBe('New board');
+    const field = container.querySelector('textarea')!;
+    expect(field.value).toBe('');
+    expect(document.activeElement).toBe(field);
+    expect(container.querySelector('.letter-board-keyboard')?.closest('[hidden]')).toBeNull();
+    click('H');
+    click('I');
+    expect(container.querySelector<HTMLInputElement>('input[maxlength]')?.value).toBe('HI');
+    click('Create');
+    expect(field.value).toBe('Current');
+    click('Edit HI');
+    click('Style');
+    expect(mode()).toBe('Editing saved board “HI”');
+    click('Cancel');
+    click('Save');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      ...settings, presets: [{ id: expect.any(String), name: 'HI', board: { message: 'HI' } }],
+    });
   } finally {
     cleanup();
   }

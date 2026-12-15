@@ -13,7 +13,8 @@ function positionWithin(distance: number, travel: number, current: number) {
   return travel > 0 ? Math.max(0, Math.min(1, distance / travel)) : current;
 }
 
-export function BoardPalette({ controls, children, onSubmit }: {
+export function BoardPalette({ title, controls, children, onSubmit }: {
+  title: string;
   controls: ReactNode;
   children: ReactNode;
   onSubmit: ComponentProps<'form'>['onSubmit'];
@@ -64,9 +65,10 @@ export function BoardPalette({ controls, children, onSubmit }: {
             }}>
             <GripVertical size={21} aria-hidden="true" />
           </Button>
-          {controls}
+          <strong className="letter-board-mode" role="status" title={title}>{title}</strong>
         </div>
         {children}
+        <div className="letter-board-footer">{controls}</div>
       </form>
     </div>
   );
