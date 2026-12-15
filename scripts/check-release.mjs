@@ -70,7 +70,7 @@ try {
     await script.body?.cancel();
   }
 
-  for (const [name, weight] of [['nunito', 700], ['kalam', 700], ['amatic-sc', 400], ['courier-prime', 700]]) {
+  for (const [name, weight] of [['nunito', 700], ['kalam', 700], ['amatic-sc', 400], ['courier-prime', 400]]) {
     assert.ok((await stat(join(unpacked, 'licenses', name + '-LICENSE'))).size > 0, `Expected bundled ${name} license`);
     const path = new RegExp(`/assets/${name}-latin-${weight}-normal-[a-zA-Z0-9_-]+[.]woff2`).exec(css)?.[0];
     assert.ok(path, `Expected bundled ${name} font`);
