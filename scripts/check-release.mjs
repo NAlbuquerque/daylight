@@ -22,7 +22,7 @@ try {
   run('tar', ['-xzf', archive, '-C', unpacked]);
   const presenceHelper = await stat(join(unpacked, 'deploy', 'daylight-presence'));
   assert.ok(presenceHelper.isFile() && (presenceHelper.mode & 0o111), 'Expected an executable presence helper');
-  for (const unit of ['daylight-shutdown.path', 'daylight-shutdown.service']) {
+  for (const unit of ['daylight-shutdown.path', 'daylight-shutdown.service', 'daylight-reboot.path', 'daylight-reboot.service']) {
     assert.ok((await stat(join(unpacked, 'deploy', unit))).isFile(), `Expected packaged ${unit}`);
   }
   server = spawn(process.execPath, ['server/start.ts'], {
@@ -47,6 +47,7 @@ try {
   const base = `http://127.0.0.1:${port}`;
   const wall = await fetch(`${base}/`, { signal: AbortSignal.timeout(5000) });
   assert.equal(wall.status, 200);
+  assert.equal(wall.headers.get('cache-control'), 'no-store');
   const html = await wall.text();
   assert.match(html, /<title>Daylight<\/title>/);
   const asset = /src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1];
@@ -100,6 +101,14 @@ try {
 
   const layout = await fetch(`${base}/api/layout`, { signal: AbortSignal.timeout(5000) });
   assert.equal(layout.status, 200);
+  assert.equal(layout.headers.get('x-daylight-script'), asset);
+  const etag = layout.headers.get('etag');
+  assert.ok(etag);
+  const unchanged = await fetch(`${base}/api/layout`, {
+    headers: { 'If-None-Match': etag }, signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(unchanged.status, 304);
+  assert.equal(unchanged.headers.get('x-daylight-script'), asset);
   const snapshot = await layout.json();
   assert.equal(snapshot.revision, 0);
   assert.ok(snapshot.configuration.modules.some((module) => module.id === 'clock'));

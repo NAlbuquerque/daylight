@@ -1,6 +1,7 @@
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { createReleaseHistory } from './release-history.ts';
 import type { ModuleActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 
@@ -24,11 +25,12 @@ function read(path: string) {
 
 export function openAppUpdate(root: string, stateDirectory: string | undefined, unlocked: (request: IncomingMessage) => boolean, {
   requestProvider = fetch, servicePath = '/etc/systemd/system/daylight-update.path', statusPath = '/var/lib/daylight-updater/status',
-  restart, shutdownDirectory, activity,
+  restart, shutdownDirectory, rebootDirectory, activity,
 }: {
-  requestProvider?: typeof fetch; servicePath?: string; statusPath?: string; restart?: () => void; shutdownDirectory?: string;
+  requestProvider?: typeof fetch; servicePath?: string; statusPath?: string; restart?: () => void; shutdownDirectory?: string; rebootDirectory?: string;
   activity?: Pick<ModuleActivity, 'logger' | 'recordUpdateResult'>;
 } = {}) {
+  const history = createReleaseHistory(requestProvider);
   const current = read(join(root, 'deploy/release-version'));
   const trigger = stateDirectory && join(stateDirectory, 'update-request');
   let latest: { tag?: string; notes?: string; expires: number } | undefined;
@@ -36,6 +38,8 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
   const startedAt = Math.round(Date.now() - process.uptime() * 1000);
   const restartEnabled = !!restart && !!current && !!stateDirectory;
   const shutdownTrigger = current && shutdownDirectory ? join(shutdownDirectory, 'shutdown-request') : undefined;
+  const rebootTrigger = current && rebootDirectory ? join(rebootDirectory, 'reboot-request') : undefined;
+  const rebootPending = () => !!rebootTrigger && existsSync(rebootTrigger);
   const shutdownPending = () => !!shutdownTrigger && existsSync(shutdownTrigger);
   const logger = activity?.logger('system');
   let restartQueued = false;
@@ -110,9 +114,19 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     }
     const [path, query] = request.url?.split('?') ?? [];
     const params = new URLSearchParams(query);
-    if (request.method === 'GET' && (path === '/api/system' || path === '/api/update') &&
+    if (request.method === 'GET' && (path === '/api/system' || path === '/api/update' || path === '/api/releases') &&
         (params.get('view') === 'manage' || !onThisDevice(request)) && !unlocked(request)) {
       return send(401, { error: 'Unlock Daylight to continue.' });
+    }
+    if (path === '/api/releases') {
+      if (request.method !== 'GET') return send(405, { error: 'Method unavailable.' });
+      const page = Number(params.get('page') ?? 1);
+      if (!Number.isSafeInteger(page) || page < 1) return send(400, { error: 'Invalid release page.' });
+      try {
+        return send(200, { current: current || undefined, ...await history(page) });
+      } catch {
+        return send(503, { error: 'Could not load release history from GitHub.' });
+      }
     }
     if (path === '/api/system') {
       if (request.method !== 'GET') return send(405, { error: 'Method unavailable.' });
@@ -120,6 +134,8 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
         version: current || undefined,
         startedAt,
         restartEnabled,
+        rebootEnabled: !!rebootTrigger,
+        rebootPending: rebootPending(),
         shutdownEnabled: !!shutdownTrigger,
         shutdownPending: shutdownPending(),
         nodeVersion: process.version, platform: process.platform, architecture: process.arch,
@@ -131,6 +147,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });
       if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to restart it.' });
       if (!restartEnabled || !restart) return send(503, { error: 'Restart is available on a packaged Pi installation.' });
+      if (rebootPending()) return send(409, { error: 'The Raspberry Pi is rebooting.' });
       if (shutdownPending()) return send(409, { error: 'The Raspberry Pi is shutting down.' });
       if (restartQueued || (trigger && existsSync(trigger))) return send(409, { error: 'Daylight is already restarting or updating.' });
       restartQueued = true;
@@ -141,20 +158,24 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       response.once('close', () => { if (!response.writableFinished) restartQueued = false; });
       return send(202, { startedAt });
     }
-    if (path === '/api/shutdown') {
+    if (path === '/api/shutdown' || path === '/api/reboot') {
+      const reboot = path === '/api/reboot';
+      const action = reboot ? 'reboot' : 'shutdown';
+      const powerTrigger = reboot ? rebootTrigger : shutdownTrigger;
       if (request.method !== 'POST') return send(405, { error: 'Method unavailable.' });
       if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });
-      if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to shut down the Raspberry Pi.' });
-      if (!shutdownTrigger) return send(503, { error: 'Run the Pi installer to enable shutdown.' });
+      if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to control Raspberry Pi power.' });
+      if (!powerTrigger) return send(503, { error: `Run the Pi installer to enable ${action}.` });
+      if (rebootPending() || shutdownPending()) return send(409, { error: 'A power request is already pending.' });
       if (restartQueued || (trigger && existsSync(trigger))) return send(409, { error: 'Wait until Daylight finishes restarting or updating.' });
       try {
-        writeFileSync(shutdownTrigger, '', { flag: 'wx', mode: 0o600 });
+        writeFileSync(powerTrigger, '', { flag: 'wx', mode: 0o600 });
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'EEXIST') return send(409, { error: 'The Raspberry Pi is already shutting down.' });
-        log('error', 'Could not request Raspberry Pi shutdown.');
-        return send(500, { error: 'Could not request shutdown. Check the Daylight service log.' });
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') return send(409, { error: 'A power request is already pending.' });
+        log('error', `Could not request Raspberry Pi ${action}.`);
+        return send(500, { error: `Could not request ${action}. Check the Daylight service log.` });
       }
-      log('info', 'Raspberry Pi shutdown requested.');
+      log('info', `Raspberry Pi ${action} requested.`);
       return send(202, { startedAt });
     }
 
@@ -171,6 +192,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     const tag = latest?.tag;
     const available = !!tag && isNewerRelease(current, tag);
     if (request.method === 'POST') {
+      if (rebootPending()) return send(409, { error: 'The Raspberry Pi is rebooting.' });
       if (shutdownPending()) return send(409, { error: 'The Raspberry Pi is shutting down.' });
       if (restartQueued) return send(409, { error: 'Daylight is restarting. Try again when it is back online.' });
       if (!available || !trigger) return send(409, { error: 'No newer verified release is available.' });

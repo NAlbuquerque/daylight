@@ -1,14 +1,39 @@
+import { useState } from 'react';
+import { Button } from '../ui/Controls';
 import { guideTopics } from './guide';
+import { Reader, ReaderPages } from './Reader';
+
+const chapters = [
+  { id: 'start', title: 'Getting started', topics: ['wall-dock', 'dashboard-shortcut', 'scroll-panels', 'app-tray-order', 'phone-console'] },
+  { id: 'dashboard', title: 'Dashboard & display', topics: ['arrange', 'hidden-modules', 'appearance', 'regional-settings', 'clock', 'time-weather'] },
+  { id: 'calendar', title: 'Calendar & meals', topics: ['calendar-app', 'today-settings', 'today-look-ahead', 'next-up', 'today-travel', 'meals'] },
+  { id: 'boards', title: 'Letter Board & photos', topics: ['letter-board', 'photos', 'screen-saver'] },
+  { id: 'home', title: 'Home & weather', topics: ['indoor-home', 'front-door', 'weather-app', 'presence-display'] },
+  { id: 'media', title: 'Music, video & games', topics: ['sonos', 'send-youtube', 'tic-tac-toe', 'quick-turn'] },
+  { id: 'admin', title: 'Updates & maintenance', topics: ['administration', 'update-troubleshooting', 'pi-shutdown', 'kiosk-mode', 'activity', 'server-setup', 'demo-modules'] },
+];
+
+function Manual() {
+  const [index, setIndex] = useState(0);
+  const chapter = chapters[index];
+  return <ReaderPages label="Contents" pages={chapters} selected={chapter.id}
+    onSelect={(id) => setIndex(chapters.findIndex((item) => item.id === id))}>
+    <small>Chapter {index + 1} of {chapters.length}</small>
+    <h2>{chapter.title}</h2>
+    {chapter.topics.map((id) => {
+      const topic = guideTopics.find((topic) => topic.id === id)!;
+      return <section key={id}>
+        <h3>{topic.title}</h3>
+        {topic.summary.split('\n').map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+      </section>;
+    })}
+    <footer>
+      {index > 0 && <Button onClick={() => setIndex(index - 1)}>Previous chapter</Button>}
+      {index < chapters.length - 1 && <Button variant="soft" onClick={() => setIndex(index + 1)}>Next chapter</Button>}
+    </footer>
+  </ReaderPages>;
+}
 
 export function HelpGuide() {
-  return (
-    <ul className="help-guide-topics" role="list">
-      {guideTopics.map((topic) => (
-        <li key={topic.id}>
-          <h3>{topic.title}</h3>
-          <p>{topic.summary}</p>
-        </li>
-      ))}
-    </ul>
-  );
+  return <Reader><Manual /></Reader>;
 }

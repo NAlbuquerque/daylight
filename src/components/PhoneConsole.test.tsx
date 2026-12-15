@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { PhoneConsole } from './PhoneConsole';
 
-it('prompts for the edit PIN before loading the console and requires shutdown confirmation', async () => {
+it.each(['shutdown', 'reboot'])('requires a PIN and explicit %s confirmation', async (action) => {
+  const buttonLabel = action === 'reboot' ? 'Reboot Pi' : 'Shut down Pi';
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
   Reflect.set(HTMLDialogElement.prototype, 'showModal', showModal);
@@ -18,7 +19,7 @@ it('prompts for the edit PIN before loading the console and requires shutdown co
       case '/api/access':
         return Response.json({ configured: true, unlocked: options?.method === 'PUT' });
       case '/api/system?view=manage':
-        return Response.json({ startedAt: Date.now(), restartEnabled: true, shutdownEnabled: true, shutdownPending: false });
+        return Response.json({ startedAt: Date.now(), restartEnabled: true, shutdownEnabled: true, rebootEnabled: true, shutdownPending: false });
       case '/api/update':
         return Response.json({ available: false });
       case '/api/wall-video?view=remote':
@@ -26,6 +27,7 @@ it('prompts for the edit PIN before loading the console and requires shutdown co
           connected: true, playbackId: 'active-video', videoId: 'M7lc1UVf-VE', title: 'YouTube Player Demo',
           player: { status: 'playing', volume: 72, muted: false },
         });
+      case '/api/reboot':
       case '/api/shutdown':
         return Response.json({ startedAt: Date.now() }, { status: 202 });
       default:
@@ -52,15 +54,15 @@ it('prompts for the edit PIN before loading the console and requires shutdown co
     await act(async () => { button('Unlock')?.closest('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     expect(fetcher).toHaveBeenCalledWith('/api/access', expect.objectContaining({ body: JSON.stringify({ action: 'unlock', pin: '012345' }) }));
     expect(container.querySelector('nav')).not.toBeNull();
-    await act(async () => { button('Shut down Pi')?.click(); });
-    expect(container.textContent).toContain('Use the Pi’s power button');
-    expect(fetcher.mock.calls.some(([url]) => url === '/api/shutdown')).toBe(false);
+    await act(async () => { button(buttonLabel)?.click(); });
+    expect(container.textContent).toContain(action === 'reboot' ? 'The Raspberry Pi will restart' : 'Use the Pi’s power button');
+    expect(fetcher.mock.calls.some(([url]) => url === '/api/' + action)).toBe(false);
     await act(async () => { button('Cancel')?.click(); });
-    expect(button('Confirm shutdown')).toBeUndefined();
-    await act(async () => { button('Shut down Pi')?.click(); });
-    await act(async () => { button('Confirm shutdown')?.click(); });
-    expect(fetcher).toHaveBeenCalledWith('/api/shutdown', expect.objectContaining({ method: 'POST' }));
-    expect(container.textContent).toContain('Shutdown requested');
+    expect(button('Confirm ' + action)).toBeUndefined();
+    await act(async () => { button(buttonLabel)?.click(); });
+    await act(async () => { button('Confirm ' + action)?.click(); });
+    expect(fetcher).toHaveBeenCalledWith('/api/' + action, expect.objectContaining({ method: 'POST' }));
+    expect(container.textContent).toContain(action === 'reboot' ? 'Reboot requested' : 'Shutdown requested');
     await act(async () => { button('Settings')?.click(); });
     await act(async () => { button('Find calendars')?.click(); });
     const picker = container.querySelector('.calendar-manager')!;

@@ -1,3 +1,4 @@
+import { HelpGuide } from '../help/HelpGuide';
 import { Skeleton } from '../ui/Skeleton';
 import { Activity, Bell, List, Lock, RotateCw, Settings2, SlidersHorizontal, Tv } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -68,6 +69,7 @@ export function PhoneConsole() {
 function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlocked: (unlocked: boolean) => void }) {
   const [page, setPage] = useState<(typeof pages)[number]['id']>('overview');
   const [system, setSystem] = useState<SystemInfo>();
+  const powerPending = system?.shutdownPending || system?.rebootPending;
   const [connected, setConnected] = useState<boolean>();
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [sendingRestart, setSendingRestart] = useState(false);
@@ -133,6 +135,7 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
           <h1>Daylight</h1>
           <p>System console</p>
         </div>
+        <HelpGuide />
         <Button variant="quiet" shape="circle" aria-label="Lock Daylight" title="Lock Daylight"
           onClick={admin.lock}><Lock size={19} aria-hidden="true" /></Button>
       </header>
@@ -164,16 +167,16 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-software-heading">
           <h2 id="system-software-heading">Software update</h2>
-          <ReleaseControls admin={admin} showInstalled={false} restarting={sendingRestart || !!restart || system?.shutdownPending} onUpdateBusyChange={setUpdating} />
+          <ReleaseControls admin={admin} showInstalled={false} restarting={sendingRestart || !!restart || powerPending} onUpdateBusyChange={setUpdating} />
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-service-heading">
           <h2 id="system-service-heading">Daylight service</h2>
           {confirmRestart ? <div className="phone-console-actions">
             <p>The wall display will briefly disconnect.</p>
             <Button disabled={sendingRestart} onClick={() => setConfirmRestart(false)}>Cancel</Button>
-            <Button variant="primary" disabled={sendingRestart || !connected || updating || system?.shutdownPending}
+            <Button variant="primary" disabled={sendingRestart || !connected || updating || powerPending}
               onClick={() => admin.authorize(() => void requestRestart())}>Confirm restart</Button>
-          </div> : <Button disabled={!system?.restartEnabled || !connected || !!restart || updating || system.shutdownPending}
+          </div> : <Button disabled={!system?.restartEnabled || !connected || !!restart || updating || powerPending}
             onClick={() => { setConfirmRestart(true); setRestartStatus(''); }}>
             <RotateCw size={18} aria-hidden="true" /> Restart Daylight
           </Button>}

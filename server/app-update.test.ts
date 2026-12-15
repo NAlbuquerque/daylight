@@ -139,10 +139,10 @@ it('protects diagnostics and queues a single authenticated restart without racin
   }
 });
 
-it('only queues Pi shutdown for an unlocked same-origin POST and coordinates with restart and update', async () => {
+it.each(['shutdown', 'reboot'])('only queues Pi %s for an unlocked same-origin POST and coordinates with restart and update', async (action) => {
   const dir = mkdtempSync(join(tmpdir(), 'daylight-shutdown-route-'));
   const runtime = join(dir, 'run');
-  const shutdownTrigger = join(runtime, 'shutdown-request');
+  const powerTrigger = join(runtime, action + '-request');
   const updateTrigger = join(dir, 'update-request');
   mkdirSync(runtime);
   mkdirSync(join(dir, 'deploy'));
@@ -152,7 +152,7 @@ it('only queues Pi shutdown for an unlocked same-origin POST and coordinates wit
   const activity = openActivity(database);
   const { handle } = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test', {
     activity,
-    restart: vi.fn(), shutdownDirectory: runtime, servicePath: release,
+    restart: vi.fn(), shutdownDirectory: runtime, rebootDirectory: runtime, servicePath: release,
     requestProvider: vi.fn(async () => Response.json({
       tag_name: 'v0.1.10', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'a'.repeat(64) }],
     })),
@@ -166,29 +166,30 @@ it('only queues Pi shutdown for an unlocked same-origin POST and coordinates wit
     const headers = { Origin: origin, Cookie: 'admin=test', 'X-Forwarded-For': '192.168.1.10' };
     const post = (action: string, requestHeaders = headers) => fetch(`${origin}/api/${action}`, { method: 'POST', headers: requestHeaders });
     const system = () => fetch(`${origin}/api/system?view=manage`, { headers }).then((response) => response.json());
-    expect(await system()).toMatchObject({ shutdownEnabled: true, shutdownPending: false });
-    expect((await fetch(`${origin}/api/shutdown`, { headers })).status).toBe(405);
-    expect((await post('shutdown', { ...headers, Cookie: '' })).status).toBe(401);
-    expect((await post('shutdown', { ...headers, Origin: 'https://unrelated.test' })).status).toBe(403);
+    expect(await system()).toMatchObject({ shutdownEnabled: true, rebootEnabled: true, shutdownPending: false, rebootPending: false });
+    expect((await fetch(`${origin}/api/${action}`, { headers })).status).toBe(405);
+    expect((await post(action, { ...headers, Cookie: '' })).status).toBe(401);
+    expect((await post(action, { ...headers, Origin: 'https://unrelated.test' })).status).toBe(403);
     writeFileSync(updateTrigger, '');
-    expect((await post('shutdown')).status).toBe(409);
-    expect(existsSync(shutdownTrigger)).toBe(false);
+    expect((await post(action)).status).toBe(409);
+    expect(existsSync(powerTrigger)).toBe(false);
     expect(activity.snapshot().logs).toEqual([]);
     rmSync(updateTrigger);
-    expect((await post('shutdown')).status).toBe(202);
-    expect(existsSync(shutdownTrigger)).toBe(true);
-    expect(await system()).toMatchObject({ shutdownPending: true });
-    expect((await post('shutdown')).status).toBe(409);
+    expect((await post(action)).status).toBe(202);
+    expect(existsSync(powerTrigger)).toBe(true);
+    expect(await system()).toMatchObject({ [action + 'Pending']: true });
+    expect((await post(action)).status).toBe(409);
+    expect((await post(action === 'shutdown' ? 'reboot' : 'shutdown')).status).toBe(409);
     expect((await post('restart')).status).toBe(409);
     expect((await post('update')).status).toBe(409);
     expect(existsSync(updateTrigger)).toBe(false);
     expect(activity.snapshot().logs).toMatchObject([
-      { source: 'system', level: 'info', message: 'Raspberry Pi shutdown requested.' },
+      { source: 'system', level: 'info', message: `Raspberry Pi ${action} requested.` },
     ]);
-    rmSync(shutdownTrigger);
-    expect(await system()).toMatchObject({ shutdownPending: false });
+    rmSync(powerTrigger);
+    expect(await system()).toMatchObject({ [action + 'Pending']: false });
     expect((await post('restart')).status).toBe(202);
-    expect((await post('shutdown')).status).toBe(409);
+    expect((await post(action)).status).toBe(409);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     database.close();

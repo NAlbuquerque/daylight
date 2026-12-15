@@ -8,7 +8,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'wall-dock',
     title: 'Switch apps',
-    summary: 'Choose Top or Bottom under App Tray position in wall Settings. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it. Tap Apps to open any available app.',
+    summary: 'Choose Top or Bottom under App Tray position in wall Settings. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it.\nTap Apps to open any available app.',
   },
   {
     id: 'scroll-panels',
@@ -18,12 +18,17 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'administration',
     title: 'Unlock and update Daylight',
-    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration. Tap Check for updates for a fresh GitHub check. When an update is available, open What’s new to read its release notes before installing from the wall or phone console. In Administration, tap Reload browser to refresh the current page or scan the Phone console QR code to open the console on the same network.',
+    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration.\nOn the wall, open Settings → Administration. On your phone, open Overview. Under Software update, tap Check for updates. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nIn Administration, tap Reload browser to refresh the current page or scan the Phone console QR code to open the console on the same network.',
   },
   {
     id: 'send-youtube',
     title: 'Send and control wall video',
-    summary: 'Unlock the phone console with your edit PIN and open Video, or scan the QR code under Settings → Video on the wall. Paste a YouTube link and tap Send video. The remote shows the video title and playback status. Use it to play, pause, skip 15 seconds, mute, or set the volume. Opening a video dismisses the wall screen saver and keeps it off while the player is open. If autoplay is blocked, tap Play on the wall. Tap Close video on the wall or the close button on your phone to return to Daylight.',
+    summary: 'Unlock the phone console with your edit PIN and open Video, or scan the QR code under Settings → Video on the wall. Paste a YouTube link and tap Send video. The remote shows the video title and playback status. Use it to play, pause, skip 15 seconds, mute, or set the volume.\nOpening a video dismisses the wall screen saver and keeps it off while the player is open. If autoplay is blocked, tap Play on the wall. Tap Close video on the wall or the close button on your phone to return to Daylight.',
+  },
+  {
+    id: 'update-troubleshooting',
+    title: 'If the wall still shows the old version',
+    summary: 'Check Installed version in the phone console. If the update failed, look under Activity → General log for the result. The Pi keeps the previous version if the new one fails to start.\nIf the installed version is correct, finish any open edits and close the wall settings. For an older wall browser, use Settings → Administration → Reload browser. This refreshes just that screen.',
   },
   {
     id: 'kiosk-mode',
@@ -33,7 +38,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'screen-saver',
     title: 'Set up the wall screen saver',
-    summary: 'Open System Settings → Screen saver on the wall, or Settings in the phone console. Turn it on, choose an inactivity delay, then pick Letter Board or Photos. For Letter Board, choose Current or Select presets. Check one or more boards. Each time the screen saver starts, it shows the next checked board in order. Turn on Randomize on each start to pick one of them at random. Removing the last selected preset restores Current. For Photos, add up to 100 JPEG, PNG, WebP, or HEIC/HEIF images or try the six included sample photos. Photos upload to the Pi as soon as you select them. iPhone HEIC photos are converted to JPEG in your browser. Turn on Show clock and date to display them over the photos. The clock switches between the top and bottom every five minutes. Shuffle photos creates a new order each time the screen saver starts and uses that order until you dismiss it. Photos rotate in place. Between layouts, the screen fades to black and switches to a new set of photos when enough are available. One landscape photo can span both columns. Photos crop to fill their tiles. With at least six photos and one landscape, the saver opens with six tiles and cycles through the layouts. Choose Preview Screen Saver to see your choices, then tap Apply to save settings or photo removals. Tap the saver to reveal Dismiss, then tap Dismiss to return to your wall app and restart the timer. Tap elsewhere to hide the control. The Pi’s display power controls operate independently.',
+    summary: 'Open System Settings → Screen saver on the wall, or Settings in the phone console. Turn it on, choose an inactivity delay, then pick Letter Board or Photos. For Letter Board, choose Current or Select presets. Check one or more boards. Each time the screen saver starts, it shows the next checked board in order. Turn on Randomize on each start to pick one of them at random. Removing the last selected preset restores Current.\nFor Photos, add up to 100 JPEG, PNG, WebP, or HEIC/HEIF images or try the six included sample photos. Photos upload to the Pi as soon as you select them. iPhone HEIC photos are converted to JPEG in your browser.\nTurn on Show clock and date to display them over the photos. The clock switches between the top and bottom every five minutes. Shuffle photos creates a new order each time the screen saver starts and uses that order until you dismiss it. Photos rotate in place. Between layouts, the screen fades to black and switches to a new set of photos when enough are available. One landscape photo can span both columns. Photos crop to fill their tiles. With at least six photos and one landscape, the saver opens with six tiles and cycles through the layouts.\nChoose Preview Screen Saver to see your choices, then tap Apply to save settings or photo removals.\nTap the saver to reveal Dismiss, then tap Dismiss to return to your wall app and restart the timer. Tap elsewhere to hide the control. The Pi’s display power controls operate independently.',
   },
   {
     id: 'presence-display',
@@ -53,17 +58,17 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'app-tray-order',
     title: 'Customize the App Tray',
-    summary: 'Tap Apps → Edit tray. Select the apps to keep in the tray, then tap Done. Other apps appear only while open. Your choices and order stay on this browser. Press and hold an app icon in the tray, then drag it left or right. With a keyboard, focus an icon and use Alt and the arrow keys.',
+    summary: 'Tap Apps → Edit tray. Select the apps to keep in the tray, then tap Done. Other apps appear only while open. Your choices and order stay on this browser. Press and hold an app icon in the tray, then drag it left or right.\nWith a keyboard, focus an icon and use Alt and the arrow keys.',
   },
   {
     id: 'photos',
     title: 'Photos',
-    summary: 'Open Apps → Photos. On the same network, scan the + tile with your phone and choose one or more photos. You can also upload from Settings in the phone console. Tap a photo to fit it on a black screen. Tap again to return. The trash icon moves photos to Removed, where you can restore them. The optional dashboard card shows the latest photo.',
+    summary: 'Open Apps → Photos. On the same network, scan the + tile with your phone and choose one or more photos. You can also upload from Settings in the phone console.\nTap a photo to fit it on a black screen. Tap again to return. The trash icon moves photos to Removed, where you can restore them. The optional dashboard card shows the latest photo.',
   },
   {
     id: 'tic-tac-toe',
     title: 'Play Tic Tac Toe',
-    summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Each mark has its own sound. Get three in a row across, down, or diagonally to win and see confetti in your color. The score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',
+    summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Each mark has its own sound. Get three in a row across, down, or diagonally to win and see confetti in your color.\nThe score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',
   },
   {
     id: 'quick-turn',
@@ -73,17 +78,17 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'letter-board',
     title: 'Letter Board',
-    summary: 'Tap the board, then Edit. Current board is the message on display. Use the touch keyboard to type, Select all to replace text, or ☺♪ for symbols. Tap between letters or use the arrows to move the cursor. Drag letters between lines. Tap Text again to hide the keyboard, or drag the grip to move the editor. In Style, pick the felt, font and border finish. Set Theme to Christmas to decorate the frame with bulbs or LEDs. Choose None to remove the lights and keep the frame. Under Saved, check the previews or choose New board to start blank or Copy current to reuse the message and style. Tap Create to add it to the list. Edit and Update change a saved board without replacing the current one. Load puts it on display. Tap Save to send your changes to the Pi. If other layout edits are pending, review them together and tap Apply.',
+    summary: 'Tap the board, then Edit. Current board is the message on display. Use the touch keyboard to type, Select all to replace text, or ☺♪ for symbols. Tap between letters or use the arrows to move the cursor. Drag letters between lines. Tap Text again to hide the keyboard, or drag the grip to move the editor.\nIn Style, pick the felt, font and border finish. Set Theme to Christmas to decorate the frame with bulbs or LEDs. Choose None to remove the lights and keep the frame.\nUnder Saved, check the previews or choose New board to start blank or Copy current to reuse the message and style. Tap Create to add it to the list. Edit and Update change a saved board without replacing the current one. Load puts it on display.\nTap Save to send your changes to the Pi. If other layout edits are pending, review them together and tap Apply.',
   },
   {
     id: 'calendar-app',
     title: 'Browse the calendar',
-    summary: 'Open Calendar from the App Tray and choose a 3-, 5-, or 7-day timeline. The Americana banner follows the month of the first day shown. To hide it, open Settings → Modules → Calendar and set Header theme to None. The month, year, controls, and grid headings stay visible as you scroll. All-day events sit above the hours. When weather is configured, dates with a forecast show a condition icon and high and low temperatures. Tap the Calendars filter icon to show or hide a calendar, or tap an event for details. Month shows up to four events per date. Tap the date or + more to open its timeline. Tap Today in the toolbar to jump back. Recent dates stay visible while Calendar refreshes. Gray bars mark dates still loading.',
+    summary: 'Open Calendar from the App Tray and choose a 3-, 5-, or 7-day timeline. The Americana banner follows the month of the first day shown. To hide it, open Settings → Modules → Calendar and set Header theme to None.\nThe month, year, controls, and grid headings stay visible as you scroll. All-day events sit above the hours. When weather is configured, dates with a forecast show a condition icon and high and low temperatures. Tap the Calendars filter icon to show or hide a calendar, or tap an event for details.\nMonth shows up to four events per date. Tap the date or + more to open its timeline. Tap Today in the toolbar to jump back. Recent dates stay visible while Calendar refreshes. Gray bars mark dates still loading.',
   },
   {
     id: 'meals',
     title: 'Plan meals',
-    summary: 'In the phone console, open Settings → Integrations → Find calendars. Select your shared calendar, turn on Use in Meals and tap Apply. Add Meals from the wall’s Module Tray. Plan recipes and notes in Mela. Meals shows today and the next six days, including empty dates. Wide shows a table. Narrow and Tall stack meals by day. Scroll for more days.',
+    summary: 'In the phone console, open Settings → Integrations → Find calendars. Select your shared calendar, turn on Use in Meals and tap Apply.\nAdd Meals from the wall’s Module Tray. Plan recipes and notes in Mela. Meals shows today and the next six days, including empty dates. Wide shows a table. Narrow and Tall stack meals by day. Scroll for more days.',
   },
   {
     id: 'today-settings',
@@ -148,7 +153,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'arrange',
     title: 'Arrange and resize',
-    summary: 'Press and hold a module to enter Arrange. Choose Narrow for one column, Wide for two columns, or Tall for two rows. Drag cards to reorder or add one from the Module Tray. Tap Done, Apply, or Discard to finish. With a keyboard, focus a module and press F2.',
+    summary: 'Press and hold a module to enter Arrange. Choose Narrow for one column, Wide for two columns, or Tall for two rows. Drag cards to reorder or add one from the Module Tray. Tap Done, Apply, or Discard to finish.\nWith a keyboard, focus a module and press F2.',
   },
   {
     id: 'hidden-modules',
@@ -157,13 +162,13 @@ export const guideTopics: readonly GuideTopic[] = [
   },
   {
     id: 'pi-shutdown',
-    title: 'Shut down the Raspberry Pi',
-    summary: 'On the wall, open Settings → Administration. On your phone, open the console’s Overview. Tap Shut down Pi and confirm with an unlocked edit PIN session. Use the Pi’s power button to turn it back on.',
+    title: 'Reboot or shut down the Raspberry Pi',
+    summary: 'On the wall, open Settings → Administration. On your phone, open the console’s Overview. Under Raspberry Pi, choose Reboot Pi to restart the whole device. Confirm and enter your PIN if prompted. Wait for the console to reconnect.\nRestart Daylight restarts only the app service. To switch off the Pi completely, choose Shut down Pi and confirm. Use the Pi’s power button to turn it back on.',
   },
   {
     id: 'phone-console',
     title: 'Manage Daylight from your phone',
-    summary: 'Scan the Phone console QR code in Administration and enter your edit PIN to open the console. Restart Daylight, install an update, change regional settings, or review activity. Arrange dashboard cards on the wall.',
+    summary: 'Scan the Phone console QR code in Administration and enter your edit PIN to open the console. Restart Daylight, reboot the Pi, install an update, change regional settings, or review activity. Arrange dashboard cards on the wall.',
   },
   {
     id: 'regional-settings',

@@ -6,7 +6,7 @@ import { openHomeAssistantRoute } from './home-assistant.ts';
 import { openUiConfigRoute } from './ui-config.ts';
 import { openSonosRoute } from './sonos.ts';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { handlesCalendar, openCalendarIntegration } from './calendar/settings.ts';
 import { openLayout } from './layout.ts';
@@ -23,11 +23,16 @@ const dist = join(import.meta.dirname, '../dist');
 if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
   throw new Error('Build Daylight before starting the server.');
 }
+// Read once at startup. The updater swaps the application directory before restarting us.
+const wallScript = /src="(\/assets\/[^"]+\.js)"/.exec(readFileSync(join(dist, 'index.html'), 'utf8'))?.[1];
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
 const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request));
 const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked, {
   activity: layout.activity,
   restart: process.env.INVOCATION_ID ? restartService : undefined,
+  rebootDirectory: process.platform === 'linux' && process.env.INVOCATION_ID &&
+    existsSync('/etc/systemd/system/multi-user.target.wants/daylight-reboot.path')
+    ? process.env.RUNTIME_DIRECTORY : undefined,
   shutdownDirectory: process.platform === 'linux' && process.env.INVOCATION_ID &&
     existsSync('/etc/systemd/system/multi-user.target.wants/daylight-shutdown.path')
     ? process.env.RUNTIME_DIRECTORY : undefined,
@@ -45,7 +50,7 @@ const assetTypes: Record<string, string> = {
 };
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
-  if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/system') {
+  if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/releases' || path === '/api/system') {
     return void appUpdate.handle(request, response);
   }
   if (path === '/api/wall-video') return void wallVideo(request, response);
@@ -56,6 +61,7 @@ const server = createServer((request, response) => {
   if (path === '/api/sonos') return void sonos(request, response);
   if (handlesCalendar(path)) return void calendar(request, response);
   if (path === '/api/activity') return layout.handle(request, response, appUpdate.syncUpdateResult);
+  if (path === '/api/layout' && wallScript) response.setHeader('X-Daylight-Script', wallScript);
   if (handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/preferences') return layout.handle(request, response);
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {
     response.writeHead(404).end();
@@ -67,6 +73,7 @@ const server = createServer((request, response) => {
     response.writeHead(404).end();
     return;
   }
+  if (path === '/') response.setHeader('Cache-Control', 'no-store');
   response.writeHead(200, {
     'Content-Type': path === '/' ? 'text/html; charset=utf-8' : assetTypes[extname(path)],
     'Content-Length': file.size,

@@ -90,7 +90,7 @@ The white Output LED can stay lit even when the sensor reports zero duty cycle. 
 
 ### Update from Daylight
 
-After running the Pi installer, open **Settings → Administration** on the wall or **Overview** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service.
+After running the Pi installer, open **Settings → Administration** on the wall or **Overview** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service. Open **Release history** to browse all published notes after installation. The wall reloads after a phone update once editing and dialogs are closed. For a wall still running an older browser bundle, tap **Settings → Administration → Reload browser** once.
 
 ### Optional Apple Family Calendar
 
@@ -119,10 +119,10 @@ The phone console prompts for the edit PIN when the browser has no unlocked sess
 
 Leave Daylight open in Chromium on the Pi at `http://127.0.0.1:4173` (the kiosk launcher uses this address). Open **Settings → Video** on the wall and scan the QR code with a phone on the same network. Unlock the video remote with your edit PIN, paste a YouTube link, and tap **Send video**. Close Settings on the wall to let the video open. Use the remote to play or pause, skip 15 seconds in either direction, mute or unmute, or adjust the video volume. The Pi needs internet access to load YouTube. Some videos restrict embedded playback, and Chromium may require a tap on **Play**. Tap **Close video** on the wall to return to Daylight.
 
-## Shut down the Raspberry Pi
+## Reboot or shut down the Raspberry Pi
 
-On the wall, open **Settings → Administration → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.
+On the wall, open **Settings → Administration → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Choose **Reboot Pi** to restart the entire device and wait for it to reconnect. **Restart Daylight** in the phone console restarts only the app service. To power off, tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.
 
-For an existing installation, run the installer from a release that includes shutdown to install and enable the systemd shutdown units. The installer preserves the Daylight database and settings. If shutdown fails, check `journalctl -u daylight-shutdown -b` on the Pi.
+For an existing installation, run the latest Pi installer once to install and enable the systemd reboot and shutdown units. The in-app updater alone cannot install these units. The installer preserves the Daylight database and settings. If a power request fails, check `journalctl -u daylight-reboot -u daylight-shutdown -b` on the Pi.
 
 Check startup with `systemctl status daylight` and `journalctl -u daylight -b`. To return to the regular desktop on the next login, remove the `daylight-kiosk` line from the kiosk user’s `labwc/autostart` file.

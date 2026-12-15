@@ -2,7 +2,7 @@ import { Skeleton } from '../ui/Skeleton';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { AdminSettings } from './AdminSettings';
 import type { AdminControls } from './useAdminAccess';
-import { Bell, CalendarDays, CircleHelp, House, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Server, Settings, Shield, Video } from 'lucide-react';
+import { Bell, CalendarDays, House, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Server, Settings, Shield, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
@@ -45,7 +45,6 @@ const groups = [
   { label: 'Support', items: [
     { id: 'setup', label: 'Server Setup', title: 'Server Setup', Icon: Server },
     { id: 'admin', label: 'Administration', title: 'Administration', Icon: Shield },
-    { id: 'help', label: 'Help', title: 'Features at a glance', Icon: CircleHelp },
   ] },
 ] as const;
 type SettingsPage = (typeof groups)[number]['items'][number]['id'];
@@ -113,19 +112,22 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
         <form method="dialog"><DialogCloseButton /></form>
       </header>
       <div className="system-settings-layout">
-        <div className="system-settings-rail" role="tablist" aria-label="Settings topics" aria-orientation="vertical" onKeyDown={moveTab}>
-          {groups.map(({ label, items }) => (
-            <div className="system-settings-group" key={label} role="group" aria-label={label}>
-              <span className="system-settings-group-label" aria-hidden="true">{label}</span>
-              {items.map(({ id, label: itemLabel, Icon }) => (
-                <Button key={id} id={`${idPrefix}-tab-${id}`} variant="quiet" role="tab"
-                  aria-selected={page === id} aria-controls={`${idPrefix}-panel-${id}`}
-                  tabIndex={page === id ? 0 : -1} onClick={() => setPage(id)}>
-                  <Icon size={19} aria-hidden="true" /> <span title={itemLabel}>{itemLabel}</span>
-                </Button>
-              ))}
-            </div>
-          ))}
+        <div className="system-settings-rail">
+          <div role="tablist" aria-label="Settings topics" aria-orientation="vertical" onKeyDown={moveTab}>
+            {groups.map(({ label, items }) => (
+              <div className="system-settings-group" key={label} role="group" aria-label={label}>
+                <span className="system-settings-group-label" aria-hidden="true">{label}</span>
+                {items.map(({ id, label: itemLabel, Icon }) => (
+                  <Button key={id} id={`${idPrefix}-tab-${id}`} variant="quiet" role="tab"
+                    aria-selected={page === id} aria-controls={`${idPrefix}-panel-${id}`}
+                    tabIndex={page === id ? 0 : -1} onClick={() => setPage(id)}>
+                    <Icon size={19} aria-hidden="true" /> <span title={itemLabel}>{itemLabel}</span>
+                  </Button>
+                ))}
+              </div>
+            ))}
+          </div>
+          <HelpGuide />
         </div>
         {topics.map(({ id, title }) => (
           <section key={id} className="system-settings-detail" id={`${idPrefix}-panel-${id}`} role="tabpanel"
@@ -135,7 +137,6 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
               {open && page === 'screen-saver' && <div className="system-settings-rows">
                 <ScreenSaverSettings admin={admin} />
               </div>}
-              {page === 'help' && <HelpGuide />}
               {page === 'setup' && <ServerSetup />}
               {page === 'admin' && <AdminSettings admin={admin} phoneAddresses={phoneAddresses} />}
               {page === 'video' && <div className="system-settings-video">

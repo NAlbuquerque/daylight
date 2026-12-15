@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => {
           const weather = openWeatherRoute(env);
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
-            if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/system') void appUpdate.handle(request, response);
+            if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/releases' || path === '/api/system') void appUpdate.handle(request, response);
             else if (path === '/api/wall-video') void wallVideo(request, response);
             else if (path === '/api/ui-config') uiConfig(request, response);
             else if (path === '/api/weather') void weather(request, response);

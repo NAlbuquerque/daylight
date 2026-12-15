@@ -21,7 +21,7 @@ import { useAdminAccess } from './components/useAdminAccess';
 import { Button } from './ui/Controls';
 import { appearanceKey, applyAppearance, readAppearance } from './ui/appearance';
 import { applyTextSize, readTextSize, textSizeKey } from './ui/textSize';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Dashboard } from './components/Dashboard';
 import { defaultConfiguration, readLayoutSnapshot, type DashboardConfiguration, type LayoutSnapshot } from './domain/dashboard';
 import { visibleTodayEvents } from './modules/today/events';
@@ -167,8 +167,15 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     setWallApp(app);
   }
 
+  // An update started on a phone replaces the server while the kiosk stays open.
+  const deferReload = useRef(false);
+  useLayoutEffect(() => {
+    deferReload.current = !!(draft || settingsDraft || saving || settingsOpen);
+  }, [draft, settingsDraft, saving, settingsOpen]);
+
   useEffect(() => {
     if (saving) return;
+    const loadedScript = document.querySelector('script[type="module"][src]')?.getAttribute('src');
     const controller = new AbortController();
     let layoutTag: string | null = null;
     let timer: ReturnType<typeof setTimeout>;
@@ -178,8 +185,16 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
           headers: layoutTag ? { 'If-None-Match': layoutTag } : undefined,
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
         });
+        if (controller.signal.aborted) return;
+        const script = response.headers.get('X-Daylight-Script');
+        if ((response.ok || response.status === 304) && loadedScript && script && script !== loadedScript
+          && !mockWall && !deferReload.current
+          && !document.querySelector('dialog[open], .wall-preview.arranging, .letter-board-view[data-editing="true"]')) {
+          window.location.reload();
+          return;
+        }
         if (response.status === 304) {
-          if (!controller.signal.aborted) setConnected(true);
+          setConnected(true);
           return;
         }
         if (!response.ok) throw new Error('Layout is unavailable.');
@@ -198,7 +213,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [saving]);
+  }, [saving, mockWall]);
 
   useEffect(() => {
     if (saved && !mockWall) saveConfiguration(saved.configuration);

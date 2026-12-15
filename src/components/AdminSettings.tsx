@@ -1,13 +1,11 @@
 import { Skeleton } from '../ui/Skeleton';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { ShutdownControl } from './ShutdownControl';
 import { Button } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
-import './release-notes.css';
-
-const Markdown = lazy(() => import('react-markdown'));
+import { ReleaseHistory, ReleaseNotes } from './ReleaseHistory';
 
 type UpdateInfo = {
   current?: string;
@@ -108,15 +106,9 @@ export function ReleaseControls({ admin, showInstalled = true, restarting = fals
       || (info?.available ? 'An update is available.' : info?.latest ? 'Daylight is up to date.' : 'Release information unavailable.')}</p>}
     {info?.available && (info.releaseNotes ? <details key={info.latest} className="release-notes">
       <summary>What’s new in {info.latest}</summary>
-      <div className="release-notes-content">
-        <Suspense fallback={<Skeleton label="Loading release notes" />}>
-          <Markdown skipHtml disallowedElements={['img']} urlTransform={(url) => url.startsWith('https://') ? url : undefined}
-            components={{ a: ({ href, children }) => href ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <>{children}</> }}>
-            {info.releaseNotes}
-          </Markdown>
-        </Suspense>
-      </div>
+      <ReleaseNotes notes={info.releaseNotes} />
     </details> : <p>Release notes are unavailable.</p>)}
+    <ReleaseHistory />
     <Button disabled={checking || installing || submitting || restarting} onClick={() => {
       setChecking(true);
       setError('');
