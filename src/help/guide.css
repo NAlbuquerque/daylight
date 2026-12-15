@@ -142,3 +142,10 @@
 }
 .phone-console-access svg { width: clamp(136px, 18vi, 192px); height: auto; border-radius: 8px; }
 .phone-console-access > div { flex: 1 1 180px; min-width: 0; display: grid; justify-items: start; gap: 8px; overflow-wrap: anywhere; }
+
+.orientation-control { display: grid; gap: 10px; width: 100%; min-width: 0; }
+.orientation-control label { display: grid; gap: 8px; font-weight: 600; }
+.orientation-control .ui-select { max-width: 100%; width: min(100%, 360px); }
+.orientation-control p { margin: 0; font-size: var(--type-supporting); color: var(--text-muted); }
+.orientation-control > .ui-button { justify-self: start; }
+.orientation-control > div { display: flex; flex-wrap: wrap; gap: 8px; }

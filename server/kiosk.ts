@@ -5,7 +5,7 @@ type BrowserMode = 'kiosk' | 'window';
 const launcherTimeout = 8000;
 const switchTimeout = 12000;
 
-export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean) {
+export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean, reportDisplay?: (params: URLSearchParams) => string) {
   let launcher: { mode: BrowserMode; seen: number } | undefined;
   let pending: { mode: BrowserMode; expires: number } | undefined;
 
@@ -24,7 +24,8 @@ export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean)
     if (request.method === 'GET') return send(200, { mode: launcher?.mode, switching: !!pending });
     if (request.method !== 'POST') return send(405, { error: 'Method unavailable.' });
 
-    const mode = new URLSearchParams(request.url?.split('?')[1]).get('mode');
+    const params = new URLSearchParams(request.url?.split('?')[1]);
+    const mode = params.get('mode');
     if (request.headers['x-daylight-launcher'] === '1') {
       // Only the local desktop launcher reports mode. Browsers send Fetch Metadata or Origin.
       if (request.headers.origin || request.headers['sec-fetch-mode'] || request.headers['sec-fetch-site']) {
@@ -33,8 +34,9 @@ export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean)
       if (mode !== 'kiosk' && mode !== 'window') return send(400, { error: 'Invalid browser mode.' });
       launcher = { mode, seen: now };
       if (pending?.mode === mode) pending = undefined;
+      const display = params.has('display') && reportDisplay ? ' ' + reportDisplay(params) : '';
       return response.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })
-        .end(pending?.mode ?? mode);
+        .end((pending?.mode ?? mode) + display);
     }
 
     if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });

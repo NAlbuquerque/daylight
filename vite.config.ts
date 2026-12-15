@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => {
             else if (path === '/api/home-assistant') void homeAssistant(request, response);
             else if (path === '/api/sonos') void sonos(request, response);
             else if (handlesCalendar(path)) void calendar(request, response);
-            else if (handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences') layout.handle(request, response);
+            else if (handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences' || path === '/api/orientation') layout.handle(request, response);
             else next();
           });
           server.httpServer?.once('close', layout.close);

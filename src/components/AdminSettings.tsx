@@ -2,6 +2,7 @@ import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
+import { OrientationControl } from './OrientationControl';
 import { ShutdownControl } from './ShutdownControl';
 import { Button } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
@@ -129,6 +130,7 @@ export function AdminSettings({ admin, phoneAddresses }: { admin: AdminControls;
     <h4>Browser</h4>
     <KioskControl admin={admin} />
     <Button onClick={() => window.location.reload()}>Reload browser</Button>
+    <OrientationControl admin={admin} />
     <h4>App lock</h4>
     <p>{admin.configured ? admin.unlocked ? 'Daylight is unlocked on this browser.' : 'Daylight is locked.' : 'Set an edit PIN on the server to enable the app lock.'}</p>
     {admin.configured && (admin.unlocked ? <Button onClick={admin.lock}>Lock Daylight</Button> :

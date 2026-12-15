@@ -30,7 +30,93 @@ browser_pid=
 trap 'if [[ -n $browser_pid ]]; then kill "$browser_pid" 2>/dev/null || true; fi' EXIT
 trap 'exit 0' HUP INT TERM
 
+# Use the desktop session's Wayland connection. A transform preserves mode,
+# scale, power state and the compositor's touchscreen-to-output mapping.
+display=idle
+output=
+rotation=
+rollback=
+deadline=0
+read_display() {
+  display=failed
+  output=
+  rotation=
+  if ! command -v wlr-randr >/dev/null; then display=missing; return; fi
+  local description line name= enabled= count=0
+  description=$(LC_ALL=C timeout 2 wlr-randr 2>/dev/null) || return 0
+  while IFS= read -r line; do
+    if [[ $line =~ ^([^[:space:]]+) ]]; then
+      name=${BASH_REMATCH[1]}
+      enabled=
+    elif [[ $line =~ ^[[:space:]]+Enabled:[[:space:]]+yes && $name =~ ^(HDMI|DP|eDP|DSI|DVI|VGA|LVDS)-[A-Za-z0-9_.-]+$ ]]; then
+      enabled=yes
+      output=$name
+      count=$((count + 1))
+    elif [[ $enabled && $line =~ ^[[:space:]]+Transform:[[:space:]]+([^[:space:]]+) ]]; then
+      rotation=${BASH_REMATCH[1]}
+    fi
+  done <<< "$description"
+  if (( count == 0 )); then display=disconnected
+  elif (( count > 1 )); then display=multiple
+  elif [[ $rotation =~ ^(normal|90|180|270)$ ]]; then display=ready
+  else display=unsupported
+  fi
+}
+
+apply_rotation() {
+  local connector=$1 target=$2
+  if [[ $display == ready && $output == "$connector" && $rotation != "$target" && $target =~ ^(normal|90|180|270)$ ]]; then
+    # A presence sensor may have powered off an otherwise enabled connector.
+    if command -v wlopm >/dev/null; then
+      local power
+      power=$(timeout 1 wlopm 2>/dev/null) || { display=failed; return 0; }
+      if grep -Fxq "$output off" <<< "$power"; then display=disconnected; return 0; fi
+    fi
+    if timeout 2 wlr-randr --output "$output" --transform "$target"; then
+      read_display
+      if [[ $display == ready && $rotation != "$target" ]]; then display=failed; fi
+    else
+      display=failed
+    fi
+  fi
+}
+
 mode=kiosk
+heartbeat() {
+  local reply connector target seconds previous report=$display
+  requested=$mode
+  if [[ $display == ready ]]; then report="ready&output=$output&rotation=$rotation"; fi
+  if ! reply=$(curl --fail --silent --max-time 1 --request POST --header 'X-Daylight-Launcher: 1' \
+      "$base_url/api/kiosk?mode=$mode&display=$report"); then
+    if [[ $rollback && $SECONDS -ge $deadline ]]; then
+      read_display
+      apply_rotation "$rollback" "$prior_rotation"
+    fi
+    return 0
+  fi
+  read -r requested connector target seconds previous <<< "$reply"
+  if [[ $connector == auto || $connector == probe || -z $connector ]]; then
+    if [[ $rollback ]]; then
+      read_display
+      apply_rotation "$rollback" "$prior_rotation"
+      if [[ $display == ready && $output == "$rollback" && $rotation == "$prior_rotation" ]]; then rollback=; fi
+    elif [[ $connector == probe ]]; then read_display
+    else display=idle
+    fi
+    return 0
+  fi
+  if [[ $seconds =~ ^[1-9][0-9]?$ && $previous =~ ^(normal|90|180|270)$ ]]; then
+    rollback=$connector
+    prior_rotation=$previous
+    deadline=$((SECONDS + seconds))
+  else
+    rollback=
+  fi
+  read_display
+  apply_rotation "$connector" "$target"
+}
+
+heartbeat
 failures=0
 while ((failures < 3)); do
   browser=(chromium)
@@ -41,8 +127,7 @@ while ((failures < 3)); do
   next_mode=$mode
 
   while kill -0 "$browser_pid" 2>/dev/null; do
-    requested=$(curl --fail --silent --max-time 1 --request POST --header 'X-Daylight-Launcher: 1' \
-      "$base_url/api/kiosk?mode=$mode") || requested=$mode
+    heartbeat
     if [[ $requested != "$mode" && ($requested == kiosk || $requested == window) ]]; then
       if kill -HUP "$browser_pid" 2>/dev/null; then
         next_mode=$requested

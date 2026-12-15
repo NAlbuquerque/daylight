@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { handlesScreenSaver, openScreenSaver } from './screen-saver.ts';
+import { openOrientation } from './orientation.ts';
 import { openActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 import { isWallAppearance } from '../src/domain/wallAppearance.ts';
@@ -40,6 +41,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     const token = session(request);
     return !!token && !!pinHash && !!sessionLookup.get(sessionKey(token), Date.now());
   }
+  const orientation = openOrientation(database);
   const activity = openActivity(database);
   const failures = new Map<string, { count: number; until: number }>();
 
@@ -126,6 +128,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     if (handlesPhotos(path)) return photos(request, response, path);
     if (handlesScreenSaver(path)) return screenSaver(request, response, path);
 
+    const orientationRequest = path === '/api/orientation';
     const activityRequest = request.url === '/api/activity';
     const accessRequest = request.url === '/api/access';
     const preferencesRequest = request.url === '/api/preferences';
@@ -139,9 +142,10 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
     if (request.method === 'GET') {
       if (accessRequest) return send(200, { configured: !!pinHash, unlocked: unlocked(request) });
-      if ((activityRequest || preferencesRequest) && !onThisDevice(request) && !unlocked(request)) {
+      if ((activityRequest || preferencesRequest || orientationRequest) && !onThisDevice(request) && !unlocked(request)) {
         return send(401, { error: 'Unlock Daylight to continue.' });
       }
+      if (orientationRequest) return send(200, orientation.status());
       if (activityRequest) return sendActivity();
       if (preferencesRequest) return send(200, preferencesSnapshot());
       const { body, etag } = readLayout();
@@ -170,7 +174,10 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
 
     let body = '';
-    let payload: { revision?: unknown; configuration?: unknown; preferences?: unknown; wallAppearance?: unknown; pin?: unknown; action?: unknown; id?: unknown };
+    let payload: {
+      revision?: unknown; configuration?: unknown; preferences?: unknown; wallAppearance?: unknown;
+      pin?: unknown; action?: unknown; id?: unknown; orientation?: unknown; previewId?: unknown;
+    };
     try {
       for await (const chunk of request.setEncoding('utf8').iterator({ destroyOnReturn: false })) {
         body += chunk;
@@ -218,6 +225,11 @@ export function openLayout(dataDirectory: string, pin?: string) {
         response.setHeader('Set-Cookie', `daylight_admin=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`);
         return send(200, { unlocked: true });
       }
+    }
+    if (orientationRequest) {
+      if (!onThisDevice(request) && !unlocked(request)) return send(401, { error: 'Unlock Daylight to continue.' });
+      const { code, body } = orientation.change(payload);
+      return send(code, body);
     }
     if (activityRequest) {
       if (payload.action === 'clear') activity.clearEvents();
@@ -298,6 +310,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
 
   return {
     snapshot,
+    reportDisplay: orientation.report,
     activity,
     unlocked,
     calendarSources,

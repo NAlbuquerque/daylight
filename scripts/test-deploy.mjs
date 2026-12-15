@@ -153,3 +153,69 @@ esac
     }
   });
 }
+
+test('kiosk restores its locked display after reconnect without waking or changing other displays', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'daylight-rotation-'));
+  try {
+    const script = readFileSync('deploy/daylight-kiosk', 'utf8');
+    const functions = script.slice(script.indexOf('display=idle'), script.indexOf('\nheartbeat\n'));
+    const result = run('bash', ['-c', `set -euo pipefail
+      base_url=http://localhost
+      export TEST_DIR="$PWD"
+      timeout() { shift; "$@"; }
+      curl() { echo "$reply_text"; }
+      power_state=on
+      wlopm() { echo "$screen $power_state"; }
+      wlr-randr() {
+        if (( $# )); then
+          echo "$*" >> "$TEST_DIR/changes"
+          echo "$4" > "$TEST_DIR/rotation"
+        else
+          echo "$screen Model"
+          echo "  Enabled: $powered"
+          echo "  Transform: $(cat "$TEST_DIR/rotation")"
+          if [[ $second == yes ]]; then printf 'DP-2 Other\\n  Enabled: yes\\n  Transform: normal\\n'; fi
+        fi
+      }
+      ${functions}
+      reply_text='kiosk HDMI-A-1 270'
+      screen=HDMI-A-1
+      powered=yes
+      second=no
+      echo normal > rotation
+      heartbeat
+      [[ $rotation == 270 ]]
+      heartbeat
+      echo normal > rotation
+      powered=no
+      heartbeat
+      [[ $display == disconnected ]]
+      powered=yes
+      power_state=off
+      heartbeat
+      [[ $display == disconnected ]]
+      power_state=on
+      screen=HDMI-A-2
+      heartbeat
+      screen=HDMI-A-1
+      second=yes
+      heartbeat
+      [[ $display == multiple ]]
+      second=no
+      heartbeat
+      [[ $rotation == 270 ]]
+      reply_text='kiosk HDMI-A-1 90 30 270'
+      heartbeat
+      [[ $rotation == 90 ]]
+      reply_text='kiosk auto'
+      heartbeat
+      [[ $rotation == 270 ]]
+      echo normal > rotation
+      heartbeat
+      [[ $display == idle ]]
+    `], process.env, dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readFileSync(join(dir, 'changes'), 'utf8').trim().split('\n'),
+      ['270', '270', '90', '270'].map((rotation) => '--output HDMI-A-1 --transform ' + rotation));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

@@ -26,7 +26,7 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
 // Read once at startup. The updater swaps the application directory before restarting us.
 const wallScript = /src="(\/assets\/[^"]+\.js)"/.exec(readFileSync(join(dist, 'index.html'), 'utf8'))?.[1];
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
-const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request));
+const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request), layout.reportDisplay);
 const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked, {
   activity: layout.activity,
   restart: process.env.INVOCATION_ID ? restartService : undefined,
@@ -62,7 +62,7 @@ const server = createServer((request, response) => {
   if (handlesCalendar(path)) return void calendar(request, response);
   if (path === '/api/activity') return layout.handle(request, response, appUpdate.syncUpdateResult);
   if (path === '/api/layout' && wallScript) response.setHeader('X-Daylight-Script', wallScript);
-  if (handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/preferences') return layout.handle(request, response);
+  if (handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/preferences' || path === '/api/orientation') return layout.handle(request, response);
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {
     response.writeHead(404).end();
     return;

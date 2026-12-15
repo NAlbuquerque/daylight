@@ -12,6 +12,7 @@ import { SystemPreferences } from './SystemPreferences';
 import { ScreenSaverSettings } from './ScreenSaverSettings';
 import { CalendarSettings } from './CalendarSettings';
 import { ServerSetup } from './ServerSetup';
+import { OrientationControl } from './OrientationControl';
 import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
 import { useAdminAccess, type AdminControls } from './useAdminAccess';
 import { PhotoUpload } from '../modules/photos/PhotoUpload';
@@ -193,6 +194,10 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-regional-heading">
           <h2 id="system-regional-heading">Regional settings</h2>
           <SystemPreferences admin={admin} />
+        </Panel>
+        <Panel as="section" className="phone-console-panel">
+          <h2>Wall display</h2>
+          <OrientationControl admin={admin} />
         </Panel>
         <Panel as="section" className="phone-console-panel">
           <h2>Photos</h2>

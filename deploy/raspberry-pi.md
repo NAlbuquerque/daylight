@@ -43,6 +43,16 @@ tar -xzf daylight.tar.gz deploy/setup-pi.sh
 bash deploy/setup-pi.sh "$PWD/daylight.tar.gz"
 ```
 
+### Lock the wall orientation
+
+The kiosk installer includes `wlr-randr`. After updating an existing kiosk, log out and back in or reboot once to start the new launcher. If Daylight reports that the tool is missing, run `sudo apt install wlr-randr` on the Pi.
+
+1. In Raspberry Pi OS display settings, associate the USB touchscreen with its HDMI display. Verify that all four corners respond in portrait. Daylight uses the desktop’s touch mapping and preserves custom calibration.
+2. On the wall, open **Settings → Administration → Display orientation**. On the phone console, open **Settings → Wall display**. If the picture is correct, tap **Lock current orientation**. This saves the current connector and rotation in the Pi’s SQLite database.
+3. To change rotation, select a direction and tap **Preview rotation**. Test touch before tapping **Keep orientation**. If the controls are hard to reach, use the phone or wait 30 seconds for the previous rotation to return.
+
+The launcher checks the locked connector at startup and during regular kiosk check-ins. It waits for one enabled physical display and leaves other connectors alone. If you move the cable, remove the old lock and lock the new connector. Choose **Automatic → Remove lock** to stop enforcing a rotation. Automatic leaves the current picture in place and allows the desktop to manage it.
+
 ### Optional SEN0610 display control
 
 The Pi release includes `deploy/daylight-presence`, a manual helper that wakes the display when the SEN0610 detects someone and puts it to sleep after the sensor has reported the area clear for 30 minutes. Detecting someone resets the timer and wakes a sleeping display immediately.

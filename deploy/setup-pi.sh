@@ -47,7 +47,7 @@ staging=$(mktemp -d)
 trap 'rm -rf -- "$staging"' EXIT
 archive=${1:-${DAYLIGHT_RELEASE_ARCHIVE:-}}
 packages=(curl ca-certificates xz-utils)
-if "$kiosk"; then packages+=(chromium); fi
+if "$kiosk"; then packages+=(chromium wlr-randr); fi
 if ! dpkg -s "${packages[@]}" > "$staging/packages" 2>/dev/null ||
     [[ $(grep -c '^Status: install ok installed$' "$staging/packages") != "${#packages[@]}" ]]; then
   sudo apt-get update

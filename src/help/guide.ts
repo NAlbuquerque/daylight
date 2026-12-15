@@ -31,6 +31,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Check Installed version in the phone console. If the update failed, look under Activity → General log for the result. The Pi keeps the previous version if the new one fails to start.\nIf the installed version is correct, finish any open edits and close the wall settings. For an older wall browser, use Settings → Administration → Reload browser. This refreshes just that screen.',
   },
   {
+    id: 'display-orientation',
+    title: 'Keep the wall in portrait',
+    summary: 'On the wall, open Settings → Administration → Display orientation. On your phone, open Settings → Wall display. If the picture and touch controls are already correct, tap Lock current orientation. Daylight restores this rotation when the display reconnects or wakes.\nIf the picture is sideways, choose Portrait left or Portrait right and tap Preview rotation. Test touch at the corners of the wall, then tap Keep orientation within 30 seconds. Tap Revert or let the timer run out to undo the change.\nTo release the lock, choose Automatic and tap Remove lock. Raspberry Pi OS then controls rotation.',
+  },
+  {
     id: 'kiosk-mode',
     title: 'Exit or enter kiosk mode',
     summary: 'On the Pi, open Settings → Administration. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. Return to Administration and tap Enter kiosk mode to go full screen. If the launcher is unavailable after an update, log out of the Pi desktop and back in.',

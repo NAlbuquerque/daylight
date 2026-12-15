@@ -122,6 +122,9 @@ try {
   assert.equal((await fetch(`${base}/api/system?view=manage`)).status, 401);
   assert.equal((await fetch(`${base}/api/wall-video?view=remote`)).status, 401);
   assert.equal((await fetch(`${base}/api/preferences`)).status, 200);
+  const orientation = await fetch(`${base}/api/orientation`, { signal: AbortSignal.timeout(5000) });
+  assert.equal(orientation.status, 200);
+  assert.deepEqual(await orientation.json(), { revision: 0, issue: 'offline' });
   const calendars = await fetch(`${base}/api/calendars`, { signal: AbortSignal.timeout(5000) });
   assert.equal(calendars.status, 200);
   assert.deepEqual(await calendars.json(), { calendars: [], data: { status: 'demo' } });
