@@ -19,6 +19,7 @@ import { installDragScroll } from '../ui/dragScroll';
 import { mealFixtures } from '../modules/meals/fixtures';
 import { Dashboard } from './Dashboard';
 import { DashboardModuleView } from './DashboardModuleView';
+import * as gameEffects from './ticTacToeEffects';
 import { WallApps, type WallApp } from './WallApps';
 
 let container: HTMLDivElement;
@@ -861,6 +862,27 @@ it('keeps turns across app switches, locks winning boards, and handles a draw af
   expect(context).toHaveBeenCalledOnce();
 });
 
+it('mutes both marks across restarts and restores sound without changing turns', () => {
+  const playMark = vi.spyOn(gameEffects, 'playMark').mockImplementation(() => {});
+  const close = vi.fn();
+  vi.stubGlobal('AudioContext', class { close = close; });
+  renderApps('tic-tac-toe');
+  const cells = container.querySelectorAll<HTMLButtonElement>('.tic-board button');
+  const sound = container.querySelector<HTMLButtonElement>('[aria-label="Mute sounds"]')!;
+  act(() => cells[0].click());
+  expect(playMark).toHaveBeenCalledWith(expect.anything(), 'X');
+  act(() => sound.click());
+  expect(close).toHaveBeenCalledOnce();
+  expect(sound.getAttribute('aria-label')).toBe('Unmute sounds');
+  act(() => cells[1].click());
+  act(() => container.querySelector<HTMLButtonElement>('.tic-actions button')!.click());
+  act(() => cells[0].click());
+  expect(playMark).toHaveBeenCalledOnce();
+  act(() => sound.click());
+  act(() => cells[1].click());
+  expect(playMark).toHaveBeenLastCalledWith(expect.anything(), 'O');
+});
+
 it('shows the winning color without animation for reduced motion', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   renderApps('tic-tac-toe');
@@ -890,6 +912,23 @@ describe('Quick Turn', () => {
     moves.forEach((index) => act(() => cells[index].click()));
   }
   const draw = () => play(0, 1, 2, 4, 3, 5, 7, 6, 8);
+
+  it('increases tile shake over the last ten seconds and clears it on moves and timeout', () => {
+    const board = container.querySelector<HTMLElement>('.tic-board')!;
+    const shake = () => board.style.getPropertyValue('--shake');
+    toggle();
+    advance(4_999);
+    expect(shake()).toBe('');
+    advance(1);
+    expect(shake()).toBe('0.1');
+    advance(9_000);
+    expect(shake()).toBe('1');
+    play(0);
+    expect(shake()).toBe('');
+    advance(15_000);
+    expect(shake()).toBe('');
+    expect(container.querySelector('.tic-tac-toe[data-winner="X"]')?.hasAttribute('data-turn')).toBe(false);
+  });
 
   it('counts wins across rounds and clears both scores without changing the current turn or clock', () => {
     const scores = () => Array.from(container.querySelectorAll('.tic-scores strong'), (node) => Number(node.textContent));

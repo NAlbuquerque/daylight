@@ -73,12 +73,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'tic-tac-toe',
     title: 'Play Tic Tac Toe',
-    summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Each mark has its own sound. Get three in a row across, down, or diagonally to win and see confetti in your color.\nThe score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',
+    summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Look for an X in the blue glow on the left or an O in the pink glow on the right to see whose turn it is. Each mark has its own sound. Tap the speaker to mute or unmute the game. Get three in a row across, down, or diagonally to win and light up the board in your color with confetti.\nThe score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',
   },
   {
     id: 'quick-turn',
     title: 'Quick Turn in Tic Tac Toe',
-    summary: 'Tap Quick Turn to start a 15-second clock for each move. The bar shrinks as time runs out. Quick Turn also starts automatically after three straight draws. Each further draw cuts the next round to 10 seconds, then 5. Run out of time and the other player wins. A win ends Quick Turn. Tap Quick Turn again to turn it off at any time.',
+    summary: 'Tap Quick Turn to start a 15-second clock for each move. The bar shrinks as time runs out. The tiles start shaking gently with 10 seconds left and move faster as zero approaches. Quick Turn also starts automatically after three straight draws. Each further draw cuts the next round to 10 seconds, then 5. Run out of time and the other player wins. A win ends Quick Turn. Tap Quick Turn again to turn it off at any time.',
   },
   {
     id: 'letter-board',
