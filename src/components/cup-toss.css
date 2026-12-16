@@ -1,0 +1,69 @@
+.cup-instruction {
+  text-align: center;
+  font-size: var(--type-body);
+  font-weight: var(--type-heading-weight);
+}
+.cup-board {
+  position: relative;
+  width: min(100cqw, 1080px, 75cqh);
+  border-radius: 5%;
+  color: var(--player-color);
+  background: var(--surface);
+  box-shadow: 0 3px 8px var(--shadow);
+  overflow: hidden;
+}
+.cup-board > svg { display: block; width: 100%; }
+.cup-progress {
+  position: absolute;
+  inset: 3% 5% auto;
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--type-list);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--type-heading-weight);
+  color: var(--text);
+}
+.cup-progress span:first-child { color: var(--accent); }
+.cup-progress span:last-child { color: var(--pink); }
+.cup-board .cup-launch.ui-button {
+  position: absolute;
+  top: 66.25%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  background: transparent;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.cup-launch:active { cursor: grabbing; }
+.cup-flight { animation: cup-throw linear forwards; }
+@keyframes cup-throw {
+  50% { transform: translate(calc(var(--dx) / 2), calc(var(--dy) / 2 - 80px)) scale(1.22); }
+  100% { transform: translate(var(--dx), var(--dy)) scale(.42); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cup-flight { animation: none; transform: translate(var(--dx), var(--dy)) scale(.42); }
+}
+
+.game-frame.cup-toss {
+  --game-gap: clamp(8px, 1dvh, 18px);
+}
+.cup-toss > * { flex-shrink: 0; }
+.cup-stage {
+  flex: 1 0 374px;
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+@media (max-height: 760px) {
+  .game-frame.cup-toss { padding-block: 60px 12px; }
+  .cup-toss .tic-heading p { line-height: 1.2; }
+  .cup-toss .tic-actions { margin-block: 0; }
+  .cup-stage { flex-basis: 320px; }
+}
