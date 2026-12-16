@@ -1,4 +1,4 @@
-import { RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { CircleHelp, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { Button } from '../ui/Controls';
 import type { useGameEffects } from './useGameEffects';
@@ -27,7 +27,7 @@ function TurnGlow({ mark }: { mark: 'X' | 'O' }) {
 
 type Mark = 'X' | 'O';
 
-export function GameFrame({ title, className, turn, winner, finished, effects, scores, resetScores, restart, action, children }: {
+export function GameFrame({ title, className, turn, winner, finished, effects, scores, resetScores, goal, turnLabel, onHelp, restart, action, children }: {
   title: string;
   className: string;
   turn: Mark;
@@ -35,7 +35,10 @@ export function GameFrame({ title, className, turn, winner, finished, effects, s
   finished: boolean;
   effects: ReturnType<typeof useGameEffects>;
   scores: Record<Mark, number>;
-  resetScores: () => void;
+  resetScores?: () => void;
+  goal?: number;
+  turnLabel?: string;
+  onHelp?: () => void;
   restart: () => void;
   action: ReactNode;
   children: ReactNode;
@@ -56,12 +59,12 @@ export function GameFrame({ title, className, turn, winner, finished, effects, s
         <p role="status" aria-atomic="true" data-celebrating={celebrating}>
           {winner ? Array.from(`${winner} wins!`, (letter, i) => (
             <span key={i} style={{ animationDelay: `${i * 65}ms` }}>{letter}</span>
-          )) : finished ? 'Draw!' : `${turn}’s turn`}
+          )) : finished ? 'Draw!' : turnLabel ?? `${turn}’s turn`}
         </p>
       </div>
-      <div className="tic-scores" role="group" aria-label="Wins">
+      <div className="tic-scores" role="group" aria-label={goal ? 'Points' : 'Wins'}>
         <span data-highlight={highlight === 'X'}>X <strong>{scores.X}</strong></span>
-        <Button variant="quiet" onClick={resetScores}>Reset scores</Button>
+        {goal ? <strong>First to {goal}</strong> : <Button variant="quiet" onClick={resetScores}>Reset scores</Button>}
         <span data-highlight={highlight === 'O'}>O <strong>{scores.O}</strong></span>
       </div>
       {children}
@@ -70,6 +73,9 @@ export function GameFrame({ title, className, turn, winner, finished, effects, s
           <RotateCcw size={20} aria-hidden="true" /> {finished ? 'Play again' : 'Restart'}
         </Button>
         {action}
+        {onHelp && <Button className="game-help" aria-label="Help" aria-haspopup="dialog" onClick={onHelp}>
+          <CircleHelp size={20} aria-hidden="true" /> <span>Help</span>
+        </Button>}
         <Button className="tic-sound" aria-label={soundLabel} title={soundLabel} onClick={() => setMuted(!muted)}>
           <SoundIcon size={20} aria-hidden="true" /> <span>{soundLabel}</span>
         </Button>

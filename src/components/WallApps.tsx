@@ -1,10 +1,12 @@
-import { ArrowLeft, CalendarDays, Check, CloudSun, Gamepad2, Grid3X3, Grip, House, Images, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, CloudSun, Disc3, Gamepad2, Grid3X3, Grip, House, Images, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button, DialogCloseButton } from '../ui/Controls';
 import { defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
 import { DialogPanel, Panel } from '../ui/Panel';
 import { useAppTrayOrder } from './useAppTrayOrder';
 import { WallPageActivity } from '../lib/wallPageActivity';
+import { GameGuide, type GameId } from './GameGuide';
+import { Shuffleboard } from './Shuffleboard';
 import { FourInARow } from './FourInARow';
 import { TicTacToe } from './TicTacToe';
 import './wall-apps.css';
@@ -19,6 +21,7 @@ const apps = [
   { id: 'photos', label: 'Photos', Icon: Images },
   { id: 'tic-tac-toe', label: 'Tic Tac Toe', Icon: Gamepad2 },
   { id: 'four-in-a-row', label: 'Four in a Row', Icon: Grid3X3 },
+  { id: 'shuffleboard', label: 'Shuffleboard', Icon: Disc3 },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
 const defaultOrder = apps.map(({ id }) => id);
@@ -34,7 +37,7 @@ function loadPins(persist: boolean): WallApp[] {
       }
     } catch { /* Storage is optional. */ }
   }
-  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos' && id !== 'four-in-a-row');
+  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos' && id !== 'four-in-a-row' && id !== 'shuffleboard');
 }
 
 function DashboardShortcut({ onBack }: { onBack: () => void }) {
@@ -80,6 +83,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
   const tray = useAppTrayOrder(defaultOrder, persistTrayOrder);
   const [pins, setPins] = useState(() => loadPins(persistTrayOrder));
   const picker = useRef<HTMLDialogElement>(null);
+  const [guide, setGuide] = useState<GameId>();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [editingPins, setEditingPins] = useState(false);
 
@@ -93,7 +97,8 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
 
   useEffect(() => {
     if (paused && picker.current?.open) picker.current.close();
-  }, [paused]);
+    if (paused || guide !== active) setGuide(undefined);
+  }, [paused, active, guide]);
 
   const expanded = dockOpen || keepDockOpen;
   const inward = trayEdge === 'top' ? 1 : -1;
@@ -179,7 +184,12 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     },
   };
 
-  const pages = { dashboard, 'letter-board': letterBoard, photos, weather, calendar, sonos, home, 'tic-tac-toe': <TicTacToe />, 'four-in-a-row': <FourInARow /> };
+  const pages = {
+    dashboard, 'letter-board': letterBoard, photos, weather, calendar, sonos, home,
+    'tic-tac-toe': <TicTacToe onHelp={() => setGuide('tic-tac-toe')} />,
+    'four-in-a-row': <FourInARow onHelp={() => setGuide('four-in-a-row')} />,
+    shuffleboard: <Shuffleboard onHelp={() => setGuide('shuffleboard')} />,
+  };
   const available = tray.order.flatMap((id) => {
     const app = apps.find((entry) => entry.id === id);
     return app && pages[id] != null ? [app] : [];
@@ -196,7 +206,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
           <div key={id} className="wall-app-page" data-app={id} data-touch-scroll={id === 'calendar' ? true : undefined} data-position={id === active ? 'active' : 'inactive'}
             data-fade={transition !== 'instant' && appChange.previous ? (id === active ? 'incoming' : id === appChange.previous ? 'outgoing' : undefined) : undefined}
             inert={paused || id !== active}>
-            <WallPageActivity value={!paused && id === active}>{pages[id]}</WallPageActivity>
+            <WallPageActivity value={!paused && id === active && guide !== id}>{pages[id]}</WallPageActivity>
           </div>
         ))}
       </section>
@@ -263,6 +273,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
           <span aria-hidden="true" />
         </Button>
       </div>
+      {guide && <GameGuide game={guide} onClose={() => setGuide(undefined)} />}
       <DialogPanel ref={picker} className="wall-app-picker" aria-labelledby="wall-app-picker-title"
         onClose={() => { setPickerOpen(false); setEditingPins(false); }}>
         <header>

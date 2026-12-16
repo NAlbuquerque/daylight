@@ -1,0 +1,48 @@
+.game-frame.shuffleboard { --game-gap: clamp(8px, 1dvh, 18px); }
+.shuffle-status, .shuffle-hint {
+  font-size: var(--type-body);
+  font-weight: var(--type-heading-weight);
+  text-align: center;
+}
+.shuffle-hint { color: var(--text-muted); font-size: var(--type-list); }
+.shuffle-stage {
+  flex: 1 0 380px;
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.shuffle-board {
+  position: relative;
+  width: min(100cqw, 53.333cqh);
+  border-radius: 6% / 3.2%;
+  color: var(--player-color);
+  background: var(--surface-strong);
+  box-shadow: 0 3px 8px var(--shadow);
+}
+.shuffle-board > svg { display: block; width: 100%; }
+.shuffle-board .ui-button {
+  position: absolute;
+  top: 75.556%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.shuffle-board .shuffle-launch.ui-button {
+  width: max(56px, 21%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.shuffle-board .shuffle-launch:active { cursor: grabbing; }
+.shuffle-next { white-space: nowrap; }
+@media (max-height: 800px) {
+  .game-frame.shuffleboard { padding-block: 60px 12px; }
+  .shuffleboard .tic-heading p { line-height: 1.2; }
+  .shuffleboard .tic-actions { margin-block: 0; }
+  .shuffle-stage { flex-basis: 320px; }
+}

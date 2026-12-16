@@ -1,0 +1,36 @@
+dialog.game-guide.ui-panel:modal {
+  --dialog-anchor: 50dvh;
+  width: min(820px, 94vw);
+  max-width: none;
+  padding: clamp(16px, 4vw, 40px);
+  overflow: auto;
+}
+.game-guide::backdrop { background: var(--scrim); }
+.game-guide h2 { margin: 0; font-size: var(--type-app-title); line-height: 1.12; text-wrap: balance; }
+.game-guide section {
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  gap: clamp(12px, 3vw, 28px);
+  align-items: center;
+  padding-block: clamp(14px, 2dvh, 32px);
+}
+.game-guide section + section { border-top: 1px solid var(--line); }
+.game-guide section > svg {
+  width: 100%;
+  padding: 8%;
+  border-radius: 14px;
+  background: var(--surface-muted);
+  color: var(--accent);
+}
+.game-guide text { fill: var(--text); stroke: none; font-size: 22px; font-weight: 700; text-anchor: middle; }
+.game-guide h3 { margin: 0; font-size: var(--type-section-title); line-height: 1.2; }
+.game-guide p { margin: 6px 0 0; font-size: var(--type-body); line-height: 1.4; color: var(--text-muted); }
+.game-guide .ui-button { width: 100%; min-height: 52px; }
+@media (max-width: 600px), (max-height: 740px) {
+  .game-guide h2 { font-size: var(--type-section-title); }
+  .game-guide h3 { font-size: var(--type-module-title); }
+  .game-guide p { font-size: var(--type-list); line-height: 1.3; }
+  .game-guide section { padding-block: 12px; }
+  .game-guide section > svg { padding: 4%; }
+  .tic-actions .game-help span { display: none; }
+}

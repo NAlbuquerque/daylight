@@ -17,7 +17,7 @@ function winningLine(board: typeof empty) {
   return lines.find(([a, b, c]) => board[a] && board[a] === board[b] && board[b] === board[c]);
 }
 
-export function TicTacToe() {
+export function TicTacToe({ onHelp }: { onHelp: () => void }) {
   const active = useWallPageActive();
   const effects = useGameEffects(active);
   const { setCelebrating } = effects;
@@ -70,7 +70,7 @@ export function TicTacToe() {
   }
 
   return (
-    <GameFrame title="Tic Tac Toe" className="tic-tac-toe" turn={turn} winner={winner} finished={finished}
+    <GameFrame onHelp={onHelp} title="Tic Tac Toe" className="tic-tac-toe" turn={turn} winner={winner} finished={finished}
       effects={effects} scores={scores} resetScores={() => setScores({ X: 0, O: 0 })} restart={restart}
       action={(
         <Button aria-pressed={limit > 0} onClick={toggleQuickTurn}>

@@ -1,4 +1,4 @@
-.wall-app-page:is([data-app="tic-tac-toe"], [data-app="four-in-a-row"]) { padding-bottom: 0; }
+.wall-app-page:is([data-app="tic-tac-toe"], [data-app="four-in-a-row"], [data-app="shuffleboard"]) { padding-bottom: 0; }
 .game-frame {
   --player-color: var(--accent);
   --action-margin: clamp(10px, 1.2dvh, 22px);

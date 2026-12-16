@@ -1,0 +1,205 @@
+import { Circle, X } from 'lucide-react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { aim, foul, goal, launch, lines, radius, roundScore, shoot, tickMs, type Player, type Puck } from '../domain/shuffleboard';
+import { useWallPageActive } from '../lib/wallPageActivity';
+import { Button } from '../ui/Controls';
+import { GameFrame } from './GameFrame';
+import { useGameEffects } from './useGameEffects';
+import './shuffleboard.css';
+
+const rest = aim(0, 0);
+const zero = { X: 0, O: 0 };
+
+function Disc({ x, y, player, angle = 0, opacity = 1 }: Puck) {
+  const Mark = player === 'X' ? X : Circle;
+  return (
+    <g opacity={opacity} transform={`translate(${x} ${y}) scale(${.55 + .45 * opacity})`} fill={player === 'X' ? 'var(--accent)' : 'var(--pink)'}>
+      <circle cy="4" r={radius} fill="var(--shadow)" />
+      <circle r={radius} stroke="var(--accent-on)" strokeWidth="2" />
+      <circle r="19" fill="none" stroke="var(--accent-on)" opacity=".45" />
+      <g transform={`rotate(${angle * 180 / Math.PI})`}>
+        <path d="M-5 -18.33 A19 19 0 0 1 5 -18.33" fill="none" stroke="var(--accent-on)" strokeWidth="3" strokeLinecap="round" />
+        <Mark x="-14" y="-14" size={28} strokeWidth={3} color="var(--accent-on)" />
+      </g>
+    </g>
+  );
+}
+
+function Lane() {
+  return (
+    <>
+      <rect x="16" y="16" width="448" height="868" rx="14" fill="var(--surface)" stroke="var(--line-subtle)" strokeWidth="3" />
+      {lines.map((y, i) => (
+        <g key={y}>
+          <rect x="17" y={lines[i - 1] ?? 17} width="446" height={y - (lines[i - 1] ?? 17)} fill="var(--accent)" opacity={.12 - i * .04} />
+          <path d={`M16 ${y}H464`} stroke="var(--text-muted)" strokeWidth="2" opacity=".6" />
+          <text x="240" y={y - 37} textAnchor="middle" fontSize="58" fontWeight="700" fill="var(--text-muted)" opacity=".7">{3 - i}</text>
+        </g>
+      ))}
+      <path d={`M16 ${foul}H464`} stroke="var(--text-muted)" strokeWidth="3" strokeDasharray="12 10" opacity=".65" />
+      <path d="M240 744v78m-15-15 15 15 15-15" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" opacity=".5" />
+    </>
+  );
+}
+
+export function Shuffleboard({ onHelp }: { onHelp: () => void }) {
+  const active = useWallPageActive();
+  const effects = useGameEffects(active);
+  const { sound, setCelebrating } = effects;
+  const [scores, setScores] = useState(zero);
+  const [round, setRound] = useState(1);
+  const [shots, setShots] = useState(0);
+  const [board, setBoard] = useState<Puck[]>([]);
+  const [playback, setPlayback] = useState<ReturnType<typeof shoot> | null>(null);
+  const frames = playback?.frames;
+  const [feedback, setFeedback] = useState('');
+  const [pull, setPull] = useState(rest);
+  const elapsed = useRef(0);
+  const drag = useRef<{ id: number; x: number; y: number; scale: number } | null>(null);
+  const complete = shots === 8;
+  const turn: Player = (round + (complete ? 1 : shots)) % 2 ? 'X' : 'O';
+  const winner = scores.X >= goal ? 'X' : scores.O >= goal ? 'O' : undefined;
+  const blocked = !active || complete || !!frames;
+  const points = roundScore(board);
+  const lead = points.X ? 'X' : points.O ? 'O' : undefined;
+
+  function cancel() {
+    drag.current = null;
+    setPull(rest);
+  }
+
+  useEffect(() => {
+    if (!active) cancel();
+  }, [active]);
+
+  useEffect(() => {
+    if (!frames || !active) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let previous = performance.now();
+    let handle: number;
+    function animate(now: number) {
+      if (!frames) return;
+      elapsed.current += Math.max(0, now - previous);
+      previous = now;
+      const index = Math.floor(elapsed.current / tickMs);
+      if (!reduced && index < frames.length - 1) {
+        setBoard(frames[index]);
+        handle = requestAnimationFrame(animate);
+        return;
+      }
+      const end = frames[frames.length - 1];
+      if (playback?.short) setFeedback('Short of the line');
+      else if (playback?.off) setFeedback('Puck off the table');
+      else setFeedback('');
+      setBoard(end);
+      setPlayback(null);
+      setShots(shots + 1);
+      if (shots === 7) {
+        const earned = roundScore(end);
+        const next = { X: scores.X + earned.X, O: scores.O + earned.O };
+        setScores(next);
+        if (!reduced && Math.max(next.X, next.O) >= goal) setCelebrating(true);
+      }
+    }
+    handle = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(handle);
+  }, [active, frames, playback, shots, scores, setCelebrating]);
+
+  function startRound(restart: boolean) {
+    cancel();
+    setPlayback(null);
+    setFeedback('');
+    setBoard([]);
+    setRound(restart ? 1 : round + 1);
+    setShots(0);
+    if (restart) {
+      setScores(zero);
+      setCelebrating(false);
+    }
+  }
+
+  function readPull(event: PointerEvent) {
+    const start = drag.current;
+    if (start?.id !== event.pointerId) return;
+    return aim((event.clientX - start.x) * start.scale, (event.clientY - start.y) * start.scale);
+  }
+
+  function release(shot: typeof pull) {
+    cancel();
+    if (blocked || !shot.ready) return;
+    setFeedback('');
+    elapsed.current = 0;
+    setPlayback(shoot(board, turn, shot));
+    sound(turn);
+  }
+
+  return (
+    <GameFrame onHelp={onHelp} title="Shuffleboard" className="shuffleboard" turn={turn} finished={!!winner} winner={winner}
+      turnLabel={complete ? `${turn} starts next` : undefined}
+      effects={effects} scores={scores} goal={goal} restart={() => startRound(true)} action={null}>
+      <div className="shuffle-status" role="status">
+        Round {round} · {complete ? (lead ? `${lead} +${points[lead]}` : 'No points') : `Puck ${1 + Math.floor(shots / 2)} of 4`}
+      </div>
+      <div className="shuffle-stage">
+        <div className="shuffle-board">
+          <svg viewBox="0 0 480 900" aria-hidden="true">
+            <Lane />
+            {board.map((puck, index) => <Disc key={index} {...puck} />)}
+            {!complete && !frames && <>
+              <g fill="none" stroke="currentColor" strokeWidth="4">
+                <circle cx="240" cy="680" r="40" opacity=".3" />
+                {pull.ready && <>
+                  <circle cx="240" cy="680" r="40" pathLength="100" strokeWidth="7"
+                    transform="rotate(-90 240 680)" strokeDasharray={`${pull.power * 100} 100`} />
+                  <path d={`M240 680l${pull.x} ${pull.y}`} opacity=".6" />
+                  <path d="M240 680v-116" strokeDasharray="1 13" strokeLinecap="round" strokeWidth="6"
+                    transform={`rotate(${-Math.atan2(pull.x, pull.y) * 180 / Math.PI} 240 680)`} />
+                </>}
+              </g>
+              <Disc x={launch.x + pull.x} y={launch.y + pull.y} player={turn} />
+            </>}
+          </svg>
+          {complete && !winner && <Button variant="primary" className="shuffle-next" onClick={() => startRound(false)}>Next round</Button>}
+          {!complete && <Button className="shuffle-launch" data-wall-swipe="local" aria-disabled={blocked}
+            aria-label="Aim with arrow keys, Enter to shoot, Escape to cancel"
+            onPointerDown={(event) => {
+              if (blocked || drag.current || event.button !== 0 || !event.isPrimary) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
+                scale: 480 / event.currentTarget.parentElement!.getBoundingClientRect().width };
+              setFeedback('');
+              setPull(rest);
+            }}
+            onPointerMove={(event) => {
+              const shot = readPull(event);
+              if (shot) setPull(shot);
+            }}
+            onPointerUp={(event) => {
+              const shot = readPull(event);
+              if (shot) release(shot);
+            }}
+            onLostPointerCapture={(event) => { if (drag.current?.id === event.pointerId) cancel(); }}
+            onPointerCancel={(event) => { if (drag.current?.id === event.pointerId) cancel(); }}
+            onKeyDown={(event) => {
+              if (blocked || drag.current) return;
+              const { x, y } = pull;
+              switch (event.key) {
+                case 'ArrowLeft': setPull(aim(x + 2, y)); break;
+                case 'ArrowRight': setPull(aim(x - 2, y)); break;
+                case 'ArrowUp': setPull(aim(x, y + 2)); break;
+                case 'ArrowDown': setPull(aim(x, y - 2)); break;
+                case 'Escape': cancel(); break;
+                case 'Enter': case ' ': release(pull); break;
+                default: return;
+              }
+              event.preventDefault();
+            }} />}
+        </div>
+      </div>
+      <div className="shuffle-hint" role="status">
+        {complete ? 'Round over' : frames ? 'Pucks in play…' : pull.ready ? 'Release to shoot · Center to cancel'
+          : feedback || 'Pull down for power, angle to aim'}
+      </div>
+    </GameFrame>
+  );
+}

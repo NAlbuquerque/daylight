@@ -58,7 +58,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'dashboard-shortcut',
     title: 'Quick return to Dashboard',
-    summary: 'The main Daylight address opens the wall dashboard. From a wall app, tap the Dashboard shortcut to go back. The shortcut hides after 10 seconds.',
+    summary: 'The main Daylight address opens the wall dashboard. From a wall app, tap the Dashboard shortcut to go back. The shortcut hides after 10 seconds. If a refresh fails, Home, Sonos, and weather cards may show the last reading with a “May be out of date” label.',
   },
   {
     id: 'app-tray-order',
@@ -73,12 +73,17 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'tic-tac-toe',
     title: 'Play Tic Tac Toe',
-    summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Look for an X in the blue glow on the left or an O in the pink glow on the right to see whose turn it is. Each mark has its own sound. Tap the speaker to mute or unmute the game. Get three in a row across, down, or diagonally to win and light up the board in your color with confetti.\nThe score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',
+    summary: 'Tap Apps → Tic Tac Toe. Tap Help to pause and see illustrated instructions. Two players take turns on the same screen. X goes first. Look for an X in the blue glow on the left or an O in the pink glow on the right to see whose turn it is. Each mark has its own sound. Tap the speaker to mute or unmute the game. Get three in a row across, down, or diagonally to win and light up the board in your color with confetti.\nThe score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',
   },
   {
     id: 'four-in-a-row',
     title: 'Play Four in a Row',
-    summary: 'Open Apps → Four in a Row. Blue X goes first. Tap anywhere in a column to drop a disc, then wait for it to land. Line up four across, down, or diagonally to win. There’s no time limit.\nTake turns on the same screen or tap Solo to have the computer play pink O. Play again keeps the scores. Reset scores clears both totals. Switching apps keeps your game until the page reloads.',
+    summary: 'Open Apps → Four in a Row. Tap Help to pause and see illustrated instructions. Blue X goes first. Tap anywhere in a column to drop a disc, then wait for it to land. Line up four across, down, or diagonally to win. There’s no time limit.\nTake turns on the same screen or tap Solo to have the computer play pink O. Play again keeps the scores. Reset scores clears both totals. Switching apps keeps your game until the page reloads.',
+  },
+  {
+    id: 'shuffleboard',
+    title: 'Play Shuffleboard',
+    summary: 'Open Apps → Shuffleboard. Tap Help to pause and see illustrated instructions. Pull the center puck down for power, angle it opposite your shot and release. Return to center to cancel. With a keyboard, focus the puck, aim with arrows and press Enter to shoot or Escape to cancel.\nX and O alternate four shots each. Glancing hits spin the pucks. Knock rivals off the sides or far end. Pucks short of the dashed line leave play. A puck must fully cross a scoring line to earn that value. Only pucks ahead of the other player’s best puck score. Tap Next round to continue. First to 15 wins.',
   },
   {
     id: 'quick-turn',

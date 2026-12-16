@@ -894,6 +894,22 @@ it('shows the winning color without animation for reduced motion', () => {
   expect(game.querySelector('[data-celebrating="true"], canvas')).toBeNull();
 });
 
+function openGameGuide() {
+  const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true, value(this: HTMLDialogElement) { this.open = true; },
+  });
+  try {
+    act(() => container.querySelector<HTMLButtonElement>('[data-position="active"] .game-help')!.click());
+  } finally {
+    if (showModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', showModal);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+  }
+  const guide = container.querySelector<HTMLDialogElement>('.game-guide[open]')!;
+  expect(guide.querySelectorAll('section > svg')).toHaveLength(3);
+  return () => act(() => { guide.dispatchEvent(new Event('close')); });
+}
+
 describe('Quick Turn', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -912,6 +928,17 @@ describe('Quick Turn', () => {
     moves.forEach((index) => act(() => cells[index].click()));
   }
   const draw = () => play(0, 1, 2, 4, 3, 5, 7, 6, 8);
+
+  it('freezes Quick Turn while the illustrated guide is open', () => {
+    toggle();
+    advance(5_000);
+    const close = openGameGuide();
+    advance(20_000);
+    expect(clock()?.getAttribute('aria-valuenow')).toBe('10');
+    close();
+    advance(1_000);
+    expect(clock()?.getAttribute('aria-valuenow')).toBe('9');
+  });
 
   it('increases tile shake over the last ten seconds and clears it on moves and timeout', () => {
     const board = container.querySelector<HTMLElement>('.tic-board')!;
@@ -1075,7 +1102,7 @@ it('shifts icons on hold and drag, persists the order, and keeps Settings fixed'
       .toEqual(['letter-board', 'dashboard']);
     touch(row, 'pointerup', 130, 25, 400);
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(
-      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row'],
+      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard'],
     );
     expect(row.nextElementSibling?.textContent).toBe('Apps');
     expect(row.parentElement?.lastElementChild?.textContent).toBe('Settings');
@@ -1280,6 +1307,18 @@ describe('Four in a Row', () => {
     expect(game.querySelector('strong')?.textContent).toBe('1');
   });
 
+  it('waits for Help to close before making the solo move', () => {
+    const { game, tap, wait } = startGame();
+    act(() => game.querySelector<HTMLButtonElement>('[aria-pressed]')!.click());
+    tap(3);
+    const close = openGameGuide();
+    wait(1500);
+    expect(game.querySelectorAll('.four-disc')).toHaveLength(1);
+    close();
+    wait(900);
+    expect(game.querySelectorAll('.four-disc')).toHaveLength(2);
+  });
+
   it('pauses the solo opponent offscreen and cancels pending moves on restart', () => {
     const { game, tap, wait } = startGame();
     act(() => game.querySelector<HTMLButtonElement>('[aria-pressed]')!.click());
@@ -1296,4 +1335,42 @@ describe('Four in a Row', () => {
     wait(1500);
     expect(game.querySelectorAll('.four-disc')).toHaveLength(0);
   });
+});
+
+it('plays alternating Shuffleboard shots and carries points into the next round', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  let frame: FrameRequestCallback | undefined;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frame = callback; return 1; });
+  vi.stubGlobal('cancelAnimationFrame', () => { frame = undefined; });
+  renderApps('shuffleboard');
+  const game = container.querySelector('.shuffleboard')!;
+  const board = game.querySelector<HTMLElement>('.shuffle-board')!;
+  vi.spyOn(board, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 480, 900));
+  const puck = board.querySelector<HTMLButtonElement>('.shuffle-launch')!;
+  puck.setPointerCapture = vi.fn();
+  touch(puck, 'pointerdown', 240, 680, 0);
+  touch(puck, 'pointermove', 240, 825, 30);
+  touch(puck, 'pointerup', 240, 680, 60);
+  expect(puck.getAttribute('aria-disabled')).toBe('false');
+  for (let i = 0; i < 8; i++) {
+    expect(game.getAttribute('data-turn')).toBe(i % 2 ? 'O' : 'X');
+    touch(puck, 'pointerdown', 240, 680, 100);
+    touch(puck, 'pointerup', i === 0 ? 252 : 240, i === 0 ? 810 : 850, 500);
+    expect(puck.getAttribute('aria-disabled')).toBe('true');
+    if (!i) {
+      const close = openGameGuide();
+      expect(frame).toBeUndefined();
+      close();
+      expect(frame).toBeDefined();
+      renderApps('dashboard');
+      expect(frame).toBeUndefined();
+      renderApps('shuffleboard');
+    }
+    act(() => frame!(performance.now()));
+  }
+  expect(game.textContent).toContain('Round 1 · X +3');
+  act(() => game.querySelector<HTMLButtonElement>('.shuffle-next')!.click());
+  expect(game.getAttribute('data-turn')).toBe('O');
+  expect(game.querySelector('.tic-scores strong')!.textContent).toBe('3');
+  expect(game.textContent).toContain('Round 2 · Puck 1 of 4');
 });

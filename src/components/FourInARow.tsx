@@ -25,7 +25,7 @@ function WinningOutline({ line }: { line: number[] }) {
   );
 }
 
-export function FourInARow() {
+export function FourInARow({ onHelp }: { onHelp: () => void }) {
   const active = useWallPageActive();
   const effects = useGameEffects(active);
   const { sound, setCelebrating } = effects;
@@ -65,7 +65,7 @@ export function FourInARow() {
   }
 
   return (
-    <GameFrame title="Four in a Row" className="four-in-a-row" turn={turn} winner={winner} finished={finished}
+    <GameFrame onHelp={onHelp} title="Four in a Row" className="four-in-a-row" turn={turn} winner={winner} finished={finished}
       effects={effects} scores={scores} resetScores={() => setScores({ X: 0, O: 0 })} restart={restart}
       action={(
         <Button aria-pressed={solo} onClick={() => setSolo(!solo)}>

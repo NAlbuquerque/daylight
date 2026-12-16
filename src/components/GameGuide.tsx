@@ -1,0 +1,120 @@
+import { Circle, Timer, X } from 'lucide-react';
+import { useId, useLayoutEffect, useRef } from 'react';
+import { Button } from '../ui/Controls';
+import { DialogPanel } from '../ui/Panel';
+import './game-guide.css';
+
+function Piece({ x, y, o = false }: { x: number; y: number; o?: boolean }) {
+  const Mark = o ? Circle : X;
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <circle r="13" stroke="none" fill={o ? 'var(--pink)' : 'var(--accent)'} />
+      <Mark x="-9" y="-9" size={18} strokeWidth={3} color="var(--accent-on)" />
+    </g>
+  );
+}
+
+function Grid({ win = false }: { win?: boolean }) {
+  return <>
+    <path d="M62 8v96M98 8v96M30 38h100M30 74h100" stroke="var(--text-muted)" strokeWidth="3" />
+    <Piece x={44} y={20} /><Piece x={80} y={56} />
+    <Piece x={80} y={20} o /><Piece x={44} y={92} o />
+    {win ? <>
+      <Piece x={116} y={92} />
+      <rect x="-2" y="-17" width="136" height="34" rx="17" transform="translate(33 9) rotate(45)" />
+    </> : <circle cx="116" cy="92" r="13" strokeDasharray="4 5" />}
+  </>;
+}
+
+function Rack({ win = false }: { win?: boolean }) {
+  return <>
+    {Array.from({ length: 15 }, (_, i) => (
+      <circle key={i} cx={20 + i % 5 * 30} cy={30 + Math.floor(i / 5) * 30} r="13" fill="var(--surface-strong)" stroke="none" />
+    ))}
+    <Piece x={20} y={90} /><Piece x={50} y={90} /><Piece x={80} y={90} />
+    <Piece x={50} y={60} o /><Piece x={80} y={60} o /><Piece x={140} y={90} o />
+    {win ? <>
+      <Piece x={110} y={90} />
+      <rect x="3" y="73" width="124" height="34" rx="17" />
+    </> : <>
+      <Piece x={110} y={17} />
+      <path d="M110 37v31m-8-8 8 8 8-8" />
+    </>}
+  </>;
+}
+
+const guides = {
+  'tic-tac-toe': {
+    title: 'Tic Tac Toe',
+    steps: [
+      ['Take turns', 'Blue X goes first. Tap an empty square to claim it. Pink O plays next.', <Grid />],
+      ['Make a line of three', 'Win across, down or diagonally. A full board with no line is a draw.', <Grid win />],
+      ['Try Quick Turn', 'Start with 15 seconds per move. Draws shorten the clock to 10, then 5 seconds. Run out of time and you lose.', <>
+        <Timer x="34" y="8" size={92} strokeWidth={1.5} />
+        <circle cx="114" cy="78" r="27" fill="var(--surface-muted)" stroke="none" />
+        <text x="114" y="86">15s</text>
+      </>],
+    ],
+  },
+  'four-in-a-row': {
+    title: 'Four in a Row',
+    steps: [
+      ['Drop a disc', 'X starts. Tap a column and your disc falls to the lowest open spot. Then O plays.', <Rack />],
+      ['Connect four', 'Line up four of your discs across, down or diagonally. Block the other player before they do the same.', <Rack win />],
+      ['Play together or solo', 'Take turns on the same screen, or tap Solo to play as X against the computer.', <>
+        <Piece x={27} y={57} />
+        <path d="M51 51h22l-6-6M73 64H51l6 6" />
+        <g stroke="var(--pink)">
+          <rect x="86" y="32" width="63" height="51" rx="14" />
+          <path d="M117 32V17h-9M86 58h-6m69 0h6M105 49v6m25-6v6m-21 12q8 6 17 0" />
+        </g>
+      </>],
+    ],
+  },
+  shuffleboard: {
+    title: 'Shuffleboard',
+    steps: [
+      ['Pull back and release', 'Pull down for power. Pull left to shoot right, or right to shoot left. Return to center to cancel.', <>
+        <circle cx="80" cy="54" r="18" opacity=".5" />
+        <path d="M80 54 42 92" opacity=".5" />
+        <Piece x={42} y={92} />
+        <path d="M80 54 122 12" strokeDasharray="1 8" />
+        <path d="M109 12h13v13" />
+      </>],
+      ['Slide past the dashed line', 'Take turns with four pucks each. Clear the dashed line and stay on the table. You can knock other pucks off.', <>
+        <path d="M22 6v100M138 6v100" stroke="var(--text-muted)" />
+        <path d="M22 76h116" strokeDasharray="5 7" stroke="var(--text-muted)" />
+        <path d="M70 103V72M108 33l20-19m-13 0h13v13" />
+        <Piece x={70} y={54} /><Piece x={94} y={35} o />
+      </>],
+      ['First to 15 wins', 'Count only pucks ahead of your rival’s best puck. Each must fully cross a scoring line. Here X gets 5 points and O gets 0.', <>
+        <path d="M18 37h124M18 75h124" stroke="var(--text-muted)" strokeWidth="2" />
+        <text x="33" y="26">3</text><text x="33" y="64">2</text><text x="33" y="102">1</text>
+        <Piece x={86} y={18} /><Piece x={115} y={56} /><Piece x={68} y={94} o />
+      </>],
+    ],
+  },
+} as const;
+
+export type GameId = keyof typeof guides;
+
+export function GameGuide({ game, onClose }: { game: GameId; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const { title, steps } = guides[game];
+  useLayoutEffect(() => { dialog.current?.showModal(); }, []);
+  return (
+    <DialogPanel ref={dialog} className="game-guide" aria-labelledby={titleId} onClose={onClose}>
+      <h2 id={titleId}>How to play {title}</h2>
+      {steps.map(([heading, body, art]) => (
+        <section key={heading}>
+          <svg viewBox="0 0 160 112" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {art}
+          </svg>
+          <div><h3>{heading}</h3><p>{body}</p></div>
+        </section>
+      ))}
+      <form method="dialog"><Button type="submit" variant="primary">Back to game</Button></form>
+    </DialogPanel>
+  );
+}
