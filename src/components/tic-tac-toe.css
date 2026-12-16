@@ -1,5 +1,5 @@
-.wall-app-page[data-app="tic-tac-toe"] { padding-bottom: 0; }
-.tic-tac-toe {
+.wall-app-page:is([data-app="tic-tac-toe"], [data-app="four-in-a-row"]) { padding-bottom: 0; }
+.game-frame {
   --player-color: var(--accent);
   --action-margin: clamp(10px, 1.2dvh, 22px);
   --board-size: min(100%, 1080px, max(240px, 100dvh - 360px - min(8vw, 94px) - 2 * var(--action-margin)));
@@ -18,13 +18,13 @@
   gap: var(--game-gap);
 }
 @media (max-height: 1480px) {
-  .tic-tac-toe {
+  .game-frame {
     --game-gap: 8px;
     --win-size: 40px;
     padding-block: 68px;
   }
 }
-.tic-tac-toe:is([data-turn="O"], [data-winner="O"]) { --player-color: var(--pink); }
+.game-frame:is([data-turn="O"], [data-winner="O"]) { --player-color: var(--pink); }
 .tic-heading {
   position: relative;
   width: 100%;
@@ -43,7 +43,7 @@
 .tic-o { right: -12px; color: var(--pink); transform: translate(100%, -50%) scaleX(-1); }
 [data-turn="X"] .tic-x { transform: translate(0, -50%); }
 [data-turn="O"] .tic-o { transform: translate(0, -50%) scaleX(-1); }
-.tic-tac-toe h1 { margin: 0; font-size: var(--type-app-title); }
+.game-frame h1 { margin: 0; font-size: var(--type-app-title); }
 .tic-scores {
   display: flex;
   align-items: center;
@@ -127,7 +127,7 @@
   .tic-board [aria-disabled="false"]:hover { background: color-mix(in srgb, var(--player-color) 12%, var(--surface)); }
 }
 
-.tic-tac-toe[data-winner] {
+.game-frame[data-winner] {
   background-color: color-mix(in srgb, var(--player-color) 30%, var(--canvas));
 }
 [data-winner] .tic-board .ui-button {
@@ -139,7 +139,7 @@
   color: var(--accent-on);
 }
 [data-winner] .tic-actions .ui-button[data-variant="primary"] { background: var(--player-color); }
-.tic-tac-toe canvas {
+.game-frame canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -148,15 +148,15 @@
   z-index: 1;
   pointer-events: none;
 }
-.tic-tac-toe p {
+.game-frame p {
   margin: 0;
   font-size: var(--type-section-title);
   font-weight: var(--type-heading-weight);
   line-height: calc(1.25 * var(--win-size));
   height: calc(1.25 * var(--win-size));
 }
-.tic-tac-toe[data-turn] p { color: var(--player-color); font-size: calc(var(--win-size) * .66); }
-.tic-tac-toe[data-winner] p {
+.game-frame[data-turn] p { color: var(--player-color); font-size: calc(var(--win-size) * .66); }
+.game-frame[data-winner] p {
   position: relative;
   z-index: 2;
   font-size: var(--win-size);
@@ -165,9 +165,9 @@
   white-space: pre;
   text-shadow: 0 3px 8px var(--shadow);
 }
-.tic-tac-toe p span { display: inline-block; }
+.game-frame p span { display: inline-block; }
 @media (prefers-reduced-motion: no-preference) {
-  .tic-tac-toe { transition: background-color 240ms ease; }
+  .game-frame { transition: background-color 240ms ease; }
   .tic-peek { transition: transform 260ms ease-out; }
   .tic-board[data-shaking="true"] .ui-button {
     --shift: calc(var(--shake) * clamp(.75px, .14vw, 1.5px));
@@ -176,10 +176,10 @@
   }
   .tic-board .ui-button:nth-child(even) { animation-direction: reverse; }
   .tic-board svg { animation: tic-glow 680ms ease-out; }
-  .tic-tac-toe [data-celebrating="true"] span {
+  .game-frame [data-celebrating="true"] span {
     animation: tic-dance 740ms ease-in-out 5 backwards;
   }
-  .tic-tac-toe [data-celebrating="true"] {
+  .game-frame [data-celebrating="true"] {
     animation: tic-entrance 480ms ease-out;
   }
 }

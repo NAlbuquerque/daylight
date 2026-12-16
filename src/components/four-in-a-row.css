@@ -1,0 +1,71 @@
+.four-board {
+  width: min(100%, 1080px, max(280px, 100dvh - 360px - min(8vw, 94px) - 2 * var(--action-margin)));
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-radius: 4%;
+  padding: 0.5%;
+  background: var(--surface);
+  box-shadow: 0 3px 8px var(--shadow);
+}
+.four-board .ui-button {
+  display: grid;
+  padding: 0;
+  border: 0;
+  border-radius: 50% / 8%;
+  background: transparent;
+  color: var(--player-color);
+  touch-action: manipulation;
+  overflow: hidden;
+}
+.four-board button > svg { width: 40%; height: auto; margin: auto; }
+.four-board [aria-disabled="true"] { cursor: default; }
+.four-board [aria-disabled="true"] > svg { visibility: hidden; }
+.four-board button:focus-visible { outline-offset: -3px; }
+@media (hover: hover) {
+  .four-board [aria-disabled="false"]:hover {
+    background: color-mix(in srgb, var(--player-color) 14%, transparent);
+  }
+}
+.four-slot {
+  display: grid;
+  aspect-ratio: 1;
+  padding: 6%;
+}
+.four-slot::before, .four-disc { grid-area: 1 / 1; border-radius: 50%; }
+.four-slot::before {
+  content: '';
+  background: var(--canvas);
+  box-shadow: inset 0 2px 5px var(--shadow);
+  border: 1px solid var(--line-subtle);
+}
+.four-disc {
+  position: relative;
+  background: var(--accent);
+  color: var(--accent-on);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 5px var(--shadow);
+}
+.four-disc[data-mark="O"] { background: var(--pink); }
+.four-disc svg { width: 65%; height: 65%; stroke-width: 3; }
+.four-outline {
+  position: absolute;
+  grid-area: 1 / 1 / -1 / -1;
+  bottom: 0;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--player-color);
+  stroke-width: .055;
+  filter: drop-shadow(0 0 2px var(--surface));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .four-disc { animation: four-drop 480ms ease-in; }
+}
+@keyframes four-drop {
+  from { transform: translateY(var(--fall)); z-index: 1; }
+  72%, 100% { transform: translateY(0); z-index: 1; }
+  86% { transform: translateY(-12%); z-index: 1; }
+}

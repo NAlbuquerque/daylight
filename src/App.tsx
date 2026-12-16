@@ -72,7 +72,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     try { return localStorage.getItem('daylight.app-tray-edge') === 'bottom' ? 'bottom' : 'top'; }
     catch { return 'top'; }
   });
-  const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'photos' || initialView === 'weather' || initialView === 'calendar' || initialView === 'home' || initialView === 'tic-tac-toe' ? initialView : 'dashboard');
+  const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'photos' || initialView === 'weather' || initialView === 'calendar' || initialView === 'home' || initialView === 'tic-tac-toe' || initialView === 'four-in-a-row' ? initialView : 'dashboard');
 
   const [sonosEnabled, setSonosEnabled] = useState(false);
 

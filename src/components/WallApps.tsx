@@ -1,10 +1,11 @@
-import { ArrowLeft, CalendarDays, Check, CloudSun, Gamepad2, Grip, House, Images, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, CloudSun, Gamepad2, Grid3X3, Grip, House, Images, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button, DialogCloseButton } from '../ui/Controls';
 import { defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
 import { DialogPanel, Panel } from '../ui/Panel';
 import { useAppTrayOrder } from './useAppTrayOrder';
 import { WallPageActivity } from '../lib/wallPageActivity';
+import { FourInARow } from './FourInARow';
 import { TicTacToe } from './TicTacToe';
 import './wall-apps.css';
 
@@ -17,6 +18,7 @@ const apps = [
   { id: 'home', label: 'Home', Icon: House },
   { id: 'photos', label: 'Photos', Icon: Images },
   { id: 'tic-tac-toe', label: 'Tic Tac Toe', Icon: Gamepad2 },
+  { id: 'four-in-a-row', label: 'Four in a Row', Icon: Grid3X3 },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
 const defaultOrder = apps.map(({ id }) => id);
@@ -32,7 +34,7 @@ function loadPins(persist: boolean): WallApp[] {
       }
     } catch { /* Storage is optional. */ }
   }
-  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos');
+  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos' && id !== 'four-in-a-row');
 }
 
 function DashboardShortcut({ onBack }: { onBack: () => void }) {
@@ -177,7 +179,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     },
   };
 
-  const pages = { dashboard, 'letter-board': letterBoard, photos, weather, calendar, sonos, home, 'tic-tac-toe': <TicTacToe /> };
+  const pages = { dashboard, 'letter-board': letterBoard, photos, weather, calendar, sonos, home, 'tic-tac-toe': <TicTacToe />, 'four-in-a-row': <FourInARow /> };
   const available = tray.order.flatMap((id) => {
     const app = apps.find((entry) => entry.id === id);
     return app && pages[id] != null ? [app] : [];

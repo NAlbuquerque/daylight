@@ -931,7 +931,7 @@ describe('Quick Turn', () => {
   });
 
   it('counts wins across rounds and clears both scores without changing the current turn or clock', () => {
-    const scores = () => Array.from(container.querySelectorAll('.tic-scores strong'), (node) => Number(node.textContent));
+    const scores = () => Array.from(container.querySelectorAll('.tic-tac-toe .tic-scores strong'), (node) => Number(node.textContent));
     const reset = () => act(() => container.querySelector<HTMLButtonElement>('.tic-scores button')!.click());
     expect(scores()).toEqual([0, 0]);
     play(0, 3, 1, 4, 2, 5);
@@ -1075,7 +1075,7 @@ it('shifts icons on hold and drag, persists the order, and keeps Settings fixed'
       .toEqual(['letter-board', 'dashboard']);
     touch(row, 'pointerup', 130, 25, 400);
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(
-      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe'],
+      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row'],
     );
     expect(row.nextElementSibling?.textContent).toBe('Apps');
     expect(row.parentElement?.lastElementChild?.textContent).toBe('Settings');
@@ -1243,4 +1243,57 @@ it.each([
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe('Four in a Row', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(gameEffects, 'celebrate').mockImplementation(() => undefined);
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  function startGame() {
+    renderApps('four-in-a-row');
+    const game = container.querySelector('.four-in-a-row')!;
+    const columns = game.querySelectorAll<HTMLButtonElement>('.four-board button');
+    const tap = (column: number) => act(() => columns[column].click());
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    return { game, tap, wait };
+  }
+
+  it('ignores repeated taps, locks a win and keeps the score on replay', () => {
+    const { game, tap, wait } = startGame();
+    tap(0);
+    wait(250);
+    tap(1);
+    expect(game.querySelectorAll('.four-disc')).toHaveLength(1);
+    for (const column of [1, 0, 1, 0, 1, 0, 2]) {
+      wait(600);
+      tap(column);
+    }
+    expect(game.querySelector('[role="status"]')?.textContent).toBe('X wins!');
+    expect(game.querySelectorAll('.four-outline rect')).toHaveLength(1);
+    expect(game.querySelector('.four-outline rect')?.getAttribute('width')).toBe('4');
+    expect(game.querySelectorAll('.four-disc')).toHaveLength(7);
+    act(() => game.querySelector<HTMLButtonElement>('.tic-actions button')!.click());
+    expect(game.querySelectorAll('.four-disc')).toHaveLength(0);
+    expect(game.querySelector('strong')?.textContent).toBe('1');
+  });
+
+  it('pauses the solo opponent offscreen and cancels pending moves on restart', () => {
+    const { game, tap, wait } = startGame();
+    act(() => game.querySelector<HTMLButtonElement>('[aria-pressed]')!.click());
+    tap(3);
+    renderApps('dashboard');
+    wait(1500);
+    expect(game.querySelectorAll('.four-disc')).toHaveLength(1);
+    renderApps('four-in-a-row');
+    wait(900);
+    expect(game.querySelectorAll('.four-disc')).toHaveLength(2);
+    wait(600);
+    tap(2);
+    act(() => game.querySelector<HTMLButtonElement>('.tic-actions button')!.click());
+    wait(1500);
+    expect(game.querySelectorAll('.four-disc')).toHaveLength(0);
+  });
 });

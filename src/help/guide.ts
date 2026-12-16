@@ -76,6 +76,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Tap Apps → Tic Tac Toe. Two players take turns on the same screen. X goes first. Look for an X in the blue glow on the left or an O in the pink glow on the right to see whose turn it is. Each mark has its own sound. Tap the speaker to mute or unmute the game. Get three in a row across, down, or diagonally to win and light up the board in your color with confetti.\nThe score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',
   },
   {
+    id: 'four-in-a-row',
+    title: 'Play Four in a Row',
+    summary: 'Open Apps → Four in a Row. Blue X goes first. Tap anywhere in a column to drop a disc, then wait for it to land. Line up four across, down, or diagonally to win. There’s no time limit.\nTake turns on the same screen or tap Solo to have the computer play pink O. Play again keeps the scores. Reset scores clears both totals. Switching apps keeps your game until the page reloads.',
+  },
+  {
     id: 'quick-turn',
     title: 'Quick Turn in Tic Tac Toe',
     summary: 'Tap Quick Turn to start a 15-second clock for each move. The bar shrinks as time runs out. The tiles start shaking gently with 10 seconds left and move faster as zero approaches. Quick Turn also starts automatically after three straight draws. Each further draw cuts the next round to 10 seconds, then 5. Run out of time and the other player wins. A win ends Quick Turn. Tap Quick Turn again to turn it off at any time.',
