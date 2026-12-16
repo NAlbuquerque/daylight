@@ -168,7 +168,7 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-software-heading">
           <h2 id="system-software-heading">Software update</h2>
-          <ReleaseControls admin={admin} showInstalled={false} restarting={sendingRestart || !!restart || powerPending} onUpdateBusyChange={setUpdating} />
+          <ReleaseControls admin={admin} restarting={sendingRestart || !!restart || powerPending} onUpdateBusyChange={setUpdating} />
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-service-heading">
           <h2 id="system-service-heading">Daylight service</h2>

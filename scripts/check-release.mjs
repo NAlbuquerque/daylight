@@ -50,6 +50,13 @@ try {
   assert.equal(wall.headers.get('cache-control'), 'no-store');
   const html = await wall.text();
   assert.match(html, /<title>Daylight<\/title>/);
+  for (const file of ['horizon.svg', 'horizon-32.png', 'horizon-180.png', 'horizon-192.png']) {
+    const path = `/assets/${file}`;
+    assert.ok(html.includes(path), `Missing ${path} in the app shell`);
+    const icon = await fetch(base + path, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+    assert.equal(icon.status, 200);
+    assert.equal(icon.headers.get('content-type'), file.endsWith('.svg') ? 'image/svg+xml' : 'image/png');
+  }
   const asset = /src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1];
   assert.ok(asset, 'Wall view should reference a packaged script');
   const script = await fetch(`${base}${asset}`, { signal: AbortSignal.timeout(5000) });

@@ -18,7 +18,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'administration',
     title: 'Unlock and update Daylight',
-    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration.\nOn the wall, open Settings → Administration. On your phone, open Overview. Under Software update, tap Check for updates. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nIn Administration, tap Reload browser to refresh the current page or scan the Phone console QR code to open the console on the same network.',
+    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration.\nOn the wall, open Settings → About to find Help, the installed version, and software updates. On your phone, open Overview. Under Software update, tap Check for updates. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nIn Administration, tap Reload browser to refresh the current page or scan the Phone console QR code to open the console on the same network.',
   },
   {
     id: 'send-youtube',

@@ -1,5 +1,5 @@
 import { Skeleton } from '../ui/Skeleton';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { OrientationControl } from './OrientationControl';
@@ -19,9 +19,9 @@ type UpdateInfo = {
   releaseNotes?: string;
 };
 
-export function ReleaseControls({ admin, showInstalled = true, restarting = false, onUpdateBusyChange }: {
+export function ReleaseControls({ admin, header, restarting = false, onUpdateBusyChange }: {
   admin: AdminControls;
-  showInstalled?: boolean;
+  header?: (current?: string) => ReactNode;
   restarting?: boolean;
   onUpdateBusyChange?: (busy: boolean) => void;
 }) {
@@ -100,9 +100,8 @@ export function ReleaseControls({ admin, showInstalled = true, restarting = fals
   }
 
   return <>
-    {!info && checking ? <Skeleton label="Checking for updates" /> : showInstalled
-      ? <p>{info?.current ? `Installed ${info.current}` : 'Installed version unavailable'}{info?.latest ? ` · Latest ${info.latest}` : ''}</p>
-      : info?.latest && <p>Latest release {info.latest}</p>}
+    {header?.(info?.current)}
+    {!info && checking ? <Skeleton label="Checking for updates" /> : info?.latest && <p>Latest release {info.latest}</p>}
     {(info || !checking) && <p role="status">{installing ? info?.updating ? info.status : 'Installing the update. Daylight may restart.' : error || info?.error || info?.status
       || (info?.available ? 'An update is available.' : info?.latest ? 'Daylight is up to date.' : 'Release information unavailable.')}</p>}
     {info?.available && (info.releaseNotes ? <details key={info.latest} className="release-notes">
@@ -124,8 +123,7 @@ export function ReleaseControls({ admin, showInstalled = true, restarting = fals
   </>;
 }
 
-export function AdminSettings({ admin, phoneAddresses }: { admin: AdminControls; phoneAddresses?: string[] }) {
-  const [updating, setUpdating] = useState(false);
+export function AdminSettings({ admin, updating, phoneAddresses }: { admin: AdminControls; updating: boolean; phoneAddresses?: string[] }) {
   return <div className="admin-settings">
     <h4>Browser</h4>
     <KioskControl admin={admin} />
@@ -136,8 +134,6 @@ export function AdminSettings({ admin, phoneAddresses }: { admin: AdminControls;
     {admin.configured && (admin.unlocked ? <Button onClick={admin.lock}>Lock Daylight</Button> :
       <Button onClick={() => admin.requestUnlock()}>Unlock Daylight</Button>)}
     {admin.error && <p role="alert">{admin.error}</p>}
-    <h4>Software update</h4>
-    <ReleaseControls admin={admin} onUpdateBusyChange={setUpdating} />
     <h4>Raspberry Pi</h4>
     <ShutdownControl admin={admin} disabled={updating} />
     <PhoneConsoleAccess addresses={phoneAddresses} />

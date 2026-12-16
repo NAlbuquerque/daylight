@@ -43,9 +43,9 @@ const homeAssistant = openHomeAssistantRoute(process.env);
 const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
 const wallVideo = openWallVideoRoute(layout.unlocked);
 const weather = openWeatherRoute(process.env);
-const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png|jpg|webp)$/;
+const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png|jpg|webp|svg)$/;
 const assetTypes: Record<string, string> = {
-  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml', '.webp': 'image/webp',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css', '.js': 'text/javascript', '.woff': 'font/woff', '.woff2': 'font/woff2',
 };
 const server = createServer((request, response) => {

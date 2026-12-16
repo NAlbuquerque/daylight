@@ -3,10 +3,34 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/horizon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/horizon-192.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/assets/horizon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/horizon-180.png" />
+    <style>
+      .daylight-start {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 0.35em;
+        background: #0b1129;
+        color: white;
+        font: 750 clamp(36px, 8vmin, 88px)/1.1 Inter, system-ui, sans-serif;
+        letter-spacing: -0.05em;
+      }
+      .daylight-start img { width: 2.5em; height: 2.5em; }
+    </style>
     <title>Daylight</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="daylight-start" role="status">
+        <img src="/assets/horizon.svg" alt="" />
+        Daylight
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,8 +1,9 @@
+import { version } from '../../package.json';
 import { Skeleton } from '../ui/Skeleton';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
-import { AdminSettings } from './AdminSettings';
+import { AdminSettings, ReleaseControls } from './AdminSettings';
 import type { AdminControls } from './useAdminAccess';
-import { Bell, CalendarDays, House, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Server, Settings, Shield, Video } from 'lucide-react';
+import { Bell, CalendarDays, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Server, Settings, Shield, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
@@ -45,6 +46,7 @@ const groups = [
   { label: 'Support', items: [
     { id: 'setup', label: 'Server Setup', title: 'Server Setup', Icon: Server },
     { id: 'admin', label: 'Administration', title: 'Administration', Icon: Shield },
+    { id: 'about', label: 'About', title: 'About', Icon: Info },
   ] },
 ] as const;
 type SettingsPage = (typeof groups)[number]['items'][number]['id'];
@@ -81,6 +83,7 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
   savingSettings?: boolean;
 }) {
   const [page, setPage] = useState<SettingsPage>('appearance');
+  const [updating, setUpdating] = useState(false);
   const idPrefix = useId();
 
   function moveTab(event: KeyboardEvent<HTMLDivElement>) {
@@ -127,7 +130,6 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
               </div>
             ))}
           </div>
-          <HelpGuide />
         </div>
         {topics.map(({ id, title }) => (
           <section key={id} className="system-settings-detail" id={`${idPrefix}-panel-${id}`} role="tabpanel"
@@ -138,7 +140,7 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
                 <ScreenSaverSettings admin={admin} />
               </div>}
               {page === 'setup' && <ServerSetup />}
-              {page === 'admin' && <AdminSettings admin={admin} phoneAddresses={phoneAddresses} />}
+              {page === 'admin' && <AdminSettings admin={admin} updating={updating} phoneAddresses={phoneAddresses} />}
               {page === 'video' && <div className="system-settings-video">
                 <PhoneConsoleAccess addresses={phoneAddresses} view="video" />
               </div>}
@@ -166,6 +168,20 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
                   options={trayPositions} onChange={onTrayEdgeChange} />}
               </div>}
             </>}
+            {/* Keep the same update check active for the Pi power controls in Administration. */}
+            {id === 'about' && open && (page === 'about' || page === 'admin' || updating) && (
+              <div className="admin-settings about-settings">
+                <ReleaseControls admin={admin} onUpdateBusyChange={setUpdating} header={(current) => <>
+                  <div className="daylight-about">
+                    <img src="/assets/horizon.svg" alt="" />
+                    <strong>Daylight</strong>
+                    <span>Version {current?.replace(/^v/, '') || version}</span>
+                    <HelpGuide />
+                  </div>
+                  <h4>Software update</h4>
+                </>} />
+              </div>
+            )}
           </section>
         ))}
       </div>

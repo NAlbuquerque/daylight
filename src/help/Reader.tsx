@@ -10,14 +10,14 @@ export function Reader({ history = false, children }: { history?: boolean; child
   const titleId = useId();
   const Icon = history ? History : BookOpen;
   return <>
-    <Button className="reader-open" variant={history ? 'secondary' : 'quiet'} aria-haspopup="dialog"
+    <Button className="reader-open" variant="secondary" aria-haspopup="dialog"
       onClick={() => { setOpen(true); dialog.current?.showModal(); }}>
       <Icon size={20} aria-hidden="true" />{history ? 'Release history' : 'Help'}
     </Button>
     <DialogPanel ref={dialog} className="daylight-reader" data-maximized="true" aria-labelledby={titleId}
       onClose={() => setOpen(false)}>
       <header className="reader-header">
-        <Icon aria-hidden="true" />
+        {history ? <History aria-hidden="true" /> : <img src="/assets/horizon.svg" width="32" height="32" alt="" />}
         <h2 id={titleId}>{history ? 'Release history' : 'Daylight manual'}</h2>
         <form method="dialog"><DialogCloseButton /></form>
       </header>
