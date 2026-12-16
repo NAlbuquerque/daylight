@@ -115,7 +115,7 @@ autostart="${XDG_CONFIG_HOME:-$HOME/.config}/labwc/autostart"
 nano "$autostart"
 ```
 
-Keep `/usr/local/bin/daylight-kiosk &` in the file to launch Chromium at login. Add the line below to wake the display on presence, put it to sleep after 30 minutes of absence, and request that the sensor LEDs turn off. If you already start a presence script, edit its existing startup command so only one process uses `/dev/ttyAMA0`. Without `--leds-off`, the helper leaves the LED settings alone. The white Output LED can stay lit on some units. [SEN0610 LED behavior](deploy/raspberry-pi.md#turn-off-the-sensor-leds-at-startup)
+Keep `/usr/local/bin/daylight-kiosk &` in the file to launch Chromium at login. Add the line below to wake the display on presence, put it to sleep after 10 minutes of absence, and request that the sensor LEDs turn off. If you already start a presence script, edit its existing startup command so only one process uses `/dev/ttyAMA0`. Without `--leds-off`, the helper leaves the LED settings alone. The white Output LED can stay lit on some units. [SEN0610 LED behavior](deploy/raspberry-pi.md#turn-off-the-sensor-leds-at-startup)
 
 ```sh
 /opt/daylight/app/deploy/daylight-presence --leds-off &

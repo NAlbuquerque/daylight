@@ -7,11 +7,23 @@ export const maxScreenSaverPhotoBytes = 1024 * 1024;
 export const screenSaverEndpoint = '/api/screen-saver';
 export const screenSaverPhotoSizesEndpoint = screenSaverEndpoint + '/photo-sizes';
 
+export const boardRotationMinutes = [5, 10, 15, 30] as const;
+export type BoardProtection = {
+  pixelShift: boolean;
+  rotate: boolean;
+  intervalMinutes: (typeof boardRotationMinutes)[number];
+  photoBreaks: boolean;
+};
+export const defaultBoardProtection: BoardProtection = {
+  pixelShift: true, rotate: true, intervalMinutes: 5, photoBreaks: false,
+};
+
 export type ScreenSaverSettings = {
   enabled: boolean;
   delayMinutes: (typeof screenSaverDelays)[number];
   style: (typeof screenSaverStyles)[number];
   photoIds: string[];
+  protection?: BoardProtection;
   // Older layouts store "current", "random", or a single preset ID.
   boardSource?: string | BoardSelection;
   showClock?: boolean;
@@ -70,9 +82,12 @@ export function isScreenSaverPhotoId(value: unknown): value is string {
 
 export function isScreenSaverSettings(value: unknown): value is ScreenSaverSettings {
   if (!value || typeof value !== 'object') return false;
-  const { enabled, delayMinutes, style, photoIds, boardSource, showClock, shufflePhotos } = value as Partial<ScreenSaverSettings>;
+  const { enabled, delayMinutes, style, photoIds, boardSource, protection, showClock, shufflePhotos } = value as Partial<ScreenSaverSettings>;
   return typeof enabled === 'boolean' && delayMinutes !== undefined && screenSaverDelays.includes(delayMinutes)
     && validBoardSource(boardSource)
+    && (protection === undefined || (protection !== null && typeof protection === 'object'
+      && typeof protection.pixelShift === 'boolean' && typeof protection.rotate === 'boolean'
+      && typeof protection.photoBreaks === 'boolean' && boardRotationMinutes.includes(protection.intervalMinutes)))
     && (showClock === undefined || typeof showClock === 'boolean')
     && (shufflePhotos === undefined || typeof shufflePhotos === 'boolean')
     && style !== undefined && screenSaverStyles.includes(style)

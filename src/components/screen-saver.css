@@ -108,6 +108,18 @@
   place-items: center;
 }
 
+.screen-saver-cycle,
+.screen-saver-board {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .screen-saver-cycle { transition: opacity 600ms ease-in-out; }
+  .screen-saver-cycle[data-leaving="true"] { opacity: 0; }
+}
+
 .wall-screen-saver .letter-board-view {
   inline-size: 100%;
   block-size: 100%;

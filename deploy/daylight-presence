@@ -7,7 +7,7 @@ import time
 import serial
 
 
-DISPLAY_IDLE_SECONDS = 30 * 60
+DISPLAY_IDLE_SECONDS = 10 * 60
 
 
 def send_command(sensor, command):

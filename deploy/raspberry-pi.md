@@ -55,7 +55,7 @@ The launcher checks the locked connector at startup and during regular kiosk che
 
 ### Optional SEN0610 display control
 
-The Pi release includes `deploy/daylight-presence`, a manual helper that wakes the display when the SEN0610 detects someone and puts it to sleep after the sensor has reported the area clear for 30 minutes. Detecting someone resets the timer and wakes a sleeping display immediately.
+The Pi release includes `deploy/daylight-presence`, a manual helper that wakes the display when the SEN0610 detects someone and puts it to sleep after the sensor has reported the area clear for 10 minutes. Detecting someone resets the timer and wakes a sleeping display immediately.
 
 1. Shut down and unplug the Pi. Set switch **2** on the sensor toward **UART**. Connect the sensor to the Pi 5 using the **physical** GPIO header pin numbers below.
 
@@ -82,9 +82,9 @@ The Pi release includes `deploy/daylight-presence`, a manual helper that wakes t
    /opt/daylight/app/deploy/daylight-presence
    ```
 
-   Step out of the sensor's range for 30 minutes, then walk back into view to wake the display. Press **Ctrl+C** to stop the helper. If the display is still asleep, run `wlopm --on '*'` from the same desktop session to wake it.
+   Step out of the sensor's range for 10 minutes, then walk back into view to wake the display. Press **Ctrl+C** to stop the helper. If the display is still asleep, run `wlopm --on '*'` from the same desktop session to wake it.
 
-If the display never sleeps, check the sensor's UART reports with the helper stopped. Run `stty -F /dev/ttyAMA0 9600 raw -echo`, then `timeout 30 cat /dev/ttyAMA0`. `$DFHPD,1,...` means presence detected. `$DFHPD,0,...` means the area is clear. The helper starts the 30-minute countdown on the first clear report.
+If the display never sleeps, check the sensor's UART reports with the helper stopped. Run `stty -F /dev/ttyAMA0 9600 raw -echo`, then `timeout 30 cat /dev/ttyAMA0`. `$DFHPD,1,...` means presence detected. `$DFHPD,0,...` means the area is clear. The helper starts the 10-minute countdown on the first clear report.
 
 #### Turn off the sensor LEDs at startup
 
