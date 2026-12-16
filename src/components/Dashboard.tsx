@@ -1,3 +1,4 @@
+import { useDashboardSnapshot } from '../lib/useDashboardSnapshot';
 import type { MealPlan } from '../modules/meals/plan';
 import type { HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
 import { defaultArrangeHoldMs } from '../domain/uiConfig';
@@ -65,6 +66,15 @@ function arrangeSize(size: ModuleSize) {
 }
 
 export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+  const devices = useDashboardSnapshot(home, 30 * 60_000);
+  const playback = useDashboardSnapshot(sonos, 5 * 60_000);
+  const favorites = useDashboardSnapshot(sonos?.status === 'disabled' ? undefined : sonosFavorites?.list, 30 * 60_000);
+  const stale: Partial<Record<ModuleId, boolean>> = {
+    home: devices !== home,
+    sonos: playback !== sonos || (!!favorites && favorites !== sonosFavorites?.list),
+    weather: weather?.forecastStale,
+    'time-weather': weather?.forecastStale,
+  };
   const [isArranging, setIsArranging] = useState(false);
   const suppressAddClick = useRef(false);
   const placedModule = useRef<ModuleId | null>(null);
@@ -336,22 +346,23 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
                 <DashboardModuleView
                   id={module.id}
                   size={module.size}
-                  homeControls={homeControls}
+                  homeControls={stale.home ? undefined : homeControls}
                   onOpenPhotos={onOpenPhotos}
                   onOpenHome={onOpenHome}
                   onOpenWeather={onOpenWeather}
                   onOpenCalendar={onOpenCalendar}
                   onOpenSonos={onOpenSonos}
-                  sonosControls={sonosControls}
-                  sonosFavorites={sonosFavorites}
+                  sonosControls={playback !== sonos ? undefined : sonosControls}
+                  sonosFavorites={sonosFavorites && { ...sonosFavorites, list: favorites }}
                   data={module.id === 'weather' || module.id === 'time-weather' ? { weather }
                     : module.id === 'photos' ? { photo }
                     : module.id === 'meals' ? { meals }
-                    : module.id === 'sonos' ? { sonos } : module.id === 'home' ? { home, thermostatHistory } : (module.id === 'agenda' || module.id === 'countdown') && calendar
+                    : module.id === 'sonos' ? { sonos: playback } : module.id === 'home' ? { home: devices, thermostatHistory } : (module.id === 'agenda' || module.id === 'countdown') && calendar
                     ? { agenda: calendar.data, refreshFailed: calendar.refreshFailed, calendars: calendar.calendars, travel, upcoming: calendar.upcoming, week: calendar.week } : undefined}
                   preferences={configuration.regionalPreferences}
                   moduleSettings={configuration.moduleSettings}
                 />
+                {stale[module.id] && <small className="module-stale" role="status">May be out of date</small>}
               </div>
               {isArranging ? (
                 <Panel surface="overlay" className="module-actions">

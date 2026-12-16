@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CalendarSnapshot } from './events';
 import { defaultConfiguration } from '../../domain/dashboard';
 import { CalendarApp } from '../calendar/CalendarApp';
+import { useTravelEstimate } from './useTravelEstimate';
 import { useCalendar, useCalendarSnapshot } from './useCalendar';
 
 const calendars = [{ id: 'family', label: 'Family', color: '#456744' }, { id: 'school', label: 'School', color: '#664788' }];
@@ -164,4 +165,24 @@ it('isolates dashboard queries and retries with the last successful schedule unt
   await act(async () => vi.advanceTimersByTimeAsync(20_000));
   expect(host.textContent).toBe('');
   expect(request).toHaveBeenCalledTimes(5);
+});
+
+it('resumes the travel refresh schedule for the same event after a quick dashboard return', async () => {
+  function Travel({ id }: { id?: string }) {
+    const estimate = useTravelEstimate(id);
+    return <output>{estimate?.minutes}</output>;
+  }
+  request.mockResolvedValueOnce(Response.json({ eventId: 'school', minutes: 12 }))
+    .mockResolvedValueOnce(Response.json({ eventId: 'school', minutes: 15 }))
+    .mockResolvedValueOnce(Response.json({ eventId: 'park', minutes: 5 }));
+  await act(async () => root.render(<Travel id="school" />));
+  await act(async () => root.render(<Travel />));
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  await act(async () => root.render(<Travel id="school" />));
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(host.textContent).toBe('12');
+  await act(async () => vi.advanceTimersByTimeAsync(570_000));
+  expect(host.textContent).toBe('15');
+  await act(async () => root.render(<Travel id="park" />));
+  expect(host.textContent).toBe('5');
 });

@@ -377,7 +377,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
       photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : photos.library || photos.error ? undefined : null} onOpenPhotos={() => switchWallApp('photos')}
       onOpenHome={() => switchWallApp('home')}
       sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
-      sonos={sonosEnabled ? sonos.state : { status: 'disabled' }}
+      sonos={sonosEnabled ? sonos.dashboard : { status: 'disabled' }}
       sonosControls={sonosEnabled ? sonos : undefined}
       onOpenSonos={sonosEnabled ? () => switchWallApp('sonos') : undefined}
       configuration={configuration} meals={meals} calendar={calendar} travel={travel}

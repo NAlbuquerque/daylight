@@ -20,7 +20,8 @@ export function useHomeAssistant(active: boolean) {
         const response = await fetch(endpoint, {
           headers, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
         });
-        next = await response.json() as HomeSnapshot;
+        next = response.status === 401 || response.status === 403
+          ? { status: 'wall-only' } : await response.json() as HomeSnapshot;
       } catch {
         next = { status: 'offline' };
       }

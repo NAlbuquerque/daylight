@@ -42,7 +42,9 @@ export function useSonos(active: boolean, fullScreen = false) {
       try {
         const url = stateQuery ? `/api/sonos?${stateQuery}${roomVolumesVisible ? '' : '&volumes=0'}` : '/api/sonos';
         const response = await fetch(url, { signal: controller.signal });
-        const next = response.ok ? await response.json() as SonosState : { status: 'unavailable' } as const;
+        const next = response.ok ? await response.json() as SonosState
+          : response.status === 401 || response.status === 403 ? { status: 'disabled' } as const
+          : { status: 'unavailable' } as const;
         observe(next);
       } catch {
         observe({ status: 'unavailable' });
@@ -59,17 +61,18 @@ export function useSonos(active: boolean, fullScreen = false) {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
-      let next: SonosFavorites = { status: 'unavailable' };
+      let next: SonosFavorites | undefined = { status: 'unavailable' };
       try {
         const response = await fetch('/api/sonos?favorites', { signal: controller.signal });
         if (response.ok) {
-          const data = await response.json() as SonosFavorites;
+          const data = await response.json() as SonosFavorites | { status: 'disabled' };
+          if (data.status === 'disabled') next = undefined;
           if (data.status === 'ready' && Array.isArray(data.items)) next = data;
-        }
+        } else if (response.status === 401 || response.status === 403) next = undefined;
       } catch { /* A subsequent poll can recover. */ }
       if (controller.signal.aborted) return;
       setList(next);
-      timer = setTimeout(poll, next.status === 'ready' ? 60_000 : 10_000);
+      timer = setTimeout(poll, next?.status === 'ready' ? 60_000 : 10_000);
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
@@ -131,7 +134,7 @@ export function useSonos(active: boolean, fullScreen = false) {
   }
 
   return {
-    state, pending, changingTrack, error, send,
+    state, dashboard: snapshots.dashboard, pending, changingTrack, error, send,
     roomControls: {
       system, selectRoom, applyRooms, setVolumesVisible: setRoomVolumesVisible,
       volumesReady: fullScreen && snapshot?.target === target && !!snapshot?.includesRoomVolumes,
