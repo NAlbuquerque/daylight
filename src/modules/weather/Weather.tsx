@@ -68,7 +68,7 @@ export function Weather({ preferences, data = sampleWeather, sampleTime, onOpen 
   const automatic = reveal > 0.5 ? 1 : reveal;
 
   function start(event: PointerEvent<HTMLElement>) {
-    if (!event.isPrimary || event.button !== 0 || gesture.current) return;
+    if (event.button !== 0 || gesture.current) return;
     suppressTap.current = false;
     if (data.status !== 'ready' || !data.tomorrow || (event.target as Element).closest('button, .arranging')) return;
     const horizontal = !!event.currentTarget.closest('.size-wide');

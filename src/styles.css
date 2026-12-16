@@ -101,7 +101,7 @@
   .wall-preview .module-actions { padding-inline: 3px; }
   .wall-preview .module-size-group { gap: 2px; }
 }
-.drag-preview { position: fixed; z-index: 10; pointer-events: none; left: clamp(min(128px, 50vw), var(--drag-x), max(50vw, calc(100vw - 128px))); transform: translate(-50%, -125%); border-radius: 14px; background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: 10px 14px; box-shadow: 0 6px 22px var(--shadow); font-size: var(--type-body); }
+.drag-preview { position: fixed; z-index: 10; pointer-events: none; top: 0; left: 0; transform: translate3d(clamp(min(128px, 50vw), var(--drag-x), max(50vw, calc(100vw - 128px))), var(--drag-y), 0) translate(-50%, -125%); border-radius: 14px; background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: 10px 14px; box-shadow: 0 6px 22px var(--shadow); font-size: var(--type-body); }
 .drag-preview { width: max-content; max-width: min(240px, calc(100vw - 16px)); white-space: nowrap; }
 .drag-preview > svg { flex: none; }
 .drag-preview :is(.drag-preview-label, small) { overflow: hidden; text-overflow: ellipsis; }

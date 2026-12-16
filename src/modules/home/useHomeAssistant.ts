@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { initialRetryMs, useInitialRetry } from '../../lib/useInitialRetry';
 import type { HomeSnapshot, ThermostatHistory } from './types';
 
 const endpoint = '/api/home-assistant';
@@ -10,6 +11,7 @@ export function useHomeAssistant(active: boolean) {
   const [error, setError] = useState('');
   const sending = useRef(false);
 
+  const shouldRetry = useInitialRetry();
   useEffect(() => {
     if (!active || pending) return;
     const controller = new AbortController();
@@ -26,6 +28,10 @@ export function useHomeAssistant(active: boolean) {
         next = { status: 'offline' };
       }
       if (controller.signal.aborted) return;
+      if (shouldRetry(next.status === 'offline')) {
+        timer = window.setTimeout(refresh, initialRetryMs);
+        return;
+      }
       setSnapshot(next);
       if (next.status === 'ready' || next.status === 'offline') timer = window.setTimeout(refresh, 15_000);
     }
@@ -34,7 +40,7 @@ export function useHomeAssistant(active: boolean) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [active, pending]);
+  }, [active, pending, shouldRetry]);
 
   async function setLights(ids: string[], on: boolean) {
     if (sending.current || !ids.length) return;

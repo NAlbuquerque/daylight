@@ -123,7 +123,7 @@ export function openWeatherRoute(env: Record<string, string | undefined>, reques
     if (data.status === 'ready') lastForecast = { data, time: Date.now() };
     const cached = data.status === 'offline' && lastForecast && Date.now() - lastForecast.time < 60 * 60_000
       ? { ...lastForecast.data, forecastStale: true } : data;
-    forecast = { data: cached, expires: Date.now() + (data.status === 'ready' ? refreshMs : 60_000) };
+    forecast = { data: cached, expires: Date.now() + (data.status === 'ready' ? refreshMs : cached.status === 'ready' ? 60_000 : 1_000) };
     return cached;
   }
 

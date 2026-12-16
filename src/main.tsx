@@ -23,6 +23,10 @@ if (import.meta.env.DEV && view === 'modules') {
   void import('./dev/WallPreview').then(({ WallPreview }) => {
     root.render(<StrictMode><WallPreview /></StrictMode>);
   });
+} else if (view === 'touch') {
+  void import('./components/TouchTest').then(({ TouchTest }) => {
+    root.render(<StrictMode><TouchTest /></StrictMode>);
+  });
 } else if (view === 'upload') {
   void import('./modules/photos/PhotoUpload').then(({ UploadPage }) => {
     root.render(<StrictMode><UploadPage /></StrictMode>);

@@ -3,6 +3,7 @@ import { usePhotos } from './modules/photos/usePhotos';
 import { photosEndpoint } from './domain/photos';
 import { boardSelection, screenSaverPhotoUrl } from './domain/screenSaver';
 import { WallScreenSaver } from './components/WallScreenSaver';
+import { initialRetryMs } from './lib/useInitialRetry';
 import { useWallIdle } from './lib/useWallIdle';
 import { WallVideo } from './components/WallVideo';
 import { FrontDoor } from './modules/home/FrontDoor';
@@ -74,19 +75,30 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   });
   const [wallApp, setWallApp] = useState<WallApp>(initialView === 'board' ? 'letter-board' : initialView === 'photos' || initialView === 'weather' || initialView === 'calendar' || initialView === 'home' || initialView === 'tic-tac-toe' || initialView === 'four-in-a-row' || initialView === 'shuffleboard' ? initialView : 'dashboard');
 
-  const [sonosEnabled, setSonosEnabled] = useState(false);
+  const [sonosConfig, setSonosConfig] = useState<'loading' | 'enabled' | 'disabled' | 'unavailable'>('loading');
+  const sonosEnabled = sonosConfig === 'enabled';
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch('/api/sonos?config', { signal: controller.signal })
-      .then(async (response) => response.ok && (await response.json()).enabled === true)
-      .then((enabled) => {
+    let timer: ReturnType<typeof setTimeout>;
+    async function loadSonos(retry: boolean) {
+      try {
+        const response = await fetch('/api/sonos?config', {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+        });
+        if (response.status >= 500) throw new Error('Sonos configuration unavailable.');
+        const enabled = response.ok && (await response.json()).enabled === true;
         if (controller.signal.aborted) return;
-        setSonosEnabled(enabled);
+        setSonosConfig(enabled ? 'enabled' : 'disabled');
         if (enabled && initialView === 'sonos') setWallApp('sonos');
-      })
-      .catch(() => {});
-    return () => controller.abort();
+      } catch {
+        if (controller.signal.aborted) return;
+        if (retry) timer = setTimeout(() => loadSonos(false), initialRetryMs);
+        else setSonosConfig('unavailable');
+      }
+    }
+    void loadSonos(true);
+    return () => { controller.abort(); clearTimeout(timer); };
   }, []);
 
   const [arrangeHoldMs, setArrangeHoldMs] = useState(defaultArrangeHoldMs);
@@ -139,10 +151,9 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const latestPhoto = photos.library?.photos.at(-1);
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
-  const calendarSnapshot = useCalendar(configuration.regionalPreferences.timeZone,
+  const { calendar: calendarSnapshot, countdown } = useCalendar(configuration.regionalPreferences.timeZone,
     settingsOpen || (dashboardActive && (showCountdown || showAgenda)), showCountdown, showAgenda);
-  const calendar = calendarSnapshot?.data.status === 'demo' ? undefined
-    : calendarSnapshot ?? { calendars: [], data: { status: 'loading' as const } };
+  const calendar = calendarSnapshot.data.status === 'demo' ? undefined : calendarSnapshot;
   const travelEvent = wallVisible && wallApp === 'dashboard' && !draft && saved && calendar?.data.status === 'ready'
     && configuration.moduleSettings.agenda.showTravelEstimates !== false
     && calendar.travelCalendars && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled)
@@ -377,10 +388,10 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
       photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : photos.library || photos.error ? undefined : null} onOpenPhotos={() => switchWallApp('photos')}
       onOpenHome={() => switchWallApp('home')}
       sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
-      sonos={sonosEnabled ? sonos.dashboard : { status: 'disabled' }}
+      sonos={sonosConfig === 'loading' ? undefined : sonosConfig === 'enabled' ? sonos.dashboard : { status: sonosConfig }}
       sonosControls={sonosEnabled ? sonos : undefined}
       onOpenSonos={sonosEnabled ? () => switchWallApp('sonos') : undefined}
-      configuration={configuration} meals={meals} calendar={calendar} travel={travel}
+      configuration={configuration} meals={meals} calendar={calendar} countdown={countdown.data.status === 'demo' ? undefined : countdown} travel={travel}
       onChange={edit}
       onOpenWeather={() => switchWallApp('weather')}
       onOpenCalendar={() => switchWallApp('calendar')}

@@ -27,6 +27,7 @@ interface Props {
   weather?: WeatherData;
   configuration: DashboardConfiguration;
   calendar?: CalendarSnapshot;
+  countdown?: CalendarSnapshot;
   photo?: string | null;
   onOpenPhotos?: () => void;
   meals?: MealPlan;
@@ -51,7 +52,7 @@ interface Props {
   overlayHost?: HTMLElement | null;
 }
 
-type Gesture = { source: ModuleId; x: number; y: number; kind: 'move' | 'add' };
+type Gesture = { pointer: number; source: ModuleId; x: number; y: number; kind: 'move' | 'add' };
 
 type DropPreview = ModuleDrop & { axis: 'horizontal' | 'vertical' };
 const moduleIcons = { clock: Clock, weather: CloudSun, 'time-weather': CloudSun, agenda: CalendarDays, home: House, countdown: Timer, sonos: Music2, photos: Images, meals: Utensils };
@@ -65,7 +66,7 @@ function arrangeSize(size: ModuleSize) {
   return size === 'small' ? 'medium' : size;
 }
 
-export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
   const devices = useDashboardSnapshot(home, 30 * 60_000);
   const playback = useDashboardSnapshot(sonos, 5 * 60_000);
   const favorites = useDashboardSnapshot(sonos?.status === 'disabled' ? undefined : sonosFavorites?.list, 30 * 60_000);
@@ -79,6 +80,7 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
   const suppressAddClick = useRef(false);
   const placedModule = useRef<ModuleId | null>(null);
   const [drag, setDrag] = useState<{ source: ModuleId; drop: DropPreview | null; order?: DashboardModule[]; x: number; y: number } | null>(null);
+  const dragPreview = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const arrangeHold = useRef<{ pointer: number; cancel: () => void } | null>(null);
   const ignoreHoldClick = useRef(false);
@@ -167,9 +169,9 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
   }
 
   function startGesture(event: PointerEvent<HTMLElement>, module: DashboardModule, kind: Gesture['kind']) {
-    if (!event.isPrimary || event.button !== 0 || gesture.current) return;
+    if (event.button !== 0 || gesture.current) return;
     if (kind === 'add') suppressAddClick.current = false;
-    gesture.current = { source: module.id, x: event.clientX, y: event.clientY, kind };
+    gesture.current = { pointer: event.pointerId, source: module.id, x: event.clientX, y: event.clientY, kind };
     // The source card can move in the DOM during preview, so capture on the stable grid.
     const capture = kind === 'move' ? grid.current : event.currentTarget;
     capture?.setPointerCapture(event.pointerId);
@@ -177,7 +179,7 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
 
   function moveGesture(event: PointerEvent<HTMLElement>) {
     const active = gesture.current;
-    if (!active || !(event.target as HTMLElement).hasPointerCapture(event.pointerId)) return;
+    if (active?.pointer !== event.pointerId) return;
     const distance = Math.hypot(event.clientX - active.x, event.clientY - active.y);
     if (distance < 7 && !drag) return;
     const target = targetAt(event, active.source);
@@ -192,11 +194,16 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
       if (next === order && target !== null) drop = drag?.drop ?? null;
       order = next;
     }
+    // Keep pointer motion off the React render path between slot changes.
+    dragPreview.current?.style.setProperty('--drag-x', `${event.clientX}px`);
+    dragPreview.current?.style.setProperty('--drag-y', `${event.clientY}px`);
+    if (drag && drag.order === order && drag.drop?.target === drop?.target
+      && drag.drop?.side === drop?.side && drag.drop?.axis === drop?.axis) return;
     setDrag({ source: active.source, drop, order, x: event.clientX, y: event.clientY });
   }
 
-  function clearGesture() {
-    if (!gesture.current) return;
+  function clearGesture(event?: PointerEvent<HTMLElement>) {
+    if (!gesture.current || (event && gesture.current.pointer !== event.pointerId)) return;
     gesture.current = null;
     if (drag?.order && drag.order !== configuration.modules) rememberPositions();
     setDrag(null);
@@ -216,7 +223,7 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
 
   function finishGesture(event: PointerEvent<HTMLElement>) {
     const active = gesture.current;
-    if (!active || !(event.target as HTMLElement).hasPointerCapture(event.pointerId)) return;
+    if (active?.pointer !== event.pointerId) return;
     if (active.kind === 'add') {
       if (suppressAddClick.current || Math.hypot(event.clientX - active.x, event.clientY - active.y) >= 7) {
         suppressAddClick.current = true;
@@ -357,8 +364,11 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
                   data={module.id === 'weather' || module.id === 'time-weather' ? { weather }
                     : module.id === 'photos' ? { photo }
                     : module.id === 'meals' ? { meals }
-                    : module.id === 'sonos' ? { sonos: playback } : module.id === 'home' ? { home: devices, thermostatHistory } : (module.id === 'agenda' || module.id === 'countdown') && calendar
-                    ? { agenda: calendar.data, refreshFailed: calendar.refreshFailed, calendars: calendar.calendars, travel, upcoming: calendar.upcoming, week: calendar.week } : undefined}
+                    : module.id === 'sonos' ? { sonos: playback } : module.id === 'home' ? { home: devices, thermostatHistory }
+                    : module.id === 'countdown' && countdown ? { agenda: countdown.data, refreshFailed: countdown.refreshFailed,
+                      calendars: countdown.calendars, upcoming: countdown.upcoming }
+                    : module.id === 'agenda' && calendar ? { agenda: calendar.data, refreshFailed: calendar.refreshFailed,
+                      calendars: calendar.calendars, travel, week: calendar.week } : undefined}
                   preferences={configuration.regionalPreferences}
                   moduleSettings={configuration.moduleSettings}
                 />
@@ -400,7 +410,7 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
         ))}
       </ModuleGrid>
       {drag ? aboveSlide(
-        <div className="drag-preview" style={{ '--drag-x': `${drag.x}px`, top: drag.y } as CSSProperties} aria-hidden="true">
+        <div ref={dragPreview} className="drag-preview" style={{ '--drag-x': `${drag.x}px`, '--drag-y': `${drag.y}px` } as CSSProperties} aria-hidden="true">
           {DragIcon && <DragIcon size={20} />}
           <span className="drag-preview-label">{moduleCatalog[drag.source].label}</span>
           {drag.drop && gesture.current?.kind === 'add' && (

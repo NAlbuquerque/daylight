@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { initialRetryMs, useInitialRetry } from '../../lib/useInitialRetry';
 import type { SonosCommand, SonosFavorites, SonosState, SonosSystem } from './types';
 
 export function useSonos(active: boolean, fullScreen = false) {
@@ -23,12 +24,13 @@ export function useSonos(active: boolean, fullScreen = false) {
   const state = fullScreen && snapshot && snapshot.target === target ? snapshot.state
     : !target ? snapshots.dashboard : undefined;
 
+  const shouldRetry = useInitialRetry();
   useEffect(() => {
     if (!active || pending) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     function observe(state: SonosState) {
-      if (controller.signal.aborted || sending.current) return;
+      if (sending.current) return;
       setSnapshots((previous) => {
         const player = { target, state, includesRoomVolumes: roomVolumesVisible };
         if (state.status === 'disabled') return { dashboard: state, player };
@@ -39,23 +41,26 @@ export function useSonos(active: boolean, fullScreen = false) {
       setChangingTrack(false);
     }
     async function poll() {
+      let next: SonosState;
       try {
         const url = stateQuery ? `/api/sonos?${stateQuery}${roomVolumesVisible ? '' : '&volumes=0'}` : '/api/sonos';
         const response = await fetch(url, { signal: controller.signal });
-        const next = response.ok ? await response.json() as SonosState
-          : response.status === 401 || response.status === 403 ? { status: 'disabled' } as const
-          : { status: 'unavailable' } as const;
-        observe(next);
+        next = response.ok ? await response.json() as SonosState
+          : response.status === 401 || response.status === 403 ? { status: 'disabled' }
+          : { status: 'unavailable' };
       } catch {
-        observe({ status: 'unavailable' });
-      } finally {
-        if (!controller.signal.aborted) timer = setTimeout(poll, 4_000);
+        next = { status: 'unavailable' };
       }
+      if (controller.signal.aborted) return;
+      const retry = shouldRetry(next.status === 'unavailable');
+      if (!retry) observe(next);
+      timer = setTimeout(poll, retry ? initialRetryMs : 4_000);
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [active, fullScreen, pending, refresh, roomVolumesVisible, stateQuery, target]);
+  }, [active, fullScreen, pending, refresh, roomVolumesVisible, stateQuery, target, shouldRetry]);
 
+  const retryFavorites = useInitialRetry();
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
@@ -71,12 +76,13 @@ export function useSonos(active: boolean, fullScreen = false) {
         } else if (response.status === 401 || response.status === 403) next = undefined;
       } catch { /* A subsequent poll can recover. */ }
       if (controller.signal.aborted) return;
-      setList(next);
-      timer = setTimeout(poll, next?.status === 'ready' ? 60_000 : 10_000);
+      const retry = retryFavorites(next?.status === 'unavailable');
+      if (!retry) setList(next);
+      timer = setTimeout(poll, retry ? initialRetryMs : next?.status === 'ready' ? 60_000 : 10_000);
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [active]);
+  }, [active, retryFavorites]);
 
   async function run(query: URLSearchParams, failure: string, applied?: (response: Response) => Promise<void>) {
     if (sending.current) return false;

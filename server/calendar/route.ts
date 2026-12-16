@@ -12,6 +12,20 @@ import { estimateDrive } from './google-routes.ts';
 import { calendarDay } from './source.ts';
 import { onThisDevice } from '../device-access.ts';
 
+// Keep sharing an in-flight read, but let the dashboard's first retry reach
+// the provider when a failed read returned nothing usable.
+function cacheRead<T>(key: string, result: Promise<T>, lifetime: number, failed: (value: T) => boolean) {
+  const entry = { key, result, until: Infinity };
+  void result.then((value) => {
+    entry.until = Date.now() + (failed(value) ? 1_000 : lifetime);
+  }, () => { entry.until = 0; });
+  return entry;
+}
+
+function missingEvents(data: TodayData) {
+  return data.status !== 'ready' || (!!data.unavailable?.length && !data.events.length);
+}
+
 export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot, activity?: ModuleActivity, source = iCloudCalendar(env)) {
   const sources = source ? [source] : [];
   const countdownName = env.HOMECALENDAR_COUNTDOWN_CALENDAR?.trim();
@@ -105,7 +119,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
         week: { fromDate: tomorrow, events: future, unavailable: data.unavailable },
       };
     });
-    cached = { key, until: now.getTime() + 60_000, result };
+    cached = cacheRead(key, result, 60_000, ({ data, week }) => missingEvents(data) && !week?.events.length);
     return result;
   }
 
@@ -132,7 +146,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
         }).sort((a, b) => a.deadline - b.deadline);
         return { entries, partial: !!data.unavailable?.some((id) => modes.get(id) !== 'off') };
       }).catch((): UpcomingWindow => ({ entries: [], partial: true }));
-      upcomingCache = { key: cacheKey, until: Date.now() + 5 * 60_000, result };
+      upcomingCache = cacheRead(cacheKey, result, 5 * 60_000, ({ entries, partial }) => partial && !entries.length);
     }
 
     const { entries, partial } = await upcomingCache.result;
@@ -217,7 +231,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
         const key = `${day.timeZone}/${day.date}/${[...ids].join(',')}`;
         if (mealsCache?.key !== key || mealsCache.until <= now.getTime()) {
           const result = load(calendarDay(day.timeZone, now, 0, 7), ids);
-          mealsCache = { key, until: now.getTime() + 5 * 60_000, result };
+          mealsCache = cacheRead(key, result, 5 * 60_000, missingEvents);
         }
         const data = await mealsCache.result;
         response.end(JSON.stringify({ calendars: selected, data } satisfies CalendarSnapshot));

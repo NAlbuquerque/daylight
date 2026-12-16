@@ -143,6 +143,43 @@ describe('calendar sources', () => {
     }
   });
 
+  it('retries failed dashboard ranges promptly and caches successful empty results', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+    const readDay = vi.fn().mockRejectedValue(new Error('offline'));
+    const agenda = { ...defaultConfiguration.moduleSettings.agenda,
+      calendarPreferences: { family: { enabled: true, meals: true, color: '#456744' } } };
+    const configuration = { ...defaultConfiguration, moduleSettings: { ...defaultConfiguration.moduleSettings, agenda } };
+    const server = createServer(openCalendarRoute({}, () => ({ configuration, revision: 1, requiresPin: false }),
+      undefined, { calendars: [{ id: 'family', label: 'Family', color: '#456744' }], readDay }));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('Test server has no address.');
+      const read = () => Promise.all(['week=1', 'today=0&upcoming=1', 'meals=1'].map(async (query) => {
+        const response = await fetch(`http://127.0.0.1:${address.port}/api/calendars?${query}`,
+          { headers: { 'X-Daylight-Calendar': '1' } });
+        return await response.json() as CalendarSnapshot;
+      }));
+      expect(await read()).toMatchObject([
+        { data: { unavailable: ['family'] } }, { upcoming: { status: 'offline' } }, { data: { unavailable: ['family'] } },
+      ]);
+      await read();
+      expect(readDay).toHaveBeenCalledTimes(3);
+      readDay.mockResolvedValue({ events: [], unavailable: [] });
+      vi.setSystemTime(now.getTime() + 1000);
+      expect(await read()).toMatchObject([
+        { data: { unavailable: [] } }, { upcoming: { status: 'ready', events: [] } }, { data: { unavailable: [] } },
+      ]);
+      vi.setSystemTime(now.getTime() + 30_000);
+      await read();
+      expect(readDay).toHaveBeenCalledTimes(6);
+    } finally {
+      vi.useRealTimers();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   it('skips provider calls when saved settings disable travel estimates', async () => {
     const localFetch = fetch;
     const providerFetch = vi.fn();

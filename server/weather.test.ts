@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest';
-import { readForecast, readWeatherLocation } from './weather.ts';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { expect, it, vi } from 'vitest';
+import { openWeatherRoute, readForecast, readWeatherLocation } from './weather.ts';
 
 it('normalizes current conditions and seven daily forecasts in Celsius', () => {
   const firstDay = Date.parse('2026-12-31T00:00:00+10:00') / 1000;
@@ -58,4 +60,32 @@ it('keeps the current condition and exposes rain in the next 15-minute forecast'
     .not.toHaveProperty('rainExpectedBy');
   expect(readForecast({ current: { ...current, weather_code: 61 }, daily, minutely_15 }))
     .not.toHaveProperty('rainExpectedBy');
+});
+
+it('retries an unavailable first forecast without repeating the alerts request', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const provider = vi.fn<typeof fetch>()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(Response.json({ features: [] }))
+    .mockResolvedValueOnce(Response.json({
+      current: { temperature_2m: 10, weather_code: 0 },
+      daily: { weather_code: Array(7).fill(0), temperature_2m_min: Array(7).fill(0), temperature_2m_max: Array(7).fill(14) },
+    }));
+  const server = createServer(openWeatherRoute({
+    HOMECALENDAR_WEATHER_LATITUDE: '40', HOMECALENDAR_WEATHER_LONGITUDE: '-74',
+  }, provider)).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Test server has no address.');
+    const read = async () => (await fetch(`http://127.0.0.1:${address.port}/api/weather`)).json();
+    expect(await read()).toMatchObject({ status: 'offline' });
+    vi.setSystemTime(Date.now() + 1000);
+    expect(await read()).toMatchObject({ status: 'ready', current: 10 });
+    await read();
+    expect(provider).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 });

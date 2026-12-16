@@ -53,6 +53,24 @@ The kiosk installer includes `wlr-randr`. After updating an existing kiosk, log 
 
 The launcher checks the locked connector at startup and during regular kiosk check-ins. It waits for one enabled physical display and leaves other connectors alone. If you move the cable, remove the old lock and lock the new connector. Choose **Automatic → Remove lock** to stop enforcing a rotation. Automatic leaves the current picture in place and allows the desktop to manage it.
 
+### Check drag response and multi-touch
+
+Exit kiosk mode and open `http://127.0.0.1:4173/?view=touch` in Chromium on the Pi. Drag two fingers in the box. This page runs without the dashboard or its provider requests.
+
+- Two rings and a peak of at least 2 confirm that Chromium delivers separate touch contacts. Individual Daylight controls decide how to use them.
+- If a finger registers as a mouse or the peak stays at 1, check the USB touch connection and the display’s touch mode. Compare with another multi-touch application on the Pi before changing Daylight.
+- Compare ring movement with the same gesture on the dashboard. If both lag, check the display refresh rate and Pi load. If only the dashboard lags, record which cards are visible and which control you dragged.
+
+For a comparison outside Chromium, drag a desktop window by its title bar with a finger, then with a mouse. If only touch lags, inspect the input stream with [libinput debug-events](https://manpages.debian.org/trixie/libinput-tools/libinput-debug-events.1.en.html). Install `libinput-tools` if needed. Run `sudo libinput list-devices` and use the touchscreen’s Kernel path in place of `/dev/input/eventN` below.
+
+```sh
+sudo libinput debug-events --device /dev/input/eventN
+```
+
+Hold one finger down and move a second finger. Look for two separate touch contacts before either lifts. Press Ctrl+C to stop. If both reach libinput but the browser test only sees one, investigate the desktop and browser input path. Event counts alone cannot measure the delay from touching the glass to seeing a response.
+
+Choose **Back to Dashboard** and re-enter kiosk mode from Administration.
+
 ### Optional SEN0610 display control
 
 The Pi release includes `deploy/daylight-presence`, a manual helper that wakes the display when the SEN0610 detects someone and puts it to sleep after the sensor has reported the area clear for 10 minutes. Detecting someone resets the timer and wakes a sleeping display immediately.

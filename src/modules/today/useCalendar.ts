@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from 'react';
 import { Temporal } from 'temporal-polyfill';
+import { initialRetryMs, useInitialRetry } from '../../lib/useInitialRetry';
 import type { CalendarSnapshot, TodayEvent } from './events';
 
 export function useCalendarDate(timeZone: string, enabled: boolean) {
@@ -16,13 +17,29 @@ export function useCalendarDate(timeZone: string, enabled: boolean) {
   return date;
 }
 
-export function useCalendar(timeZone: string, active: boolean, includeUpcoming: boolean, includeWeek: boolean): CalendarSnapshot | undefined {
+const loading: CalendarSnapshot = { calendars: [], data: { status: 'loading' } };
+
+export function useCalendar(timeZone: string, active: boolean, includeUpcoming: boolean, includeWeek: boolean) {
+  const date = useCalendarDate(timeZone, active);
+  // Settings only needs the list of calendars. Either dashboard read supplies it.
   const query = new URLSearchParams({ timeZone });
   if (includeWeek) query.set('week', '1');
   else query.set('today', '0');
-  if (includeUpcoming) query.set('upcoming', '1');
-  const date = useCalendarDate(timeZone, active);
-  return useCalendarSnapshot(query.toString(), active, { snapshotKey: query + '/' + date });
+  const agenda = useCalendarSnapshot(query.toString(), active && (includeWeek || !includeUpcoming), {
+    snapshotKey: query + '/' + date, retryInitial: true,
+  }) ?? loading;
+  const upcoming = new URLSearchParams({ timeZone, today: '0', upcoming: '1' });
+  const countdown = useCalendarSnapshot(upcoming.toString(), active && includeUpcoming, {
+    snapshotKey: upcoming + '/' + date, retryInitial: true,
+  }) ?? loading;
+
+  // An access or configuration change applies to both cards.
+  const calendar = includeWeek || !includeUpcoming ? agenda : countdown;
+  if (calendar.data.status === 'wall-only' || calendar.data.status === 'demo') return { calendar, countdown: calendar };
+  if (includeUpcoming && (countdown.data.status === 'wall-only' || countdown.data.status === 'demo')) {
+    return { calendar: countdown, countdown };
+  }
+  return { calendar, countdown };
 }
 
 const recentRangeLimit = 6;
@@ -49,16 +66,22 @@ function keepUnavailableEvents(value: CalendarSnapshot, previous?: CalendarSnaps
   };
 }
 
-type Options = { refreshMs?: number; snapshotKey?: string };
+type Options = { refreshMs?: number; snapshotKey?: string; retryInitial?: boolean };
 
-export function useCalendarCache(query: string, active: boolean, { snapshotKey = query, refreshMs = 30_000 }: Options = {}) {
+function unavailable(value?: CalendarSnapshot) {
+  if (!value || value.data.status === 'offline' || value.upcoming?.status === 'offline') return true;
+  return value.data.status === 'ready' && !!value.data.unavailable?.length
+    && !value.data.events.length && !value.week?.events.length;
+}
+
+export function useCalendarCache(query: string, active: boolean, { snapshotKey = query, refreshMs = 30_000, retryInitial = false }: Options = {}) {
+  const shouldRetry = useInitialRetry();
   const [snapshots, setSnapshots] = useState<{ entries: Map<string, CalendarSnapshot>; calendars: CalendarSnapshot['calendars'] }>();
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     function publish(value?: CalendarSnapshot) {
-      if (controller.signal.aborted) return;
       setSnapshots((current) => {
         const previous = current?.entries.get(snapshotKey);
         const offline = !value || value.data.status === 'offline' || value.data.status === 'loading';
@@ -75,26 +98,26 @@ export function useCalendarCache(query: string, active: boolean, { snapshotKey =
       });
     }
     async function refresh() {
+      let value: CalendarSnapshot | undefined;
       try {
         const response = await fetch(`/api/calendars?${query}`, {
           headers: { 'X-Daylight-Calendar': '1' },
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
         });
         if (response.status === 401 || response.status === 403) {
-          publish({ calendars: [], data: { status: 'wall-only' } });
-          return;
+          value = { calendars: [], data: { status: 'wall-only' } };
+        } else if (response.ok) {
+          value = await response.json() as CalendarSnapshot;
         }
-        if (!response.ok) throw new Error('Calendar is unavailable.');
-        publish(await response.json() as CalendarSnapshot);
-      } catch {
-        publish();
-      } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, refreshMs);
-      }
+      } catch { /* Retry failed reads while the page is active. */ }
+      if (controller.signal.aborted) return;
+      const retry = retryInitial && shouldRetry(unavailable(value));
+      if (!retry) publish(value);
+      timer = setTimeout(refresh, retry ? initialRetryMs : refreshMs);
     }
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [query, active, snapshotKey, refreshMs]);
+  }, [query, active, snapshotKey, refreshMs, retryInitial, shouldRetry]);
 
   return snapshots;
 }

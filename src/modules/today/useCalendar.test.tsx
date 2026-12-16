@@ -138,33 +138,34 @@ it('clears cached ranges when wall access is denied', async () => {
 });
 
 function Agenda({ includeWeek = true }: { includeWeek?: boolean }) {
-  const result = useCalendar('UTC', true, true, includeWeek);
+  const { calendar: result, countdown } = useCalendar('UTC', true, true, includeWeek);
   return <output>{result?.data.status === 'ready' && result.data.events[0]?.title}
     {result?.week?.events[0]?.title}
-    {result?.upcoming?.status === 'ready' && result.upcoming.events[0]?.title}
+    {countdown.upcoming?.status === 'ready' && countdown.upcoming.events[0]?.title}
     {result?.refreshFailed && ' (stale)'}</output>;
 }
 
 it('isolates dashboard queries and retries with the last successful schedule until midnight', async () => {
   vi.setSystemTime(new Date('2026-12-03T23:59:10Z'));
   request.mockResolvedValueOnce(respond({ ...ready([event('Today')]),
-    week: { fromDate: '2026-12-04', events: [event('Tomorrow')] },
-    upcoming: { status: 'ready', events: [event('Birthday')] } }))
-    .mockResolvedValueOnce(respond(ready([])))
+    week: { fromDate: '2026-12-04', events: [event('Tomorrow')] } }))
+    .mockResolvedValueOnce(respond({ ...ready([]), upcoming: { status: 'ready', events: [event('Birthday')] } }))
     .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(respond({ ...ready([]), upcoming: { status: 'offline' } }))
     .mockResolvedValueOnce(respond({ ...ready([], ['family']),
-      week: { fromDate: '2026-12-04', events: [], unavailable: ['family'] }, upcoming: { status: 'offline' } }))
-    .mockReturnValueOnce(new Promise(() => {}));
+      week: { fromDate: '2026-12-04', events: [], unavailable: ['family'] } }))
+    .mockReturnValue(new Promise(() => {}));
   await act(async () => root.render(<Agenda />));
   await act(async () => root.render(<Agenda includeWeek={false} />));
-  expect(host.textContent).toBe('');
+  expect(host.textContent).toBe('Birthday');
+  expect(request).toHaveBeenCalledTimes(2);
   await act(async () => root.render(<Agenda />));
   expect(host.textContent).toBe('TodayTomorrowBirthday (stale)');
   await act(async () => vi.advanceTimersByTimeAsync(30_000));
   expect(host.textContent).toBe('TodayTomorrowBirthday');
   await act(async () => vi.advanceTimersByTimeAsync(20_000));
   expect(host.textContent).toBe('');
-  expect(request).toHaveBeenCalledTimes(5);
+  expect(request).toHaveBeenCalledTimes(7);
 });
 
 it('resumes the travel refresh schedule for the same event after a quick dashboard return', async () => {

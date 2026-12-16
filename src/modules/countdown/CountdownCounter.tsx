@@ -25,7 +25,7 @@ export function CountdownCounter({ days, format, onTap }: {
   }
 
   function start(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (origin.current || event.button !== 0) return;
     suppressTap.current = false;
     origin.current = { id: event.pointerId, x: event.clientX, y: event.clientY, value: shown.current };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -79,8 +79,12 @@ export function CountdownCounter({ days, format, onTap }: {
   return (
     <div className="countdown-days" role="img" aria-label={`${format.format(days)} ${days === 1 ? 'day' : 'days'}`}>
       <div className="countdown-flip-gesture" onPointerDown={start} onPointerMove={move} onPointerUp={finish}
-        onPointerCancel={() => { suppressTap.current = true; end(); }}
-        onLostPointerCapture={end}
+        onPointerCancel={(event) => {
+          if (origin.current?.id !== event.pointerId) return;
+          suppressTap.current = true;
+          end();
+        }}
+        onLostPointerCapture={(event) => { if (origin.current?.id === event.pointerId) end(); }}
         onClick={() => { if (!suppressTap.current) onTap(); }}>
         <strong key={preview.value} data-flip-direction={preview.direction}>{format.format(preview.value)}</strong>
       </div>

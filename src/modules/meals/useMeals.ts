@@ -11,7 +11,7 @@ export function useMeals(timeZone: string, active: boolean, settings: TodaySetti
   const date = useCalendarDate(timeZone, enabled);
   const query = new URLSearchParams({ timeZone, meals: '1', date }).toString();
   const result = useCalendarSnapshot(query, enabled, {
-    snapshotKey: query + '/' + sources, refreshMs: 5 * 60_000,
+    snapshotKey: query + '/' + sources, refreshMs: 5 * 60_000, retryInitial: true,
   });
   return useMemo(() => {
     if (!sources || result?.data.status === 'demo' || result?.calendars.length === 0 && result.data.status === 'ready') {

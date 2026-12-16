@@ -6,6 +6,8 @@ import { defaultConfiguration } from '../domain/dashboard';
 import { WallPageActivity } from '../lib/wallPageActivity';
 import { useHomeAssistant } from '../modules/home/useHomeAssistant';
 import { useSonos } from '../modules/sonos/useSonos';
+import { useCalendar } from '../modules/today/useCalendar';
+import { useMeals } from '../modules/meals/useMeals';
 import { useWeather } from '../modules/weather/useWeather';
 import { Dashboard } from './Dashboard';
 
@@ -90,4 +92,97 @@ it('discards private data on denied access even if the following refresh fails',
   await show(true);
   expect(host.textContent).not.toContain('First');
   expect(host.querySelector('.module-stale')).toBeNull();
+});
+
+it('keeps cards loading through one failed read and renders the first successful retry', async () => {
+  request.mockImplementation(async url => {
+    if (url === '/api/weather') throw new Error('timeout');
+    return Response.json({ status: url === '/api/home-assistant' ? 'offline' : 'unavailable' });
+  });
+  await show(true);
+  expect(request).toHaveBeenCalledTimes(4);
+  expect(host.querySelectorAll('[data-module-id]:has(.ui-skeleton)')).toHaveLength(4);
+  expect(host.textContent).not.toContain('unavailable');
+  connected('Recovered');
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  expect(request).toHaveBeenCalledTimes(8);
+  expect(host.textContent).toContain('Recovered light');
+  expect(host.textContent).toContain('Recovered song');
+  expect(host.textContent).toContain('Sunny');
+  expect(host.querySelector('.ui-skeleton')).toBeNull();
+});
+
+function CalendarCards({ active = true }) {
+  const snapshots = useCalendar('UTC', active, true, true);
+  const meals = useMeals('UTC', active, { ...defaultConfiguration.moduleSettings.agenda,
+    calendarPreferences: { family: { enabled: true, meals: true, color: '#456744' } } });
+  return <Dashboard {...snapshots} meals={meals} configuration={{
+    ...defaultConfiguration, regionalPreferences: { ...defaultConfiguration.regionalPreferences, timeZone: 'UTC' },
+    modules: defaultConfiguration.modules.map(module => ({
+      ...module, enabled: ['agenda', 'countdown', 'meals'].includes(module.id),
+    })),
+  }} layoutLocked={false} onChange={() => {}} />;
+}
+
+const calendars = [{ id: 'family', label: 'Family', color: '#456744' }];
+const empty = { calendars, data: { status: 'ready', events: [] } };
+const offline = { calendars, data: { ...empty.data, unavailable: ['family'] } };
+
+it('shows a successful empty schedule while Countdown and Meals retry independently', async () => {
+  vi.setSystemTime(new Date('2026-12-03T12:00:00Z'));
+  request.mockImplementation(async url => {
+    if (String(url).includes('upcoming=1')) return Response.json({ ...empty, upcoming: { status: 'offline' } });
+    return Response.json(String(url).includes('meals=1') ? offline : empty);
+  });
+  await act(async () => root.render(<CalendarCards />));
+  expect(host.textContent).toContain('No events today.');
+  expect(host.querySelector('[aria-label="Loading upcoming events"]')).toBeTruthy();
+  expect(host.querySelector('[aria-label="Loading meals"]')).toBeTruthy();
+  expect(host.textContent).not.toContain('unavailable');
+  const event = { id: 'family', calendar: 'family', title: 'Birthday dinner', startsAt: '2026-12-03T19:00:00Z' };
+  request.mockImplementation(async url => Response.json(String(url).includes('meals=1')
+    ? { calendars, data: { status: 'ready', events: [event] } }
+    : { ...empty, upcoming: { status: 'ready', events: [{ ...event, title: 'Birthday party' }] } }));
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  expect(request).toHaveBeenCalledTimes(5);
+  expect(host.textContent).toContain('Birthday dinner');
+  expect(host.textContent).toContain('Birthday party');
+  expect(host.querySelector('.ui-skeleton')).toBeNull();
+});
+
+it('renders Countdown before a slow schedule and honors denied access without retrying', async () => {
+  vi.setSystemTime(new Date('2026-12-03T12:00:00Z'));
+  let resolveSchedule!: (response: Response) => void;
+  const schedule = new Promise<Response>(resolve => { resolveSchedule = resolve; });
+  request.mockImplementation(async url => {
+    if (String(url).includes('week=1')) return schedule;
+    if (String(url).includes('meals=1')) return new Response(null, { status: 403 });
+    return Response.json({ ...empty, upcoming: { status: 'ready', events: [] } });
+  });
+  await act(async () => root.render(<CalendarCards />));
+  expect(host.querySelector('[aria-label="Loading schedule"]')).toBeTruthy();
+  expect(host.textContent).toContain('No countdown events');
+  expect(host.textContent).toContain('Meals are available on the wall display.');
+  await act(async () => resolveSchedule(new Response(null, { status: 403 })));
+  expect(host.textContent).toContain('Upcoming events are available on the wall display.');
+  expect(host.textContent).toContain('Schedule available on the wall display.');
+  await act(async () => vi.advanceTimersByTimeAsync(2000));
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('shows real failures after the retry and cancels pending retries when hidden', async () => {
+  request.mockRejectedValue(new Error('timeout'));
+  await act(async () => root.render(<CalendarCards />));
+  expect(host.querySelectorAll('.ui-skeleton')).toHaveLength(3);
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  expect(host.textContent).toContain('Upcoming events unavailable.');
+  expect(host.textContent).toContain('Schedule unavailable.');
+  expect(host.textContent).toContain('Meal plan unavailable.');
+  await act(async () => vi.advanceTimersByTimeAsync(2000));
+  expect(request).toHaveBeenCalledTimes(6);
+  request.mockClear();
+  await act(async () => root.render(<CalendarCards key="restart" />));
+  await act(async () => root.render(<CalendarCards key="restart" active={false} />));
+  await act(async () => vi.advanceTimersByTimeAsync(300_000));
+  expect(request).toHaveBeenCalledTimes(3);
 });

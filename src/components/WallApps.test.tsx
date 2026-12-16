@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, Profiler } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -86,11 +86,11 @@ it('shows the selected dashboard devices and thermostat history above the full H
   expect(overview.querySelector('.home-thermostat-trend')).toBeNull();
 });
 
-function touch(target: Element, type: string, x: number, y: number, time: number) {
+function touch(target: Element, type: string, x: number, y: number, time: number, pointerId = 1) {
   const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
   Object.defineProperties(event, {
-    pointerId: { value: 1 },
-    isPrimary: { value: true },
+    pointerId: { value: pointerId },
+    isPrimary: { value: pointerId === 1 },
     pointerType: { value: 'touch' },
     timeStamp: { value: time },
   });
@@ -773,6 +773,31 @@ it('shows imminent rain beside the current Time & Weather reading until the fore
   expect(renderTime(0)).toBe('Cloudy');
 });
 
+it.each([1, 2])('tracks simultaneous Weather and Countdown drags with Weather pointer %i', (weatherId) => {
+  act(() => root.render(<>
+    <Weather preferences={defaultConfiguration.regionalPreferences} sampleTime={new Date('2026-11-29T15:00:00-05:00')} />
+    <CountdownCounter days={7} format={new Intl.NumberFormat('en-US')} onTap={() => {}} />
+  </>));
+  const weather = container.querySelector<HTMLElement>('.weather-window')!;
+  const counter = container.querySelector('.countdown-flip-gesture')!;
+  Object.defineProperty(weather, 'clientHeight', { value: 200 });
+  const counterId = 3 - weatherId;
+  for (const id of [1, 2]) {
+    const target = id === weatherId ? weather : counter;
+    Object.defineProperty(target, 'setPointerCapture', { value: vi.fn() });
+    touch(target, 'pointerdown', 100, 160, 0, id);
+  }
+  touch(weather, 'pointermove', 100, 60, 10, weatherId);
+  touch(counter, 'lostpointercapture', 100, 160, 15, weatherId);
+  touch(counter, 'pointermove', 100, 112, 20, counterId);
+  expect(weather.style.getPropertyValue('--weather-slide')).toBe('50%');
+  expect(counter.textContent).toBe('9');
+  touch(weather, 'pointerup', 100, 60, 30, weatherId);
+  touch(counter, 'pointermove', 100, 88, 40, counterId);
+  expect(counter.textContent).toBe('10');
+  touch(counter, 'pointerup', 100, 88, 50, counterId);
+});
+
 it('peeks at tomorrow while dragging and opens Weather only on a tap', () => {
   const onOpen = vi.fn();
   act(() => root.render(<Weather preferences={defaultConfiguration.regionalPreferences}
@@ -1187,7 +1212,10 @@ it('previews a dashboard reorder during the drag and saves only when dropped', (
     const configuration = { ...defaultConfiguration, modules: defaultConfiguration.modules.map((module) => ({
       ...module, size: 'medium' as const, enabled: module.id === 'clock' || module.id === 'weather',
     })) };
-    act(() => root.render(<Dashboard configuration={configuration} layoutLocked={false} arrangeHoldMs={800} onChange={onChange} />));
+    const render = vi.fn();
+    act(() => root.render(<Profiler id="dashboard" onRender={render}>
+      <Dashboard configuration={configuration} layoutLocked={false} arrangeHoldMs={800} onChange={onChange} />
+    </Profiler>));
     const grid = container.querySelector<HTMLDivElement>('.dashboard-grid')!;
     grid.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
     Object.assign(grid, { setPointerCapture: vi.fn(), hasPointerCapture: () => true });
@@ -1208,7 +1236,13 @@ it('previews a dashboard reorder during the drag and saves only when dropped', (
     touch(grid, 'pointermove', 165, 50, 620);
     expect(grid.firstElementChild?.getAttribute('data-module-id')).toBe('weather');
     expect(onChange).not.toHaveBeenCalled();
-    touch(grid, 'pointerup', 165, 50, 640);
+    render.mockClear();
+    touch(grid, 'pointercancel', 10, 10, 625, 2);
+    touch(grid, 'lostpointercapture', 10, 10, 626, 2);
+    touch(grid, 'pointermove', 170, 55, 630);
+    expect(container.querySelector<HTMLElement>('.drag-preview')?.style.getPropertyValue('--drag-x')).toBe('170px');
+    expect(render).not.toHaveBeenCalled();
+    touch(grid, 'pointerup', 170, 55, 640);
     expect(onChange.mock.calls[0][0].modules.slice(0, 2).map(({ id }: { id: string }) => id)).toEqual(['weather', 'clock']);
   } finally {
     vi.useRealTimers();

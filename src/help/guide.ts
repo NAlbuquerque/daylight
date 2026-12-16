@@ -58,7 +58,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'dashboard-shortcut',
     title: 'Quick return to Dashboard',
-    summary: 'The main Daylight address opens the wall dashboard. From a wall app, tap the Dashboard shortcut to go back. The shortcut hides after 10 seconds. If a refresh fails, Home, Sonos, and weather cards may show the last reading with a “May be out of date” label.',
+    summary: 'The main Daylight address opens the wall dashboard. From a wall app, tap the Dashboard shortcut to go back. The shortcut hides after 10 seconds.\nGray bars stay visible while a card loads or retries its first request. If a refresh fails, Home, Sonos, and weather cards may show the last reading with a “May be out of date” label.',
   },
   {
     id: 'app-tray-order',
@@ -138,7 +138,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'weather-app',
     title: 'Weather',
-    summary: 'Drag up to peek at tomorrow or down for today. On a wide card, drag left for tomorrow or right for today. Tap the tile to open the Weather station. Switch the hourly chart between temperature, precipitation, and wind. Play or scrub local radar where available. Active NWS alerts appear in the station and on weather tiles.',
+    summary: 'Drag up to peek at tomorrow or down for today. On a wide card, drag left for tomorrow or right for today. On a multi-touch screen, you can peek at the forecast with one finger while flipping a Countdown with another. Tap the tile to open the Weather station. Switch the hourly chart between temperature, precipitation, and wind. Play or scrub local radar where available. Active NWS alerts appear in the station and on weather tiles.',
   },
   {
     id: 'indoor-home',
@@ -168,7 +168,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'arrange',
     title: 'Arrange and resize',
-    summary: 'Press and hold a module to enter Arrange. Choose Narrow for one column, Wide for two columns, or Tall for two rows. Drag cards to reorder or add one from the Module Tray. Tap Done, Apply, or Discard to finish.\nWith a keyboard, focus a module and press F2.',
+    summary: 'Press and hold a module to enter Arrange. Choose Narrow for one column, Wide for two columns, or Tall for two rows. Drag one card at a time to reorder or add one from the Module Tray. Tap Done, Apply, or Discard to finish.\nWith a keyboard, focus a module and press F2.',
   },
   {
     id: 'hidden-modules',
