@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { defaultConfiguration } from '../domain/dashboard';
+import type { CalendarSnapshot } from '../modules/today/events';
+import { WallNotifications } from './WallNotifications';
+
+const props = { preferences: defaultConfiguration.regionalPreferences, travelEnabled: true };
+const host = document.createElement('div');
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-17T15:00:00Z'));
+  localStorage.clear();
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('schedules advance reminders, remembers dismissals and expires at local midnight', () => {
+  const bins = { id: 'bins', title: 'Recycling', calendar: 'home', allDay: true, startsAt: '2026-12-18',
+    endsAt: '2026-12-19', alertAt: '2026-12-17T15:01:00Z' };
+  const calendar: CalendarSnapshot = { calendars: [], data: { status: 'ready', events: [] },
+    week: { fromDate: '2026-12-18', events: [bins, { ...bins, id: 'trash', title: 'Trash' }] } };
+  const view = <WallNotifications {...props} calendar={calendar} />;
+  act(() => root.render(view));
+  expect(host.textContent).toBe('');
+  act(() => vi.advanceTimersByTime(60000));
+  expect(host.textContent).toContain('Recycling');
+  act(() => host.querySelector('button')!.click());
+  act(() => root.render(null));
+  act(() => root.render(view));
+  expect(host.textContent).not.toContain('Recycling');
+  expect(host.textContent).toContain('Trash');
+  act(() => vi.advanceTimersByTime(Date.parse('2026-12-19T05:00:00Z') - Date.now()));
+  expect(host.textContent).toBe('');
+});
+
+it('retains a departure until the event ends even after route polling moves on', () => {
+  const calendar: CalendarSnapshot = { calendars: [], travelCalendars: ['home'], data: { status: 'ready',
+    events: [{ id: 'game', title: 'Game', calendar: 'home', startsAt: '2026-12-17T15:15:00Z', endsAt: '2026-12-17T16:00:00Z' }] } };
+  const travel = { eventId: 'game', leaveBy: '2026-12-17T15:00:00Z', minutes: 15 };
+  act(() => root.render(<WallNotifications {...props} calendar={calendar} travel={travel} />));
+  act(() => root.render(<WallNotifications {...props} calendar={calendar} />));
+  expect(host.textContent).toContain('Time to leave');
+  act(() => vi.advanceTimersByTime(3600000));
+  expect(host.textContent).toBe('');
+});
+
+it('announces only new playing tracks and does not extend the toast on refresh', () => {
+  function play(title: string) {
+    act(() => root.render(<WallNotifications {...props} sonos={{ status: 'ready', title,
+      transport: 'PLAYING', artist: 'Artist', rooms: [], artwork: '/cover' }} />));
+  }
+  play('First');
+  expect(host.textContent).toBe('');
+  play('Second');
+  expect(host.textContent).toContain('Second');
+  expect(host.querySelector('img')?.getAttribute('src')).toBe('/cover');
+  act(() => vi.advanceTimersByTime(4000));
+  play('Second');
+  act(() => vi.advanceTimersByTime(2000));
+  expect(host.textContent).toBe('');
+});
+
+function gesture(card: HTMLElement, x: number, y: number, cancel = false) {
+  card.setPointerCapture = vi.fn();
+  function send(type: string, clientX: number, clientY: number) {
+    const event = new MouseEvent(type, { bubbles: true, clientX, clientY });
+    Object.assign(event, { pointerId: 1, isPrimary: true });
+    act(() => { card.dispatchEvent(event); });
+  }
+  send('pointerdown', 150, 80);
+  send('pointermove', 150 + x, 80 + y);
+  send(cancel ? 'pointercancel' : 'pointerup', 150 + x, 80 + y);
+}
+
+const reminder: CalendarSnapshot = { calendars: [], data: { status: 'ready', events: [
+  { id: 'bins', title: 'Recycling', calendar: 'home', allDay: true, startsAt: '2026-12-17', alertAt: '2026-12-17T14:00:00Z' },
+] } };
+
+function finishExit() {
+  const row = host.querySelector('[data-exiting="true"]')!;
+  expect(row.hasAttribute('inert')).toBe(true);
+  const event = Object.assign(new Event('animationend', { bubbles: true }), { animationName: 'notice-collapse' });
+  act(() => { row.dispatchEvent(event); });
+  expect(host.querySelector('article')).toBeNull();
+}
+
+it.each([-120, 120])('animates a swipe of %i pixels and remembers the dismissal', (x) => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const view = <WallNotifications {...props} calendar={reminder} />;
+  act(() => root.render(view));
+  const card = host.querySelector('article')!;
+  gesture(card, x, 3);
+  expect(card.style.getPropertyValue('--exit-x')).toBe(x < 0 ? '-110%' : '110%');
+  finishExit();
+  act(() => root.render(null));
+  act(() => root.render(view));
+  expect(host.textContent).toBe('');
+});
+
+it('ignores vertical, canceled and short gestures and respects reduced motion', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  act(() => root.render(<WallNotifications {...props} calendar={reminder} />));
+  const card = host.querySelector('article')!;
+  gesture(card, 100, 140);
+  gesture(card, 120, 0, true);
+  gesture(card, -20, 0);
+  expect(card.style.getPropertyValue('--drag-x')).toBe('');
+  expect(host.querySelector('article')).toBe(card);
+  gesture(card, -120, 0);
+  expect(host.textContent).toBe('');
+});
+
+it('animates automatic track expiry', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  for (const title of ['One', 'Two']) {
+    act(() => root.render(<WallNotifications {...props} sonos={{ status: 'ready', title,
+      transport: 'PLAYING', artist: 'Artist', rooms: [] }} />));
+  }
+  act(() => vi.advanceTimersByTime(6000));
+  finishExit();
+});

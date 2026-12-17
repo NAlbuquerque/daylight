@@ -13,6 +13,7 @@ export interface TodayEvent {
   calendar: string;
   startsAt: string;
   endsAt?: string;
+  alertAt?: string;
   title: string;
   allDay?: boolean;
   location?: string;

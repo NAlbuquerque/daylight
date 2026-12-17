@@ -237,3 +237,23 @@ describe('calendar sources', () => {
     }
   });
 });
+
+it('normalizes recurring wall alarms in the wall zone and isolates malformed alarms', () => {
+  const input = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0',
+    'BEGIN:VEVENT', 'UID:bins', 'DTSTART;VALUE=DATE:20261031', 'RRULE:FREQ=DAILY;COUNT=2',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P1D', 'END:VALARM', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:game', 'DTSTART:20261101T180000Z', 'DTEND:20261101T190000Z',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:bad', 'END:VALARM',
+    'BEGIN:VALARM', 'ACTION:AUDIO', 'TRIGGER;RELATED=END:-PT90M', 'END:VALARM', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:meal', 'DTSTART:20261101T200000Z',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER;VALUE=DATE-TIME:20261101T150000Z', 'END:VALARM', 'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const events = readICalendar(input, 'family', calendarDay('America/New_York', now));
+  expect(events).toMatchObject([
+    { startsAt: '2026-11-01', endsAt: '2026-11-02', alertAt: '2026-10-31T04:00:00.000Z' },
+    { alertAt: '2026-11-01T17:30:00.000Z' },
+    { alertAt: '2026-11-01T15:00:00.000Z' },
+  ]);
+});

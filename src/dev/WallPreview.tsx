@@ -32,7 +32,7 @@ export function WallPreview() {
   const railDrag = useRef<{ pointerId: number; x: number; width: number } | null>(null);
   const [preview, setPreview] = useState(() => {
     const query = new URLSearchParams(window.location.search);
-    return { mock: query.get('mock-wall') === '1', scenarios: readWallScenarios(query), view: 'wall', run: 0 };
+    return { mock: query.get('mock-wall') !== '0', scenarios: readWallScenarios(query), view: 'wall', run: 0 };
   });
   const [fitScale, setFitScale] = useState(0);
   const [actualSize, setActualSize] = useState(false);
@@ -80,7 +80,7 @@ export function WallPreview() {
     const currentView = frame.current?.contentWindow?.location.search;
     const view = currentView ? new URLSearchParams(currentView).get('view') ?? 'wall' : preview.view;
     const bookmark = new URLSearchParams({ view: 'wall-preview', ...scenarios });
-    if (mock) bookmark.set('mock-wall', '1');
+    bookmark.set('mock-wall', mock ? '1' : '0');
     window.history.replaceState(null, '', `?${bookmark}`);
     setPreview({ mock, scenarios, view, run: preview.run + 1 });
   }

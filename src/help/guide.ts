@@ -11,6 +11,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Choose Top or Bottom under App Tray position in wall Settings. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it.\nTap Apps to open any available app.',
   },
   {
+    id: 'wall-notifications',
+    title: 'Dismiss wall notifications',
+    summary: 'Calendar reminders appear in the upper right across wall apps. Daylight checks selected calendars for the first display or sound alert on each event today and over the next seven days. All-day reminders stay through the last day. Timed reminders stay until the event ends.\nWith travel estimates enabled, Time to leave appears at the departure time shown on the Calendar tile. Swipe a notification left or right, or tap × to dismiss it. Dismissed reminders stay hidden on this wall after a reload.\nWhen Sonos changes tracks, the title and available cover art appear for six seconds.',
+  },
+  {
     id: 'scroll-panels',
     title: 'Scroll panels',
     summary: 'Swipe inside a panel to see more. Scrollbars appear while you scroll and hide shortly after you stop.',

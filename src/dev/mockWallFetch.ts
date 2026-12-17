@@ -1,3 +1,7 @@
+import coast from '../assets/screen-saver/coast.jpg';
+import dunes from '../assets/screen-saver/dunes.jpg';
+import forest from '../assets/screen-saver/forest.jpg';
+import mountains from '../assets/screen-saver/mountains.jpg';
 import { Temporal } from 'temporal-polyfill';
 import { sampleMeals } from '../modules/meals/fixtures';
 import { defaultConfiguration, isRegionalPreferences, readDashboardConfiguration, type LayoutSnapshot } from '../domain/dashboard';
@@ -9,6 +13,7 @@ import { wallCalendar, wallWeather } from './wallFixtures';
 import type { WallScenarios } from './wallScenarios';
 
 const hour = 60 * 60_000;
+const covers = [coast, dunes, forest, mountains];
 const tracks = ['Blue Hour', 'Sunday Soul', 'Golden Hour', 'City Lights'];
 const favorites: SonosFavorites = { status: 'ready', items: tracks.map((title, index) => ({ id: String(index), title, playable: true })) };
 const noContent = () => new Response(null, { status: 204 });
@@ -31,12 +36,22 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
   const now = Date.now();
   let layout: LayoutSnapshot = {
     revision: 1, requiresPin: false,
-    configuration: { ...defaultConfiguration, moduleSettings: {
+    configuration: { ...defaultConfiguration, wallAppearance: { theme: 'dark', textSize: 'extra-large' }, moduleSettings: {
       ...defaultConfiguration.moduleSettings,
+      sonos: { layout: 'vinyl' },
       agenda: { ...defaultConfiguration.moduleSettings.agenda,
         calendarPreferences: { family: { enabled: true, color: '#c73976', meals: true } } },
-    }, modules: defaultConfiguration.modules.map((module) =>
-      module.id === 'sonos' ? { ...module, enabled: scenarios.sonos !== 'off' } : module) },
+    }, modules: [
+      { id: 'clock', enabled: false, size: 'medium' },
+      { id: 'time-weather', enabled: true, size: 'tall' },
+      { id: 'weather', enabled: false, size: 'wide' },
+      { id: 'sonos', enabled: scenarios.sonos !== 'off', size: 'tall' },
+      { id: 'meals', enabled: true, size: 'tall' },
+      { id: 'agenda', enabled: true, size: 'tall' },
+      { id: 'home', enabled: true, size: 'medium' },
+      { id: 'countdown', enabled: true, size: 'medium' },
+      { id: 'photos', enabled: false, size: 'medium' },
+    ] },
   };
   const home: Extract<HomeSnapshot, { status: 'ready' }> = {
     status: 'ready',
@@ -54,6 +69,13 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
     title: tracks[0], artist: 'Sample Radio', trackKey: '0', progress: { elapsed: 42, duration: 255 }, volume: 35,
     playbackContext: { album: 'Evening Sessions', service: 'Sample Music' },
   };
+
+  let nextTrack = now + 12_000;
+  function playTrack(index: number) {
+    if (!tracks[index]) return;
+    Object.assign(sonos, { title: tracks[index], trackKey: String(index), progress: { elapsed: 0, duration: 255 }, transport: 'PLAYING' });
+    nextTrack = Date.now() + 12_000;
+  }
 
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), origin);
@@ -96,8 +118,9 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
         }
         return Response.json(wallCalendar(scenarios.calendar, query, now, timeZone));
       case '/api/calendar-travel': {
-        if (scenarios.calendar !== 'travel' || query.get('event') !== 'mock-trip') return noContent();
-        return Response.json({ eventId: 'mock-trip', leaveBy: new Date(now + 21 * 60_000).toISOString(),
+        const alerts = scenarios.calendar === 'alerts';
+        if ((!alerts && scenarios.calendar !== 'travel') || query.get('event') !== 'mock-trip') return noContent();
+        return Response.json({ eventId: 'mock-trip', leaveBy: new Date(alerts ? now : now + 21 * 60_000).toISOString(),
           minutes: 26, trafficMinutes: 8 } satisfies TravelEstimate);
       }
       case '/api/home-assistant': {
@@ -117,15 +140,20 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
       }
       case '/api/sonos': {
         if (query.has('config')) return Response.json({ enabled: scenarios.sonos !== 'off' });
-        if (scenarios.sonos !== 'playing' && scenarios.sonos !== 'paused') return Response.json({ status: 'unavailable' }, { status: writing ? 503 : 200 });
+        if (scenarios.sonos === 'offline' || scenarios.sonos === 'off') return Response.json({ status: 'unavailable' }, { status: writing ? 503 : 200 });
         if (query.has('favorites')) return Response.json(favorites);
         if (query.has('queue')) return Response.json({ status: 'unsupported' });
-        if (!writing) return Response.json(sonos);
+        if (!writing) {
+          if (scenarios.sonos === 'playlist' && sonos.transport === 'PLAYING' && Date.now() >= nextTrack) {
+            playTrack((Number(sonos.trackKey) + 1) % tracks.length);
+          }
+          return Response.json({ ...sonos, artwork: covers[Number(sonos.trackKey)] });
+        }
         const action = query.get('action');
         const favorite = query.get('favorite');
         if (favorite !== null || action === 'Next' || action === 'Previous') {
           const index = favorite !== null ? Number(favorite) : (Number(sonos.trackKey) + tracks.length + (action === 'Next' ? 1 : -1)) % tracks.length;
-          if (tracks[index]) Object.assign(sonos, { title: tracks[index], trackKey: String(index), progress: { elapsed: 0, duration: 255 }, transport: 'PLAYING' });
+          playTrack(index);
         }
         if (action === 'Play' || action === 'Pause') sonos.transport = action === 'Play' ? 'PLAYING' : 'PAUSED_PLAYBACK';
         if (query.has('volume')) sonos.volume = Number(query.get('volume'));

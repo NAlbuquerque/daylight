@@ -1,0 +1,67 @@
+.wall-notifications {
+  position: fixed;
+  z-index: 3;
+  top: max(48px, var(--wall-app-inset-top));
+  right: var(--wall-app-inset-right);
+  width: min(420px, calc(100% - var(--wall-app-inset-right) - var(--wall-app-inset-left)));
+  max-height: 45dvh;
+  overflow-x: hidden;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: none;
+}
+
+.wall-notifications article {
+  pointer-events: auto;
+  touch-action: pan-y pinch-zoom;
+  margin-bottom: 10px;
+  transform: translateX(var(--drag-x, 0px));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 8px 14px 16px;
+  color: var(--text);
+  background: var(--overlay);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 3px 9px var(--shadow);
+  overflow-wrap: anywhere;
+}
+
+.notice-icon {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  overflow: hidden;
+}
+
+.notice-icon img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.wall-notifications article div { display: grid; gap: 3px; font-size: var(--type-supporting); color: var(--text-muted); }
+.wall-notifications strong { color: var(--accent); font-weight: 650; }
+.wall-notifications b { font-size: var(--type-body); font-weight: 650; color: var(--text); }
+
+.notice-row { display: grid; grid-template-rows: 1fr; }
+.notice-slot { min-height: 0; }
+.notice-row[data-exiting="true"] article { pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .notice-row { animation: notice-expand 240ms ease-out; }
+  .notice-slot { animation: notice-in 280ms cubic-bezier(.2,.8,.25,1); }
+  .notice-row article { transition: transform 180ms ease-out; }
+  .notice-row article[data-dragging] { transition: none; }
+  .notice-row[data-exiting="true"] { animation: notice-collapse 260ms ease-in-out forwards; }
+  .notice-row[data-exiting="true"] article { animation: notice-out 200ms ease-in forwards; }
+
+  @keyframes notice-expand { from { grid-template-rows: 0fr; } }
+  @keyframes notice-collapse { 0%, 35% { grid-template-rows: 1fr; } to { grid-template-rows: 0fr; } }
+  @keyframes notice-in { from { opacity: 0; transform: translateX(100%); } }
+  @keyframes notice-out { to { opacity: 0; transform: translateX(var(--exit-x, 110%)); } }
+}

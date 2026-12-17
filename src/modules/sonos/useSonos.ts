@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { initialRetryMs, useInitialRetry } from '../../lib/useInitialRetry';
 import type { SonosCommand, SonosFavorites, SonosState, SonosSystem } from './types';
 
-export function useSonos(active: boolean, fullScreen = false) {
+export function useSonos(active: boolean, fullScreen = false, includeFavorites = active) {
   const [snapshots, setSnapshots] = useState<{
     dashboard?: SonosState;
     player?: { target?: string; state: SonosState; includesRoomVolumes: boolean };
@@ -62,7 +62,7 @@ export function useSonos(active: boolean, fullScreen = false) {
 
   const retryFavorites = useInitialRetry();
   useEffect(() => {
-    if (!active) return;
+    if (!active || !includeFavorites) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
@@ -82,7 +82,7 @@ export function useSonos(active: boolean, fullScreen = false) {
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [active, retryFavorites]);
+  }, [active, includeFavorites, retryFavorites]);
 
   async function run(query: URLSearchParams, failure: string, applied?: (response: Response) => Promise<void>) {
     if (sending.current) return false;

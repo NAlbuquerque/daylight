@@ -33,7 +33,7 @@ test('mock light, playback, and layout edits stay in one preview session', async
   expect(await (await other('/api/sonos')).json()).toMatchObject({ transport: 'PLAYING' });
 
   const layout = await (await mock('/api/layout')).json();
-  layout.configuration.wallAppearance = { theme: 'dark', textSize: 'extra-large' };
+  layout.configuration.wallAppearance = { theme: 'light', textSize: 'large' };
   const save = () => mock('/api/layout', { method: 'PUT', body: JSON.stringify(layout) });
   expect(await (await save()).json()).toMatchObject({ revision: 2 });
   expect((await save()).status).toBe(409);
@@ -50,4 +50,25 @@ test('a slow mock request can be canceled before its response', async () => {
   controller.abort();
   await expect(result).rejects.toMatchObject({ name: 'AbortError' });
   expect(forward).not.toHaveBeenCalled();
+});
+
+test('previews the wall layout, due reminders and automatic track changes', async () => {
+  vi.useFakeTimers();
+  try {
+    const mock = createMockWallFetch({ ...defaultWallScenarios, calendar: 'alerts', sonos: 'playlist' }, origin, vi.fn());
+    const { configuration } = await (await mock('/api/layout')).json();
+    expect(configuration.moduleSettings.sonos.layout).toBe('vinyl');
+    expect(configuration.modules.filter((item: { enabled: boolean }) => item.enabled).map((item: { id: string }) => item.id))
+      .toEqual(['time-weather', 'sonos', 'meals', 'agenda', 'home', 'countdown']);
+    const now = new Date().toISOString();
+    expect(await (await mock('/api/calendars?week=1')).json()).toMatchObject({
+      data: { events: [{ alertAt: now }, { id: 'mock-trip' }] }, travelCalendars: ['sports'],
+    });
+    expect(await (await mock('/api/calendar-travel?event=mock-trip')).json()).toMatchObject({ leaveBy: now });
+    const first = await (await mock('/api/sonos')).json();
+    vi.advanceTimersByTime(12000);
+    const second = await (await mock('/api/sonos')).json();
+    expect(second.title).not.toBe(first.title);
+    expect(second.artwork).not.toBe(first.artwork);
+  } finally { vi.useRealTimers(); }
 });

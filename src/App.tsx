@@ -1,3 +1,4 @@
+import { WallNotifications } from './components/WallNotifications';
 import { Photos } from './modules/photos/Photos';
 import { usePhotos } from './modules/photos/usePhotos';
 import { photosEndpoint } from './domain/photos';
@@ -140,11 +141,11 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const thermostatId = homeSettings?.showThermostatHistory !== false && homeSnapshot?.status === 'ready'
     ? homeSnapshot.readings.find(({ id, kind }) => id === homeSettings?.readingId && kind === 'thermostat')?.id : undefined;
   const thermostatHistory = useThermostatHistory(thermostatId, homeVisible);
-  const sonos = useSonos(wallVisible && sonosEnabled && (wallApp === 'sonos' || (wallApp === 'dashboard'
-    && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled))), wallApp === 'sonos');
+  const showSonos = wallApp === 'sonos' || (wallApp === 'dashboard'
+    && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled));
+  const sonos = useSonos(wallVisible && sonosEnabled, wallApp === 'sonos', showSonos);
   const dashboardActive = !!saved && wallVisible && wallApp === 'dashboard';
   const showCountdown = !!saved && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
-  const showAgenda = !!saved && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled);
   const photosActive = wallVisible && wallApp === 'photos';
   const showPhotos = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'photos' && enabled);
   const photos = usePhotos(photosActive ? 3000 : showPhotos ? 30000 : undefined);
@@ -152,11 +153,12 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
   const { calendar: calendarSnapshot, countdown } = useCalendar(configuration.regionalPreferences.timeZone,
-    settingsOpen || (dashboardActive && (showCountdown || showAgenda)), showCountdown, showAgenda);
+    settingsOpen || (wallVisible && !!saved), dashboardActive && showCountdown, !!saved);
   const calendar = calendarSnapshot.data.status === 'demo' ? undefined : calendarSnapshot;
-  const travelEvent = wallVisible && wallApp === 'dashboard' && !draft && saved && calendar?.data.status === 'ready'
-    && configuration.moduleSettings.agenda.showTravelEstimates !== false
-    && calendar.travelCalendars && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled)
+  const travelEnabled = configuration.moduleSettings.agenda.showTravelEstimates !== false
+    && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled);
+  const travelEvent = wallVisible && !draft && saved && calendar?.data.status === 'ready'
+    && travelEnabled && calendar.travelCalendars
     ? nextTravelEvent(visibleTodayEvents(calendar.data.events, configuration.moduleSettings.agenda, calendar.calendars),
       calendar.travelCalendars, Date.now())
     : undefined;
@@ -422,6 +424,9 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         onClose={closeSettings} calendars={calendar?.data.status === 'loading' && !calendar.calendars.length ? null : calendar?.calendars} todaySettings={moduleSettings.agenda}
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
+      {wallVisible && !draft && !settingsOpen && !frontDoor.view && saved &&
+        <WallNotifications persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences} sonos={sonos.state}
+          travel={travel} travelEnabled={travelEnabled} />}
       <WallApps transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
         persistTrayOrder={!mockWall} paused={!wallVisible}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}

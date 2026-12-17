@@ -52,18 +52,21 @@ export function wallCalendar(scenario: WallScenarios['calendar'], query: URLSear
       ...event, id: `${day}-${event.id}`, startsAt: dateTime(day, event.startsAt.slice(11, 16)),
     }));
   }
-  const travelStart = now + hour;
+  const alerts = scenario === 'alerts';
+  const travelStart = now + (alerts ? 36 * 60_000 : hour);
+  const recycling: TodayEvent = { id: 'mock-bins', calendar: 'family', title: 'Recycling Day', allDay: true,
+    startsAt: date.toString(), alertAt: new Date(now).toISOString() };
   const travel = { id: 'mock-trip', calendar: 'sports', title: 'Softball practice', location: 'Riverside Field',
     startsAt: new Date(travelStart).toISOString() };
   const days = scenario === 'busy' ? 1 : 2;
   const events = scenario === 'empty' ? [] : weekOf || month
     ? Array.from({ length: month ? start.daysInMonth : 7 }, (_, index) => index % days === 0 ? sampleDay(start.add({ days: index })) : []).flat()
-    : scenario === 'travel' ? [travel] : sampleDay(start);
+    : alerts ? [recycling, travel] : scenario === 'travel' ? [travel] : sampleDay(start);
   const tomorrow = date.add({ days: 1 });
   const birthday = { id: 'mock-birthday', calendar: 'family', title: 'Alex’s birthday', startsAt: date.add({ days: 4 }).toString(), eventType: 'Birthday' } as const;
   return {
     calendars, data: { status: 'ready', events, unavailable },
-    travelCalendars: scenario === 'travel' ? ['sports'] : [],
+    travelCalendars: alerts || scenario === 'travel' ? ['sports'] : [],
     week: query.has('week') ? { fromDate: tomorrow.toString(), events: scenario === 'empty' ? [] : sampleDay(tomorrow), unavailable } : undefined,
     upcoming: query.has('upcoming') ? { status: 'ready', events: scenario === 'empty' ? [] : [birthday] } : undefined,
   };
