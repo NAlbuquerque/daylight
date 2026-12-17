@@ -53,6 +53,35 @@ The kiosk installer includes `wlr-randr`. After updating an existing kiosk, log 
 
 The launcher checks the locked connector at startup and during regular kiosk check-ins. It waits for one enabled physical display and leaves other connectors alone. If you move the cable, remove the old lock and lock the new connector. Choose **Automatic → Remove lock** to stop enforcing a rotation. Automatic leaves the current picture in place and allows the desktop to manage it.
 
+### Optional MPU-6050 automatic rotation
+
+The Pi release includes `deploy/daylight-auto-rotate`. It uses the MPU-6050 accelerometer to switch between two calibrated display positions. The helper waits for a steady reading before rotating the screen.
+
+1. Shut down and unplug the Pi. Mount the sensor firmly to the display. For a breakout with `VCC`, `GND`, `SDA`, and `SCL` labels, use these **physical** Pi 5 pin numbers. [MPU-6050 breakout wiring](https://joy-it.net/files/files/Produkte/SEN-MPU6050/SEN-MPU6050_Manual_2024-04-15.pdf#page=2)
+
+   | MPU-6050 label | Pi 5 physical pin |
+   | --- | --- |
+   | `VCC` | **17** (3.3 V) |
+   | `GND` | **14** (ground) |
+   | `SDA` | **3** (GPIO 2) |
+   | `SCL` | **5** (GPIO 3) |
+
+2. Boot the Pi. Run `sudo raspi-config`, enable **Interface Options → I2C**, and reboot. Run `sudo apt install python3-smbus wlr-randr`. If the helper reports a permissions error, run `sudo usermod -aG i2c "$USER"` as the desktop account and log out and back in. The SEN0610 can run alongside it on UART.
+3. In Daylight, choose **Settings → Administration → Display orientation → Automatic → Remove lock** if an orientation is locked. Then run `wlr-randr` from the Pi desktop to find the connector name and the current `Transform`. Use the transform that makes the picture upright in each position. A landscape-native display typically uses `normal` or `180` for landscape.
+4. From the desktop terminal, run `/opt/daylight/app/deploy/daylight-auto-rotate --read-axes`. Hold the display still in portrait and then in landscape. In each position, record the axis with the largest absolute reading and its sign. Press **Ctrl+C** when done. The default mapping is `-y` for portrait and `-x` for landscape. For a different mount, pass options like `--portrait-axis=-x --landscape-axis=+y`. If the sensor is set to address `0x69`, pass `--address 0x69` for calibration and normal use.
+5. Run the helper in the desktop terminal with your connector and transforms. This example uses `90` for portrait and `normal` for landscape.
+
+   ```sh
+   /opt/daylight/app/deploy/daylight-auto-rotate HDMI-A-1 90 normal
+   ```
+
+   Rotate the display both ways and check that all four corners respond to touch in each position. Press **Ctrl+C** to stop the test.
+6. To start it at desktop login, add the same command with a trailing `&` to `~/.config/labwc/autostart`. Replace any entry pointing to an earlier copy in `~/.local/bin` so one rotation helper runs. If you also use `daylight-presence`, leave its separate command in the file. Log out and back in or reboot to start both helpers.
+
+   ```sh
+   /opt/daylight/app/deploy/daylight-auto-rotate HDMI-A-1 90 normal &
+   ```
+
 ### Check drag response and multi-touch
 
 Exit kiosk mode and open `http://127.0.0.1:4173/?view=touch` in Chromium on the Pi. Drag two fingers in the box. This page runs without the dashboard or its provider requests.

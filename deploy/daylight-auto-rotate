@@ -1,0 +1,95 @@
+#!/usr/bin/python3
+import argparse
+from contextlib import closing
+import struct
+import subprocess
+import sys
+import time
+
+
+AXES = ("x", "y", "z")
+SIGNED_AXES = tuple(sign + axis for axis in AXES for sign in ("+", "-"))
+TRANSFORMS = ("normal", "90", "180", "270")
+STABLE_SAMPLES = 4
+
+
+def read_acceleration(bus, address):
+    return struct.unpack(">hhh", bytes(bus.read_i2c_block_data(address, 0x3B, 6)))
+
+
+def upright_axis(acceleration):
+    strongest, second, _ = sorted(zip(AXES, acceleration), key=lambda axis: abs(axis[1]), reverse=True)
+    axis, value = strongest
+    if abs(value) > 10000 and abs(value) > 1.5 * abs(second[1]):
+        return ("+" if value > 0 else "-") + axis
+
+
+def monitor(bus, args):
+    transforms = {args.portrait_axis: args.portrait, args.landscape_axis: args.landscape}
+    candidate = applied = None
+    samples = 0
+    while True:
+        try:
+            acceleration = read_acceleration(bus, args.address)
+        except OSError as error:
+            print(f"Could not read the MPU-6050: {error}", file=sys.stderr)
+            candidate, samples = None, 0
+            time.sleep(1)
+            continue
+
+        if args.read_axes:
+            x, y, z = acceleration
+            print(f"X={x:+6d}  Y={y:+6d}  Z={z:+6d}", flush=True)
+        else:
+            target = transforms.get(upright_axis(acceleration))
+            samples = min(samples + 1, STABLE_SAMPLES) if target == candidate else 1
+            candidate = target
+            if target is not None and target != applied and samples == STABLE_SAMPLES:
+                try:
+                    subprocess.run(["wlr-randr", "--output", args.output, "--transform", target],
+                                   check=True, timeout=3)
+                except (OSError, subprocess.SubprocessError) as error:
+                    print(f"Could not rotate {args.output}: {error}", file=sys.stderr)
+                    samples = 0
+                else:
+                    applied = target
+        time.sleep(0.25)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Rotate the Daylight display using an MPU-6050.")
+    parser.add_argument("output", nargs="?", help="Wayland output name, such as HDMI-A-1")
+    parser.add_argument("portrait", nargs="?", choices=TRANSFORMS, help="Portrait output transform")
+    parser.add_argument("landscape", nargs="?", choices=TRANSFORMS, help="Landscape output transform")
+    parser.add_argument("--address", choices=("0x68", "0x69"), default="0x68", help="I2C address (default: 0x68)")
+    parser.add_argument("--portrait-axis", choices=SIGNED_AXES, default="-y", help="Portrait reading (default: -y)")
+    parser.add_argument("--landscape-axis", choices=SIGNED_AXES, default="-x", help="Landscape reading (default: -x)")
+    parser.add_argument("--read-axes", action="store_true", help="Print accelerometer readings for calibration")
+    args = parser.parse_args()
+    if not args.read_axes and any(value is None for value in (args.output, args.portrait, args.landscape)):
+        parser.error("provide the output, portrait transform, and landscape transform, or use --read-axes")
+    if not args.read_axes and args.portrait_axis[1] == args.landscape_axis[1]:
+        parser.error("portrait and landscape require different accelerometer axes")
+    args.address = int(args.address, 16)
+
+    try:
+        from smbus import SMBus
+    except ImportError:
+        print("Install python3-smbus to use the MPU-6050.", file=sys.stderr)
+        return 1
+
+    try:
+        with closing(SMBus(1)) as bus:
+            bus.write_byte_data(args.address, 0x6B, 0)
+            bus.write_byte_data(args.address, 0x1C, 0)  # Set the accelerometer to ±2 g.
+            time.sleep(0.1)
+            monitor(bus, args)
+    except OSError as error:
+        print(f"Could not initialize the MPU-6050 on I2C bus 1: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

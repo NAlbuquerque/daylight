@@ -20,8 +20,10 @@ try {
   const unpacked = join(temporary, 'app');
   await mkdir(unpacked);
   run('tar', ['-xzf', archive, '-C', unpacked]);
-  const presenceHelper = await stat(join(unpacked, 'deploy', 'daylight-presence'));
-  assert.ok(presenceHelper.isFile() && (presenceHelper.mode & 0o111), 'Expected an executable presence helper');
+  for (const helper of ['daylight-presence', 'daylight-auto-rotate']) {
+    const entry = await stat(join(unpacked, 'deploy', helper));
+    assert.ok(entry.isFile() && (entry.mode & 0o111), `Expected packaged executable ${helper}`);
+  }
   for (const unit of ['daylight-shutdown.path', 'daylight-shutdown.service', 'daylight-reboot.path', 'daylight-reboot.service']) {
     assert.ok((await stat(join(unpacked, 'deploy', unit))).isFile(), `Expected packaged ${unit}`);
   }

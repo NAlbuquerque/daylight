@@ -36,6 +36,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'On the wall, open Settings → Administration → Display orientation. On your phone, open Settings → Wall display. If the picture and touch controls are already correct, tap Lock current orientation. Daylight restores this rotation when the display reconnects or wakes.\nIf the picture is sideways, choose Portrait left or Portrait right and tap Preview rotation. Test touch at the corners of the wall, then tap Keep orientation within 30 seconds. Tap Revert or let the timer run out to undo the change.\nTo release the lock, choose Automatic and tap Remove lock. Raspberry Pi OS then controls rotation.',
   },
   {
+    id: 'auto-rotate-display',
+    title: 'Rotate the wall automatically',
+    summary: 'With a wired MPU-6050, the Pi helper can switch the display between portrait and landscape. Choose Automatic and remove any display lock, then follow Optional MPU-6050 automatic rotation in the Raspberry Pi setup guide to calibrate and start the helper.',
+  },
+  {
     id: 'kiosk-mode',
     title: 'Exit or enter kiosk mode',
     summary: 'On the Pi, open Settings → Administration. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. Return to Administration and tap Enter kiosk mode to go full screen. If the launcher is unavailable after an update, log out of the Pi desktop and back in.',
