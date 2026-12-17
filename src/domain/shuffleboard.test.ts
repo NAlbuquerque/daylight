@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { aim, roundScore, shoot, type Puck } from './shuffleboard';
 
 function play(dx: number, dy: number, board: Puck[] = []) {
-  const { frames } = shoot(board, 'X', aim(dx, dy));
-  return frames[frames.length - 1];
+  return shoot(board, 'X', aim(dx, dy)).end;
 }
 
 describe('Shuffleboard', () => {
@@ -50,14 +49,14 @@ describe('Shuffleboard', () => {
 
   it('fades short and off-table pucks before advancing to the empty board', () => {
     for (const power of [70, 170]) {
-      const { frames, short, off } = shoot([], 'O', aim(0, power));
+      const { tracks, end, short, off } = shoot([], 'O', aim(0, power));
       expect(short).toBe(power === 70);
       expect(off).toBe(power === 170);
-      const fading = frames.flat().filter((puck) => puck.opacity !== undefined);
+      const fading = tracks.flat().filter((puck) => puck.opacity !== undefined);
       expect(fading.length).toBeGreaterThan(30);
       expect(fading[0].opacity).toBe(1);
       expect(fading[fading.length - 1].opacity).toBeLessThan(.01);
-      expect(frames[frames.length - 1]).toEqual([]);
+      expect(end).toEqual([]);
     }
   });
 

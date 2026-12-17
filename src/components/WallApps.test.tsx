@@ -1408,3 +1408,39 @@ it('plays alternating Shuffleboard shots and carries points into the next round'
   expect(game.querySelector('.tic-scores strong')!.textContent).toBe('3');
   expect(game.textContent).toContain('Round 2 · Puck 1 of 4');
 });
+
+it('pauses Shuffleboard playback for Help and cancels it on restart', () => {
+  const animation = {
+    playState: 'running',
+    onfinish: null as (() => void) | null,
+    pause() { this.playState = 'paused'; },
+    play() { this.playState = 'running'; },
+    cancel() { this.playState = 'idle'; },
+  };
+  const animate = vi.fn(() => animation);
+  renderApps('shuffleboard');
+  const game = container.querySelector('.shuffleboard')!;
+  const board = game.querySelector<HTMLElement>('.shuffle-board')!;
+  vi.spyOn(board, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 480, 900));
+  const puck = board.querySelector<HTMLButtonElement>('.shuffle-launch')!;
+  puck.setPointerCapture = vi.fn();
+  const original = HTMLDivElement.prototype.animate;
+  HTMLDivElement.prototype.animate = animate as unknown as typeof original;
+  try {
+    touch(puck, 'pointerdown', 240, 680, 100);
+    touch(puck, 'pointerup', 240, 810, 500);
+    expect(animation.onfinish).toBeTypeOf('function');
+    const close = openGameGuide();
+    expect(animation.playState).toBe('paused');
+    expect(animation.onfinish).toBeNull();
+    close();
+    expect(animation.playState).toBe('running');
+    expect(animate).toHaveBeenCalledTimes(1);
+    act(() => game.querySelector<HTMLButtonElement>('.tic-actions button')!.click());
+    expect(animation.playState).toBe('idle');
+    expect(animation.onfinish).toBeNull();
+    expect(puck.getAttribute('aria-disabled')).toBe('false');
+  } finally {
+    HTMLDivElement.prototype.animate = original;
+  }
+});

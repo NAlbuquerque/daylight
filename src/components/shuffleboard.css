@@ -46,3 +46,24 @@
   .shuffleboard .tic-actions { margin-block: 0; }
   .shuffle-stage { flex-basis: 320px; }
 }
+
+.shuffle-sprites {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.shuffle-sprites > div {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 12.5%;
+  aspect-ratio: 1;
+}
+.shuffle-sprites > div::before {
+  content: "";
+  position: absolute;
+  inset: 16.6667% 10% 3.3333%;
+  border-radius: 50%;
+  background: var(--shadow);
+}
+.shuffle-sprites > div > svg { display: block; width: 100%; }

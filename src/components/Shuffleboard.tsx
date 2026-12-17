@@ -1,5 +1,5 @@
 import { Circle, X } from 'lucide-react';
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { aim, foul, goal, launch, lines, radius, roundScore, shoot, tickMs, type Player, type Puck } from '../domain/shuffleboard';
 import { useWallPageActive } from '../lib/wallPageActivity';
 import { Button } from '../ui/Controls';
@@ -10,11 +10,11 @@ import './shuffleboard.css';
 const rest = aim(0, 0);
 const zero = { X: 0, O: 0 };
 
-function Disc({ x, y, player, angle = 0, opacity = 1 }: Puck) {
+function Disc({ x, y, player, angle = 0, shadow = true }: Puck & { shadow?: boolean }) {
   const Mark = player === 'X' ? X : Circle;
   return (
-    <g opacity={opacity} transform={`translate(${x} ${y}) scale(${.55 + .45 * opacity})`} fill={player === 'X' ? 'var(--accent)' : 'var(--pink)'}>
-      <circle cy="4" r={radius} fill="var(--shadow)" />
+    <g transform={`translate(${x} ${y})`} fill={player === 'X' ? 'var(--accent)' : 'var(--pink)'}>
+      {shadow && <circle cy="4" r={radius} fill="var(--shadow)" />}
       <circle r={radius} stroke="var(--accent-on)" strokeWidth="2" />
       <circle r="19" fill="none" stroke="var(--accent-on)" opacity=".45" />
       <g transform={`rotate(${angle * 180 / Math.PI})`}>
@@ -23,6 +23,29 @@ function Disc({ x, y, player, angle = 0, opacity = 1 }: Puck) {
       </g>
     </g>
   );
+}
+
+// The sprite is 60 lane units wide. Percentage translations scale with the board.
+function position({ x, y, opacity = 1 }: Puck) {
+  return {
+    transform: `translate(${x * 100 / 60 - 50}%, ${y * 100 / 60 - 50}%) scale(${.55 + .45 * opacity})`,
+    opacity,
+  };
+}
+
+function animateTrack(sprite: Element, track: Puck[]) {
+  const first = track[0];
+  const options = { duration: (track.length - 1) * tickMs, fill: 'forwards' as const };
+  const animations: Animation[] = [];
+  if (track.some(({ x, y, opacity }) => x !== first.x || y !== first.y || opacity !== undefined)) {
+    animations.push(sprite.animate(track.map(position), options));
+  }
+  if (track.some(({ angle }) => angle !== first.angle)) {
+    animations.push(sprite.firstElementChild!.animate(
+      track.map(({ angle }) => ({ transform: `rotate(${angle ?? 0}rad)` })), options,
+    ));
+  }
+  return animations;
 }
 
 function Lane() {
@@ -51,15 +74,15 @@ export function Shuffleboard({ onHelp }: { onHelp: () => void }) {
   const [shots, setShots] = useState(0);
   const [board, setBoard] = useState<Puck[]>([]);
   const [playback, setPlayback] = useState<ReturnType<typeof shoot> | null>(null);
-  const frames = playback?.frames;
+  const sprites = useRef<HTMLDivElement>(null);
   const [feedback, setFeedback] = useState('');
   const [pull, setPull] = useState(rest);
-  const elapsed = useRef(0);
+  const animations = useRef<Animation[]>([]);
   const drag = useRef<{ id: number; x: number; y: number; scale: number } | null>(null);
   const complete = shots === 8;
   const turn: Player = (round + (complete ? 1 : shots)) % 2 ? 'X' : 'O';
   const winner = scores.X >= goal ? 'X' : scores.O >= goal ? 'O' : undefined;
-  const blocked = !active || complete || !!frames;
+  const blocked = !active || complete || !!playback;
   const points = roundScore(board);
   const lead = points.X ? 'X' : points.O ? 'O' : undefined;
 
@@ -72,24 +95,25 @@ export function Shuffleboard({ onHelp }: { onHelp: () => void }) {
     if (!active) cancel();
   }, [active]);
 
-  useEffect(() => {
-    if (!frames || !active) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let previous = performance.now();
-    let handle: number;
-    function animate(now: number) {
-      if (!frames) return;
-      elapsed.current += Math.max(0, now - previous);
-      previous = now;
-      const index = Math.floor(elapsed.current / tickMs);
-      if (!reduced && index < frames.length - 1) {
-        setBoard(frames[index]);
-        handle = requestAnimationFrame(animate);
-        return;
-      }
-      const end = frames[frames.length - 1];
-      if (playback?.short) setFeedback('Short of the line');
-      else if (playback?.off) setFeedback('Puck off the table');
+  useLayoutEffect(() => {
+    if (!playback || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Let Chromium interpolate transforms without running React on every frame.
+    const running = playback.tracks.flatMap((track, i) => animateTrack(sprites.current!.children[i], track));
+    animations.current = running;
+    return () => {
+      for (const animation of running) animation.cancel();
+      animations.current = [];
+    };
+  }, [playback]);
+
+  useLayoutEffect(() => {
+    if (!playback || !active) return;
+    const { end, short, off } = playback;
+    const running = animations.current;
+    const reduced = running.length === 0;
+    function finish() {
+      if (short) setFeedback('Short of the line');
+      else if (off) setFeedback('Puck off the table');
       else setFeedback('');
       setBoard(end);
       setPlayback(null);
@@ -101,9 +125,28 @@ export function Shuffleboard({ onHelp }: { onHelp: () => void }) {
         if (!reduced && Math.max(next.X, next.O) >= goal) setCelebrating(true);
       }
     }
-    handle = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(handle);
-  }, [active, frames, playback, shots, scores, setCelebrating]);
+    if (reduced) {
+      const handle = requestAnimationFrame(finish);
+      return () => cancelAnimationFrame(handle);
+    }
+
+    const pending = running.filter((animation) => animation.playState !== 'finished');
+    if (!pending.length) {
+      finish();
+      return;
+    }
+    let remaining = pending.length;
+    for (const animation of pending) {
+      animation.onfinish = () => { if (--remaining === 0) finish(); };
+      if (animation.playState === 'paused') animation.play();
+    }
+    return () => {
+      for (const animation of pending) {
+        animation.onfinish = null;
+        if (animation.playState === 'running') animation.pause();
+      }
+    };
+  }, [active, playback, shots, scores, setCelebrating]);
 
   function startRound(restart: boolean) {
     cancel();
@@ -128,7 +171,6 @@ export function Shuffleboard({ onHelp }: { onHelp: () => void }) {
     cancel();
     if (blocked || !shot.ready) return;
     setFeedback('');
-    elapsed.current = 0;
     setPlayback(shoot(board, turn, shot));
     sound(turn);
   }
@@ -144,8 +186,8 @@ export function Shuffleboard({ onHelp }: { onHelp: () => void }) {
         <div className="shuffle-board">
           <svg viewBox="0 0 480 900" aria-hidden="true">
             <Lane />
-            {board.map((puck, index) => <Disc key={index} {...puck} />)}
-            {!complete && !frames && <>
+            {!playback && board.map((puck, index) => <Disc key={index} {...puck} />)}
+            {!complete && !playback && <>
               <g fill="none" stroke="currentColor" strokeWidth="4">
                 <circle cx="240" cy="680" r="40" opacity=".3" />
                 {pull.ready && <>
@@ -159,6 +201,15 @@ export function Shuffleboard({ onHelp }: { onHelp: () => void }) {
               <Disc x={launch.x + pull.x} y={launch.y + pull.y} player={turn} />
             </>}
           </svg>
+          {playback && <div className="shuffle-sprites" ref={sprites} aria-hidden="true">
+            {playback.tracks.map(([first], index) => (
+              <div key={index} style={position(first)}>
+                <svg viewBox="-30 -30 60 60" style={{ transform: `rotate(${first.angle ?? 0}rad)` }}>
+                  <Disc x={0} y={0} player={first.player} shadow={false} />
+                </svg>
+              </div>
+            ))}
+          </div>}
           {complete && !winner && <Button variant="primary" className="shuffle-next" onClick={() => startRound(false)}>Next round</Button>}
           {!complete && <Button className="shuffle-launch" data-wall-swipe="local" aria-disabled={blocked}
             aria-label="Aim with arrow keys, Enter to shoot, Escape to cancel"
@@ -197,7 +248,7 @@ export function Shuffleboard({ onHelp }: { onHelp: () => void }) {
         </div>
       </div>
       <div className="shuffle-hint" role="status">
-        {complete ? 'Round over' : frames ? 'Pucks in play…' : pull.ready ? 'Release to shoot · Center to cancel'
+        {complete ? 'Round over' : playback ? 'Pucks in play…' : pull.ready ? 'Release to shoot · Center to cancel'
           : feedback || 'Pull down for power, angle to aim'}
       </div>
     </GameFrame>
