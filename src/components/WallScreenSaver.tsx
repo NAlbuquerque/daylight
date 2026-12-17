@@ -1,13 +1,13 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import type { RegionalPreferences } from '../domain/dashboard';
 import { boardPhase, shiftBoard } from './boardProtection';
 import { availableBoardSource, boardSelection, defaultBoardProtection, pickBoardPreset, screenSaverPhotoSizesEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings } from '../domain/screenSaver';
-import { formatClock } from '../lib/format';
+import { clockEvents, type ClockAgenda } from './clockAgenda';
+import { formatClock, formatTime } from '../lib/format';
 import { useClockTime } from '../lib/useClockTime';
 import { LetterBoard } from '../modules/letter-board/LetterBoard';
 import type { BoardSettings } from '../modules/letter-board/message';
-import { Button } from '../ui/Controls';
 import { DialogPanel } from '../ui/Panel';
 import {
   photoCompositionAt, photoOrder, photoRows, portraitColumnShare, portraitTileCount,
@@ -220,11 +220,54 @@ type SaverProps = Pick<ScreenSaverSettings, 'style' | 'boardSource' | 'shufflePh
   photoSources: string[];
   preview?: boolean;
   board: BoardSettings;
-  clockPreferences?: RegionalPreferences;
+  preferences: RegionalPreferences;
+  showClock?: boolean;
+  agenda?: ClockAgenda;
 };
 
-function SaverBoard({ board, boardSource: source, preview, protection = defaultBoardProtection,
-  photoSources, shufflePhotos = false, clockPreferences }: SaverProps) {
+function SaverPhotos({ photoSources, shufflePhotos = false, preferences, showClock }: SaverProps) {
+  return <>
+    <PhotoMasonry sources={photoSources} shuffle={shufflePhotos} />
+    {showClock && <PhotoClock preferences={preferences} />}
+  </>;
+}
+
+function AgendaClock({ agenda, preferences }: SaverProps) {
+  const now = useClockTime();
+  const display = formatClock(now, preferences);
+  const events = agenda ? clockEvents(agenda, now, preferences.timeZone) : [];
+  const calendar = agenda?.calendar;
+  const data = calendar?.data;
+  const stale = calendar?.refreshFailed || calendar?.week?.unavailable?.length
+    || (data?.status === 'ready' && data.unavailable?.length);
+  const message = !agenda || data?.status === 'wall-only' ? 'Calendar events appear on the wall.'
+    : data?.status === 'loading' ? 'Loading calendar…'
+    : data?.status === 'offline' ? 'Calendar unavailable'
+    : stale ? 'Calendar may be out of date'
+    : !events.length ? 'No upcoming events' : undefined;
+
+  return <section className="agenda-clock">
+    <time dateTime={now.toISOString()} aria-label={display.label}>
+      {display.time}{display.period && <span className="screen-saver-clock-period">{display.period}</span>}
+    </time>
+    <p>{display.date}</p>
+    {events.length > 0 && <ul aria-label="Upcoming events">
+      {events.map(({ event, date, color, today, tomorrow }) => {
+        const day = today ? '' : tomorrow ? 'Tomorrow' : date.toLocaleDateString(preferences.locale, {
+          timeZone: preferences.timeZone, weekday: 'short', day: 'numeric', month: 'short',
+        });
+        return <li key={event.id}>
+          <span>{day && <small>{day}</small>}{event.allDay ? 'All day' : formatTime(date, preferences)}</span>
+          <strong style={{ borderColor: color }}>{event.title}</strong>
+        </li>;
+      })}
+    </ul>}
+    {message && <small>{message}</small>}
+  </section>;
+}
+
+function SaverBoard(props: SaverProps) {
+  const { board, boardSource: source, preview, protection = defaultBoardProtection, photoSources } = props;
   // Previews have their own sequence and never advance the wall's rotation.
   const key = preview ? 'daylight.board-preview-last' : 'daylight.board-saver-last';
   const [start] = useState(() => {
@@ -257,50 +300,24 @@ function SaverBoard({ board, boardSource: source, preview, protection = defaultB
   }, [id, key]);
   const preset = board.presets?.find((candidate) => candidate.id === id);
   return <div className="screen-saver-cycle" data-leaving={leaving}>
-    {photos ? <>
-      <PhotoMasonry sources={photoSources} shuffle={shufflePhotos} />
-      {clockPreferences && <PhotoClock preferences={clockPreferences} />}
-    </> : <ShiftingBoard settings={preset?.board ?? board} enabled={protection.pixelShift} />}
+    {photos ? <SaverPhotos {...props} /> : <ShiftingBoard settings={preset?.board ?? board} enabled={protection.pixelShift} />}
   </div>;
 }
 
 export function WallScreenSaver({ dismiss, ...props }: SaverProps & { dismiss: () => void }) {
-  const { style, photoSources, shufflePhotos = false, clockPreferences, preview } = props;
+  const { style, preview } = props;
   const dialog = useRef<HTMLDialogElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const dismissButton = useRef<HTMLButtonElement>(null);
-  const dismissId = useId();
-  const [showDismiss, setShowDismiss] = useState(false);
   useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
     return () => element?.close();
   }, []);
 
-  useLayoutEffect(() => {
-    (showDismiss ? dismissButton.current : toggle.current)?.focus({ preventScroll: true });
-  }, [showDismiss]);
-
   return <DialogPanel ref={dialog} data-maximized="true" className="wall-screen-saver" aria-label={preview ? 'Screen saver preview' : 'Screen saver'}
     onCancel={(event) => { event.preventDefault(); dismiss(); }}>
-    {style === 'photos'
-      ? <>
-        <PhotoMasonry sources={photoSources} shuffle={shufflePhotos} />
-        {clockPreferences && <PhotoClock preferences={clockPreferences} />}
-      </>
-      : <SaverBoard {...props} />}
-    <button ref={toggle} type="button" className="screen-saver-dismiss-toggle"
-      aria-label={showDismiss ? 'Hide dismiss control' : 'Show dismiss control'}
-      aria-expanded={showDismiss} aria-controls={dismissId} tabIndex={showDismiss ? -1 : 0}
-      onClick={() => setShowDismiss((visible) => !visible)}
-      onKeyDown={(event) => {
-        if (event.key === 'Tab' && !showDismiss) {
-          event.preventDefault();
-          setShowDismiss(true);
-        }
-      }} />
-    <Button ref={dismissButton} id={dismissId} hidden={!showDismiss} className="screen-saver-dismiss" onClick={dismiss}>
-      Dismiss
-    </Button>
+    {style === 'clock' ? <AgendaClock {...props} />
+      : style === 'photos' ? <SaverPhotos {...props} /> : <SaverBoard {...props} />}
+    <button type="button" className="screen-saver-dismiss" onClick={dismiss}
+      aria-label={preview ? 'Close screen saver preview' : 'Dismiss screen saver'} />
   </DialogPanel>;
 }

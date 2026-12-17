@@ -1,9 +1,5 @@
 import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { KioskControl } from './KioskControl';
-import { PhoneConsoleAccess } from './PhoneConsoleAccess';
-import { OrientationControl } from './OrientationControl';
-import { ShutdownControl } from './ShutdownControl';
 import { Button } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
 import { ReleaseHistory, ReleaseNotes } from './ReleaseHistory';
@@ -123,19 +119,11 @@ export function ReleaseControls({ admin, header, restarting = false, onUpdateBus
   </>;
 }
 
-export function AdminSettings({ admin, updating, phoneAddresses }: { admin: AdminControls; updating: boolean; phoneAddresses?: string[] }) {
-  return <div className="admin-settings">
-    <h4>Browser</h4>
-    <KioskControl admin={admin} />
-    <Button onClick={() => window.location.reload()}>Reload browser</Button>
-    <OrientationControl admin={admin} />
-    <h4>App lock</h4>
+export function AppLock({ admin }: { admin: AdminControls }) {
+  return <>
     <p>{admin.configured ? admin.unlocked ? 'Daylight is unlocked on this browser.' : 'Daylight is locked.' : 'Set an edit PIN on the server to enable the app lock.'}</p>
     {admin.configured && (admin.unlocked ? <Button onClick={admin.lock}>Lock Daylight</Button> :
       <Button onClick={() => admin.requestUnlock()}>Unlock Daylight</Button>)}
     {admin.error && <p role="alert">{admin.error}</p>}
-    <h4>Raspberry Pi</h4>
-    <ShutdownControl admin={admin} disabled={updating} />
-    <PhoneConsoleAccess addresses={phoneAddresses} />
-  </div>;
+  </>;
 }

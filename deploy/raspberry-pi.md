@@ -34,7 +34,7 @@ The installer unpacks the release, installs Node.js 24 if needed, and enables an
 
 Once the desktop logs in, the kiosk launcher waits for Daylight and opens `http://127.0.0.1:4173/`. If you skipped kiosk setup, open that address manually on the Pi.
 
-On the Pi touchscreen, open the App Tray and tap **Settings → Administration → Exit kiosk mode**. Daylight reopens in a regular Chromium window so you can use the desktop. In that window, use **Settings → Administration → Enter kiosk mode** to go full screen again. Enter the edit PIN if prompted. After updating an existing installation to a release with this control, reboot the Pi or log out and back in once to start the updated launcher.
+On the Pi touchscreen, open the App Tray and tap **Settings → Browser → Exit kiosk mode**. Daylight reopens in a regular Chromium window so you can use the desktop. In that window, use **Settings → Browser → Enter kiosk mode** to go full screen again. Enter the edit PIN if prompted. After updating an existing installation to a release with this control, reboot the Pi or log out and back in once to start the updated launcher.
 
 If you already have a release archive containing `deploy/setup-pi.sh`, you can run it against that archive:
 
@@ -48,7 +48,7 @@ bash deploy/setup-pi.sh "$PWD/daylight.tar.gz"
 The kiosk installer includes `wlr-randr`. After updating an existing kiosk, log out and back in or reboot once to start the new launcher. If Daylight reports that the tool is missing, run `sudo apt install wlr-randr` on the Pi.
 
 1. In Raspberry Pi OS display settings, associate the USB touchscreen with its HDMI display. Verify that all four corners respond in portrait. Daylight uses the desktop’s touch mapping and preserves custom calibration.
-2. On the wall, open **Settings → Administration → Display orientation**. On the phone console, open **Settings → Wall display**. If the picture is correct, tap **Lock current orientation**. This saves the current connector and rotation in the Pi’s SQLite database.
+2. On the wall, open **Settings → Wall display → Display orientation**. On the phone console, open **Settings → Wall display**. If the picture is correct, tap **Lock current orientation**. This saves the current connector and rotation in the Pi’s SQLite database.
 3. To change rotation, select a direction and tap **Preview rotation**. Test touch before tapping **Keep orientation**. If the controls are hard to reach, use the phone or wait 30 seconds for the previous rotation to return.
 
 The launcher checks the locked connector at startup and during regular kiosk check-ins. It waits for one enabled physical display and leaves other connectors alone. If you move the cable, remove the old lock and lock the new connector. Choose **Automatic → Remove lock** to stop enforcing a rotation. Automatic leaves the current picture in place and allows the desktop to manage it.
@@ -67,7 +67,7 @@ The Pi release includes `deploy/daylight-auto-rotate`. It uses the MPU-6050 acce
    | `SCL` | **5** (GPIO 3) |
 
 2. Boot the Pi. Run `sudo raspi-config`, enable **Interface Options → I2C**, and reboot. Run `sudo apt install python3-smbus wlr-randr`. If the helper reports a permissions error, run `sudo usermod -aG i2c "$USER"` as the desktop account and log out and back in. The SEN0610 can run alongside it on UART.
-3. In Daylight, choose **Settings → Administration → Display orientation → Automatic → Remove lock** if an orientation is locked. Then run `wlr-randr` from the Pi desktop to find the connector name and the current `Transform`. Use the transform that makes the picture upright in each position. A landscape-native display typically uses `normal` or `180` for landscape.
+3. In Daylight, choose **Settings → Wall display → Display orientation → Automatic → Remove lock** if an orientation is locked. Then run `wlr-randr` from the Pi desktop to find the connector name and the current `Transform`. Use the transform that makes the picture upright in each position. A landscape-native display typically uses `normal` or `180` for landscape.
 4. From the desktop terminal, run `/opt/daylight/app/deploy/daylight-auto-rotate --read-axes`. Hold the display still in portrait and then in landscape. In each position, record the axis with the largest absolute reading and its sign. Press **Ctrl+C** when done. The default mapping is `-y` for portrait and `-x` for landscape. For a different mount, pass options like `--portrait-axis=-x --landscape-axis=+y`. If the sensor is set to address `0x69`, pass `--address 0x69` for calibration and normal use.
 5. Run the helper in the desktop terminal with your connector and transforms. This example uses `90` for portrait and `normal` for landscape.
 
@@ -98,7 +98,7 @@ sudo libinput debug-events --device /dev/input/eventN
 
 Hold one finger down and move a second finger. Look for two separate touch contacts before either lifts. Press Ctrl+C to stop. If both reach libinput but the browser test only sees one, investigate the desktop and browser input path. Event counts alone cannot measure the delay from touching the glass to seeing a response.
 
-Choose **Back to Dashboard** and re-enter kiosk mode from Administration.
+Choose **Back to Dashboard** and re-enter kiosk mode from Settings → Browser.
 
 ### Optional SEN0610 display control
 
@@ -147,7 +147,7 @@ The white Output LED can stay lit even when the sensor reports zero duty cycle. 
 
 ### Update from Daylight
 
-After running the Pi installer, open **Settings → About** on the wall or **Overview** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service. Open **Release history** to browse all published notes after installation. The wall reloads after a phone update once editing and dialogs are closed. For a wall still running an older browser bundle, tap **Settings → Administration → Reload browser** once.
+After running the Pi installer, open **Settings → About** on the wall or **Overview** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service. Open **Release history** to browse all published notes after installation. The wall reloads after a phone update once editing and dialogs are closed. For a wall still running an older browser bundle, tap **Settings → Browser → Reload browser** once.
 
 ### Optional Apple Family Calendar
 
@@ -168,7 +168,7 @@ sudo install -d -m 700 /etc/daylight
 sudoedit /etc/daylight/daylight.env
 ```
 
-Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated PIN of at least six digits. Then run `sudo chmod 600 /etc/daylight/daylight.env` and `sudo systemctl restart daylight`. On the Pi wall, open **Settings → Administration** and scan the **Phone console** QR code with your phone on the same trusted network. You can also open `http://daylight.local:4173/?view=manage` directly. Use the Pi’s LAN IP address if its hostname does not resolve. Keep port 4173 off the public internet. The console can restart the Daylight service on the Pi, install releases, show logs, and edit regional settings. Arrange the dashboard on the wall.
+Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated PIN of at least six digits. Then run `sudo chmod 600 /etc/daylight/daylight.env` and `sudo systemctl restart daylight`. On the Pi wall, open **Settings → Phone console** and scan the **Phone console** QR code with your phone on the same trusted network. You can also open `http://daylight.local:4173/?view=manage` directly. Use the Pi’s LAN IP address if its hostname does not resolve. Keep port 4173 off the public internet. The console can restart the Daylight service on the Pi, install releases, show logs, and edit regional settings. Arrange the dashboard on the wall.
 
 The phone console prompts for the edit PIN when the browser has no unlocked session. Use the lock button in the console header to lock it again.
 
@@ -186,7 +186,7 @@ Leave Daylight open in Chromium on the Pi at `http://127.0.0.1:4173` (the kiosk 
 
 ## Reboot or shut down the Raspberry Pi
 
-On the wall, open **Settings → Administration → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Choose **Reboot Pi** to restart the entire device and wait for it to reconnect. **Restart Daylight** in the phone console restarts only the app service. To power off, tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.
+On the wall, open **Settings → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Choose **Reboot Pi** to restart the entire device and wait for it to reconnect. **Restart Daylight** in the phone console restarts only the app service. To power off, tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.
 
 For an existing installation, run the latest Pi installer once to install and enable the systemd reboot and shutdown units. The in-app updater alone cannot install these units. The installer preserves the Daylight database and settings. If a power request fails, check `journalctl -u daylight-reboot -u daylight-shutdown -b` on the Pi.
 

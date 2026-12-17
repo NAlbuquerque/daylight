@@ -1,7 +1,7 @@
 import { isPresetId, maxBoardPresets, type BoardSettings } from '../modules/letter-board/message.ts';
 
 export const screenSaverDelays = [5, 10, 15, 30, 45, 60, 120, 240, 480] as const;
-export const screenSaverStyles = ['letter-board', 'photos'] as const;
+export const screenSaverStyles = ['letter-board', 'photos', 'clock'] as const;
 export const maxScreenSaverPhotos = 100;
 export const maxScreenSaverPhotoBytes = 1024 * 1024;
 export const screenSaverEndpoint = '/api/screen-saver';

@@ -17,14 +17,14 @@ export function ShutdownControl({ admin, disabled, phoneStatus }: {
   disabled?: boolean;
   phoneStatus?: { system?: ShutdownStatus; connected?: boolean };
 }) {
-  const [wallStatus, setWallStatus] = useState<ShutdownStatus>();
+  const [wallStatus, setWallStatus] = useState<ShutdownStatus | null>();
   const [confirm, setConfirm] = useState<PowerAction>();
   const [sending, setSending] = useState(false);
   const [accepted, setAccepted] = useState<{ startedAt: number; action: PowerAction; previous?: ShutdownStatus }>();
   const [error, setError] = useState('');
   const onWall = !phoneStatus;
   const unlocked = admin.unlocked;
-  const system = onWall ? wallStatus : phoneStatus.system;
+  const system = onWall ? wallStatus ?? undefined : phoneStatus.system;
 
   useEffect(() => {
     if (!onWall) return;
@@ -32,10 +32,13 @@ export function ShutdownControl({ admin, disabled, phoneStatus }: {
     async function check() {
       try {
         const response = await fetch('/api/system', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error('Power controls unavailable.');
         const status = await response.json() as ShutdownStatus;
         if (!controller.signal.aborted) setWallStatus(status);
-      } catch { /* The connection normally closes during shutdown. */ }
+      } catch {
+        // During a reboot, keep the pending state until the Pi reconnects.
+        if (!controller.signal.aborted && !accepted) setWallStatus(null);
+      }
     }
     const timer = setTimeout(check, accepted ? 12_000 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
@@ -72,6 +75,9 @@ export function ShutdownControl({ admin, disabled, phoneStatus }: {
     setAccepted(undefined);
   }
 
+  if (!system && onWall) return <p role="status">
+    {wallStatus === null ? 'Could not reach the Pi. Reopen this page to try again.' : 'Checking power controls…'}
+  </p>;
   if (!system) return null;
   const enabled = system.shutdownEnabled || system.rebootEnabled;
   return <>

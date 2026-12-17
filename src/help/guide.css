@@ -1,6 +1,6 @@
 .system-settings {
   width: min(980px, calc(100% - 24px));
-  height: min(clamp(640px, 76dvh, 960px), calc(100dvh - 24px));
+  height: min(clamp(640px, 76dvh, 1040px), calc(100dvh - 24px));
   max-height: calc(100dvh - 24px);
   padding: 0;
 }
@@ -76,17 +76,19 @@
 .system-settings-rail [role="tab"] span {
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .system-settings-rail [role="tab"][aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
 .system-settings-rail [role="tab"]:focus-visible, .system-settings-detail:focus-visible { outline-offset: -2px; }
 
-@media (max-width: 520px) {
-  .system-settings-rail { padding-inline: 4px; }
-  .system-settings-rail [role="tab"] { flex-direction: column; justify-content: center; gap: 3px; text-align: center; }
-  .system-settings-rows, .system-settings-detail:has(> .system-settings-rows) > h3 { padding-inline: 10px; }
+.system-settings-picker { display: none; }
+@media (max-width: 680px) {
+  .system-settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .system-settings-rail { display: none; }
+  .system-settings-picker { display: grid; padding: 12px 16px; background: var(--surface-muted); }
+  .system-settings-detail > h3 { display: none; }
+  .system-settings-detail { padding-top: 12px; }
 }
 
 .activity-list { padding: 12px 16px; }

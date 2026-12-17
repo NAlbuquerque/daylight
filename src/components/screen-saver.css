@@ -11,6 +11,50 @@
   border: 0;
 }
 
+.screen-saver-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr));
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.screen-saver-settings .screen-saver-section,
+.screen-saver-settings-actions {
+  border-top: 1px solid var(--line-subtle);
+  padding-top: 16px;
+  margin-top: 4px;
+}
+
+.screen-saver-section legend {
+  float: left;
+  padding: 0;
+  font-size: var(--type-module-title);
+  font-weight: var(--type-heading-weight);
+}
+
+.screen-saver-settings small,
+.screen-saver-note {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--type-supporting);
+  overflow-wrap: anywhere;
+}
+
+.screen-saver-note {
+  padding: 12px 16px;
+  background: var(--surface-muted);
+  border-radius: 12px;
+}
+
+.screen-saver-picker summary {
+  min-height: var(--touch-target);
+  padding-block: 12px;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.screen-saver-picker > div { display: grid; gap: 12px; }
+
 .screen-saver-settings label {
   display: grid;
   gap: 4px;
@@ -26,6 +70,7 @@
 }
 
 .screen-saver-toggle input {
+  flex: none;
   inline-size: 24px;
   block-size: 24px;
   accent-color: var(--accent);
@@ -33,7 +78,8 @@
 
 .screen-saver-presets {
   display: grid;
-  max-block-size: min(38dvh, 360px);
+  grid-auto-rows: max-content;
+  max-block-size: min(32dvh, 224px);
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -44,9 +90,6 @@
 .screen-saver-presets label:has(:checked) { background: var(--accent-soft); }
 .screen-saver-presets span { min-width: 0; overflow-wrap: anywhere; }
 .screen-saver-presets small {
-  display: block;
-  color: var(--text-muted);
-  font-size: var(--type-supporting);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -72,7 +115,7 @@
 
 .screen-saver-library {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7em), 1fr));
   gap: 10px;
   padding: 0;
   margin: 0;
@@ -135,7 +178,7 @@
   border-radius: 0;
 }
 
-.screen-saver-dismiss-toggle {
+.screen-saver-dismiss {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -144,42 +187,9 @@
   background: transparent;
 }
 
-.screen-saver-dismiss-toggle::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse min(33vi, 260px) min(22dvh, 190px) at 50% 51%, #0006, #0002 54%, transparent),
-    radial-gradient(ellipse min(72vi, 620px) min(47dvh, 480px) at center, #0005, #0002 48%, transparent);
-  opacity: 0;
-  transition: opacity 220ms ease-out;
-}
-
-.screen-saver-dismiss-toggle[aria-expanded="true"]::before {
-  opacity: 1;
-}
-
-.screen-saver-dismiss-toggle:focus {
-  outline: none;
-}
-
-.screen-saver-dismiss.ui-button {
-  position: absolute;
-  z-index: 2;
-  inset: 50% auto auto 50%;
-  translate: -50% -50%;
-  min-block-size: 64px;
-  padding-inline: clamp(32px, 7vi, 60px);
-  background: #161616eb;
-  border-color: #ffffff80;
-  color: #fff;
-  font-size: var(--type-section-title);
-  box-shadow: 0 3px 10px #0005, 0 12px 32px #0004;
-}
-
-.screen-saver-dismiss.ui-button:focus-visible {
+.screen-saver-dismiss:focus-visible {
   outline: 3px solid #fff;
-  outline-offset: 3px;
+  outline-offset: -6px;
 }
 
 .screen-saver-masonry {
@@ -231,7 +241,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .screen-saver-tile-current { animation-duration: 1ms; }
-  .screen-saver-dismiss-toggle::before { transition: none; }
 }
 
 .screen-saver-clock {
@@ -304,4 +313,65 @@
 .screen-saver-clock p {
   margin: 8px 0 0;
   font-size: var(--type-section-title);
+}
+
+.agenda-clock {
+  width: min(86vi, 960px);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #f6f7fa;
+}
+
+.agenda-clock time {
+  display: block;
+  font-size: min(21vi, 24dvh, 240px);
+  font-weight: 500;
+  letter-spacing: -.055em;
+  line-height: 1;
+}
+
+.agenda-clock .screen-saver-clock-period { letter-spacing: 0; }
+.agenda-clock p {
+  margin: 1.5dvh 0 0;
+  font-size: min(var(--type-app-title), 5.8vi, 7dvh);
+  color: #c8cdd6;
+}
+
+.agenda-clock ul {
+  display: grid;
+  gap: min(3dvh, 40px);
+  padding: 0;
+  margin: min(7dvh, 96px) auto 0;
+  text-align: start;
+  font-size: min(calc(var(--type-section-title) * 1.35), 4.8vi, 5.5dvh);
+}
+
+.agenda-clock li {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  align-items: center;
+  gap: .85em;
+}
+
+.agenda-clock li span { text-align: end; white-space: nowrap; }
+.agenda-clock small { display: block; color: #b3bbc7; }
+.agenda-clock > small { margin-top: 4dvh; font-size: var(--type-body); }
+.agenda-clock li small { font-size: .72em; }
+.agenda-clock strong {
+  padding-inline-start: .75em;
+  border-inline-start: .15em solid;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .agenda-clock strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }

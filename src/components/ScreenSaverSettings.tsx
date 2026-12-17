@@ -1,6 +1,7 @@
+import type { ClockAgenda } from './clockAgenda';
 import { Skeleton } from '../ui/Skeleton';
 import { acceptedPhotos, preparePhoto } from '../lib/preparePhoto';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import coast from '../assets/screen-saver/coast.jpg';
 import dunes from '../assets/screen-saver/dunes.jpg';
 import forest from '../assets/screen-saver/forest.jpg';
@@ -47,7 +48,15 @@ function sameChoices(a: Draft | Settings, b: Settings) {
     && (a.shufflePhotos ?? false) === (b.shufflePhotos ?? false);
 }
 
-export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
+function SaverPicker({ summary, empty, children }: { summary: string; empty: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(empty);
+  return <details className="screen-saver-picker" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>{summary}</summary>
+    <div>{children}</div>
+  </details>;
+}
+
+export function ScreenSaverSettings({ admin, agenda }: { admin: AdminControls; agenda?: ClockAgenda }) {
   const [saved, setSaved] = useState<Snapshot>();
   const [draft, setDraft] = useState<Draft>();
   const [busy, setBusy] = useState(false);
@@ -89,12 +98,12 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
   const dirty = !sameChoices(draft, settings)
     || draft.photos.length !== settings.photoIds.length || draft.photos.some((photo, index) => photo !== settings.photoIds[index]);
   const working = busy || preparing || uploading;
-  const emptyPhotos = (draft.style === 'photos' || draft.protection.photoBreaks) && draft.photos.length === 0;
+  const emptyPhotos = (draft.style === 'photos' || (draft.style === 'letter-board' && draft.protection.photoBreaks)) && draft.photos.length === 0;
   const needsPhotos = draft.enabled && emptyPhotos;
   const presets = board.presets ?? [];
   const selection = boardSelection(board, draft.boardSource);
   const { protection } = draft;
-  const canRotate = (selection?.presetIds.length ?? 0) > 1;
+  const selectedCount = selection?.presetIds.length ?? 0;
   function protect(changes: Partial<BoardProtection>) {
     change({ protection: { ...protection, ...changes } });
   }
@@ -222,130 +231,143 @@ export function ScreenSaverSettings({ admin }: { admin: AdminControls }) {
     admin.authorize(() => void save(form));
   }}>
     <fieldset disabled={working}>
-      <label className="screen-saver-toggle">
-        <input type="checkbox" role="switch" checked={draft.enabled} onChange={(event) => change({ enabled: event.currentTarget.checked })} />
-        Enable screen saver
-      </label>
-      <label>Start after
-        <Select value={draft.delayMinutes} onChange={(event) => {
-          const delayMinutes = screenSaverDelays.find((delay) => delay === Number(event.currentTarget.value));
-          if (delayMinutes) change({ delayMinutes });
-        }}>
-          {screenSaverDelays.map((delay) => <option key={delay} value={delay}>
-            {delay < 60 ? `${delay} minutes` : `${delay / 60} ${delay === 60 ? 'hour' : 'hours'}`}
-          </option>)}
-        </Select>
-      </label>
-      <label>Screen saver
+      <div className="screen-saver-pair">
+        <label className="screen-saver-toggle">
+          <input type="checkbox" role="switch" checked={draft.enabled} onChange={(event) => change({ enabled: event.currentTarget.checked })} />
+          Enable screen saver
+        </label>
+        <label>Start after
+          <Select value={draft.delayMinutes} onChange={(event) => {
+            const delayMinutes = screenSaverDelays.find((delay) => delay === Number(event.currentTarget.value));
+            if (delayMinutes) change({ delayMinutes });
+          }}>
+            {screenSaverDelays.map((delay) => <option key={delay} value={delay}>
+              {delay < 60 ? `${delay} minutes` : `${delay / 60} ${delay === 60 ? 'hour' : 'hours'}`}
+            </option>)}
+          </Select>
+        </label>
+      </div>
+      <label>Style
         <Select value={draft.style} onChange={(event) => change({
-          style: event.currentTarget.value === 'photos' ? 'photos' : 'letter-board',
+          style: event.currentTarget.value as Settings['style'],
           boardSource: needsPreset ? 'current' : draft.boardSource,
         })}>
           <option value="letter-board">Letter Board</option>
           <option value="photos">Photos</option>
+          <option value="clock">Clock &amp; upcoming events</option>
         </Select>
       </label>
+      {draft.style === 'clock' && <p className="screen-saver-note">
+        Show the time, date, and up to three upcoming events from the wall’s visible calendars.
+      </p>}
       {draft.style === 'letter-board' && <>
-        <SettingChoices label="Letter Board" value={selection ? 'presets' : 'current'}
-          options={[{ value: 'current', label: 'Current' }, { value: 'presets', label: 'Select presets' }] as const}
-          onChange={(mode) => change({ boardSource: mode === 'current' ? 'current'
-            : selection ?? boardSelection(board, settings.boardSource) ?? { presetIds: [], randomize: false } })} />
-        {selection && (presets.length ? <>
-          <div className="screen-saver-presets" role="group" aria-label="Saved boards">
-            {presets.map(({ id, name, board: design }) => {
-              const checked = selection.presetIds.includes(id);
-              return <label key={id} className="screen-saver-toggle">
-                <input type="checkbox" checked={checked} aria-label={name} onChange={() => {
-                  const presetIds = presets.filter((preset) => preset.id === id ? !checked : selection.presetIds.includes(preset.id))
-                    .map((preset) => preset.id);
-                  change({ boardSource: { ...selection, presetIds } });
-                }} />
-                <span>{name}<small>{design.message.trim().replace(/\n/g, ' · ') || 'Blank board'}</small></span>
-              </label>;
-            })}
+        <fieldset className="screen-saver-section">
+          <legend>Letter Board</legend>
+          <SettingChoices label="Show" value={selection ? 'presets' : 'current'}
+            options={[{ value: 'current', label: 'Current board' }, { value: 'presets', label: 'Presets' }] as const}
+            onChange={(mode) => change({ boardSource: mode === 'current' ? 'current'
+              : selection ?? boardSelection(board, settings.boardSource) ?? { presetIds: [], randomize: false } })} />
+          {!selection && <p className="screen-saver-note">{board.message.trim().replace(/\n/g, ' · ') || 'Blank board'}</p>}
+          {selection && (presets.length ? <>
+            <SaverPicker empty={needsPreset} summary={needsPreset ? 'Select at least one preset' : `Saved boards · ${selectedCount} selected`}>
+              <div className="screen-saver-presets" role="group" aria-label="Saved boards">
+                {presets.map(({ id, name, board: design }) => {
+                  const checked = selection.presetIds.includes(id);
+                  return <label key={id} className="screen-saver-toggle">
+                    <input type="checkbox" checked={checked} aria-label={name} onChange={() => {
+                      const presetIds = presets.filter((preset) => preset.id === id ? !checked : selection.presetIds.includes(preset.id))
+                        .map((preset) => preset.id);
+                      change({ boardSource: { ...selection, presetIds } });
+                    }} />
+                    <span>{name}<small>{design.message.trim().replace(/\n/g, ' · ') || 'Blank board'}</small></span>
+                  </label>;
+                })}
+              </div>
+            </SaverPicker>
+            {selectedCount === 1 && <small>Select another preset to rotate boards.</small>}
+          </> : <small>Use Save a copy in Letter Board, then tap Done and Apply to add a preset.</small>)}
+        </fieldset>
+        {selection && selectedCount > 1 && <fieldset className="screen-saver-section">
+          <legend>Board rotation</legend>
+          <div className="screen-saver-pair">
+            <label>On each start
+              <Select value={selection.randomize ? 'random' : 'next'} onChange={(event) =>
+                change({ boardSource: { ...selection, randomize: event.currentTarget.value === 'random' } })}>
+                <option value="next">Next in order</option>
+                <option value="random">Random board</option>
+              </Select>
+            </label>
+            <label>Change board
+              <Select value={protection.rotate ? protection.intervalMinutes : 'off'} onChange={(event) => {
+                const intervalMinutes = boardRotationMinutes.find((value) => value === Number(event.currentTarget.value));
+                protect(intervalMinutes ? { rotate: true, intervalMinutes } : { rotate: false });
+              }}>
+                <option value="off">Never</option>
+                {boardRotationMinutes.map((value) => <option key={value} value={value}>Every {value} minutes</option>)}
+              </Select>
+            </label>
           </div>
-          <label className="screen-saver-toggle">
-            <input type="checkbox" role="switch" checked={selection.randomize}
-              onChange={(event) => change({ boardSource: { ...selection, randomize: event.currentTarget.checked } })} />
-            Randomize on each start
-          </label>
-          <small role="status">{needsPreset ? 'Select at least one preset.'
-            : selection.presetIds.length === 1 ? 'The selected board will appear every time.'
-              : selection.randomize ? 'Each start picks one of the selected boards at random.'
-                : 'Each start shows the next selected board in the order above.'}</small>
-        </> : <small>Use Save a copy in Letter Board, then tap Done and Apply to add a preset.</small>)}
-        <fieldset>
+        </fieldset>}
+        <fieldset className="screen-saver-section">
           <legend>Screen protection</legend>
           <label className="screen-saver-toggle">
             <input type="checkbox" role="switch" checked={protection.pixelShift}
               onChange={(event) => protect({ pixelShift: event.currentTarget.checked })} />
             Shift the board slightly every minute
           </label>
-          {canRotate && <>
-            <label className="screen-saver-toggle">
-              <input type="checkbox" role="switch" checked={protection.rotate}
-                onChange={(event) => protect({ rotate: event.currentTarget.checked })} />
-              Rotate selected boards
-            </label>
-            {protection.rotate && <label>Change board every
-              <Select value={protection.intervalMinutes} onChange={(event) => {
-                const intervalMinutes = boardRotationMinutes.find((value) => value === Number(event.currentTarget.value));
-                if (intervalMinutes) protect({ intervalMinutes });
-              }}>
-                {boardRotationMinutes.map((value) => <option key={value} value={value}>{value} minutes</option>)}
-              </Select>
-            </label>}
-          </>}
-          {!canRotate && <small>Select two or more presets to rotate boards.</small>}
           <label className="screen-saver-toggle">
             <input type="checkbox" role="switch" checked={protection.photoBreaks}
               onChange={(event) => protect({ photoBreaks: event.currentTarget.checked })} />
-            Show photos for 5 minutes after every 30 minutes of boards
+            <span>Photo breaks<small>Use the Photos screen saver for 5 minutes after every 30 minutes of boards.</small></span>
           </label>
         </fieldset>
       </>}
-      {(draft.style === 'photos' || protection.photoBreaks) && <>
-        <label className="screen-saver-toggle">
-          <input type="checkbox" role="switch" checked={draft.showClock}
-            onChange={(event) => change({ showClock: event.currentTarget.checked })} />
-          Show clock and date
-        </label>
-        <label className="screen-saver-toggle">
-          <input type="checkbox" role="switch" checked={draft.shufflePhotos}
-            onChange={(event) => change({ shufflePhotos: event.currentTarget.checked })} />
-          Shuffle photos
-        </label>
-        <label>Upload photos to the Pi
-          <Input type="file" accept={acceptedPhotos} multiple disabled={settings.photoIds.length >= maxScreenSaverPhotos}
-            onChange={(event) => {
-              const files = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = '';
-              void addPhotos(files);
-            }} />
-        </label>
-        {settings.photoIds.length === 0 && <Button className="screen-saver-sample" onClick={() => void addSamplePhotos()}>
-          Add sample photos
-        </Button>}
-        <small>{draft.photos.length} of {maxScreenSaverPhotos} photos</small>
-        {draft.photos.length > 0 && <ul className="screen-saver-library" aria-label="Screen saver photos">
-          {draft.photos.map((photo, index) => <li key={photo}>
-            <img src={screenSaverPhotoUrl(photo)} alt="" loading="lazy" />
-            <Button variant="quiet" aria-label={`Remove photo ${index + 1}`}
-              onClick={() => change({ photos: draft.photos.filter((_, position) => position !== index) })}>Remove</Button>
-          </li>)}
-        </ul>}
-      </>}
+      {draft.style === 'photos' && <fieldset className="screen-saver-section">
+        <legend>Photos</legend>
+        <div className="screen-saver-pair">
+          <label className="screen-saver-toggle">
+            <input type="checkbox" role="switch" checked={draft.showClock}
+              onChange={(event) => change({ showClock: event.currentTarget.checked })} />
+            Show clock and date
+          </label>
+          <label className="screen-saver-toggle">
+            <input type="checkbox" role="switch" checked={draft.shufflePhotos}
+              onChange={(event) => change({ shufflePhotos: event.currentTarget.checked })} />
+            Shuffle photos
+          </label>
+        </div>
+        <SaverPicker empty={!draft.photos.length} summary={`Photo library · ${draft.photos.length} of ${maxScreenSaverPhotos}`}>
+          <label>Upload photos to the Pi
+            <Input type="file" accept={acceptedPhotos} multiple disabled={settings.photoIds.length >= maxScreenSaverPhotos}
+              onChange={(event) => {
+                const files = Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value = '';
+                void addPhotos(files);
+              }} />
+          </label>
+          {settings.photoIds.length === 0 && <Button className="screen-saver-sample" onClick={() => void addSamplePhotos()}>
+            Add sample photos
+          </Button>}
+          {draft.photos.length > 0 && <ul className="screen-saver-library" aria-label="Screen saver photos">
+            {draft.photos.map((photo, index) => <li key={photo}>
+              <img src={screenSaverPhotoUrl(photo)} alt="" loading="lazy" />
+              <Button variant="quiet" aria-label={`Remove photo ${index + 1}`}
+                onClick={() => change({ photos: draft.photos.filter((_, position) => position !== index) })}>Remove</Button>
+            </li>)}
+          </ul>}
+        </SaverPicker>
+      </fieldset>}
     </fieldset>
     <div className="screen-saver-settings-actions">
       <Button disabled={working || emptyPhotos || needsPreset} onClick={() => setPreviewOpen(true)}>Preview Screen Saver</Button>
       <Button variant="primary" type="submit" disabled={!canApply}>{busy ? 'Applying…' : 'Apply'}</Button>
     </div>
-    {(preparing || uploading || needsPhotos || status) && <p role="status">
+    {(preparing || uploading || emptyPhotos || status) && <p role="status">
       {preparing ? 'Preparing photos…' : uploading ? 'Uploading photos to the Pi…'
-        : status || (draft.style === 'photos' ? 'Upload a photo to enable the Photos screen saver.' : 'Add a photo or turn off photo breaks to continue.')}
+        : status || (draft.style === 'photos' ? 'Add a photo to preview or enable the Photos screen saver.' : 'Choose Photos under Style to add photos, then switch back to Letter Board.')}
     </p>}
   </form>
   {previewOpen && <WallScreenSaver preview protection={protection} style={draft.style} boardSource={draft.boardSource} board={board} photoSources={draft.photos.map(screenSaverPhotoUrl)}
-    shufflePhotos={draft.shufflePhotos} clockPreferences={draft.showClock ? preferences : undefined} dismiss={() => setPreviewOpen(false)} />}
+    shufflePhotos={draft.shufflePhotos} agenda={agenda} preferences={preferences} showClock={draft.showClock} dismiss={() => setPreviewOpen(false)} />}
   </>;
 }

@@ -23,7 +23,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'administration',
     title: 'Unlock and update Daylight',
-    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → Administration.\nOn the wall, open Settings → About to find Help, the installed version, and software updates. On your phone, open Overview. Under Software update, tap Check for updates. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nIn Administration, tap Reload browser to refresh the current page or scan the Phone console QR code to open the console on the same network.',
+    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → App lock.\nOn the wall, open Settings → About to find Help, the installed version, and software updates. On your phone, open Overview. Under Software update, tap Check for updates. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nTo refresh the current page, open Settings → Browser → Reload browser.',
   },
   {
     id: 'send-youtube',
@@ -33,12 +33,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'update-troubleshooting',
     title: 'If the wall still shows the old version',
-    summary: 'Check Installed version in the phone console. If the update failed, look under Activity → General log for the result. The Pi keeps the previous version if the new one fails to start.\nIf the installed version is correct, finish any open edits and close the wall settings. For an older wall browser, use Settings → Administration → Reload browser. This refreshes just that screen.',
+    summary: 'Check Installed version in the phone console. If the update failed, look under Activity → General log for the result. The Pi keeps the previous version if the new one fails to start.\nIf the installed version is correct, finish any open edits and close the wall settings. For an older wall browser, use Settings → Browser → Reload browser. This refreshes just that screen.',
   },
   {
     id: 'display-orientation',
     title: 'Keep the wall in portrait',
-    summary: 'On the wall, open Settings → Administration → Display orientation. On your phone, open Settings → Wall display. If the picture and touch controls are already correct, tap Lock current orientation. Daylight restores this rotation when the display reconnects or wakes.\nIf the picture is sideways, choose Portrait left or Portrait right and tap Preview rotation. Test touch at the corners of the wall, then tap Keep orientation within 30 seconds. Tap Revert or let the timer run out to undo the change.\nTo release the lock, choose Automatic and tap Remove lock. Raspberry Pi OS then controls rotation.',
+    summary: 'On the wall or phone, open Settings → Wall display. If the picture and touch controls are already correct, tap Lock current orientation. Daylight restores this rotation when the display reconnects or wakes.\nIf the picture is sideways, choose Portrait left or Portrait right and tap Preview rotation. Test touch at the corners of the wall, then tap Keep orientation within 30 seconds. Tap Revert or let the timer run out to undo the change.\nTo release the lock, choose Automatic and tap Remove lock. Raspberry Pi OS then controls rotation.',
   },
   {
     id: 'auto-rotate-display',
@@ -48,12 +48,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'kiosk-mode',
     title: 'Exit or enter kiosk mode',
-    summary: 'On the Pi, open Settings → Administration. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. Return to Administration and tap Enter kiosk mode to go full screen. If the launcher is unavailable after an update, log out of the Pi desktop and back in.',
+    summary: 'On the Pi, open Settings → Browser. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. Return to Browser and tap Enter kiosk mode to go full screen. If the launcher is unavailable after an update, log out of the Pi desktop and back in.',
   },
   {
     id: 'screen-saver',
     title: 'Set up the wall screen saver',
-    summary: 'Open System Settings → Screen saver on the wall, or Settings in the phone console. Turn it on, choose an inactivity delay, then pick Letter Board or Photos. For Letter Board, choose Current or Select presets. Check one or more boards. Each time the screen saver starts, it shows the next checked board in order. Turn on Randomize on each start to pick one of them at random. Removing the last selected preset restores Current.\nUnder Screen protection, the board shifts slightly every minute by default. With two or more presets, it cycles in order every 5 minutes. Choose 10, 15, or 30 minutes or turn rotation off. For a longer change of scenery, enable photo breaks and add photos. They play for 5 minutes after every 30 minutes of boards.\nFor Photos, add up to 100 JPEG, PNG, WebP, or HEIC/HEIF images or try the six included sample photos. Photos upload to the Pi as soon as you select them. iPhone HEIC photos are converted to JPEG in your browser.\nTurn on Show clock and date to display them over the photos. The clock switches between the top and bottom every five minutes. Shuffle photos creates a new order each time the screen saver starts and uses that order until you dismiss it. Photos rotate in place. Between layouts, the screen fades to black and switches to a new set of photos when enough are available. One landscape photo can span both columns. Photos crop to fill their tiles. With at least six photos and one landscape, the saver opens with six tiles and cycles through the layouts.\nChoose Preview Screen Saver to see your choices, then tap Apply to save settings or photo removals.\nTap the saver to reveal Dismiss, then tap Dismiss to return to your wall app and restart the timer. Tap elsewhere to hide the control. The Pi’s display power controls operate independently.',
+    summary: 'Open System Settings → Screen saver on the wall, or Settings in the phone console. Turn it on, choose an inactivity delay, then choose a Style. Clock & upcoming events shows the time, date, and up to three upcoming events from visible calendars through the next seven days. Event titles appear only on the wall.\nFor Letter Board, choose Current board or select Presets and check the boards you want. Removing the last selected preset in Letter Board restores Current board.\nSelect two or more presets to see Board rotation. Under On each start, choose Next in order or Random board. Under Change board, choose how often to cycle through boards in order, or choose Never to keep the first board on screen.\nUnder Screen protection, the board shifts slightly every minute by default. Turn on Photo breaks to run the Photos screen saver for 5 minutes after every 30 minutes of boards. Breaks use the same photos, shuffle setting, and clock as Photos.\nChoose Photos under Style and open Photo library to add up to 100 JPEG, PNG, WebP, or HEIC/HEIF images or try the six included sample photos. Photos upload to the Pi as soon as you select them. iPhone HEIC photos are converted to JPEG in your browser.\nTurn on Show clock and date to display them over the photos. The clock switches between the top and bottom every five minutes. Shuffle photos creates a new order each time the screen saver starts and uses that order until you dismiss it. Photos rotate in place. Between layouts, the screen fades to black and switches to a new set of photos when enough are available. One landscape photo can span both columns. Photos crop to fill their tiles. With at least six photos and one landscape, the saver opens with six tiles and cycles through the layouts.\nFor photo breaks, switch back to Letter Board after configuring Photos. Choose Preview Screen Saver to see your choices, then tap Apply to save settings or photo removals.\nTap anywhere to close a preview or return to your wall app. The inactivity timer starts again automatically. The Pi’s display power controls operate independently.',
   },
   {
     id: 'presence-display',
@@ -188,12 +188,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'pi-shutdown',
     title: 'Reboot or shut down the Raspberry Pi',
-    summary: 'On the wall, open Settings → Administration. On your phone, open the console’s Overview. Under Raspberry Pi, choose Reboot Pi to restart the whole device. Confirm and enter your PIN if prompted. Wait for the console to reconnect.\nRestart Daylight restarts only the app service. To switch off the Pi completely, choose Shut down Pi and confirm. Use the Pi’s power button to turn it back on.',
+    summary: 'On the wall, open Settings → Raspberry Pi. On your phone, open Overview → Raspberry Pi. Choose Reboot Pi to restart the whole device. Confirm and enter your PIN if prompted. Wait for the console to reconnect.\nRestart Daylight restarts only the app service. To switch off the Pi completely, choose Shut down Pi and confirm. Use the Pi’s power button to turn it back on.',
   },
   {
     id: 'phone-console',
     title: 'Manage Daylight from your phone',
-    summary: 'Scan the Phone console QR code in Administration and enter your edit PIN to open the console. Restart Daylight, reboot the Pi, install an update, change regional settings, or review activity. Arrange dashboard cards on the wall.',
+    summary: 'On the wall, open Settings → Phone console. Scan the QR code with a phone on the same network and enter your edit PIN to open the console. Restart Daylight, reboot the Pi, install an update, change regional settings, or review activity. Arrange dashboard cards on the wall.',
   },
   {
     id: 'regional-settings',

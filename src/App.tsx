@@ -152,8 +152,9 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const latestPhoto = photos.library?.photos.at(-1);
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
+  const calendarActive = settingsOpen || (!!saved && (wallVisible || screenSaver?.style === 'clock'));
   const { calendar: calendarSnapshot, countdown } = useCalendar(configuration.regionalPreferences.timeZone,
-    settingsOpen || (wallVisible && !!saved), dashboardActive && showCountdown, !!saved);
+    calendarActive, dashboardActive && showCountdown, !!saved);
   const calendar = calendarSnapshot.data.status === 'demo' ? undefined : calendarSnapshot;
   const travelEnabled = configuration.moduleSettings.agenda.showTravelEstimates !== false
     && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled);
@@ -407,7 +408,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
       {!mockWall && <WallVideo blocked={settingsOpen || !!frontDoor.view} onOpen={idle.dismiss} />}
       {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
       <AdminUnlockDialog prompt={prompt} touch onCancel={() => setSettingsDraft(null)} />
-      <SystemSettings admin={admin} phoneAddresses={phoneAddresses} open={settingsOpen}
+      <SystemSettings agenda={{ calendar: calendarSnapshot, settings: moduleSettings.agenda }} admin={admin} phoneAddresses={phoneAddresses} open={settingsOpen}
         preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
         layoutStatus={settingsOpen ? renderSettingsStatus() : undefined}
         savingSettings={settingsOpen && !!settingsDraft && !needsSettingsPin && connected}
@@ -421,7 +422,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
             try { localStorage.setItem('daylight.app-tray-edge', edge); } catch { /* Keep the current selection. */ }
           }
         }}
-        onClose={closeSettings} calendars={calendar?.data.status === 'loading' && !calendar.calendars.length ? null : calendar?.calendars} todaySettings={moduleSettings.agenda}
+        onClose={closeSettings}
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
       {wallVisible && !draft && !settingsOpen && !frontDoor.view && saved &&
@@ -440,7 +441,8 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         status={showStatus && wallApp !== 'dashboard' && wallApp !== 'letter-board' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
       {idle.active && screenSaver && <WallScreenSaver style={screenSaver.style} photoSources={screenSaver.photoIds.map(screenSaverPhotoUrl)}
         board={applied.moduleSettings.letterBoard} boardSource={screenSaver.boardSource} protection={screenSaver.protection} shufflePhotos={screenSaver.shufflePhotos}
-        clockPreferences={screenSaver.showClock ? applied.regionalPreferences : undefined} dismiss={idle.dismiss} />}
+        preferences={applied.regionalPreferences} showClock={screenSaver.showClock}
+        agenda={{ calendar: calendarSnapshot, settings: applied.moduleSettings.agenda }} dismiss={idle.dismiss} />}
     </>
   );
 }

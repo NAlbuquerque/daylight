@@ -33,7 +33,7 @@ Requires Node.js 24 LTS (24.12 or newer). Use the unpacked release or run `npm r
 1. Copy `.env.example` to `.env`. Set `HOMECALENDAR_HOST=0.0.0.0` and choose a dedicated edit PIN of at least six digits in `HOMECALENDAR_PIN`.
 2. For live weather, [set the forecast location](#set-the-forecast-location).
 3. Run `npm start` on the Pi. Open `http://127.0.0.1:4173/` in Chromium kiosk mode.
-4. On the wall, open **Settings → Administration** and scan the **Phone console** QR code. You can also open the Pi’s LAN address on port 4173 with `?view=manage`. Existing `?view=edit` bookmarks open the console.
+4. On the wall, open **Settings → Phone console** and scan the **Phone console** QR code. You can also open the Pi’s LAN address on port 4173 with `?view=manage`. Existing `?view=edit` bookmarks open the console.
 
 Use **Overview** for the installed version, uptime, software updates, and service restart. Use **Settings** to change the time zone, time format, and temperature unit, manage connected calendars, or inspect integration setup. Change the wall theme and text size directly on the wall. Use **Activity** to review the general log and events. Unlock the console with the edit PIN to manage the Pi. Restart and updates are available with the packaged Pi installation.
 

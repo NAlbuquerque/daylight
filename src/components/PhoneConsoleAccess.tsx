@@ -33,9 +33,8 @@ export function PhoneConsoleAccess({ addresses, view = 'manage', uploadKey }: {
   const code = useMemo(() => url ? qrCode(url) : undefined, [url]);
   const destination = view === 'upload' ? 'photo uploader' : view === 'video' ? 'video remote' : 'phone console';
 
-  if (!addresses) return view === 'video' ? <p>Open Settings on the Pi wall to find the Video QR code.</p> : null;
+  if (!addresses) return <p>Open Settings on the Pi wall to find the {destination} QR code.</p>;
   return <>
-    {view === 'manage' && <h4>Phone console</h4>}
     {code && url ? <div className="phone-console-access">
       <svg role="img" aria-label={`Scan to open the Daylight ${destination}`} viewBox={`0 0 ${code.size} ${code.size}`} shapeRendering="crispEdges">
         <rect width={code.size} height={code.size} fill="#fff" />

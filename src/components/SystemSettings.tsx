@@ -1,18 +1,21 @@
+import type { ClockAgenda } from './clockAgenda';
 import { CastSettings } from './CastSettings';
 import { version } from '../../package.json';
 import { Skeleton } from '../ui/Skeleton';
+import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
-import { AdminSettings, ReleaseControls } from './AdminSettings';
+import { OrientationControl } from './OrientationControl';
+import { ShutdownControl } from './ShutdownControl';
+import { AppLock, ReleaseControls } from './AdminSettings';
 import type { AdminControls } from './useAdminAccess';
-import { Bell, CalendarDays, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Server, Settings, Shield, Video } from 'lucide-react';
+import { AppWindow, Bell, CalendarDays, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Power, RotateCw, Server, Settings, Shield, Smartphone, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
-import type { CalendarInfo } from '../modules/today/events';
 import type { TodaySettings } from '../modules/today/settings';
 import { TodaySettingsFields } from '../modules/today/TodaySettingsFields';
 import { HelpGuide } from '../help/HelpGuide';
-import { Button, DialogCloseButton } from '../ui/Controls';
+import { Button, DialogCloseButton, Select } from '../ui/Controls';
 import { SettingChoices } from '../ui/SettingChoices';
 import { HomeSettingsFields } from '../modules/home/HomeSettingsFields';
 import type { HomeSettings } from '../modules/home/settings';
@@ -26,27 +29,29 @@ import { ScreenSaverSettings } from './ScreenSaverSettings';
 
 const onWall = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 const groups = [
-  { label: 'This device', items: [
-    { id: 'appearance', label: 'Appearance', title: 'Appearance', Icon: Monitor },
-  ] },
   { label: 'Wall', items: [
+    { id: 'appearance', label: 'Appearance', title: 'Appearance', Icon: Monitor },
+    { id: 'orientation', label: 'Wall display', title: 'Wall display', Icon: RotateCw },
     { id: 'screen-saver', label: 'Screen saver', title: 'Screen saver', Icon: Moon },
+    { id: 'browser', label: 'Browser', title: 'Browser', Icon: AppWindow },
   ] },
   { label: 'Modules', items: [
     { id: 'agenda', label: moduleCatalog.agenda.label, title: 'Calendar settings', Icon: CalendarDays },
     { id: 'home', label: 'Indoor climate & lights', title: 'Indoor climate & lights settings', Icon: House },
     { id: 'sonos', label: 'Sonos', title: 'Sonos settings', Icon: Music2 },
   ] },
-  { label: 'Remote control', items: [
+  { label: 'Access & remotes', items: [
+    { id: 'lock', label: 'App lock', title: 'App lock', Icon: Shield },
+    { id: 'phone', label: 'Phone console', title: 'Phone console', Icon: Smartphone },
     { id: 'video', label: 'Video', title: 'Video', Icon: Video },
   ] },
   { label: 'Activity', items: [
     { id: 'events', label: 'Events', title: 'Events', Icon: Bell },
     { id: 'log', label: 'General log', title: 'General log', Icon: List },
   ] },
-  { label: 'Support', items: [
+  { label: 'System', items: [
     { id: 'setup', label: 'Server Setup', title: 'Server Setup', Icon: Server },
-    { id: 'admin', label: 'Administration', title: 'Administration', Icon: Shield },
+    { id: 'power', label: 'Raspberry Pi', title: 'Raspberry Pi', Icon: Power },
     { id: 'about', label: 'About', title: 'About', Icon: Info },
   ] },
 ] as const;
@@ -62,7 +67,8 @@ const sonosLayouts = [
   { value: 'vinyl', label: 'Vinyl' },
 ] as const;
 
-export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose, preferences, calendars, todaySettings, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
+export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef, onClose, preferences, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
+  agenda: ClockAgenda;
   admin: AdminControls;
   phoneAddresses?: string[];
   open: boolean;
@@ -76,8 +82,6 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
   dialogRef: Ref<HTMLDialogElement>;
   onClose: () => void;
   preferences: RegionalPreferences;
-  calendars?: readonly CalendarInfo[] | null;
-  todaySettings: TodaySettings;
   onTodaySettingsChange: (settings: TodaySettings) => void;
   layoutLocked: boolean;
   layoutStatus?: ReactNode;
@@ -86,6 +90,8 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
   const [page, setPage] = useState<SettingsPage>('appearance');
   const [updating, setUpdating] = useState(false);
   const idPrefix = useId();
+  const { calendar, settings: todaySettings } = agenda;
+  const calendars = calendar.data.status === 'demo' ? undefined : calendar.calendars;
 
   function moveTab(event: KeyboardEvent<HTMLDivElement>) {
     const index = topics.findIndex(({ id }) => id === page);
@@ -116,6 +122,15 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
         <form method="dialog"><DialogCloseButton /></form>
       </header>
       <div className="system-settings-layout">
+        <div className="system-settings-picker">
+          <Select aria-label="Settings topic" value={page} onChange={(event) => setPage(event.target.value as SettingsPage)}>
+            {groups.map(({ label, items }) => (
+              <optgroup key={label} label={label}>
+                {items.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </optgroup>
+            ))}
+          </Select>
+        </div>
         <div className="system-settings-rail">
           <div role="tablist" aria-label="Settings topics" aria-orientation="vertical" onKeyDown={moveTab}>
             {groups.map(({ label, items }) => (
@@ -138,10 +153,25 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
             {page === id && <>
               <h3>{title}</h3>
               {open && page === 'screen-saver' && <div className="system-settings-rows">
-                <ScreenSaverSettings admin={admin} />
+                <ScreenSaverSettings agenda={agenda} admin={admin} />
               </div>}
               {page === 'setup' && <ServerSetup />}
-              {page === 'admin' && <AdminSettings admin={admin} updating={updating} phoneAddresses={phoneAddresses} />}
+              {open && page === 'orientation' && <div className="system-settings-rows">
+                <OrientationControl admin={admin} />
+              </div>}
+              {open && page === 'browser' && <div className="admin-settings">
+                <KioskControl admin={admin} />
+                <Button onClick={() => window.location.reload()}>Reload browser</Button>
+              </div>}
+              {page === 'lock' && <div className="admin-settings"><AppLock admin={admin} /></div>}
+              {page === 'phone' && <div className="admin-settings">
+                <PhoneConsoleAccess addresses={phoneAddresses} />
+              </div>}
+              {open && page === 'power' && <div className="admin-settings">
+                <p>Reboot or shut down the Pi that runs Daylight and the phone console.</p>
+                {updating && <p role="status">Power controls are unavailable during an update.</p>}
+                <ShutdownControl admin={admin} disabled={updating} />
+              </div>}
               {page === 'video' && <div className="system-settings-video">
                 <CastSettings admin={admin} />
                 <PhoneConsoleAccess addresses={phoneAddresses} view="video" />
@@ -149,7 +179,7 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
               {(page === 'events' || page === 'log') && <ActivityList mode={page} preferences={preferences} authorize={admin.authorize} />}
               {page === 'agenda' && (
                 <fieldset className="system-module-fields" aria-label="Calendar options" disabled={layoutLocked}>
-                  {calendars === null ? <Skeleton label="Loading calendars" />
+                  {calendar.data.status === 'loading' && !calendars?.length ? <Skeleton label="Loading calendars" />
                     : <TodaySettingsFields calendars={calendars} value={todaySettings} onChange={onTodaySettingsChange} />}
                 </fieldset>
               )}
@@ -170,8 +200,8 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
                   options={trayPositions} onChange={onTrayEdgeChange} />}
               </div>}
             </>}
-            {/* Keep the same update check active for the Pi power controls in Administration. */}
-            {id === 'about' && open && (page === 'about' || page === 'admin' || updating) && (
+            {/* Keep the same update check active for the Pi power controls. */}
+            {id === 'about' && open && (page === 'about' || page === 'power' || updating) && (
               <div className="admin-settings about-settings">
                 <ReleaseControls admin={admin} onUpdateBusyChange={setUpdating} header={(current) => <>
                   <div className="daylight-about">
