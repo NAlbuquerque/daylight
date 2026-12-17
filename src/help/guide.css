@@ -168,3 +168,23 @@
   font-weight: 750;
   letter-spacing: -0.05em;
 }
+
+.cast-settings {
+  display: grid;
+  gap: 12px;
+  margin-block-end: 24px;
+}
+.cast-settings label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-block-size: var(--touch-target);
+  gap: 10px;
+}
+.cast-settings input[type="checkbox"] {
+  inline-size: 24px;
+  block-size: 24px;
+  accent-color: var(--accent);
+}
+.cast-settings .ui-field { min-width: 0; flex: 1 1 12em; }
+.cast-settings .ui-button { justify-self: start; }

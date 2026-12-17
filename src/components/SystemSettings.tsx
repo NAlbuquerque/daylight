@@ -1,3 +1,4 @@
+import { CastSettings } from './CastSettings';
 import { version } from '../../package.json';
 import { Skeleton } from '../ui/Skeleton';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
@@ -142,6 +143,7 @@ export function SystemSettings({ admin, phoneAddresses, open, dialogRef, onClose
               {page === 'setup' && <ServerSetup />}
               {page === 'admin' && <AdminSettings admin={admin} updating={updating} phoneAddresses={phoneAddresses} />}
               {page === 'video' && <div className="system-settings-video">
+                <CastSettings admin={admin} />
                 <PhoneConsoleAccess addresses={phoneAddresses} view="video" />
               </div>}
               {(page === 'events' || page === 'log') && <ActivityList mode={page} preferences={preferences} authorize={admin.authorize} />}

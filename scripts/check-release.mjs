@@ -20,6 +20,10 @@ try {
   const unpacked = join(temporary, 'app');
   await mkdir(unpacked);
   run('tar', ['-xzf', archive, '-C', unpacked]);
+  run(process.execPath, ['--check', join(unpacked, 'server/cast-worker.ts')]);
+  for (const template of ['app-desc.xml', 'device-desc.xml']) {
+    assert.ok((await stat(join(unpacked, 'server/xml', template))).isFile());
+  }
   for (const helper of ['daylight-presence', 'daylight-auto-rotate']) {
     const entry = await stat(join(unpacked, 'deploy', helper));
     assert.ok(entry.isFile() && (entry.mode & 0o111), `Expected packaged executable ${helper}`);

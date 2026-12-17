@@ -37,7 +37,8 @@
     "saxes": "^6.0.0",
     "temporal-polyfill": "^1.0.8",
     "tsdav": "^2.5.2",
-    "vite": "^7.1.4"
+    "vite": "^7.1.4",
+    "yt-cast-receiver": "^2.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.34.0",

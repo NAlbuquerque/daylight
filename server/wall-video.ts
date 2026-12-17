@@ -1,6 +1,7 @@
+import { createCast, type castPreferences } from './cast.ts';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { parseVideoCommand, parseVideoPlayerState, type VideoPlayerState, type VideoRemoteState } from '../src/domain/wallVideo.ts';
+import { parseVideoCommand, parseVideoPlayerState, type VideoCommand, type VideoPlayerState, type VideoRemoteState } from '../src/domain/wallVideo.ts';
 import { isYouTubeVideoId, youtubeVideoId } from '../src/domain/youtube.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 
@@ -18,8 +19,35 @@ function writeEvent(response: ServerResponse, value: unknown, name?: string) {
   response.write(`${name ? `event: ${name}\n` : ''}data: ${JSON.stringify(value)}\n\n`);
 }
 
-export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boolean, fetchMetadata = fetch) {
+export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boolean, fetchMetadata = fetch,
+  preferences?: ReturnType<typeof castPreferences>, launch?: Parameters<typeof createCast>[3]) {
   const walls = new Map<string, Wall>();
+
+  let casting: Wall | undefined;
+  const pending = new Map<string, VideoCommand>();
+  function play(wall: Wall, id: string, start?: number) {
+    wall.playbackId = randomUUID();
+    wall.player = { status: 'loading' };
+    writeEvent(wall.response, { id, playbackId: wall.playbackId, start });
+    void loadTitle(wall, id);
+  }
+
+  const cast = preferences && createCast(preferences, (id, start) => {
+    pending.clear();
+    casting = currentWall();
+    if (casting) play(casting, id, start);
+  }, (command) => {
+    if (!casting) return;
+    // The phone can send controls before the iframe has loaded.
+    if (command.action !== 'close' && casting.player && !('volume' in casting.player)) {
+      const key = command.action === 'play' || command.action === 'pause' ? 'playback'
+        : command.action === 'mute' || command.action === 'unmute' ? 'mute' : command.action;
+      pending.set(key, command);
+      return;
+    }
+    writeEvent(casting.response, { playbackId: casting.playbackId, command }, 'command');
+    if (command.action === 'close') casting = undefined;
+  }, launch);
 
   async function loadTitle(wall: Wall, id: string) {
     wall.metadataRequest?.abort();
@@ -53,8 +81,18 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
     const send = (status: number, value: unknown) => response.writeHead(status, {
       'Content-Type': 'application/json', 'Cache-Control': 'no-store',
     }).end(JSON.stringify(value));
-    const remote = new URLSearchParams(request.url?.split('?')[1]).get('view') === 'remote';
+    const view = new URLSearchParams(request.url?.split('?')[1]).get('view');
+    const remote = view === 'remote';
     const local = onThisDevice(request);
+
+    if (view === 'cast') {
+      if (!cast) return send(404, {});
+      if (request.method === 'GET') {
+        if (!local && !unlocked(request)) return send(401, {});
+        return send(200, cast.snapshot());
+      }
+      if (request.method !== 'POST') return send(405, {});
+    }
 
     if (request.method === 'GET' && !remote) {
       if (!local || !request.headers.accept?.includes('text/event-stream')) {
@@ -63,13 +101,19 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
       const receiver = randomUUID();
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
       const wall: Wall = { response, player: null, revision: 0 };
+      const first = !currentWall();
       walls.set(receiver, wall);
+      if (first) cast?.sync(true);
       writeEvent(response, receiver, 'receiver');
       const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 20_000);
       response.once('close', () => {
         clearInterval(heartbeat);
         wall.metadataRequest?.abort();
         walls.delete(receiver);
+        if (wall === casting || !currentWall()) {
+          casting = undefined;
+          cast?.sync(!!currentWall());
+        }
       });
       return;
     }
@@ -106,6 +150,12 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
       return send(400, { error: 'Invalid video request.' });
     }
 
+    if (view === 'cast' && cast) {
+      try {
+        return send(cast.apply(input, !!currentWall()), cast.snapshot());
+      } catch { return send(500, { error: 'Could not save casting settings.' }); }
+    }
+
     if (request.method === 'PUT') {
       const { receiver, playbackId, revision, videoId } = input;
       const player = parseVideoPlayerState(input.player);
@@ -121,6 +171,14 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
       wall.playbackId = playbackId;
       wall.player = player;
       wall.revision = revision;
+      if (wall === casting) {
+        if (player && 'volume' in player) {
+          for (const command of pending.values()) writeEvent(wall.response, { playbackId, command }, 'command');
+          pending.clear();
+        }
+        cast?.report(player);
+        if (!player) casting = undefined;
+      }
       if (!player) wall.metadataRequest?.abort();
       // A reconnected wall can report a video it was already playing.
       else if (!wall.videoId && typeof videoId === 'string') void loadTitle(wall, videoId);
@@ -147,10 +205,11 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
 
     const wall = currentWall();
     if (!wall) return send(503, { error: 'Open Daylight on the Pi wall and try again.' });
-    wall.playbackId = randomUUID();
-    wall.player = { status: 'loading' };
-    writeEvent(wall.response, { id, playbackId: wall.playbackId });
-    void loadTitle(wall, id);
+    if (casting === wall) {
+      casting = undefined;
+      cast?.report(null);
+    }
+    play(wall, id);
     return send(202, { accepted: true });
   };
 }

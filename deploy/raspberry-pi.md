@@ -172,6 +172,14 @@ Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated 
 
 The phone console prompts for the edit PIN when the browser has no unlocked session. Use the lock button in the console header to lock it again.
 
+## Cast from the YouTube app (experimental)
+
+Open **Settings → Video** on the Pi wall, enable **Allow YouTube casting**, choose a device name and apply with your edit PIN. Wait for the connection, then close Settings. On a phone on the same Wi-Fi, open YouTube, tap Cast and select **Daylight** (or your chosen name). Disconnect to return to the dashboard. Turn the switch off and apply to stop advertising the receiver.
+
+Casting is off by default. Enable it only on a trusted home network. The receiver listens on TCP 4174 on all interfaces and uses SSDP multicast on UDP 1900. Limit access to the trusted LAN and never forward those ports. Anyone with access can initiate playback without the edit PIN. The Pi keeps a connection to YouTube while the receiver is active. Its session credentials stay in memory.
+
+This uses unofficial YouTube DIAL support and the same embedded player as the remote. Other Chromecast apps are unsupported. If discovery fails, check the phone’s local network permission, Wi-Fi client isolation and multicast settings. If startup fails, check internet access and port 4174, then select **Retry casting**. Use the link remote below if YouTube changes its protocol or discovery is unavailable.
+
 ## Send and control YouTube videos on the wall
 
 Leave Daylight open in Chromium on the Pi at `http://127.0.0.1:4173` (the kiosk launcher uses this address). Open **Settings → Video** on the wall and scan the QR code with a phone on the same network. Unlock the video remote with your edit PIN, paste a YouTube link, and tap **Send video**. Close Settings on the wall to let the video open. Use the remote to play or pause, skip 15 seconds in either direction, mute or unmute, or adjust the video volume. The Pi needs internet access to load YouTube. Some videos restrict embedded playback, and Chromium may require a tap on **Play**. Tap **Close video** on the wall to return to Daylight.

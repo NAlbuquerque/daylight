@@ -1,3 +1,4 @@
+import { castPreferences } from './cast.ts';
 import { handlesPhotos, openPhotos } from './photos.ts';
 import { availableBoardSource } from '../src/domain/screenSaver.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -310,6 +311,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
 
   return {
     snapshot,
+    cast: castPreferences(database),
     reportDisplay: orientation.report,
     activity,
     unlocked,

@@ -47,10 +47,10 @@ export function WallVideo({ blocked, onOpen }: { blocked: boolean; onOpen(): voi
           if (active && active.playbackId === playbackId && parsed) active.run(parsed);
         });
         stream.onmessage = ({ data }) => {
-          const { id, playbackId } = JSON.parse(data) as Video;
+          const { id, playbackId, start } = JSON.parse(data) as Video;
           if (isYouTubeVideoId(id) && typeof playbackId === 'string') {
             controls.current = null;
-            setVideo({ id, playbackId });
+            setVideo({ id, playbackId, start });
           }
         };
       }
@@ -100,7 +100,7 @@ function VideoDialog({ video, controls, report, onOpen, close }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const { id, playbackId } = video;
+  const { id, playbackId, start } = video;
 
   useEffect(() => {
     const element = dialog.current;
@@ -144,6 +144,7 @@ function VideoDialog({ video, controls, report, onOpen, close }: {
     publish(loading);
     const iframe = document.createElement('iframe');
     const query = new URLSearchParams({ autoplay: '1', playsinline: '1', enablejsapi: '1', origin: window.location.origin });
+    if (start) query.set('start', String(Math.floor(start)));
     iframe.src = `https://www.youtube.com/embed/${id}?${query}`;
     iframe.title = 'YouTube video player';
     iframe.allow = 'autoplay; encrypted-media; fullscreen';
@@ -158,7 +159,14 @@ function VideoDialog({ video, controls, report, onOpen, close }: {
           onReady({ target }) {
             if (disposed) return;
             ready = true;
-            refresh = () => publish(readYouTubePlayer(target, autoplayBlocked));
+            refresh = () => {
+              const state = readYouTubePlayer(target, autoplayBlocked);
+              if (start !== undefined && 'volume' in state) {
+                state.position = Math.floor(target.getCurrentTime());
+                state.duration = Math.round(target.getDuration());
+              }
+              publish(state);
+            };
             controls.current = { playbackId, run: (command) => controlYouTubePlayer(target, command) };
             clearTimeout(readyTimeout);
             // The API has no volume-change event for adjustments made on the wall.
@@ -166,11 +174,11 @@ function VideoDialog({ video, controls, report, onOpen, close }: {
           },
           onStateChange({ target }) {
             if (target.getPlayerState() === 1) autoplayBlocked = false;
-            if (ready) publish(readYouTubePlayer(target, autoplayBlocked));
+            if (ready) refresh?.();
           },
-          onAutoplayBlocked({ target }) {
+          onAutoplayBlocked() {
             autoplayBlocked = true;
-            if (ready) publish(readYouTubePlayer(target, autoplayBlocked));
+            if (ready) refresh?.();
           },
           onError: unavailable,
         },
@@ -189,7 +197,7 @@ function VideoDialog({ video, controls, report, onOpen, close }: {
       iframe.remove();
       report({ playbackId, player: loading });
     };
-  }, [controls, id, playbackId, report]);
+  }, [controls, id, playbackId, report, start]);
 
   return <DialogPanel ref={dialog} className="wall-video" data-maximized="true" aria-label="YouTube video"
     onCancel={(event) => { event.preventDefault(); close(); }}>

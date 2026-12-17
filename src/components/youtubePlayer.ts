@@ -74,6 +74,7 @@ export function readYouTubePlayer(player: Player, autoplayBlocked: boolean): Vid
 
 export function controlYouTubePlayer(player: Player, command: VideoCommand) {
   switch (command.action) {
+    case 'seek': player.seekTo(command.seconds, true); break;
     case 'play': player.playVideo(); break;
     case 'pause': player.pauseVideo(); break;
     case 'mute': player.mute(); break;
