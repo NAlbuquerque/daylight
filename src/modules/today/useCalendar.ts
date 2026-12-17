@@ -108,6 +108,16 @@ export function useCalendarCache(query: string, active: boolean, { snapshotKey =
           value = { calendars: [], data: { status: 'wall-only' } };
         } else if (response.ok) {
           value = await response.json() as CalendarSnapshot;
+          // A photo travels once per snapshot, even for a month of recurring events.
+          if (value.family && value.data.status === 'ready') {
+            const events = new Map([...value.data.events, ...value.week?.events ?? []].map(event => [event.id, event]));
+            for (const { ids, ...member } of value.family) {
+              for (const id of ids) {
+                const event = events.get(id);
+                if (event) (event.family ??= []).push(member);
+              }
+            }
+          }
         }
       } catch { /* Retry failed reads while the page is active. */ }
       if (controller.signal.aborted) return;

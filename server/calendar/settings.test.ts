@@ -32,6 +32,7 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     const name = calendar.displayName;
     const title = name === 'Countdowns' ? 'Trip' : name + ' [Countdown]';
     return [{ data: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:' + name,
+      'ATTENDEE;CN=Taylor:mailto:TAYLOR@example.test', 'ATTENDEE:mailto:guest@example.test',
       'SUMMARY:' + title, 'DTSTART;VALUE=DATE:' + tomorrow, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n') }];
   });
   let layout = openLayout(directory, '123456');
@@ -67,17 +68,24 @@ it('discovers privately, saves independent calendar uses and reloads them withou
       { headers: { 'X-Daylight-Calendar': '1' } }).then((response) => response.json()) as CalendarSnapshot;
     expect((await wall()).calendars).toHaveLength(2);
     const [family, countdowns, mela] = options.calendars;
-    const apply = (calendars: unknown[], revision = options.revision, from = origin) => fetch(url, {
-      method: 'PUT', headers: { ...admin, origin: from }, body: JSON.stringify({ revision, calendars }),
+    const apply = (calendars: unknown[], revision = options.revision, from = origin, profiles?: unknown) => fetch(url, {
+      method: 'PUT', headers: { ...admin, origin: from }, body: JSON.stringify({ revision, calendars, profiles }),
     });
     expect((await apply([], 0, 'https://elsewhere.test')).status).toBe(403);
     expect((await apply([family, family])).status).toBe(400);
     expect((await apply([{ ...family, id: 'source-' + 'a'.repeat(24) }])).status).toBe(422);
     const selected = [family, { ...countdowns, showInCalendar: false }, { ...mela, meals: true }];
-    const saved = await apply(selected);
+    const person = { name: 'Taylor', email: 'taylor@example.test' };
+    const profiles = [person, { name: 'Alex', email: 'alex@example.test' }];
+    expect((await apply(selected, 0, origin, [person, person])).status).toBe(400);
+    expect((await apply(selected, 0, origin, [{ ...person, photo: 'https://example.test' }])).status).toBe(400);
+    const saved = await apply(selected, options.revision, origin, profiles);
     expect(saved.status).toBe(200);
     expect((await apply([])).status).toBe(409);
     const data = await wall();
+    expect(data.family).toEqual([{ name: 'Taylor', ids: [data.week!.events[0].id] }]);
+    expect(JSON.stringify(data)).not.toMatch(/example.test|Alex/i);
+    expect(JSON.stringify(layout.snapshot())).not.toContain('Taylor');
     expect(data.calendars.map(({ label }) => label)).toEqual(names.slice(0, 3));
     expect(visibleTodayEvents(data.week!.events, layout.snapshot().configuration.moduleSettings.agenda, data.calendars)
       .map(({ title }) => title)).toEqual(['Family [Countdown]']);
@@ -104,12 +112,14 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(9);
     await wall();
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(10);
+    expect((await find()).profiles).toEqual(profiles);
     expect((await find()).calendars[2]).toMatchObject({ connected: true, showInCalendar: false, countdown: 'off' });
     const mealData = await Promise.all([dashboard('&meals=1'), dashboard('&meals=1')]);
     expect(mealData[0]).toMatchObject({ calendars: [{ label: 'Mela' }], data: { events: [{ title: 'Mela [Countdown]' }] } });
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(11);
     expect((await apply([{ ...mela, meals: 'invalid' }], 1)).status).toBe(400);
     expect((await apply([], 1)).status).toBe(200);
+    expect((await find()).profiles).toEqual(profiles);
     expect((await wall()).calendars).toEqual([]);
     expect(await dashboard('&meals=1')).toMatchObject({ calendars: [], data: { events: [] } });
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(11);

@@ -1,3 +1,4 @@
+import type { FamilyProfile } from '../src/modules/today/settings.ts';
 import { castPreferences } from './cast.ts';
 import { handlesPhotos, openPhotos } from './photos.ts';
 import { availableBoardSource } from '../src/domain/screenSaver.ts';
@@ -87,12 +88,20 @@ export function openLayout(dataDirectory: string, pin?: string) {
     'INSERT INTO calendar_sources VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET names = excluded.names',
   );
 
+  database.exec('CREATE TABLE IF NOT EXISTS calendar_family (account TEXT PRIMARY KEY, profiles TEXT NOT NULL)');
+  const selectFamily = database.prepare('SELECT profiles FROM calendar_family WHERE account = ?');
+  const saveFamily = database.prepare('INSERT OR REPLACE INTO calendar_family VALUES (?, ?)');
+  function familyProfiles(account: string): FamilyProfile[] {
+    const row = selectFamily.get(account);
+    return row ? JSON.parse(String(row.profiles)) : [];
+  }
+
   function calendarSources(account: string): string[] | undefined {
     const row = selectCalendarSources.get(account);
     return row ? JSON.parse(String(row.names)) as string[] : undefined;
   }
 
-  function saveCalendarSettings(account: string, names: string[], preferences: Record<string, CalendarPreference>, revision: number) {
+  function saveCalendarSettings(account: string, names: string[], preferences: Record<string, CalendarPreference>, revision: number, profiles?: FamilyProfile[]) {
     const current = snapshot();
     if (current.revision !== revision) return false;
     const { configuration } = current;
@@ -110,6 +119,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
         database.exec('ROLLBACK');
         return false;
       }
+      if (profiles) saveFamily.run(account, JSON.stringify(profiles));
       replaceCalendarSources.run(account, JSON.stringify(names));
       database.exec('COMMIT');
       return true;
@@ -316,6 +326,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     activity,
     unlocked,
     calendarSources,
+    familyProfiles,
     saveCalendarSettings,
     handle(request: IncomingMessage, response: ServerResponse, syncActivity?: () => void) {
       void handle(request, response, syncActivity).catch((error: unknown) => {

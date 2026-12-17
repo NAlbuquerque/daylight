@@ -1,6 +1,7 @@
+import { FamilyProfiles } from './FamilyProfiles';
 import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useRef, useState } from 'react';
-import type { CalendarOption, CalendarSettingsSnapshot, CountdownCalendarMode } from '../modules/today/settings';
+import type { FamilyProfile, CalendarOption, CalendarSettingsSnapshot, CountdownCalendarMode } from '../modules/today/settings';
 import { Button, Input, Select } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
 
@@ -13,11 +14,13 @@ function selections(options: CalendarOption[]) {
 export function CalendarSettings({ admin }: { admin: AdminControls }) {
   const [saved, setSaved] = useState<CalendarSettingsSnapshot>();
   const [draft, setDraft] = useState<CalendarOption[]>([]);
+  const [profiles, setProfiles] = useState<FamilyProfile[]>([]);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
-  const dirty = saved && JSON.stringify(selections(saved.calendars)) !== JSON.stringify(selections(draft));
+  const profilesChanged = JSON.stringify(saved?.profiles ?? []) !== JSON.stringify(profiles);
+  const dirty = saved && (profilesChanged || JSON.stringify(selections(saved.calendars)) !== JSON.stringify(selections(draft)));
 
   async function sync(apply: boolean) {
     const controller = new AbortController();
@@ -28,7 +31,7 @@ export function CalendarSettings({ admin }: { admin: AdminControls }) {
       const response = await fetch('/api/calendar-settings', {
         method: apply ? 'PUT' : 'GET',
         headers: apply ? { 'Content-Type': 'application/json' } : undefined,
-        body: apply ? JSON.stringify({ revision: saved?.revision, calendars: selections(draft) }) : undefined,
+        body: apply ? JSON.stringify({ revision: saved?.revision, calendars: selections(draft), profiles: profilesChanged ? profiles : undefined }) : undefined,
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
       });
       if (response.status === 401) { admin.authorize(() => {}, true); return; }
@@ -41,6 +44,7 @@ export function CalendarSettings({ admin }: { admin: AdminControls }) {
       const next: CalendarSettingsSnapshot = response.ok ? result : result.latest;
       setSaved(next);
       setDraft(next.calendars);
+      setProfiles(next.profiles ?? []);
       setStatus(!response.ok ? result.error : apply ? 'Calendar settings saved.' : '');
     } catch {
       if (!controller.signal.aborted) setStatus('Could not reach Daylight. Try again.');
@@ -87,10 +91,12 @@ export function CalendarSettings({ admin }: { admin: AdminControls }) {
         </fieldset>)}
       {draft.some((item) => item.connected && item.countdown === 'marked') &&
         <p>Special dates include birthdays and recognized holidays. Add [Countdown] to either end of other event titles.</p>}
-      {!!draft.length && <div className="phone-console-actions">
-        <Button disabled={busy || !dirty} onClick={() => { setDraft(saved.calendars); setStatus(''); }}>Discard</Button>
+      <FamilyProfiles profiles={profiles} busy={busy} setBusy={setBusy} setStatus={setStatus}
+        change={next => { setProfiles(next); setStatus(''); }} />
+      <div className="phone-console-actions">
+        <Button disabled={busy || !dirty} onClick={() => { setDraft(saved.calendars); setProfiles(saved.profiles ?? []); setStatus(''); }}>Discard</Button>
         <Button variant="primary" disabled={busy || !dirty} onClick={() => void sync(true)}>Apply</Button>
-      </div>}
+      </div>
     </>}
     {busy && !saved ? <Skeleton label="Finding iCloud calendars" /> : status && <p role="status">{status}</p>}
   </div>;

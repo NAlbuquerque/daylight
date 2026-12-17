@@ -187,3 +187,17 @@ it('resumes the travel refresh schedule for the same event after a quick dashboa
   await act(async () => root.render(<Travel id="park" />));
   expect(host.textContent).toBe('5');
 });
+
+it('shows matching family photos and initials in timeline and month views', async () => {
+  vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+  const photo = 'data:image/jpeg;base64,/9j/AAAA';
+  const value = { ...ready([event('Trip')]), family: [
+    { name: 'Jo', ids: ['Trip'], photo }, { name: 'Taylor Lee', ids: ['Trip'] },
+  ] };
+  request.mockImplementation(async () => respond(value));
+  await act(async () => root.render(<Calendar />));
+  expect(host.querySelector('.calendar-event')?.getAttribute('aria-label')).toContain('Jo, Taylor Lee');
+  expect(host.querySelector('.family-face img')?.getAttribute('src')).toBe(photo);
+  await act(async () => switchView('Month'));
+  expect(host.querySelector('.calendar-month .family-faces')?.textContent).toBe('TL');
+});

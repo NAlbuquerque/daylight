@@ -8,7 +8,13 @@ export interface CalendarInfo {
   dedicatedCountdown?: boolean;
 }
 
+export interface FamilyMember {
+  name: string;
+  photo?: string;
+}
+
 export interface TodayEvent {
+  family?: FamilyMember[];
   id: string;
   calendar: string;
   startsAt: string;
@@ -43,6 +49,7 @@ export interface WeekAhead {
 }
 
 export interface CalendarSnapshot {
+  family?: (FamilyMember & { ids: string[] })[];
   refreshFailed?: boolean;
   calendars: CalendarInfo[];
   travelCalendars?: string[];

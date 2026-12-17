@@ -118,7 +118,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-settings',
     title: 'Calendar settings',
-    summary: 'In the phone console, open Settings → Integrations and tap Find calendars. Connect each iCloud calendar, choose Show in Calendar and Countdown independently, then tap Apply. On the wall, open Settings → Modules → Calendar to change visibility, colors, and the event limit.',
+    summary: 'In the phone console, open Settings → Integrations and tap Find calendars. Connect each iCloud calendar, choose Show in Calendar and Countdown independently, then tap Apply. Under Family profiles, tap Add person, enter a name and invitation email, and optionally choose a photo. Tap Apply. Matching invitees appear beside events as photos or initials. Tap an event for their names. Events without matching attendees stay unchanged. On the wall, open Settings → Modules → Calendar to change visibility, colors, and the event limit.',
   },
   {
     id: 'today-look-ahead',

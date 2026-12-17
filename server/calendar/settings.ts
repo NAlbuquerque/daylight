@@ -1,3 +1,4 @@
+import { parseProfiles } from './family.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { calendarPreference, countdownCalendarMode, type CalendarInfo } from '../../src/modules/today/events.ts';
 import { countdownCalendarModes, type CalendarPreference, type CalendarOption, type CalendarSettingsSnapshot } from '../../src/modules/today/settings.ts';
@@ -58,7 +59,7 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
         countdown: isConnected ? countdownCalendarMode(preference, label === legacyCountdown) : 'off' as const,
       };
     });
-    return { revision, configured: connection?.configured ?? false, available: discovery.available, calendars };
+    return { revision, profiles: connection ? layout.familyProfiles(connection.account) : [], configured: connection?.configured ?? false, available: discovery.available, calendars };
   }
 
   async function manage(request: IncomingMessage, response: ServerResponse) {
@@ -88,11 +89,11 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
     }
     if (!connection?.configured) return send(409, { error: 'Set up the iCloud connection on the Pi first.' });
     let body = '';
-    let payload: { revision?: unknown; calendars?: unknown };
+    let payload: { revision?: unknown; calendars?: unknown; profiles?: unknown };
     try {
       for await (const chunk of request.setEncoding('utf8').iterator({ destroyOnReturn: false })) {
         body += chunk;
-        if (body.length > 8192) {
+        if (body.length > 224 * 1024) {
           request.resume();
           return send(413, { error: 'Calendar settings are too large.' });
         }
@@ -104,6 +105,10 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
     }
 
     const { revision, calendars } = payload;
+    const profiles = parseProfiles(payload.profiles);
+    if (payload.profiles !== undefined && !profiles) {
+      return send(400, { error: 'Check each name, photo and email. Use a different email for each person.' });
+    }
     if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
       || !Array.isArray(calendars) || !calendars.every(isSelection)
       || new Set(calendars.map(({ id }) => id)).size !== calendars.length) {
@@ -141,7 +146,7 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
       const previous = agenda.calendarPreferences?.[id];
       if (!preferences[id] && previous?.meals) preferences[id] = { ...previous, meals: false };
     }
-    if (!layout.saveCalendarSettings(connection.account, names, preferences, revision)) return conflict();
+    if (!layout.saveCalendarSettings(connection.account, names, preferences, revision, profiles)) return conflict();
     return send(200, snapshot(discovery));
   }
 
@@ -164,7 +169,8 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
     const names = connectedNames();
     const key = JSON.stringify(names);
     if (!live || live.key !== key) {
-      live = { key, handle: openCalendarRoute(env, layout.snapshot, layout.activity, connection?.source(names)) };
+      live = { key, handle: openCalendarRoute(env, layout.snapshot, layout.activity, connection?.source(names),
+        () => connection ? layout.familyProfiles(connection.account) : []) };
     }
     return live.handle(request, response);
   };

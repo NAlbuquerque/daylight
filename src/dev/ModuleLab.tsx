@@ -1,3 +1,4 @@
+import { familyEvents } from './familyEvents';
 import coast from '../assets/screen-saver/coast.jpg';
 import { mealFixtures } from '../modules/meals/fixtures';
 import { Sonos } from '../modules/sonos/Sonos';
@@ -56,6 +57,10 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
       data: { agenda: fixture.data, travel: travel?.estimate, clock: travel?.clock },
     }];
   })),
+    family: { label: 'Family profiles', data: {
+      agenda: { status: 'ready', events: familyEvents },
+      clock: new Date('2026-12-06T07:00:00-05:00'),
+    } },
     week: { label: 'Typical day · Upcoming events', data: {
       agenda: todayFixtures.typical.data,
       clock: new Date('2026-12-06T12:00:00-05:00'),

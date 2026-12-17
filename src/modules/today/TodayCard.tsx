@@ -1,3 +1,4 @@
+import { FamilyFaces } from '../today/FamilyFaces';
 import { Skeleton } from '../../ui/Skeleton';
 import type { RegionalPreferences } from '../../domain/dashboard';
 import { useLayoutEffect, useRef } from 'react';
@@ -101,7 +102,7 @@ export function TodayCard({ preferences, data, refreshFailed, settings, calendar
                 </div>
                 <i style={{ backgroundColor: calendarPreference(calendar, settings).color }} title={calendar.label} aria-hidden="true" />
                 <div>
-                  <b>{event.title}</b>
+                  <b><FamilyFaces people={event.family} />{event.title}</b>
                   {event.detail ? <small>{event.detail}</small> : null}
                   {settings.showLocations && event.location ? <small>{event.location}</small> : null}
                   {settings.showTravelEstimates !== false && travel?.eventId === event.id ? (

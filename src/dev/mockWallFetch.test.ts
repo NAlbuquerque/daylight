@@ -72,3 +72,16 @@ test('previews the wall layout, due reminders and automatic track changes', asyn
     expect(second.artwork).not.toBe(first.artwork);
   } finally { vi.useRealTimers(); }
 });
+
+test('previews family thumbnails, initials and group events across calendar ranges', async () => {
+  const forward = vi.fn();
+  const mock = createMockWallFetch(readWallScenarios(new URLSearchParams('calendar=family')), origin, forward);
+  for (const query of ['week=1', 'weekOf=2026-12-06', 'month=2026-12']) {
+    const { data, week } = await (await mock('/api/calendars?' + query)).json();
+    expect(data.events[0].family[0]).toMatchObject({ name: 'Maya', photo: expect.any(String) });
+    expect(data.events[1].family).toEqual([{ name: 'Alex Kim' }]);
+    expect(data.events[2].family).toHaveLength(3);
+    if (query === 'week=1') expect(week.events[0].family).toEqual(data.events[0].family);
+  }
+  expect(forward).not.toHaveBeenCalled();
+});

@@ -1,3 +1,5 @@
+import { familyMatches } from './family.ts';
+import type { FamilyProfile } from '../../src/modules/today/settings.ts';
 import { Temporal } from 'temporal-polyfill';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { LayoutSnapshot } from '../../src/domain/dashboard.ts';
@@ -26,7 +28,7 @@ function missingEvents(data: TodayData) {
   return data.status !== 'ready' || (!!data.unavailable?.length && !data.events.length);
 }
 
-export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot, activity?: ModuleActivity, source = iCloudCalendar(env)) {
+export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot, activity?: ModuleActivity, source = iCloudCalendar(env), profiles: () => FamilyProfile[] = () => []) {
   const sources = source ? [source] : [];
   const countdownName = env.HOMECALENDAR_COUNTDOWN_CALENDAR?.trim();
   const calendars = sources.flatMap((source) => source.calendars).map((calendar) =>
@@ -213,7 +215,9 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
     }
 
     function send(data: TodayData, eligible?: string[], upcoming?: UpcomingData, week?: WeekAhead) {
-      response.end(JSON.stringify({ calendars, data, travelCalendars: eligible, upcoming, week } satisfies CalendarSnapshot));
+      const events = data.status === 'ready' ? [...data.events, ...week?.events ?? []] : [];
+      const family = events.length ? familyMatches(events, profiles()) : undefined;
+      response.end(JSON.stringify({ calendars, data, family, travelCalendars: eligible, upcoming, week } satisfies CalendarSnapshot));
     }
 
     if (sources.length === 0) return send({ status: 'demo' });

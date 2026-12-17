@@ -28,7 +28,15 @@ export interface CalendarOption {
   countdown: CountdownCalendarMode;
 }
 
+export const familyLimit = 12;
+export interface FamilyProfile {
+  name: string;
+  email: string;
+  photo?: string;
+}
+
 export interface CalendarSettingsSnapshot {
+  profiles?: FamilyProfile[];
   revision: number;
   configured: boolean;
   available: boolean;

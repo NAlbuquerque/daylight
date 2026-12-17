@@ -1,3 +1,4 @@
+import { familyEvents } from './familyEvents';
 import { Temporal } from 'temporal-polyfill';
 import { sampleCalendars, type CalendarSnapshot, type TodayEvent } from '../modules/today/events';
 import { todayFixtures } from '../modules/today/fixtures';
@@ -45,6 +46,7 @@ export function wallCalendar(scenario: WallScenarios['calendar'], query: URLSear
   const dateTime = (day: Temporal.PlainDate, time: string) => day.toZonedDateTime({ timeZone, plainTime: time }).toInstant().toString();
   const template = scenario === 'busy'
     ? [...todayFixtures.busy.data.events, todayFixtures.overlapping.data.events[1]].sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    : scenario === 'family' ? familyEvents
     : scenario === 'long' ? todayFixtures.long.data.events : todayFixtures.typical.data.events;
   const unavailable = scenario === 'partial' ? ['sports'] : undefined;
   function sampleDay(day: Temporal.PlainDate): TodayEvent[] {
@@ -58,7 +60,7 @@ export function wallCalendar(scenario: WallScenarios['calendar'], query: URLSear
     startsAt: date.toString(), alertAt: new Date(now).toISOString() };
   const travel = { id: 'mock-trip', calendar: 'sports', title: 'Softball practice', location: 'Riverside Field',
     startsAt: new Date(travelStart).toISOString() };
-  const days = scenario === 'busy' ? 1 : 2;
+  const days = scenario === 'busy' || scenario === 'family' ? 1 : 2;
   const events = scenario === 'empty' ? [] : weekOf || month
     ? Array.from({ length: month ? start.daysInMonth : 7 }, (_, index) => index % days === 0 ? sampleDay(start.add({ days: index })) : []).flat()
     : alerts ? [recycling, travel] : scenario === 'travel' ? [travel] : sampleDay(start);

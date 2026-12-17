@@ -1,3 +1,4 @@
+import { FamilyFaces } from '../today/FamilyFaces';
 import { Skeleton } from '../../ui/Skeleton';
 import { Sun } from 'lucide-react';
 import type { CSSProperties } from 'react';
@@ -35,9 +36,9 @@ export function CalendarEventButton({ event, calendars, preferences, onDetails, 
   const time = eventTime(event, preferences);
   return (
     <Button variant="quiet" className="calendar-event" style={{ '--calendar-color': calendar?.color, ...style } as CSSProperties} data-wrap={wrapTitle}
-      aria-label={[event.title, time, calendar?.label].filter(Boolean).join(', ')} title={event.title}
+      aria-label={[event.title, time, calendar?.label, event.family?.map(person => person.name).join(', ')].filter(Boolean).join(', ')} title={event.title}
       onClick={() => onDetails([event])}>
-      <strong>{event.title}</strong>
+      <strong><FamilyFaces people={event.family} />{event.title}</strong>
       {!compact && <>
         <small className="calendar-event-range">{time}</small>
         {!event.allDay && <small className="calendar-event-start" aria-hidden="true">{formatTime(new Date(event.startsAt), preferences)}</small>}

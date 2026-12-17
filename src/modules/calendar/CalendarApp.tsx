@@ -1,3 +1,4 @@
+import { FamilyFaces } from '../today/FamilyFaces';
 import { Skeleton } from '../../ui/Skeleton';
 import { ChevronLeft, ChevronRight, Clock3, ListFilter, MapPin } from 'lucide-react';
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
@@ -229,6 +230,7 @@ export const CalendarApp = memo(function CalendarApp({ agenda, active, preferenc
         </header>
         <h2 id="calendar-detail-heading">{detail ? detail.title : 'Overlapping events'}</h2>
         {detail ? <>
+          <FamilyFaces people={detail.family} expanded />
           <p>{eventDateLabel(detail, preferences)}</p>
           <p>{eventTime(detail, preferences)}</p>
           {settings.showLocations && detail.location && <p className="calendar-detail-location"><MapPin size={17} aria-hidden="true" />{detail.location}</p>}

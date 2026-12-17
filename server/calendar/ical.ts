@@ -1,3 +1,4 @@
+import { rememberInvitees } from './family.ts';
 import { createHash } from 'node:crypto';
 import { expandRecurringEvent, sync, type VAlarm } from 'node-ical';
 import { Temporal } from 'temporal-polyfill';
@@ -58,13 +59,15 @@ export function readICalendar(input: string, calendar: string, day: CalendarDay)
       const id = createHash('sha256').update(JSON.stringify([calendar, item.uid, instance.start])).digest('hex');
       const alarms = instance.event.alarms ?? item.alarms;
       const alertAt = alarms && firstAlert(alarms, instance.isFullDay ? dateOnly(start) : startsAt, endsAt, day.timeZone);
-      events.push({
+      const event: TodayEvent = {
         ...(alertAt && { alertAt }),
         id, calendar, startsAt, endsAt,
         allDay: instance.isFullDay,
         title: calendarText(instance.summary)?.slice(0, 300) || 'Untitled event',
         location: calendarText(instance.event.location)?.slice(0, 300) || undefined,
-      });
+      };
+      rememberInvitees(event, instance.event.attendee ?? item.attendee);
+      events.push(event);
     }
   }
   return events;

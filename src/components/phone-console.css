@@ -226,3 +226,6 @@
 .calendar-manager fieldset div { padding-inline-start: 16px; }
 .calendar-manager p { color: var(--text-muted); font-size: var(--type-supporting); }
 .calendar-manager .ui-select, .calendar-manager select { max-width: 100%; }
+.family-editor { border-top: 1px solid var(--line-subtle); padding-block-start: 12px; min-width: 0; }
+.family-editor label { display: grid; grid-template-columns: 4em minmax(0, 1fr); margin-block: 6px; }
+.family-editor input { width: 100%; min-width: 0; }

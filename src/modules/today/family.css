@@ -1,0 +1,25 @@
+.family-faces, .family-person {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+.family-faces { margin-inline-end: .3em; }
+.family-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.1em;
+  height: 2.1em;
+  overflow: hidden;
+  border-radius: 50%;
+  font-size: .6em;
+  font-weight: 750;
+  background: var(--accent-fill);
+  color: var(--accent-on);
+  box-shadow: 0 0 0 1px var(--surface-muted);
+}
+.family-face img { width: 100%; height: 100%; object-fit: cover; }
+.family-faces[data-expanded="false"] > :nth-child(n+2) { margin-inline-start: -.2em; }
+.family-faces[data-expanded="true"] { flex-wrap: wrap; gap: .75em; }
+.family-faces[data-expanded="true"] .family-person { gap: .4em; overflow-wrap: anywhere; }
+.family-faces[data-expanded="true"] .family-face { font-size: 1em; }
