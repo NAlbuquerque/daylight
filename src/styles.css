@@ -326,6 +326,15 @@
     align-items: center;
   }
 }
+@container (min-width: 246px) {
+  :root[data-text-size="xx-large"] .countdown-featured:has(.countdown-pet-button) {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "counter pet" "title title";
+  }
+  :root[data-text-size="xx-large"] .countdown-featured:has(.countdown-pet-button) .countdown-flip-gesture {
+    font-size: min(12cqi, 19cqh);
+  }
+}
 @container (min-width: 360px) {
   .size-wide .countdown-events { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .size-wide .countdown-featured:only-child { grid-column: 1 / -1; }
@@ -600,15 +609,15 @@
 }
 .agenda .agenda-week { color: var(--text-muted); }
 @container (max-width: 300px) {
-  :root:is([data-text-size="large"], [data-text-size="extra-large"]) .wall-preview .agenda li {
+  :root[data-text-size]:not([data-text-size="standard"]) .wall-preview .agenda li {
     grid-template-columns: 4px minmax(0, 1fr);
     gap: 3px 8px;
   }
-  :root:is([data-text-size="large"], [data-text-size="extra-large"]) .agenda li > i {
+  :root[data-text-size]:not([data-text-size="standard"]) .agenda li > i {
     grid-area: 1 / 1 / 3;
     height: 100%;
   }
-  :root:is([data-text-size="large"], [data-text-size="extra-large"]) .agenda li > :is(time, div) { grid-column: 2; }
+  :root[data-text-size]:not([data-text-size="standard"]) .agenda li > :is(time, div) { grid-column: 2; }
 }
 
 .module-content:focus-visible, .dashboard-empty:focus-visible {

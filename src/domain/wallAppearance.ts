@@ -1,7 +1,7 @@
 export const appearances = ['system', 'light', 'dark'] as const;
 export type Appearance = (typeof appearances)[number];
 
-export const textSizes = ['standard', 'large', 'extra-large'] as const;
+export const textSizes = ['standard', 'large', 'extra-large', 'xx-large'] as const;
 export type TextSize = (typeof textSizes)[number];
 
 export const appTransitions = ['scale-fade', 'fade', 'instant'] as const;

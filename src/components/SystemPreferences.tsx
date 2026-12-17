@@ -14,7 +14,7 @@ type PreferencesSnapshot = Preferences & { revision: number };
 const timeZones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [
   'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
 ];
-const sizeLabels = { standard: 'Small', large: 'Medium', 'extra-large': 'Large' } as const;
+const sizeLabels = { standard: 'Small', large: 'Medium', 'extra-large': 'Large', 'xx-large': 'Extra Large' } as const;
 const textSizeOptions = textSizes.map((value, index) => ({
   value, label: sizeLabels[value], icon: <span style={{ fontSize: 15 + index * 4 }}>Aa</span>,
 }));

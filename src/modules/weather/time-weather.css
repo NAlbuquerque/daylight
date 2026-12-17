@@ -59,3 +59,16 @@
 .time-weather-week td svg { width: min(75%, 32px); height: auto; margin-block: 2px 6px; }
 .time-weather-week td strong { font-size: 1.18em; }
 .time-weather-week td span { color: var(--text-muted); }
+
+:root[data-text-size="xx-large"] .time-weather-week :is(th, td) {
+  font-size: min(var(--type-compact), max(10px, 5cqi));
+}
+@container (max-width: 400px) or (max-height: 240px) {
+  :root[data-text-size="xx-large"] .wall-preview .module.time-weather { gap: 6px; padding: 9px; }
+  :root[data-text-size="xx-large"] .time-weather p { font-size: min(var(--type-supporting), clamp(15px, 6cqi, 20px)); }
+  :root[data-text-size="xx-large"] .time-weather .time-weather-date { font-size: min(var(--type-module-title), 10cqi); }
+}
+@container (min-width: 401px) and (max-height: 240px) {
+  :root[data-text-size="xx-large"] .time-weather time { font-size: 26cqh; }
+  :root[data-text-size="xx-large"] .time-weather-now strong { font-size: 16cqh; }
+}

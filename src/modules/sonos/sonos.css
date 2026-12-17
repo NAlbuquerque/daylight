@@ -455,6 +455,7 @@ span.sonos-speaker-icon {
 @container (max-width: 300px) and (max-height: 260px) {
   .wall-preview .module.sonos-card { gap: 3px; padding-block: 6px; }
   .sonos-card-media { row-gap: 3px; }
+  :root[data-text-size="xx-large"] .sonos-card-title { -webkit-line-clamp: 1; }
   .sonos-card-media .sonos-source { font-size: var(--type-compact); }
 }
 @container (min-width: 350px) and (max-height: 275px) {

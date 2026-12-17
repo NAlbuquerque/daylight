@@ -5,7 +5,10 @@ import { expect, it, vi } from 'vitest';
 import { defaultConfiguration } from '../domain/dashboard';
 import { SystemPreferences } from './SystemPreferences';
 
-it('saves authorized appearance selections with the latest revision and restores the Pi choices on conflict', async () => {
+it.each([
+  ['Large', 'extra-large'],
+  ['Extra Large', 'xx-large'],
+])('saves %s with the latest revision and restores the Pi choices on conflict', async (label, textSize) => {
   const preferences = defaultConfiguration.regionalPreferences;
   const initial = { revision: 1, preferences, wallAppearance: { theme: 'light' } };
   const saved = { revision: 2, preferences, wallAppearance: { theme: 'dark' } };
@@ -33,9 +36,9 @@ it('saves authorized appearance selections with the latest revision and restores
     expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({ revision: 1, wallAppearance: saved.wallAppearance });
     expect(choice('Dark').getAttribute('aria-pressed')).toBe('true');
     authorize.mockImplementation((action) => action());
-    await act(async () => choice('Large').click());
+    await act(async () => choice(label).click());
     expect(JSON.parse(String(request.mock.calls[2][1]?.body))).toEqual({
-      revision: 2, wallAppearance: { theme: 'dark', textSize: 'extra-large' },
+      revision: 2, wallAppearance: { theme: 'dark', textSize },
     });
     expect(choice('Light').getAttribute('aria-pressed')).toBe('true');
     expect(choice('Medium').getAttribute('aria-pressed')).toBe('true');
