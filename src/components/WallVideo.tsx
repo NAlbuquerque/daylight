@@ -105,7 +105,11 @@ function VideoDialog({ video, controls, report, onOpen, close }: {
   useEffect(() => {
     const element = dialog.current;
     onOpen();
-    element?.showModal();
+    if (element) {
+      // Keep the close button's focus ring for keyboard navigation.
+      element.showModal();
+      element.focus({ preventScroll: true });
+    }
     return () => element?.close();
   }, [onOpen]);
 
@@ -201,7 +205,9 @@ function VideoDialog({ video, controls, report, onOpen, close }: {
 
   return <DialogPanel ref={dialog} className="wall-video" data-maximized="true" aria-label="YouTube video"
     onCancel={(event) => { event.preventDefault(); close(); }}>
-    <header><Button onClick={close} autoFocus><X size={22} aria-hidden="true" /> Close video</Button></header>
+    <Button className="wall-video-close" shape="circle" onClick={close} aria-label="Close video" title="Close video">
+      <X size={28} aria-hidden="true" />
+    </Button>
     <div className="wall-video-stage" ref={stage} />
   </DialogPanel>;
 }

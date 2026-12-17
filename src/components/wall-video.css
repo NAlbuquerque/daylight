@@ -1,7 +1,7 @@
 .wall-video.ui-panel:modal {
   inset: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   width: 100%;
   height: 100%;
   max-width: none;
@@ -13,17 +13,31 @@
   background: #000;
 }
 
-.wall-video header {
-  display: flex;
-  justify-content: flex-end;
-  padding: 1rem;
+.wall-video .wall-video-close {
+  --button-size: 56px;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 1;
+  border: 1px solid rgb(255 255 255 / 35%);
+  background: rgb(0 0 0 / 65%);
+  color: white;
 }
 
-.wall-video header .ui-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 56px;
+@media (forced-colors: none) {
+  .wall-video-close:not(:hover, :active, :focus-visible) {
+    animation: wall-video-dim 250ms ease 3s forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall-video-close:not(:hover, :active, :focus-visible) {
+    animation-duration: 0s;
+  }
+}
+
+@keyframes wall-video-dim {
+  to { opacity: 0.25; }
 }
 
 .wall-video-stage {

@@ -58,7 +58,7 @@ it('dismisses the screen saver for a video and starts a new idle delay when it c
     expect(container.querySelector('[data-screen-saver]')).not.toBeNull();
 
     await act(async () => open('next-video'));
-    await act(async () => container.querySelector('button')?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Close video"]')?.click());
     expect(container.querySelector('dialog')).toBeNull();
     expect(JSON.parse(String(publish.mock.lastCall?.[1]?.body))).toMatchObject({ playbackId: 'next-video', player: null });
   } finally {
