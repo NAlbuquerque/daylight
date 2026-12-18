@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { glovePose } from './motion';
+import { duration, fallDuration, initialFight } from '../../domain/boxing';
+import { glovePose, knockdownPose } from './motion';
 
 it.each([-1, 1])('turns glove %i over for a jab and arcs inward for a hook', side => {
   const rest = glovePose(side, 'high', 0, 0, 0, false);
@@ -33,4 +34,17 @@ it('loads a single heavy high punch below the jab and turns the palm upward at c
   expect(upper(285).position.y).toBeGreaterThan(1.8);
   expect(new Vector3(0, 1, 0).applyQuaternion(upper(285).wrist).y).toBeGreaterThan(0.8);
   expect(upper(720)).toEqual(upper(0));
+});
+
+it('finishes falling before the count and sits up before straightening the knees', () => {
+  const down = { ...initialFight, pulse: 0, phase: 'down' as const };
+  const rising = { ...down, phase: 'rising' as const };
+  const onMat = knockdownPose(down, fallDuration, false);
+  expect(onMat.fall).toBe(1);
+  expect(knockdownPose(down, 0, false).fall).toBe(0);
+  expect(knockdownPose(rising, 0, false)).toEqual(onMat);
+  const seated = knockdownPose(rising, duration(rising) / 2, false);
+  expect(seated.tilt).toBeLessThan(seated.fall);
+  expect(knockdownPose(rising, duration(rising), false).fall).toBe(0);
+  expect(knockdownPose(down, 0, true)).toEqual(knockdownPose(down, fallDuration, true));
 });

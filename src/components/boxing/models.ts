@@ -145,6 +145,10 @@ export function models(scene: T.Scene) {
     [-0.118, 0, 0],
   ]);
   const blue = enamel('#006bf5', '#69daff');
+  function setTired(tired: boolean) {
+    blue.uniforms.base.value.set(tired ? '#ec6915' : '#006bf5');
+    blue.uniforms.edge.value.set(tired ? '#ffdc67' : '#69daff');
+  }
   const navy = enamel('#002568', '#3dbaff', 0.6);
   const ice = flat('#a3efff');
   const trim = new T.TorusGeometry(0.118, 0.005, 8, 40);
@@ -252,5 +256,5 @@ export function models(scene: T.Scene) {
     const side = i ? 1 : -1;
     return { side, hand, ...glove(side, true) };
   });
-  return { head, eyes, setMouth, ribbons, hips, spine, legs, arms, hands };
+  return { head, eyes, setMouth, setTired, ribbons, hips, spine, legs, arms, hands };
 }

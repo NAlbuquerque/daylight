@@ -15,7 +15,7 @@ export function expression(state: Fight, age: number, breath: number) {
   if (!state.pulse) return { width: 0.062, gap: 0.031, bend: -0.022, tilt: -0.018 };
   if (!state.you || state.result?.winner === 'Pulse' || phase === 'retreat')
     return { width: 0.112, gap: 0.016, bend: 0.052, tilt: 0.009 };
-  if (phase === 'stagger' || (phase === 'counter' && state.dodged))
+  if (phase === 'stagger' || phase === 'rush' || (phase === 'counter' && state.dodged))
     return { width: 0.062, gap: 0.014, bend: -0.018, tilt: -0.012, wobble: 0.012 };
   if (phase === 'strike') return { width: 0.039, gap: 0.025, bend: 0, tilt: 0 };
   if (phase === 'windup') return { width: 0.084, gap: 0, bend: -0.038, tilt: 0 };

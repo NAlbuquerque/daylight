@@ -31,7 +31,7 @@ export function createCrowd(context: AudioContext) {
       bed.loopEnd = 8.5;
       const gain = context.createGain();
       gain.gain.setValueAtTime(0, context.currentTime);
-      gain.gain.linearRampToValueAtTime(0.095, context.currentTime + 0.45);
+      gain.gain.linearRampToValueAtTime(0.15, context.currentTime + 0.45);
       bed.connect(gain).connect(context.destination);
       bed.start(context.currentTime, 0.5);
     }
@@ -75,7 +75,10 @@ export function createCrowd(context: AudioContext) {
   }
 
   void fetch(crowdUrl, { signal: controller.signal })
-    .then((response) => response.arrayBuffer())
+    .then((response) => {
+      if (!response.ok) throw new Error('Crowd recording unavailable');
+      return response.arrayBuffer();
+    })
     .then((bytes) => context.decodeAudioData(bytes))
     .then((decoded) => {
       if (controller.signal.aborted) return;

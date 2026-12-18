@@ -8,6 +8,9 @@ export const hitDamage = 10;
 export const blockDamage = 2;
 export const dodgeWindow = 950;
 export const roundSeconds = 60;
+export const fallDuration = 1150;
+export const restGloves = 1500;
+const powerNotch = 100 / 8;
 export const contact = { high: 125, mid: 145, low: 140, heavy: 285, super: 210 };
 
 // Hands are named from the player's point of view.
@@ -42,6 +45,9 @@ export function matchesGuard(guard: Guard | null, attack: Guard) {
 
 type Phase =
   | 'ready'
+  | 'walk'
+  | 'rising'
+  | 'rush'
   | 'idle'
   | 'retreat'
   | 'set'
@@ -54,7 +60,14 @@ type Phase =
   | 'break'
   | 'over';
 type Punch = Guard & { time: number; heavy?: boolean };
-type Swing = Punch & { special: boolean; due: number };
+type Swing = Punch & { special: boolean; rapid: boolean; due: number };
+
+export function punchDuration({ special, heavy, rapid }: Pick<Swing, 'special' | 'heavy' | 'rapid'>) {
+  if (special) return 335;
+  if (heavy) return rapid ? 465 : 720;
+  return rapid ? 240 : 350;
+}
+
 type Result = { winner: 'You' | 'Pulse' | 'Draw'; reason: 'KO' | 'TKO' | 'Decision' };
 
 export const initialFight = {
@@ -71,6 +84,8 @@ export const initialFight = {
   you: 100,
   pulse: 100,
   power: 0,
+  fatigue: 0,
+  history: [] as Height[],
   sequence: 0,
   pause: 0 as 0 | 1,
   step: 0,
@@ -78,7 +93,9 @@ export const initialFight = {
   blocked: false,
   dodged: false,
   dodge: null as null | { direction: Dodge; time: number },
-  last: null as null | (Swing & { deflected: boolean; counter: boolean; precision: boolean; missed: boolean }),
+  last: null as
+    | null
+    | (Swing & { deflected: boolean; counter: boolean; precision: boolean; missed: boolean }),
   punches: {} as Partial<Record<Hand, Swing>>,
   pending: [] as Swing[],
   bonusAt: null as number | null,
@@ -91,6 +108,8 @@ export const initialFight = {
 export type Fight = typeof initialFight;
 export type Action =
   | { type: 'advance'; time: number; pause?: 0 | 1 }
+  | { type: 'start' }
+  | { type: 'rest' }
   | { type: 'tick' }
   | { type: 'rise' }
   | { type: 'land'; swing: Swing }
@@ -110,7 +129,7 @@ export function incoming(state: Fight) {
 }
 
 export function fighting({ phase }: Fight) {
-  return !['ready', 'down', 'over', 'break'].includes(phase);
+  return !['ready', 'walk', 'down', 'rising', 'over', 'break'].includes(phase);
 }
 
 export function duration(state: Fight) {
@@ -118,6 +137,12 @@ export function duration(state: Fight) {
     case 'ready':
     case 'over':
       return 0;
+    case 'walk':
+      return 1550;
+    case 'rising':
+      return 1300;
+    case 'rush':
+      return 1900;
     case 'idle':
       return rests[state.round - 1][state.pause];
     case 'set':
@@ -135,9 +160,9 @@ export function duration(state: Fight) {
     case 'cover':
       return 1200;
     case 'break':
-      return 4000;
+      return 1250;
     case 'down':
-      return 650;
+      return state.count ? 500 : fallDuration;
   }
 }
 
@@ -169,11 +194,18 @@ function knockdown(state: Fight): Fight {
     guard: null,
     dodge: null,
     pending: [],
+    history: [],
+    fatigue: 0,
+    power: 0,
     cover: null,
     combo: 0,
     phase: tko ? 'over' : 'down',
     result: tko ? { winner: state.you ? 'You' : 'Pulse', reason: 'TKO' } : null,
   };
+}
+
+function startRise(state: Fight): Fight {
+  return { ...state, phase: 'rising', last: null, punches: {}, impact: '', reaction: null, bonusAt: null };
 }
 
 function rise(state: Fight): Fight {
@@ -183,11 +215,6 @@ function rise(state: Fight): Fight {
     pulse: state.pulse || 55,
     count: 0,
     taps: 0,
-    last: null,
-    bonusAt: null,
-    reaction: null,
-    punches: {},
-    impact: '',
   });
 }
 
@@ -203,6 +230,9 @@ function tick(state: Fight): Fight {
     guard: null,
     dodge: null,
     pending: [],
+    history: [],
+    fatigue: 0,
+    power: 0,
     last: null,
     bonusAt: null,
     reaction: null,
@@ -221,9 +251,16 @@ function advance(state: Fight, time: number): Fight {
     case 'ready':
     case 'over':
       return state;
+    case 'walk':
+      return { ...state, phase: 'idle' };
+    case 'rising':
+      return rise(state);
+    case 'rush':
+      return nextSequence({ ...state, combo: 0 });
     case 'break':
       return {
         ...nextSequence(state),
+        phase: 'walk',
         round: state.round + 1,
         sequence: 0,
         seconds: roundSeconds,
@@ -235,10 +272,15 @@ function advance(state: Fight, time: number): Fight {
     case 'down': {
       const count = state.count + 1;
       if (count >= 10)
-        return { ...state, count, phase: 'over', result: { winner: state.you ? 'You' : 'Pulse', reason: 'KO' } };
-      if (!state.you && count >= 2 && state.taps >= tapsNeeded(state)) return rise(state);
+        return {
+          ...state,
+          count,
+          phase: 'over',
+          result: { winner: state.you ? 'You' : 'Pulse', reason: 'KO' },
+        };
+      if (!state.you && state.taps >= tapsNeeded(state)) return startRise(state);
       const finisher = state.last?.special || (state.last?.heavy && state.last.counter);
-      if (!state.pulse && !finisher && count >= (state.pulseDown === 1 ? 5 : 8)) return rise(state);
+      if (!state.pulse && !finisher && count >= (state.pulseDown === 1 ? 5 : 8)) return startRise(state);
       return { ...state, count };
     }
     case 'idle':
@@ -278,7 +320,7 @@ function advance(state: Fight, time: number): Fight {
         dodge: dodged ? dodge : null,
         you: Math.max(0, state.you - damage),
         pulsePoints: state.pulsePoints + Math.min(state.you, damage),
-        power: Math.min(100, state.power + (dodged ? 40 : blocked ? 12 : 0)),
+        fatigue: dodged ? 0 : state.fatigue,
         pending: damage ? [] : state.pending,
         reaction:
           damage >= state.you
@@ -292,49 +334,89 @@ function advance(state: Fight, time: number): Fight {
   }
 }
 
+// Keep the last target covered and use the spare glove to anticipate a
+// return to the previous height. The gold opening is always punishable.
+export function secondGuard(state: Fight) {
+  if (!state.cover) return null;
+  return state.history.find((height) => height !== state.cover) ?? null;
+}
+
+export function tired(state: Fight) {
+  return state.fatigue >= 2;
+}
+
 function land(state: Fight, swing: Swing): Fight {
   if (!swing || swing !== state.pending[0]) return state;
-  const { height, special, heavy, due } = swing;
+  const { height, special, heavy, due, rapid } = swing;
   const counter = (state.phase === 'counter' || state.phase === 'strike') && (state.blocked || state.dodged);
-  const missed = state.phase === 'retreat';
-  const deflected =
-    missed ||
-    (!special && !counter && (state.phase === 'cover' || state.phase === 'set' || state.cover === height));
   const attack = incoming(state);
   const precision = state.phase === 'windup' && swing.hand === attack.hand && height === attack.opening;
+  const missed = state.phase === 'retreat';
+  const guarded =
+    state.phase === 'cover' ||
+    state.phase === 'set' ||
+    state.cover === height ||
+    secondGuard(state) === height;
+  const deflected = missed || (guarded && !special && !rapid && !counter && !precision);
   const base = special ? 30 : heavy ? 10 : 4;
   const bonus = counter ? (state.dodged ? 10 : 6) : precision ? 6 : 0;
-  const damage = deflected ? 0 : base + bonus;
-  const combo = deflected ? 0 : state.last && due - state.last.due < 1050 ? state.combo + 1 : 1;
-  const interrupt = !deflected && (state.phase === 'windup' || special || counter);
-  const flurry = !interrupt && combo >= 3;
+  const damage = deflected ? 0 : (tired(state) && !special ? base / 2 : base) + bonus;
+  const consecutive = !special && state.last && due - state.last.due < 1050;
+  const combo = deflected ? 0 : consecutive ? state.combo + 1 : 1;
+  const rush = !deflected && (special || state.phase === 'rush');
+  const interrupt = !deflected && (state.phase === 'windup' || counter);
+  const flurry = !rush && !interrupt && combo >= 3;
+  let fatigue = state.fatigue;
+  let power = state.power;
+  if (special) {
+    power = 0;
+    fatigue = 0;
+  } else if (!missed) {
+    power = Math.max(0, Math.min(100, power + (deflected ? -powerNotch : powerNotch)));
+    if (deflected) fatigue = Math.min(2, fatigue + 1);
+    else if (!tired(state)) fatigue = 0;
+  }
   const hit: Fight = {
     ...state,
-    phase: flurry ? 'cover' : interrupt ? 'stagger' : state.phase,
+    phase: rush ? 'rush' : flurry ? 'cover' : interrupt ? 'stagger' : state.phase,
     last: { ...swing, deflected, counter, precision, missed },
     pending: state.pending.slice(1),
     combo,
-    cover: deflected ? state.cover : interrupt || flurry ? null : height,
+    cover: rush || interrupt || flurry ? null : deflected ? state.cover : height,
+    history: rush ? [] : missed ? state.history : [...state.history.slice(-1), height],
+    fatigue,
     bonusAt: precision ? due : state.bonusAt,
     reaction: deflected
       ? state.reaction
       : {
           time: due,
           level:
-            damage >= state.pulse ? 4 : special || counter || precision || flurry ? 3 : heavy || combo > 1 ? 2 : 1,
+            damage >= state.pulse
+              ? 4
+              : special || counter || precision || flurry
+                ? 3
+                : heavy || combo > 1
+                  ? 2
+                  : 1,
         },
     blocked: false,
     dodged: false,
     pulse: Math.max(0, state.pulse - damage),
     youPoints: state.youPoints + Math.min(damage, state.pulse),
-    power: Math.min(100, state.power + (damage && !special ? 10 : 0)),
+    power,
     impact: deflected ? 'deflected' : special ? 'super' : 'hit',
   };
-  return hit.pulse ? hit : knockdown(hit);
+  if (!hit.pulse) return knockdown(hit);
+  // A flurry can end the stagger early. Still retire the interrupted
+  // sequence or Pulse will repeat that same tell after every flurry.
+  if (flurry && state.phase === 'stagger') return { ...nextSequence(hit), phase: 'cover' };
+  return hit;
 }
 
 export function fight(state: Fight, action: Action): Fight {
   if (action.type === 'reset') return initialFight;
+  if (action.type === 'start') return state.phase === 'ready' ? { ...state, phase: 'walk' } : state;
+  if (action.type === 'rest') return { ...state, fatigue: 0 };
   if (action.type === 'recover') return { ...state, impact: '' };
   if (action.type === 'tick') return tick(state);
   if (action.type === 'advance') {
@@ -345,9 +427,9 @@ export function fight(state: Fight, action: Action): Fight {
   if (action.type === 'rise') {
     if (state.phase !== 'down' || state.you) return state;
     const taps = Math.min(tapsNeeded(state), state.taps + 1);
-    return taps === tapsNeeded(state) && state.count >= 2 ? rise(state) : { ...state, taps };
+    return taps === tapsNeeded(state) && state.count >= 1 ? startRise(state) : { ...state, taps };
   }
-  if (state.phase !== 'ready' && !fighting(state)) return state;
+  if (!fighting(state)) return state;
   if (action.type === 'land') return land(state, action.swing);
   if (action.type === 'center') return { ...state, dodge: null };
   if (action.type === 'guard') {
@@ -355,28 +437,31 @@ export function fight(state: Fight, action: Action): Fight {
     if (action.value && matchesGuard(state.guard, action.value)) return state;
     return { ...state, guard: action.value, dodge: action.value ? null : state.dodge };
   }
-  if (state.guard || (state.phase === 'strike' && !state.blocked && !state.dodged) || state.impact === 'super')
-    return state;
+  if (state.guard || (state.phase === 'strike' && !state.blocked && !state.dodged)) return state;
   if (action.type === 'dodge') {
     if (state.phase === 'strike') return state;
     return { ...state, dodge: { direction: action.direction, time: action.time } };
   }
   const { hand, height, time, heavy } = action;
+  if (state.pending[0]?.special) return state;
   const opposite = state.punches[hand === 'left' ? 'right' : 'left'];
   const special =
     state.power === 100 &&
-    !opposite?.special &&
     opposite?.height === 'high' &&
+    state.pending.includes(opposite) &&
     height === 'high' &&
     time - opposite.time <= 300;
   const previous = state.punches[hand];
-  if (!special && previous && time - previous.time < (previous.heavy ? 720 : previous.special ? 560 : 350))
-    return state;
-  const due = time + contact[special ? 'super' : heavy ? 'heavy' : height];
-  const swing = { hand, height, time, heavy, special, due };
+  const rapid = state.phase === 'rush';
+  // Accept the next swipe as soon as the uppercut lands. Let the current
+  // glove finish retracting before extending it into the queued punch.
+  const readyAt = previous ? previous.time + punchDuration(previous) : time;
+  if (!special && time < readyAt && !(rapid && previous?.special)) return state;
+  const start = special ? time : Math.max(time, readyAt);
+  const due = start + contact[special ? 'super' : heavy ? 'heavy' : height];
+  const swing = { hand, height, time: start, heavy, special, due, rapid };
   return {
     ...state,
-    phase: state.phase === 'ready' ? 'idle' : state.phase,
     dodge: null,
     punches: special ? { left: swing, right: swing } : { ...state.punches, [hand]: swing },
     pending: special ? [swing] : [...state.pending, swing].sort((a, b) => a.due - b.due),

@@ -2,7 +2,7 @@
   color-scheme: dark;
   position: relative;
   height: 100dvh;
-  padding: min(6dvh, var(--wall-tray-clearance)) 0;
+  padding: var(--wall-tray-clearance) 0;
   background: black;
   color: white;
   text-align: center;
@@ -28,11 +28,11 @@
 }
 .boxing header div:first-child { color: var(--accent); text-align: left; }
 .boxing header div:nth-child(5) { color: var(--pink); text-align: right; }
-.boxing header button { padding: .3em; min-width: 48px; min-height: 48px; }
+.boxing header button { --button-size: max(48px, var(--touch-target)); }
 .boxing meter { display: block; width: 100%; height: .45em; appearance: none; color: inherit; }
 .boxing meter::-webkit-meter-bar { background: #24212e; border: none; border-radius: 1em; height: 100%; }
 .boxing meter::-webkit-meter-optimum-value { background: currentColor; box-shadow: 0 0 .45em currentColor; border-radius: 1em; }
-.boxing-play { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; touch-action: none; cursor: crosshair; }
+.boxing-play { position: relative; overflow: clip; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; touch-action: none; cursor: crosshair; }
 .boxing-play:focus-visible { outline: 4px solid var(--accent); outline-offset: -5px; }
 .boxing-play > * { pointer-events: none; }
 .boxing-ring { min-height: 0; flex: 1; width: min(100%, 74dvh); }
@@ -51,7 +51,7 @@
 .boxing-power svg { width: 1em; height: 1em; }
 .boxing-power[data-full="true"] { text-shadow: 0 0 .5em #ffcc32; }
 .boxing-power[data-full="true"] meter { box-shadow: 0 0 .65em #ffcc32; border-radius: 1em; }
-.boxing-power meter { flex: 1; min-width: 0; height: .8em; }
+.boxing-power meter { mask: repeating-linear-gradient(to right, black 0 calc(12.5% - 1px), transparent calc(12.5% - 1px) 12.5%); flex: 1; min-width: 0; height: .8em; }
 .boxing .boxing-again { position: absolute; top: 57%; left: 50%; transform: translate(-50%,-50%); font-size: 1em; }
 .boxing-ropes { filter: drop-shadow(0 0 5px #942fff); }
 .boxing-pulse { filter: drop-shadow(0 0 7px #ff0077); }
@@ -78,7 +78,15 @@
 .boxing[data-dodge] .boxing-zones div:nth-child(2) span { color: inherit; }
 .boxing:is([data-phase="stagger"], [data-phase="counter"]) strong { color: #ffdf64; }
 @media (prefers-reduced-motion: no-preference) {
-  .boxing-pulse { transition: transform 110ms ease-out; }
+  .boxing-call { animation: boxing-call .14s cubic-bezier(.18,.9,.34,1.3) both; }
+  .boxing-pulse { transform-origin: center; transition: transform 110ms ease-out; }
+  .boxing:is([data-phase="ready"], [data-phase="break"]) .boxing-pulse { transform: translate(125px, 40px) scale(.72); transform-origin: center; transition-duration: 1.25s; }
+  .boxing[data-phase="walk"] .boxing-pulse { animation: boxing-walk 1.55s ease-in-out both; transform-origin: center; }
+  .boxing[data-down="pulse"] .boxing-pulse,
+  .boxing[data-down="you"] svg.boxing-ring { transition: transform 1.15s ease-in-out; }
+  .boxing[data-down="you"]:not([data-phase="rising"]) svg.boxing-ring { transform: translateY(-6%) rotate(9deg); }
+  .boxing[data-phase="rising"] .boxing-pulse,
+  .boxing[data-phase="rising"] svg.boxing-ring { transition-duration: 1.3s; }
   .boxing[data-dodge="left"] .boxing-pulse { transform: translateX(92px); }
   .boxing[data-dodge="right"] .boxing-pulse { transform: translateX(-92px); }
   .boxing[data-dodge="duck"] .boxing-pulse { transform: translateY(-110px); }
@@ -116,7 +124,38 @@
   font-size: 1.7em;
   color: #ffdf64;
 }
-.boxing-count span { display: block; font-size: .52em; color: white; }
+.boxing:not([data-over="true"]) .boxing-count { top: 7%; font-size: 1.08em; letter-spacing: .055em; }
+.boxing-call {
+  position: absolute;
+  top: 7%;
+  right: max(6%, 50% - 30dvh);
+  display: grid;
+  justify-items: center;
+  min-width: 2em;
+  padding: .16em .38em;
+  background: #fff8df;
+  border-radius: .6em;
+  box-shadow: 0 .075em #faaf36, 0 0 .42em #ffb83470;
+  color: #190c30;
+  font-size: 1.95em;
+  font-style: italic;
+  line-height: 1.15;
+}
+.boxing-call::after {
+  content: "";
+  position: absolute;
+  right: -.46em;
+  top: 45%;
+  width: .58em;
+  height: .4em;
+  background: #fff8df;
+  clip-path: polygon(0 0, 100% 96%, 0 80%);
+}
+.boxing-call span { font-size: .32em; font-style: normal; }
+.boxing[data-phase="rush"] { --cue-color: #ffdf64; }
+.boxing[data-phase="rush"] strong { color: var(--cue-color); }
+.boxing[data-tired="true"] .boxing-zones div:not(:nth-child(2)) { color: #ffbb56; background: linear-gradient(#482104, #1d0f04); }
+.boxing[data-tired="true"] .boxing-fist { filter: hue-rotate(175deg) drop-shadow(0 0 7px #ff9f21); }
 .boxing-opening { top: 3%; font-size: .72em; border: 2px solid currentColor; }
 .boxing-tell {
   width: min(88%, 62dvh);
@@ -129,7 +168,7 @@
 .boxing-stars { animation: boxing-stars 1s forwards; }
 @keyframes boxing-stars { 85% { opacity: 1; } 100% { opacity: 0; } }
 .boxing[data-phase="retreat"] .boxing-pulse { transform-origin: 300px 400px; transform: scale(.76); }
-.boxing[data-down="pulse"] .boxing-pulse { transform: translateY(140px) rotate(25deg); transform-origin: center; }
+.boxing[data-down="pulse"]:not([data-phase="rising"]) .boxing-pulse { transform: translateY(175px) rotate(65deg) scale(.76); transform-origin: center; }
 .boxing:is([data-phase="cover"], [data-phase="set"], [data-cover="high"]:not([data-phase="windup"])) .boxing-jab { transform: translate(250px,156px); }
 .boxing[data-cover="mid"]:not([data-phase="windup"]) .boxing-jab { transform: translate(250px,268px); }
 .boxing[data-cover="low"]:not([data-phase="windup"]) .boxing-jab { transform: translate(250px,350px); }
@@ -142,3 +181,15 @@
   .boxing-cameras { animation: boxing-photo .28s .09s ease-out; filter: drop-shadow(0 0 8px #b1ecff); }
 }
 @keyframes boxing-photo { 10% { opacity: 1; } 100% { opacity: 0; } }
+
+@keyframes boxing-call {
+  from { transform: translateX(62%) scale(.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes boxing-walk {
+  from { transform: translate(125px, 40px) scale(.72); }
+  25% { transform: translate(93px, 15px) rotate(-4deg) scale(.79); }
+  50% { transform: translate(59px, 24px) rotate(3deg) scale(.86); }
+  75% { transform: translate(26px, -4px) rotate(-3deg) scale(.93); }
+  to { transform: none; }
+}

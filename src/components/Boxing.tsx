@@ -12,7 +12,10 @@ import {
   initialFight,
   matchesGuard,
   pattern,
+  restGloves,
+  secondGuard,
   tapsNeeded,
+  tired,
   type Fight,
   type Guard,
   type Height,
@@ -31,11 +34,18 @@ function fightMessage(state: Fight) {
   const { phase, impact, guard, dodge, blocked, dodged, last } = state;
   if (state.result) {
     const { winner, reason } = state.result;
-    return winner === 'Draw' ? 'Draw on points' : `${winner === 'You' ? 'You win' : 'Pulse wins'} by ${reason}`;
+    return winner === 'Draw'
+      ? 'Draw on points'
+      : `${winner === 'You' ? 'You win' : 'Pulse wins'} by ${reason}`;
   }
+  if (phase === 'ready') return 'Tap the ring or press Space to start';
+  if (phase === 'walk') return 'Get ready!';
+  if (phase === 'rising') return state.you ? 'Pulse is getting up' : 'Back on your feet!';
+  if (phase === 'rush') return `Super ×${state.combo} · Keep punching!`;
   if (phase === 'break') return `Round ${state.round + 1} coming up · +25 health`;
   if (phase === 'down') return state.you ? 'Pulse is down!' : 'Tap to get up!';
-  if (phase === 'strike') return dodged ? 'Dodged!' : blocked ? `Blocked −${blockDamage}` : `Hit −${hitDamage}`;
+  if (phase === 'strike')
+    return dodged ? 'Dodged!' : blocked ? `Blocked −${blockDamage}` : `Hit −${hitDamage}`;
   if (phase === 'retreat')
     return (
       pattern(state)
@@ -50,15 +60,20 @@ function fightMessage(state: Fight) {
   }
   if (dodge) return dodge.direction === 'duck' ? 'Ducking' : 'Sway ' + dodge.direction;
   if (guard) return `Guard · ${guard.hand} ${guard.height}`;
-  if (impact === 'super') return 'Double uppercut!';
+  if (tired(state)) return 'Tired · Rest or dodge';
+  if (impact === 'deflected') return last?.missed ? 'Out of reach!' : 'Pulse blocked!';
   if (phase === 'cover') return 'Pulse covers up · Wait';
   if (phase === 'counter' && (blocked || dodged)) return 'Counter now!';
   if (phase === 'stagger' && last?.precision) return 'Perfect timing! +6';
   if (phase === 'stagger' && last?.counter) return 'Counter hit!';
-  if (phase === 'ready') return 'Swipe · 1 finger light · 2 heavy';
-  if (state.cover) return `Guarding ${state.cover} · Aim ${state.cover === 'high' ? 'low' : 'high'}`;
+  if (state.power === 100) return 'Swipe both sides up!';
+  if (state.cover) {
+    const other = secondGuard(state);
+    const aim = heights.find((height) => height !== state.cover && height !== other);
+    return `Guarding ${state.cover}${other ? ' + ' + other : ''} · Aim ${aim}`;
+  }
   if (phase === 'stagger') return 'Staggered · Hit again!';
-  return state.power === 100 ? 'Swipe both sides up!' : '1 finger light · 2 heavy';
+  return '1 finger light · 2 heavy';
 }
 
 export function Boxing({ onHelp }: { onHelp: () => void }) {
@@ -70,9 +85,11 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
   const phaseDuration = duration(state);
   const over = phase === 'over';
   const running = fighting(state);
-  const playing = running || phase === 'ready';
+  const exhausted = tired(state);
+  const counting = phase === 'down' || state.result?.reason === 'KO';
   const pending = state.pending[0];
   const touches = useRef(new BoxingTouches());
+  const playArea = useRef<HTMLDivElement>(null);
   const keyboardGuard = useRef<Guard | null>(null);
 
   function syncGuard() {
@@ -96,8 +113,14 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
   }, [active]);
 
   useEffect(() => {
-    if (!playing) release();
-  }, [playing]);
+    if (!running) release();
+  }, [running]);
+
+  useEffect(() => {
+    if (!active || !state.fatigue) return;
+    const timer = setTimeout(() => dispatch({ type: 'rest' }), restGloves);
+    return () => clearTimeout(timer);
+  }, [active, state.fatigue, last]);
 
   useEffect(() => {
     if (!active || !running) return;
@@ -172,19 +195,25 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
       data-over={over}
       data-down={!you ? 'you' : !pulse ? 'pulse' : undefined}
       data-cover={state.cover}
+      data-tired={exhausted}
     >
       <header>
         <div>
           You <small>{state.youDown} down</small>
           <meter min="0" max="100" value={you} aria-label="Your health" />
         </div>
-        <Button aria-label="How to play Boxing" onClick={onHelp}>
+        <Button shape="circle" aria-label="How to play Boxing" onClick={onHelp}>
           <CircleHelp />
         </Button>
-        <Button aria-label={muted ? 'Enable boxing sound' : 'Mute boxing sound'} onClick={toggleMuted}>
+        <Button
+          shape="circle"
+          aria-label={muted ? 'Enable boxing sound' : 'Mute boxing sound'}
+          onClick={toggleMuted}
+        >
           {muted ? <VolumeX /> : <Volume2 />}
         </Button>
         <Button
+          shape="circle"
           aria-label="Restart Boxing"
           onClick={() => {
             release();
@@ -204,7 +233,8 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
           <meter aria-label="Super charge" min="0" max="100" value={power} />
         </div>
         <b className="boxing-clock">
-          Round {state.round}/3&emsp;{Math.floor(state.seconds / 60)}:{String(state.seconds % 60).padStart(2, '0')}
+          Round {state.round}/3&emsp;{Math.floor(state.seconds / 60)}:
+          {String(state.seconds % 60).padStart(2, '0')}
         </b>
         <div className="boxing-score">
           Pts&ensp;<span aria-label="Your points">{state.youPoints}</span> –{' '}
@@ -212,17 +242,19 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
         </div>
       </header>
       <div
+        ref={playArea}
         className="boxing-play"
         role="application"
-        aria-label="Boxing ring. Swipe or use Q A Z and P L M to punch. Hold Shift for heavy punches. Tap Space to get up. Use left and right arrows to sway, down to duck, and Space plus arrows to position your guard."
+        aria-label="Boxing ring. Tap or press Space to start. Swipe or use Q A Z and P L M to punch. Hold Shift for heavy punches. Tap Space to get up. Use left and right arrows to sway, down to duck, and Space plus arrows to position your guard."
         tabIndex={0}
         data-wall-swipe="local"
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           if (phase === 'down' && !you) dispatch({ type: 'rise' });
-          if (!playing) return;
+          if (phase !== 'ready' && !running) return;
           unlock();
+          if (phase === 'ready') return dispatch({ type: 'start' });
           const zone = e.currentTarget;
           zone.setPointerCapture(e.pointerId);
           const rect = zone.getBoundingClientRect();
@@ -231,7 +263,7 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
         }}
         onPointerMove={swipe}
         onPointerUp={(e) => {
-          unlock();
+          if (phase !== 'over') unlock();
           swipe(e);
           lift(e);
         }}
@@ -248,12 +280,14 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
                 : e.key === 'ArrowDown'
                   ? 'duck'
                   : null;
-          if (index < 0 && e.key !== ' ' && !direction && !(keyboardGuard.current && e.key === 'ArrowUp')) return;
+          if (index < 0 && e.key !== ' ' && !direction && !(keyboardGuard.current && e.key === 'ArrowUp'))
+            return;
           e.preventDefault();
           if (e.repeat) return;
           if (phase === 'down' && (e.key === ' ' || index >= 0)) dispatch({ type: 'rise' });
-          if (!playing) return;
+          if (phase !== 'ready' && !running) return;
           unlock();
+          if (phase === 'ready') return dispatch({ type: 'start' });
           if (e.key === ' ' || keyboardGuard.current) {
             const guard = keyboardGuard.current ?? { hand: 'left', height: 'mid' };
             if (index >= 0)
@@ -288,27 +322,37 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
             Open · {attack.hand} {attack.opening}
           </div>
         )}
-        {active && phase === 'windup' && (
-          <div className="boxing-tell" key={state.step} style={{ animationDuration: phaseDuration + 'ms' }} />
+        {active && (phase === 'windup' || phase === 'rush') && (
+          <div
+            className="boxing-tell"
+            key={phase + state.step}
+            style={{ animationDuration: phaseDuration + 'ms' }}
+          />
         )}
-        {!playing && (
-          <div className="boxing-count">
-            {phase === 'break'
-              ? `End of round ${state.round}`
-              : phase === 'down'
-                ? state.count || 'Down!'
-                : state.result?.reason}
-            {phase === 'down' && !you && (
+        {counting && (
+          <div className="boxing-call" key={state.count}>
+            {state.count || 'Down!'}
+            {!you && !over && (
               <span>
                 Tap to rise · {state.taps}/{tapsNeeded(state)}
               </span>
             )}
           </div>
         )}
+        {(phase === 'walk' || phase === 'break' || over) && (
+          <div className="boxing-count">
+            {phase === 'walk'
+              ? `Round ${state.round}`
+              : phase === 'break'
+                ? `End of round ${state.round}`
+                : state.result?.reason}
+          </div>
+        )}
         <strong role="status">{fightMessage(state)}</strong>
         <div className="boxing-zones">
           <div>
-            Left<span>↑ High&emsp;↔ Mid&emsp;↓ Low</span>
+            {exhausted ? 'Tired' : 'Left'}
+            <span>↑ High&emsp;↔ Mid&emsp;↓ Low</span>
             <span>2 ↑ Uppercut</span>
           </div>
           <div>
@@ -317,7 +361,8 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
             <span>2 ↔ Sway&emsp;↓ Duck</span>
           </div>
           <div>
-            Right<span>↑ High&emsp;↔ Mid&emsp;↓ Low</span>
+            {exhausted ? 'Tired' : 'Right'}
+            <span>↑ High&emsp;↔ Mid&emsp;↓ Low</span>
             <span>2 ↑ Uppercut</span>
           </div>
         </div>
@@ -326,8 +371,10 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
         <Button
           className="boxing-again"
           onClick={() => {
-            close();
+            unlock();
+            playArea.current?.focus();
             dispatch({ type: 'reset' });
+            dispatch({ type: 'start' });
           }}
         >
           Rematch

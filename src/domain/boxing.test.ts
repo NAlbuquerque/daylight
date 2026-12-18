@@ -7,6 +7,8 @@ import {
   initialFight,
   pattern,
   roundSeconds,
+  secondGuard,
+  tired,
   type Fight,
   type Hand,
   type Height,
@@ -87,8 +89,19 @@ function count(state: Fight, beats: number) {
   return state;
 }
 
+const walk = fight(initialFight, { type: 'start' });
+const playing = step(walk);
+
+it('waits for a tap and keeps the round frozen through the walk-in', () => {
+  expect(step(initialFight)).toBe(initialFight);
+  expect(walk.phase).toBe('walk');
+  expect(tick(walk)).toBe(walk);
+  expect(fight(walk, punch('left', 'high', 0))).toBe(walk);
+  expect(playing).toMatchObject({ phase: 'idle', seconds: roundSeconds });
+});
+
 it('commits damage at contact, with slower recovery and greater damage for a heavy punch', () => {
-  const heavy = fight(initialFight, punch('left', 'high', 0, true));
+  const heavy = fight(playing, punch('left', 'high', 0, true));
   const both = fight(heavy, punch('right', 'low', 30));
   expect(both.pulse).toBe(100);
   expect(both.pending.map((s) => s.due)).toEqual([170, 285]);
@@ -101,7 +114,7 @@ it('commits damage at contact, with slower recovery and greater damage for a hea
 });
 
 it('replaces simultaneous high punches with one Super and spends the meter once', () => {
-  const first = fight({ ...initialFight, power: 100 }, punch('left', 'high', 0));
+  const first = fight({ ...playing, power: 100 }, punch('left', 'high', 0));
   const special = fight(first, punch('right', 'high', 45));
   expect(special.pending).toHaveLength(1);
   expect(fight(special, { type: 'land', swing: first.pending[0] })).toBe(special);
@@ -109,7 +122,7 @@ it('replaces simultaneous high punches with one Super and spends the meter once'
 });
 
 it('guards repeated heights, shells up after a flurry and steps out of reach', () => {
-  const first = land(fight(initialFight, punch('left', 'high', 0)));
+  const first = land(fight(playing, punch('left', 'high', 0)));
   expect(land(fight(first, punch('right', 'high', 300)))).toMatchObject({ pulse: 96, impact: 'deflected' });
   const second = land(fight(first, punch('right', 'low', 300)));
   const third = land(fight(second, punch('left', 'mid', 600)));
@@ -150,7 +163,7 @@ it('telegraphs a combination before committing and skips the follow-up after a c
   const first = step(step(retreat));
   const guarded = { ...first, guard: { hand: 'left', height: 'mid' } as const };
   const strike = step(guarded, 1450);
-  expect(strike).toMatchObject({ blocked: true, you: 98, power: 12 });
+  expect(strike).toMatchObject({ blocked: true, you: 98, power: 0 });
   const back = step({ ...strike, guard: null });
   const counter = land(fight(back, punch('right', 'mid', 1850)));
   expect(counter).toMatchObject({ phase: 'stagger', pulse: 90 });
@@ -172,7 +185,7 @@ it.each([
   (sequence, direction, dodged) => {
     const dodge = fight(windup(sequence), { type: 'dodge', direction, time: 100 });
     const strike = step(dodge, duration(dodge));
-    expect(strike).toMatchObject({ dodged, you: dodged ? 100 : 90, power: dodged ? 40 : 0 });
+    expect(strike).toMatchObject({ dodged, you: dodged ? 100 : 90, power: 0 });
     expect(land(fight(step(strike), punch('right', 'mid', 2000))).pulse).toBe(dodged ? 86 : 96);
     expect(step(dodge, 3100).you).toBe(90);
   },
@@ -199,17 +212,21 @@ it('freezes combat for the count and lets the player tap back up or lose by KO',
   expect(count(down, 10).result).toEqual({ winner: 'Pulse', reason: 'KO' });
   down = count(down, 3);
   for (let i = 0; i < 5; i++) down = fight(down, { type: 'rise' });
-  expect(down).toMatchObject({ phase: 'idle', you: 45, youDown: 1 });
+  expect(down.phase).toBe('rising');
+  expect(tick(down)).toBe(down);
+  expect(step(down)).toMatchObject({ phase: 'idle', you: 45, youDown: 1 });
 });
 
 it('gives Pulse a five or eight count, but a heavy counter or Super can put him away', () => {
-  const low = { ...initialFight, pulse: 4 };
+  const low = { ...playing, pulse: 4 };
   const down = land(fight(low, punch('left', 'mid', 0)));
   expect(count(down, 4).phase).toBe('down');
-  expect(count(down, 5)).toMatchObject({ phase: 'idle', pulse: 55, pulseDown: 1 });
+  expect(count(down, 5).phase).toBe('rising');
+  expect(count(down, 6)).toMatchObject({ phase: 'idle', pulse: 55, pulseDown: 1 });
   const twice = land(fight({ ...low, pulseDown: 1 }, punch('left', 'mid', 0)));
   expect(count(twice, 7).phase).toBe('down');
-  expect(count(twice, 8).phase).toBe('idle');
+  expect(count(twice, 8).phase).toBe('rising');
+  expect(count(twice, 9).phase).toBe('idle');
   const counter = land(fight({ ...low, phase: 'counter', dodged: true }, punch('right', 'low', 0, true)));
   const superHit = land(
     fight(fight({ ...low, power: 100 }, punch('left', 'high', 0)), punch('right', 'high', 20)),
@@ -221,7 +238,7 @@ it('gives Pulse a five or eight count, but a heavy counter or Super can put him 
 });
 
 it('stops the match immediately on the third knockdown in one round for either boxer', () => {
-  const win = land(fight({ ...initialFight, pulseDown: 2, pulse: 2 }, punch('left', 'high', 0)));
+  const win = land(fight({ ...playing, pulseDown: 2, pulse: 2 }, punch('left', 'high', 0)));
   expect(win.result).toEqual({ winner: 'You', reason: 'TKO' });
   expect(step({ ...windup(), youDown: 2, you: 10 }).result).toEqual({ winner: 'Pulse', reason: 'TKO' });
   expect(step(win)).toBe(win);
@@ -246,6 +263,8 @@ it('rests between rounds, resets knockdowns and decides round three by total dam
     expect(state.phase).toBe('break');
     expect(tick(state)).toBe(state);
     state = step(state);
+    expect(state.phase).toBe('walk');
+    state = step(state);
     expect(state).toMatchObject({
       phase: 'idle',
       seconds: roundSeconds,
@@ -262,8 +281,14 @@ it('rests between rounds, resets knockdowns and decides round three by total dam
     [81, 'You'],
   ]) {
     expect(
-      tick({ ...initialFight, round: 3, phase: 'idle', seconds: 1, youPoints: Number(youPoints), pulsePoints: 80 })
-        .result?.winner,
+      tick({
+        ...initialFight,
+        round: 3,
+        phase: 'idle',
+        seconds: 1,
+        youPoints: Number(youPoints),
+        pulsePoints: 80,
+      }).result?.winner,
     ).toBe(winner);
   }
 });
@@ -277,14 +302,72 @@ it('recenters a premature sway before the attack but carries a sway from the tel
 });
 
 it('reacts once per clean hit, with bigger crowd responses for power, openings and knockdowns', () => {
-  const light = land(fight(initialFight, punch('left', 'low', 0)));
+  const light = land(fight(playing, punch('left', 'low', 0)));
   expect(light.reaction).toEqual({ level: 1, time: 140 });
   expect(land(fight(light, punch('right', 'low', 400))).reaction).toBe(light.reaction);
-  expect(land(fight({ ...light, phase: 'retreat' }, punch('right', 'high', 550))).reaction).toBe(light.reaction);
-  expect(land(fight(initialFight, punch('right', 'mid', 50, true))).reaction).toEqual({ level: 2, time: 335 });
+  expect(land(fight({ ...light, phase: 'retreat' }, punch('right', 'high', 550))).reaction).toBe(
+    light.reaction,
+  );
+  expect(land(fight(playing, punch('right', 'mid', 50, true))).reaction).toEqual({ level: 2, time: 335 });
   expect(land(fight(windup(), punch('left', 'high', 300))).reaction?.level).toBe(3);
-  expect(land(fight({ ...initialFight, pulse: 4 }, punch('left', 'low', 300))).reaction?.level).toBe(4);
+  expect(land(fight({ ...playing, pulse: 4 }, punch('left', 'low', 300))).reaction?.level).toBe(4);
   expect(step({ ...windup(), you: 5 }, 1700).reaction).toEqual({ level: 4, time: 1700 });
   expect(step({ ...windup(), guard: attacks[0] }).reaction).toBeNull();
   expect(step(fight(windup(), { type: 'dodge', direction: 'left', time: 25 }), 1200).reaction).toBeNull();
+});
+
+it('catches alternating high and low shots, wears out the gloves and leaves mid open', () => {
+  const first = land(fight(playing, punch('right', 'high', 0)));
+  const second = land(fight(first, punch('left', 'low', 300)));
+  expect(second.power).toBe(25);
+  expect(secondGuard(second)).toBe('high');
+  const third = land(fight(second, punch('left', 'high', 700)));
+  expect(third).toMatchObject({ power: 12.5, pulse: 92, impact: 'deflected' });
+  expect(tired(third)).toBe(false);
+  const fourth = land(fight(third, punch('right', 'low', 950)));
+  expect(fourth).toMatchObject({ power: 0, pulse: 92 });
+  expect(tired(fourth)).toBe(true);
+  expect(land(fight(fourth, punch('left', 'mid', 1150))).pulse).toBe(90);
+  const rested = fight(fourth, { type: 'rest' });
+  expect(tired(rested)).toBe(false);
+  expect(land(fight(rested, punch('left', 'mid', 3000))).pulse).toBe(88);
+  const dodge = fight({ ...windup(), fatigue: 2 }, { type: 'dodge', direction: 'left', time: 500 });
+  expect(tired(step(dodge, 1400))).toBe(false);
+});
+
+it('protects the gold opening even when Pulse anticipates that height', () => {
+  const state = { ...windup(), history: ['high', 'low'] as Height[] };
+  expect(land(fight(state, punch('right', 'high', 500))).pulse).toBe(100);
+  expect(land(fight(state, punch('left', 'high', 500)))).toMatchObject({ pulse: 90, bonusAt: 625 });
+});
+
+it('drains a full meter when blocked, preserves it on a miss and clears it at the bell', () => {
+  const full = { ...playing, power: 100, cover: 'low' as const };
+  expect(land(fight(full, punch('left', 'low', 0))).power).toBe(87.5);
+  expect(land(fight({ ...full, phase: 'retreat' }, punch('left', 'low', 0))).power).toBe(100);
+  expect(tick({ ...full, seconds: 1 }).power).toBe(0);
+  expect(step({ ...windup(), power: 100, you: 10 }).power).toBe(0);
+});
+
+it('chains rapid punches after Super without triggering the usual shell or extending the window', () => {
+  const start = fight({ ...playing, power: 100 }, punch('left', 'high', 0));
+  let state = land(fight(start, punch('right', 'high', 25)));
+  expect(state).toMatchObject({ phase: 'rush', power: 0, pulse: 70 });
+  for (const time of [240, 615, 865, 1115]) {
+    state = land(fight(state, punch('left', 'high', time)));
+    expect(state.phase).toBe('rush');
+  }
+  expect(state).toMatchObject({ combo: 5, pulse: 54, power: 50 });
+  const normal = step(state);
+  expect(normal).toMatchObject({ phase: 'idle', combo: 0 });
+  const high = land(fight(normal, punch('left', 'high', 2500)));
+  expect(land(fight(high, punch('right', 'high', 2700))).impact).toBe('deflected');
+});
+
+it('moves to the next tell after an interrupted jab turns into a flurry', () => {
+  const opening = land(fight(windup(), punch('left', 'high', 100)));
+  const second = land(fight(opening, punch('right', 'mid', 500)));
+  const shell = land(fight(second, punch('left', 'low', 900)));
+  expect(shell.phase).toBe('cover');
+  expect(incoming(count(shell, 3)).name).toBe('Hook');
 });

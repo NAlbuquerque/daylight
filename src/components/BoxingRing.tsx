@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { expression, lipPoint, lipSteps } from './boxing/expression';
 import type { createRing } from './boxing/scene';
-import { incoming as nextAttack, type Fight } from '../domain/boxing';
+import { incoming as nextAttack, secondGuard, type Fight } from '../domain/boxing';
 
 function Glove({ blue = false }: { blue?: boolean }) {
   return <g fill={blue ? 'url(#box-blue)' : 'url(#box-pink)'} stroke={blue ? '#96e6ff' : '#ff9cce'} strokeWidth="6">
@@ -49,6 +49,7 @@ function FlatRing({ state }: { state: Fight }) {
   const { phase, guard, impact, last } = state;
   const incoming = nextAttack(state);
   const levels = { high: 196, mid: 343, low: 475 };
+  const spare = secondGuard(state);
   const targets = { low: 350, mid: 267, high: 154 };
   const pose = expression(state, impact ? 0 : Infinity, 0);
   const mouth = Array.from({ length: lipSteps }, (_, i) => {
@@ -97,7 +98,7 @@ function FlatRing({ state }: { state: Fight }) {
           <polygon points={mouth} strokeWidth="5" />
         </g>
         <g transform={incoming.hand === 'right' ? 'translate(600 0) scale(-1 1)' : undefined}>
-        <g transform="translate(429 203) rotate(19) scale(-.77 .77)"><Glove /></g>
+        <g transform={spare && phase !== 'windup' ? `translate(358 ${targets[spare]}) scale(-.92 .92)` : "translate(429 203) rotate(19) scale(-.77 .77)"}><Glove /></g>
         <g className="boxing-jab" style={phase === 'strike' ? { transform: `translate(182px, ${levels[incoming.height]}px) scale(1.7)` } : undefined}><Glove /></g>
         </g>
       </g>

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { Fight } from '../../domain/boxing';
+import { duration, fallDuration, type Fight } from '../../domain/boxing';
 import { arena } from './arena';
 import { models } from './models';
 import { animate } from './motion';
@@ -70,16 +70,27 @@ export function createRing(canvas: HTMLCanvasElement, read: () => Fight) {
     // The opponent aims at the original position, so a miss passes the camera.
     lean.lerp(target, 1 - Math.exp(-dt / (direction ? 42 : 65)));
     if (lean.distanceToSquared(target) < 0.0001) lean.copy(target);
-    const down = !state.you && !motion.matches ? T.MathUtils.smoothstep(now - phaseStart, 0, 570) : 0;
+    const down = pose.playerFall;
     const x = lean.x * 0.51,
       y = -lean.y * 0.49 - down * 0.78;
     camera.position.set(x + pose.shake, 1.46 + y + pose.shake * 0.52, 3.15);
-    camera.rotation.set(-0.104 - y * 0.24, x * 0.21, lean.x * 0.095 + pose.shake * 0.45 + down * 0.35);
+    camera.rotation.set(-0.104 - y * 0.24, x * 0.21, lean.x * 0.095 + pose.shake * 0.45 + down * 0.35, 'XYZ');
     for (const { node, forearm } of rig.hands) {
       node.position.x += x * 0.76;
       node.position.y += y * 0.83;
       forearm.position.x += x * 0.76;
       forearm.position.y += y * 0.83;
+    }
+    if (pose.opponentFall) {
+      const amount = pose.opponentFall;
+      camera.position.x += 1.45 * amount;
+      camera.position.y += 1.1 * amount;
+      camera.rotation.set(-0.104 - 0.4 * amount, 0.41 * amount, 0, 'YXZ');
+    }
+    for (const [i, { foot }] of rig.legs.entries()) {
+      const { shade, glow } = ring.shadows[i];
+      shade.position.set(foot.position.x, 0.004, foot.position.z);
+      glow.position.set(foot.position.x, 0.003, foot.position.z + 0.44);
     }
     const flashing = ring.cameras(motion.matches ? null : state.reaction, now);
     ring.bonus(rig.head.position, bonusAge, motion.matches);
@@ -93,7 +104,8 @@ export function createRing(canvas: HTMLCanvasElement, read: () => Fight) {
       moving ||
       recent ||
       (!over && (!motion.matches || !idle)) ||
-      (!state.you && now - phaseStart < 600)
+      (phase === 'break' && now - phaseStart <= duration(state)) ||
+      ((!state.you || !state.pulse) && now - phaseStart <= fallDuration)
     )
       schedule();
   }

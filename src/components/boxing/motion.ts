@@ -3,6 +3,10 @@ import { expression } from './expression';
 import {
   contact,
   duration,
+  fallDuration,
+  punchDuration,
+  secondGuard,
+  tired,
   incoming as nextAttack,
   matchesGuard,
   type Fight,
@@ -26,13 +30,14 @@ export function glovePose(
   reduced: boolean,
   guardY = 1.34,
   heavy = false,
+  rapid = false,
 ) {
   const power = kind === 'super',
     hook = kind === 'mid',
     low = kind === 'low';
   const upper = power || (heavy && kind === 'high');
   const hit = contact[heavy && !power ? 'heavy' : kind];
-  const finish = power ? 560 : heavy ? 720 : 350;
+  const finish = punchDuration({ special: power, heavy, rapid });
   const position = v(side * (0.365 + sway * 0.012), 1.025 + sway * 0.014, 1.79);
   const wrist = rotation(-0.22, side * 0.42, side * 0.35);
   if (age >= 0 && age < finish) {
@@ -68,13 +73,32 @@ export function glovePose(
   wrist.slerp(rotation(-0.07, side * 0.86, side * 0.12), guard);
   const elbow = v(side * 0.56, 0.23, 2.32).lerp(v(side * 0.31, 0.5, 2.18), guard);
   if (upper && !reduced) {
-    elbow.lerp(v(side * 0.25, 0.24, 1.2), ease(age, 65, hit) * (1 - ease(age, hit + 25, finish)) * (1 - guard));
+    elbow.lerp(
+      v(side * 0.25, 0.24, 1.2),
+      ease(age, 65, hit) * (1 - ease(age, hit + 25, finish)) * (1 - guard),
+    );
   }
   if (kind === 'mid' && !reduced) {
     const open = ease(age, 30, hit) * (1 - ease(age, hit + 25, finish)) * (1 - guard);
     elbow.lerp(v(side * 1.12, 1.25, 1.42), open);
   }
   return { position, wrist, elbow };
+}
+
+// Fold at the knees before the shoulders reach the mat. On the way up,
+// sit forward first, then plant the feet and push through the legs.
+export function knockdownPose(state: Fight, age: number, reduced: boolean) {
+  if (state.you && state.pulse) return { fall: 0, tilt: 0 };
+  if (reduced) return { fall: 1, tilt: 1 };
+  if (state.phase === 'rising') {
+    const t = age / duration(state);
+    return { fall: 1 - ease(t, 0.21, 0.98), tilt: 1 - ease(t, 0, 0.59) - 0.22 * Math.sin(Math.PI * t) };
+  }
+  const t = age / fallDuration;
+  return {
+    fall: ease(t, 0.06, 0.73),
+    tilt: ease(t, 0.18, 0.83) - 0.06 * Math.sin(Math.PI * ease(t, 0.83, 1)),
+  };
 }
 
 export function animate(
@@ -87,6 +111,9 @@ export function animate(
   reduced: boolean,
 ) {
   const { phase, last, punches } = state;
+  const down = knockdownPose(state, phaseAge, reduced);
+  const fall = state.pulse ? 0 : down.fall;
+  const tilt = state.pulse ? 0 : down.tilt;
   const t = reduced ? 0 : now * 0.001;
   const sway = Math.sin(t * 3.8),
     breath = Math.sin(t * 6.2);
@@ -94,7 +121,12 @@ export function animate(
   const power = last?.special ?? false;
   const age = last ? now - last.time : Infinity;
   const sinceHit = last && !last.missed ? now - last.due : Infinity;
-  const stagger = phase === 'stagger' ? ease(phaseAge, 110, 205) * (1 - ease(phaseAge, 330, 710)) : 0;
+  const stagger =
+    phase === 'rush'
+      ? ease(phaseAge, 40, 180) * (1 - ease(phaseAge, duration(state) - 230, duration(state)))
+      : phase === 'stagger'
+        ? ease(phaseAge, 110, 205) * (1 - ease(phaseAge, 330, 710))
+        : 0;
   const recoil = ease(sinceHit, 0, 52) * (1 - ease(sinceHit, 120, power ? 540 : 290));
   const sign = last?.hand === 'left' ? 1 : -1;
   const hurt = last?.deflected ? 0 : recoil * (reduced ? 0.15 : power ? 1.8 : last?.heavy ? 1.38 : 1);
@@ -108,6 +140,7 @@ export function animate(
   const wind = ease(clock, -duration(state), -duration(state) + 480) * (1 - ease(clock, -165, -25));
   const jab = ease(clock, -145, 0) * (1 - ease(clock, 36, 260));
   const staggerBack = reduced ? 0 : stagger;
+  const spare = secondGuard(state);
   const shell =
     phase === 'cover' || phase === 'set'
       ? ease(phaseAge, 0, 140)
@@ -117,31 +150,51 @@ export function animate(
   const pull = phase === 'retreat' ? ease(phaseAge, 0, 430) * (1 - ease(phaseAge, 1100, 1500)) : 0;
   const stepBack = reduced ? 0 : pull;
   const shuffle = stepBack * Math.sin(phaseAge * 0.014);
-  const depth = -0.89 * stepBack;
-  const fall = !state.pulse && !reduced ? ease(sinceHit, 80, 630) : 0;
+  // Walk from the back corner in four steps. Reverse the same route at
+  // the bell so the start of the next round picks up in the same pose.
+  const walk = reduced
+    ? 0
+    : phase === 'ready'
+      ? 1
+      : phase === 'walk'
+        ? 1 - ease(phaseAge, 0, duration(state))
+        : phase === 'break'
+          ? ease(phaseAge, 0, duration(state))
+          : 0;
+  const stride = Math.sin(walk * Math.PI * 4);
+  const depth = -0.89 * stepBack - 1.09 * walk;
+  const lateral = 0.47 * walk - 0.055 * stride;
+  const leanBack = tilt * 1.39;
+  const chestDrop = 1 - Math.cos(leanBack);
   const bodyHit = kind !== 'high';
   const dip =
     0.024 * breath +
+    0.052 * stride ** 2 +
     shuffle * 0.055 -
     (uppercut ? 0.29 : hook ? 0.13 : 0.045) * wind +
-    (power ? 0.065 : bodyHit ? -0.155 : -0.04) * hurt -
-    0.51 * fall;
+    (power ? 0.065 : bodyHit ? -0.155 : -0.04) * hurt;
   const hips = v(
-    -0.03 + sway * 0.047 + incomingSide * (hook ? 0.11 : 0.05) * wind,
-    0.927 + dip * 0.57 - 0.19 * fall,
-    depth - 0.24 * fall,
+    lateral - 0.03 + sway * 0.047 + incomingSide * (hook ? 0.11 : 0.05) * wind,
+    0.927 + 0.57 * dip - 0.74 * fall,
+    depth - 0.34 * fall,
   );
   rig.hips.position.copy(hips);
-  rig.hips.rotation.y = 0.18 + 0.1 * sway - incomingSide * (-0.28 * wind + 0.46 * jab) + sign * 0.2 * hurt;
+  rig.hips.rotation.x = -leanBack * 0.65;
+  rig.hips.rotation.y =
+    0.18 + 0.19 * stride + 0.1 * sway - incomingSide * (-0.28 * wind + 0.46 * jab) + sign * 0.2 * hurt;
   for (const { side, thigh, shin, shorts, hem, knee, foot } of rig.legs) {
     const joint = hips.clone().add(v(side * 0.087, 0, 0));
     const ankle = foot.position;
-    const lift = stepBack * Math.max(0, side * Math.sin(phaseAge * 0.014));
-    ankle.z = -side * 0.205 + depth + 0.12 * lift;
-    ankle.y = 0.108 + 0.105 * lift;
+    const lift = stepBack * Math.max(0, side * Math.sin(phaseAge * 0.014)) + Math.max(0, side * stride);
+    const step = 4 * walk - (side === 1 ? 0 : 1);
+    const plant = (ease(step, 0, 1) + ease(step, 2, 3)) / 2;
+    ankle.x = side * (0.445 - 0.16 * plant) + 0.47 * plant;
+    ankle.z = -side * 0.205 - 0.89 * stepBack - 1.09 * plant + 0.12 * lift + 0.18 * fall;
+    ankle.y = 0.108 + 0.13 * lift;
     const bend = knee.position.lerpVectors(joint, ankle, 0.49);
     bend.x += side * (0.12 - dip * 0.15);
-    bend.z += 0.155 - dip * 0.56;
+    bend.z += (0.155 - dip * 0.56) * (1 - fall);
+    bend.y += 0.25 * fall;
     segment(thigh, joint, bend);
     segment(shin, bend, ankle);
     segment(shorts, joint, bend.clone().lerp(joint, 0.56));
@@ -150,16 +203,27 @@ export function animate(
 
   const shoulder = v(
     hips.x + 0.068 * sway + sign * hurt * 0.13 - 0.115 * wind * -incomingSide,
-    1.49 + dip,
-    depth + 0.027 - 0.27 * staggerBack - 0.14 * wind + 0.33 * jab - 0.19 * hurt - 0.48 * fall,
+    1.49 + dip - 0.74 * fall - 0.52 * chestDrop,
+    depth +
+      0.027 -
+      0.27 * staggerBack -
+      0.14 * wind +
+      0.33 * jab -
+      0.19 * hurt -
+      0.34 * fall -
+      0.52 * Math.sin(leanBack),
   );
   const head = rig.head.position
     .copy(shoulder)
     .add(
-      v(0.028 + sign * (bodyHit ? 0.01 : 0.093) * hurt + 0.076 * jab, 0.373 - 0.09 * fall, 0.095 - 0.11 * hurt),
+      v(
+        0.028 + sign * (bodyHit ? 0.01 : 0.093) * hurt + 0.076 * jab,
+        0.373 - 0.31 * chestDrop,
+        0.095 - 0.11 * hurt - 0.32 * Math.sin(leanBack),
+      ),
     );
   rig.head.rotation.set(
-    -0.12 + (power ? -0.23 : bodyHit ? 0.27 : -0.28) * hurt + 0.13 * wind + 0.42 * fall,
+    -0.12 + (power ? -0.23 : bodyHit ? 0.27 : -0.28) * hurt + 0.13 * wind - 0.72 * tilt,
     -0.13 * sway + sign * hurt * (power ? 0.17 : bodyHit ? 0.25 : 0.39),
     0.095 - incomingSide * wind * 0.22 + 0.24 * staggerBack - 0.12 * sway - sign * 0.3 * hurt,
   );
@@ -189,7 +253,11 @@ export function animate(
       const raised = phase === 'windup' ? ease(phaseAge, 0, 180) : ease(sinceHit, 50, 230);
       node.position.lerp(v(side * 0.155, height[state.cover], 0.51), raised);
     }
-    node.position.y -= fall * 0.35;
+    if (spare && side === 1 && phase !== 'windup')
+      node.position.lerp(v(0.09, height[spare], 0.51), ease(sinceHit, 50, 230));
+    node.position.x += side * fall * 0.22;
+    node.position.y += side * stride * 0.085 - walk * 0.17 - 0.13 * fall;
+    node.position.z += side * stride * 0.12 - 0.27 * fall;
     node.position.lerp(v(side * 0.09, height[kind], 0.47), block);
     const extension = reduced ? 1.08 : defended ? 1.49 : 2.22;
     const targetY = hook ? 1.59 : uppercut ? 1.12 : 1.34;
@@ -219,8 +287,10 @@ export function animate(
     segment(forearm, elbow.position, wrist);
   }
 
+  rig.setTired(tired(state));
   for (const { hand, side, node, forearm } of rig.hands) {
-    const punch = punches[hand];
+    const queued = punches[hand];
+    const punch = queued && queued.time > now && last?.special ? last : queued;
     const pose = glovePose(
       side,
       punch?.special ? 'super' : (punch?.height ?? 'high'),
@@ -230,8 +300,11 @@ export function animate(
       reduced,
       guardY,
       punch?.heavy,
+      punch?.rapid,
     );
     node.position.copy(pose.position);
+    node.position.y -= 0.15 * walk + (state.you ? 0 : 0.18 * down.fall);
+    if (!reduced) node.position.y -= 1.1 * fall;
     node.quaternion.copy(pose.wrist);
     const wrist = v(0, -0.252, 0).applyQuaternion(node.quaternion).add(node.position);
     segment(forearm, wrist, pose.elbow);
@@ -243,6 +316,8 @@ export function animate(
       ? Math.sin(phaseAge * 0.058) * (1 - ease(phaseAge, 0, 205))
       : 0;
   return {
+    opponentFall: reduced ? 0 : fall,
+    playerFall: state.you || reduced ? 0 : down.fall * 0.6 + down.tilt * 0.4,
     flash,
     sinceHit,
     target: height[power ? 'super' : kind],

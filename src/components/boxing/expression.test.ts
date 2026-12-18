@@ -3,7 +3,7 @@ import { fight, initialFight, type Height } from '../../domain/boxing';
 import { expression, lipPoint, lipSteps } from './expression';
 
 function hit(height: Height) {
-  const swing = fight(initialFight, { type: 'punch', height, hand: 'left', time: 0 });
+  const swing = fight({ ...initialFight, phase: 'idle' }, { type: 'punch', height, hand: 'left', time: 0 });
   return fight(swing, { type: 'land', swing: swing.pending[0] });
 }
 

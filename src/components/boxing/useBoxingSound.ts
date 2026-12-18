@@ -61,7 +61,30 @@ function createSound() {
     });
   }
 
-  return { context, swing, hit, chime, crowd: createCrowd(context) };
+  function bell() {
+    // Three mallet strikes. Slightly detuned partials keep ringing together.
+    const now = context.currentTime;
+    for (const delay of [0, 0.23, 0.46]) {
+      const start = now + delay;
+      burst(start, 4000, 1700, 0.21, 0.001, 0.052);
+      for (const [frequency, peak, decay] of [
+        [805, 0.078, 2.1],
+        [812, 0.046, 1.65],
+        [1569, 0.082, 1.45],
+        [2180, 0.054, 1.06],
+        [3385, 0.045, 0.72],
+        [4823, 0.034, 0.42],
+      ]) {
+        const tone = context.createOscillator();
+        tone.frequency.value = frequency;
+        tone.connect(envelope(start, peak, 0.002, decay));
+        tone.start(start);
+        tone.stop(start + decay);
+      }
+    }
+  }
+
+  return { context, swing, hit, chime, bell, crowd: createCrowd(context) };
 }
 
 export function useBoxingSound(
@@ -70,6 +93,7 @@ export function useBoxingSound(
 ) {
   const [muted, setMuted] = useState(false);
   const audio = useRef<ReturnType<typeof createSound> | null>(null);
+  const previousPhase = useRef(phase);
   const close = useCallback(() => {
     audio.current?.crowd.dispose();
     void audio.current?.context.close().catch(() => {});
@@ -97,6 +121,9 @@ export function useBoxingSound(
 
   useEffect(() => {
     audio.current?.crowd.playMatch(phase !== 'ready' && phase !== 'over');
+    if ((previousPhase.current === 'walk' && phase === 'idle') || phase === 'break' || phase === 'over')
+      audio.current?.bell();
+    previousPhase.current = phase;
   }, [phase]);
 
   useEffect(() => {
@@ -109,14 +136,15 @@ export function useBoxingSound(
 
   useEffect(() => {
     if (!last || last.missed) return;
-    audio.current?.hit(last.deflected ? 'guard' : last.special || last.heavy || last.counter ? 'heavy' : 'punch');
+    audio.current?.hit(
+      last.deflected ? 'guard' : last.special || last.heavy || last.counter ? 'heavy' : 'punch',
+    );
     if (last.precision) audio.current?.chime([880, 1109, 1319]);
   }, [last]);
 
   useEffect(() => {
     if (phase === 'strike' && !dodged) audio.current?.hit(blocked ? 'guard' : 'punch');
     if ((phase === 'down' || result?.reason === 'TKO') && !you) audio.current?.hit('heavy');
-    if (phase === 'break' || phase === 'over') audio.current?.chime([784, 789, 1568]);
   }, [phase, blocked, dodged, you, result]);
 
   function toggleMuted() {

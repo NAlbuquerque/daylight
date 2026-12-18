@@ -81,7 +81,15 @@ export function arena(scene: T.Scene) {
   const cameras = photographers(scene);
   const mat = gradient(['#a145ce', '#56228e', '#230843', '#0b0420', '#050311']);
   const pool = gradient(['#ffffff', '#ffffff66', '#ffffff15', '#ffffff00']);
-  function floor(width: number, depth: number, map: T.Texture, color: string, x: number, y: number, z: number) {
+  function floor(
+    width: number,
+    depth: number,
+    map: T.Texture,
+    color: string,
+    x: number,
+    y: number,
+    z: number,
+  ) {
     const material = new T.MeshBasicMaterial({ map, color, transparent: true, depthWrite: false });
     const plane = mesh(scene, new T.PlaneGeometry(width, depth), material, x, y, z);
     plane.rotation.x = -Math.PI / 2;
@@ -90,10 +98,12 @@ export function arena(scene: T.Scene) {
   }
   floor(7, 7, mat, 'white', 0, 0, -0.35);
   floor(2.8, 1.6, pool, '#170028', 0, 0.002, 0.05);
-  for (const side of [-1, 1]) {
-    floor(0.84, 1.36, pool, '#ff2699', side * 0.445, 0.003, -side * 0.205 + 0.44).material.opacity = 0.6;
-    floor(0.68, 0.66, pool, 'black', side * 0.445, 0.004, -side * 0.205);
-  }
+  const shadows = [-1, 1].map((side) => {
+    const glow = floor(0.84, 1.36, pool, '#ff2699', side * 0.445, 0.003, -side * 0.205 + 0.44);
+    glow.material.opacity = 0.6;
+    const shade = floor(0.68, 0.66, pool, 'black', side * 0.445, 0.004, -side * 0.205);
+    return { glow, shade };
+  });
   const light = new T.SpriteMaterial({
     map: pool,
     color: '#ee007a',
@@ -173,7 +183,9 @@ export function arena(scene: T.Scene) {
       star.scale.setScalar(reduced ? 1 : Math.min(1, age / 80, (1000 - age) / 180));
     });
   }
-  const flash = new T.Sprite(new T.SpriteMaterial({ map: pool, depthWrite: false, blending: T.AdditiveBlending }));
+  const flash = new T.Sprite(
+    new T.SpriteMaterial({ map: pool, depthWrite: false, blending: T.AdditiveBlending }),
+  );
   scene.add(flash);
   const sparks = new T.InstancedMesh(
     new T.OctahedronGeometry(1),
@@ -210,6 +222,7 @@ export function arena(scene: T.Scene) {
   }
   return {
     halo,
+    shadows,
     cameras: cameras.draw,
     bonus,
     flash,

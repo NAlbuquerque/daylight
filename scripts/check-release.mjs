@@ -71,6 +71,12 @@ try {
   await script.body?.cancel();
 
   const assets = await readdir(join(unpacked, 'dist', 'assets'));
+  const crowd = assets.find((name) => /^crowd-[\w-]+\.mp3$/.test(name));
+  assert.ok(crowd, 'Expected a bundled boxing crowd recording');
+  const audio = await fetch(`${base}/assets/${crowd}`, { signal: AbortSignal.timeout(5000) });
+  assert.equal(audio.status, 200);
+  assert.equal(audio.headers.get('content-type'), 'audio/mpeg');
+  assert.equal(Buffer.from(await audio.arrayBuffer()).subarray(0, 3).toString(), 'ID3');
   const css = (await Promise.all(assets.filter((name) => name.endsWith('.css')).map(async (name) => {
     const response = await fetch(`${base}/assets/${name}`, { signal: AbortSignal.timeout(5000) });
     assert.equal(response.status, 200);
@@ -141,7 +147,7 @@ try {
   const calendars = await fetch(`${base}/api/calendars`, { signal: AbortSignal.timeout(5000) });
   assert.equal(calendars.status, 200);
   assert.deepEqual(await calendars.json(), { calendars: [], data: { status: 'demo' } });
-  console.log('Pi archive verified: wall view, browser bundle, Letter Board fonts, Sonos graphics, calendar banners, SQLite layout API, calendar API, phone system console, and video remote.');
+  console.log('Pi archive verified: wall view, browser bundle, boxing audio, Letter Board fonts, Sonos graphics, calendar banners, SQLite layout API, calendar API, phone system console, and video remote.');
 } finally {
   if (server && server.exitCode === null && server.signalCode === null) {
     const exited = once(server, 'exit');
