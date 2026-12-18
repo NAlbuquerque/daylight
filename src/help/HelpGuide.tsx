@@ -9,7 +9,7 @@ const chapters = [
   { id: 'calendar', title: 'Calendar & meals', topics: ['calendar-app', 'today-settings', 'family-profiles', 'today-look-ahead', 'next-up', 'today-travel', 'meals'] },
   { id: 'boards', title: 'Letter Board & photos', topics: ['letter-board', 'photos', 'screen-saver'] },
   { id: 'home', title: 'Home & weather', topics: ['indoor-home', 'front-door', 'weather-app', 'presence-display'] },
-  { id: 'media', title: 'Music, video & games', topics: ['sonos', 'send-youtube', 'tic-tac-toe', 'quick-turn', 'four-in-a-row', 'shuffleboard'] },
+  { id: 'media', title: 'Music, video & games', topics: ['sonos', 'send-youtube', 'tic-tac-toe', 'quick-turn', 'four-in-a-row', 'shuffleboard', 'plinko'] },
   { id: 'admin', title: 'Updates & maintenance', topics: ['administration', 'update-troubleshooting', 'pi-shutdown', 'kiosk-mode', 'activity', 'server-setup', 'demo-modules'] },
 ];
 

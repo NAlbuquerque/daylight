@@ -1,0 +1,182 @@
+.game-frame.plinko {
+  --game-gap: clamp(8px, 1dvh, 18px);
+  --win-size: clamp(36px, 5vw, 72px);
+}
+.plinko-glow {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translate(-45%, -50%) rotate(8deg);
+  width: 23vw;
+  height: 23vw;
+  color: var(--player-color);
+  opacity: .32;
+  filter: drop-shadow(0 0 40px currentColor);
+  z-index: -1;
+}
+.plinko .tic-scores { gap: 1vw; }
+.plinko .tic-scores span {
+  position: relative;
+  color: var(--team);
+  font-size: clamp(21px, 4.8vw, 56px);
+  min-width: 3.3em;
+  border: 2px solid var(--team);
+  background: color-mix(in srgb, var(--team) 14%, var(--surface));
+}
+.plinko .tic-scores span[data-highlight="true"] { color: var(--accent-on); background: var(--team); }
+.plinko .tic-scores svg:last-child { position: absolute; top: -.2em; right: -.1em; fill: var(--team); stroke: var(--accent-on); }
+.plinko-stage { flex: 1 0 380px; width: 100%; container-type: size; display: grid; place-items: center; }
+.plinko-board {
+  position: relative;
+  width: min(100cqw, 66.66cqh);
+  aspect-ratio: 2 / 3;
+  container-type: inline-size;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 6% / 4%;
+  background: radial-gradient(ellipse at top, #16263d, #090f19 65%);
+  box-shadow: 0 0 0 2px #596678, 0 0 0 4px #293446, inset 0 0 10px #000;
+  color: white;
+}
+.plinko-board::before, .plinko-board::after {
+  content: "";
+  position: absolute;
+  top: 3%;
+  bottom: 13%;
+  width: .45%;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--neon), white 50%);
+  box-shadow: 0 0 4px 1px var(--neon), 0 0 16px 3px var(--neon);
+  z-index: -1;
+}
+.plinko-board::before { left: 1%; }
+.plinko-board::after { right: 1%; }
+.plinko-board > svg { display: block; width: 100%; }
+.plinko-chip, .plinko-hit, .plinko-trail { filter: drop-shadow(0 0 6px var(--neon)); }
+.plinko-hit { fill: var(--neon); stroke: #fffc; stroke-width: 2; }
+.plinko-trail { fill: none; stroke: var(--neon); stroke-width: 4; stroke-linejoin: round; opacity: .8; }
+.plinko-board .plinko-launch.ui-button {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 10%;
+  border: none;
+  background: transparent;
+  touch-action: none;
+  cursor: grab;
+  outline-offset: -5px;
+}
+.plinko-launch[aria-disabled="true"] { visibility: hidden; }
+.plinko-hint {
+  position: absolute;
+  top: 7.9%;
+  width: 100%;
+  text-align: center;
+  color: #c4d4e9;
+  font-size: max(12px, 2.3cqw);
+  pointer-events: none;
+}
+.plinko-slots {
+  position: absolute;
+  inset: auto 0 0;
+  height: 13%;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.plinko-slots > div {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1cqw;
+  color: #ff89ca;
+  background: linear-gradient(transparent, color-mix(in srgb, currentColor 23%, transparent));
+  box-shadow: inset 0 -4px currentColor;
+}
+.plinko-slots > div + div { border-left: 2px solid #798699; }
+.plinko-slots [data-pocket="Shield"] { color: #77ffd8; }
+.plinko-slots [data-pocket="Mystery"] { color: #c796ff; }
+.plinko-slots [data-pocket="King"] { color: #ffdb73; }
+.plinko-slots svg, .plinko-slots b {
+  width: 6cqw;
+  height: 6cqw;
+  font-size: 6cqw;
+  line-height: 1;
+  text-align: center;
+  filter: drop-shadow(0 0 9px currentColor);
+}
+.plinko-slots span { color: white; font-size: 2.85cqw; font-weight: 650; }
+.plinko-board[data-result="true"] > svg, .plinko-board[data-result="true"] [data-lit="false"] { opacity: .25; }
+.plinko-slots [data-lit="true"] { box-shadow: inset 0 -6px currentColor, inset 0 0 24px currentColor; }
+.plinko-result {
+  position: absolute;
+  inset: 15% 4% 24%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  gap: 4cqw;
+  background: radial-gradient(ellipse, #090f19 25%, transparent 72%);
+  font-size: var(--type-body);
+}
+.plinko-result strong { display: block; font-size: 9cqw; color: var(--neon); margin-bottom: 2cqw; }
+.plinko .ui-select select { border-radius: var(--radius-pill); font-size: var(--type-control); height: 100%; }
+.plinko .tic-actions { margin-block: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .plinko-slots [data-lit="true"] { animation: plinko-pulse .6s ease-in-out alternate 4; }
+  .plinko-result { animation: plinko-reveal .35s ease-out; }
+}
+@keyframes plinko-pulse { to { filter: brightness(1.6); } }
+@keyframes plinko-reveal { from { opacity: 0; transform: scale(.85); } }
+@media (max-width: 560px) {
+  .plinko .tic-actions { gap: 5px; }
+  .plinko .tic-actions .ui-button { padding-inline: 8px; }
+  .plinko .game-help { width: 44px; justify-content: center; }
+}
+.plinko-goal { align-self: center; padding-inline: 6px; font-size: var(--type-control); }
+.plinko .tic-sound span { display: none; }
+.plinko .tic-actions .tic-sound { width: 48px; padding: 0; justify-content: center; }
+.plinko .tic-heading::before {
+  content: "";
+  position: absolute;
+  inset: -70% 60% -70% -12px;
+  z-index: -2;
+  background: radial-gradient(ellipse at left, color-mix(in srgb, var(--neon) 23%, transparent), transparent 70%);
+}
+@media (max-width: 430px) {
+  .plinko .tic-actions .ui-button:first-child svg { display: none; }
+  .plinko .tic-actions .ui-button { font-size: var(--type-control); }
+}
+.plinko-setup {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plinko-board .plinko-launch:active { cursor: grabbing; }
+.plinko-modes {
+  display: flex;
+  background: var(--surface-muted);
+  padding: 3px;
+  border-radius: var(--radius-pill);
+}
+.plinko-modes .ui-button { min-width: min(6em, 22vw); padding-inline: 10px; font-size: var(--type-control); }
+.plinko-round {
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--touch-target) + 6px);
+  color: var(--text-muted);
+  font-size: var(--type-list);
+  text-align: center;
+}
+.plinko-slots [data-pocket="1"] { color: #79f5cd; }
+.plinko-slots [data-pocket="2"] { color: #93c5ff; }
+.plinko-slots [data-pocket="3"] { color: #ffdb73; }
+.plinko-slots strong { font-size: 6cqw; text-shadow: 0 0 14px currentColor; }
+.plinko-slots [data-pocket="Joker"] {
+  color: #fff;
+  background: linear-gradient(145deg, #6829cf, #b61976 65%, #e77a32);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plinko-slots [data-pocket="Joker"] svg { animation: plinko-pulse .75s ease-in-out alternate 4; }
+}

@@ -71,6 +71,24 @@ const guides = {
       </>],
     ],
   },
+  plinko: {
+    title: 'Plinko',
+    steps: [
+      ['Choose a mode', 'Choose 2–4 players and a target of 10, 15, 20 or 25 points. Points uses the numbers on the board. Party adds optional prompts. Restart clears scores and reopens setup.', <>
+        <Piece x={23} y={56} /><Piece x={61} y={56} o />
+        <path d="M99 41l15 28H84Z M137 41l15 15-15 15-15-15Z" />
+      </>],
+      ['Aim and release', 'Drag along the top. Flick sideways or pause for a straight drop. Or use the arrow keys and press Enter. Tap Next player after each drop. From round 4, the Joker moves each round and can give 2 or 4 points or cost 2.', <>
+        <Piece x={80} y={21} /><path d="M52 21H16l8-8m-8 8 8 8M108 21h36l-8-8m8 8-8 8" />
+        <path d="M80 39v13l24 22-18 26" strokeDasharray="3 6" />
+        {[20, 60, 100, 140].map(x => <circle key={x} cx={x} cy="54" r="4" />)}
+      </>],
+      ['Reach the target to win', 'In Party, Cheers and Shield earn 1 point. A shield blocks one loss. Mystery gives 2 or costs 1. King earns 3. Scores never go below zero.', <>
+        <path d="M42 28l18 15 20-24 20 24 18-15-9 36H51Z" />
+        <text x="80" y="94">+3</text>
+      </>],
+    ],
+  },
   shuffleboard: {
     title: 'Shuffleboard',
     steps: [

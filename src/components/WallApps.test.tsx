@@ -19,6 +19,7 @@ import { installDragScroll } from '../ui/dragScroll';
 import { mealFixtures } from '../modules/meals/fixtures';
 import { Dashboard } from './Dashboard';
 import { DashboardModuleView } from './DashboardModuleView';
+import * as plinko from '../domain/plinko';
 import * as gameEffects from './ticTacToeEffects';
 import { WallApps, type WallApp } from './WallApps';
 
@@ -1127,7 +1128,7 @@ it('shifts icons on hold and drag, persists the order, and keeps Settings fixed'
       .toEqual(['letter-board', 'dashboard']);
     touch(row, 'pointerup', 130, 25, 400);
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(
-      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard'],
+      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard', 'plinko'],
     );
     expect(row.nextElementSibling?.textContent).toBe('Apps');
     expect(row.parentElement?.lastElementChild?.textContent).toBe('Settings');
@@ -1442,5 +1443,157 @@ it('pauses Shuffleboard playback for Help and cancels it on restart', () => {
     expect(puck.getAttribute('aria-disabled')).toBe('false');
   } finally {
     HTMLDivElement.prototype.animate = original;
+  }
+});
+
+it('cycles four Plinko colors, declares a winner and resets for a new game', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  renderApps('plinko');
+  const game = container.querySelector('.plinko')!;
+  const count = game.querySelector<HTMLSelectElement>('select[aria-label="Players"]')!;
+  expect(count.value).toBe('2');
+  act(() => {
+    count.value = '4';
+    count.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const king = vi.spyOn(plinko, 'drop').mockReturnValue({ slot: 3, frames: [{ x: 350, y: 53, angle: 0, hit: -1 }] });
+  try {
+    for (let i = 0; i < 13; i++) {
+      expect(game.getAttribute('data-turn')).toBe(['Blue', 'Pink', 'Mint', 'Gold'][i % 4]);
+      act(() => game.querySelector<HTMLButtonElement>('.plinko-launch')!.click());
+      expect(game.querySelector('.plinko-result')?.textContent).toContain('King +3');
+      expect(game.querySelector('select')).toBeNull();
+      expect(game.textContent).toContain('First to 10');
+      if (i === 12) expect(game.getAttribute('data-winner')).toBe('Blue');
+      act(() => game.querySelector<HTMLButtonElement>('.plinko-result button')!.click());
+    }
+    expect(game.querySelector<HTMLSelectElement>('select[aria-label="Players"]')?.value).toBe('4');
+    expect(game.querySelector('.tic-scores strong')!.textContent).toBe('0');
+  } finally {
+    king.mockRestore();
+  }
+});
+
+it('pauses Plinko for Help and app changes and cancels an in-flight drop on restart', () => {
+  let frame: FrameRequestCallback | undefined;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frame = callback; return 1; });
+  vi.stubGlobal('cancelAnimationFrame', () => { frame = undefined; });
+  renderApps('plinko');
+  const game = container.querySelector('.plinko')!;
+  const puck = game.querySelector<HTMLButtonElement>('.plinko-launch')!;
+  vi.spyOn(puck, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 700, 105));
+  puck.setPointerCapture = vi.fn();
+  touch(puck, 'pointerdown', 350, 50, 0);
+  touch(puck, 'pointermove', 200, 50, 50);
+  touch(puck, 'pointerup', 200, 50, 100);
+  act(() => frame!(performance.now() + 500));
+  const close = openGameGuide();
+  expect(frame).toBeUndefined();
+  close();
+  expect(frame).toBeDefined();
+  renderApps('dashboard');
+  expect(frame).toBeUndefined();
+  renderApps('plinko');
+  expect(frame).toBeDefined();
+  act(() => game.querySelector<HTMLButtonElement>('.tic-actions button')!.click());
+  expect(frame).toBeUndefined();
+  act(() => puck.click());
+  act(() => frame!(performance.now() + 10000));
+  expect(game.querySelector('.plinko-result')).toBeTruthy();
+});
+
+it('plays numeric Plinko without party prompts and introduces the Joker for both players in round four', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  renderApps('plinko');
+  const game = container.querySelector('.plinko')!;
+  const click = (selector: string) => act(() => game.querySelector<HTMLButtonElement>(selector)!.click());
+  click('.plinko-modes button:last-child');
+  expect(game.querySelector('.plinko-slots')?.textContent).toBe('+2+1+1+3+1+1+2');
+  const shot = vi.spyOn(plinko, 'drop').mockReturnValue({ slot: 1, frames: [{ x: 150, y: 53, angle: 0, hit: -1 }] });
+  try {
+    for (let i = 0; i < 6; i++) {
+      expect(game.querySelector('[data-pocket="Joker"]')).toBeNull();
+      click('.plinko-launch');
+      expect(game.querySelector('.plinko-result')?.textContent).toContain('+1');
+      expect(game.querySelector('.plinko-modes')).toBeNull();
+      click('.plinko-result button');
+    }
+    const joker = game.querySelector('[data-pocket="Joker"]')!;
+    expect(joker).toBeTruthy();
+    shot.mockReturnValue({ slot: 2, frames: [{ x: 250, y: 53, angle: 0, hit: -1 }] });
+    click('.plinko-launch');
+    expect(game.querySelector('.plinko-result')?.textContent).toContain('Joker');
+    click('.plinko-result button');
+    expect(game.querySelector('[data-pocket="Joker"]')).toBe(joker);
+    click('.tic-actions button');
+    expect(game.querySelector('[data-pocket="Joker"]')).toBeNull();
+    expect(game.querySelector('.plinko-modes [aria-pressed="true"]')?.textContent).toBe('Points');
+  } finally {
+    shot.mockRestore();
+  }
+});
+
+it('keeps diagonal puck drags local, swings while held and stops on cancel', () => {
+  let frame: FrameRequestCallback | undefined;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frame = callback; return 1; });
+  vi.stubGlobal('cancelAnimationFrame', () => { frame = undefined; });
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(100);
+  renderApps('plinko');
+  const game = container.querySelector('.plinko')!;
+  const page = game.closest<HTMLElement>('.wall-app-page')!;
+  const puck = game.querySelector<HTMLButtonElement>('.plinko-launch')!;
+  vi.spyOn(puck, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 700, 105));
+  page.style.overflowY = 'auto';
+  Object.defineProperties(page, { scrollHeight: { value: 900 }, clientHeight: { value: 600 } });
+  page.setPointerCapture = vi.fn();
+  puck.setPointerCapture = vi.fn();
+  const cleanup = installDragScroll(document);
+  const send = (type: string, x: number, y: number) => {
+    const event = new MouseEvent(type, { bubbles: true, buttons: 1, clientX: x, clientY: y });
+    Object.assign(event, { pointerType: 'mouse', isPrimary: true, pointerId: 1 });
+    act(() => { puck.dispatchEvent(event); });
+  };
+  try {
+    send('pointerdown', 350, 50);
+    expect(game.querySelector('.plinko-hint')).toBeNull();
+    send('pointermove', 352, 70);
+    send('pointermove', 398, 150);
+    expect(page.setPointerCapture).not.toHaveBeenCalled();
+    clock.mockReturnValue(200);
+    act(() => frame!(200));
+    const transform = game.querySelector('.plinko-chip')!.getAttribute('transform')!;
+    const [x, , angle] = transform.match(/-?[\d.]+/g)!.map(Number);
+    expect(x).toBeLessThan(398);
+    expect(angle).toBeGreaterThan(0);
+    send('pointercancel', 398, 150);
+    expect(frame).toBeUndefined();
+    expect(game.querySelector('.plinko-hint')).toBeTruthy();
+  } finally {
+    cleanup();
+  }
+});
+
+it.each([10, 15, 20, 25])('plays Plinko to %i points and keeps the target for a rematch', goal => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  renderApps('plinko');
+  const game = container.querySelector('.plinko')!;
+  const target = () => game.querySelector<HTMLSelectElement>('select[aria-label="Winning score"]')!;
+  expect(target().value).toBe('10');
+  act(() => {
+    target().value = String(goal);
+    target().dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const shot = vi.spyOn(plinko, 'drop').mockReturnValue({ slot: 3, frames: [{ x: 350, y: 53, angle: 0, hit: -1 }] });
+  try {
+    const turns = Math.ceil(goal / 3) * 2 - 1;
+    for (let i = 1; i <= turns; i++) {
+      act(() => game.querySelector<HTMLButtonElement>('.plinko-launch')!.click());
+      expect(game.querySelector('.plinko-goal')?.textContent).toBe('First to ' + goal);
+      expect(game.getAttribute('data-winner')).toBe(i === turns ? 'Blue' : null);
+      act(() => game.querySelector<HTMLButtonElement>('.plinko-result button')!.click());
+    }
+    expect(target().value).toBe(String(goal));
+  } finally {
+    shot.mockRestore();
   }
 });

@@ -91,6 +91,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Open Apps → Four in a Row. Tap Help to pause and see illustrated instructions. Blue X goes first. Tap anywhere in a column to drop a disc, then wait for it to land. Line up four across, down, or diagonally to win. There’s no time limit.\nTake turns on the same screen or tap Solo to have the computer play pink O. Play again keeps the scores. Reset scores clears both totals. Switching apps keeps your game until the page reloads.',
   },
   {
+    id: 'plinko',
+    title: 'Play Plinko',
+    summary: 'Open Apps → Plinko. Before the first drop, choose 2–4 players, a mode and a winning score of 10, 15, 20 or 25 points. Points uses the values on the board. Party adds optional prompts. Play as Blue X, Pink Circle, Mint Triangle or Gold Diamond. Drag across the top rail. The puck swings under your finger. Flick sideways or let it settle before releasing for a straight drop. With a keyboard, focus the puck, aim with the arrow keys and press Enter. Escape cancels a drag. Tap Next player after each result.\nThe first player to reach or pass the target wins. From round 4, one Joker pocket moves each round in both modes. It earns 2 or 4 points or costs 2. Scores stay at zero or above. In Party, Cheers and Shield earn 1 point each. A shield blocks one loss. Mystery gives 2 points or costs 1, down to zero. King earns 3. Restart clears scores and lets you change players, mode or winning score.',
+  },
+  {
     id: 'shuffleboard',
     title: 'Play Shuffleboard',
     summary: 'Open Apps → Shuffleboard. Tap Help to pause and see illustrated instructions. Pull the center puck down for power, angle it opposite your shot and release. Return to center to cancel. With a keyboard, focus the puck, aim with arrows and press Enter to shoot or Escape to cancel.\nX and O alternate four shots each. Glancing hits spin the pucks. Knock rivals off the sides or far end. Pucks short of the dashed line leave play. A puck must fully cross a scoring line to earn that value. Only pucks ahead of the other player’s best puck score. Tap Next round to continue. First to 15 wins.',

@@ -44,9 +44,7 @@ export function GameFrame({ title, className, turn, winner, finished, effects, s
   children: ReactNode;
 }) {
   const titleId = useId();
-  const { muted, setMuted, celebrating, confetti } = effects;
-  const SoundIcon = muted ? VolumeX : Volume2;
-  const soundLabel = muted ? 'Unmute sounds' : 'Mute sounds';
+  const { celebrating, confetti } = effects;
   const highlight = finished ? winner : turn;
 
   return (
@@ -68,18 +66,33 @@ export function GameFrame({ title, className, turn, winner, finished, effects, s
         <span data-highlight={highlight === 'O'}>O <strong>{scores.O}</strong></span>
       </div>
       {children}
-      <div className="tic-actions">
-        <Button variant={finished ? 'primary' : 'soft'} onClick={restart}>
-          <RotateCcw size={20} aria-hidden="true" /> {finished ? 'Play again' : 'Restart'}
-        </Button>
-        {action}
-        {onHelp && <Button className="game-help" aria-label="Help" aria-haspopup="dialog" onClick={onHelp}>
-          <CircleHelp size={20} aria-hidden="true" /> <span>Help</span>
-        </Button>}
-        <Button className="tic-sound" aria-label={soundLabel} title={soundLabel} onClick={() => setMuted(!muted)}>
-          <SoundIcon size={20} aria-hidden="true" /> <span>{soundLabel}</span>
-        </Button>
-      </div>
+      <GameActions {...{ effects, finished, restart, action, onHelp }} />
     </section>
+  );
+}
+
+export function GameActions({ effects, finished, restart, action, onHelp }: {
+  effects: ReturnType<typeof useGameEffects>;
+  finished: boolean;
+  restart: () => void;
+  action: ReactNode;
+  onHelp?: () => void;
+}) {
+  const { muted, setMuted } = effects;
+  const SoundIcon = muted ? VolumeX : Volume2;
+  const soundLabel = muted ? 'Unmute sounds' : 'Mute sounds';
+  return (
+    <div className="tic-actions">
+      <Button variant={finished ? 'primary' : 'soft'} onClick={restart}>
+        <RotateCcw size={20} aria-hidden="true" /> {finished ? 'Play again' : 'Restart'}
+      </Button>
+      {action}
+      {onHelp && <Button className="game-help" aria-label="Help" aria-haspopup="dialog" onClick={onHelp}>
+        <CircleHelp size={20} aria-hidden="true" /> <span>Help</span>
+      </Button>}
+      <Button className="tic-sound" aria-label={soundLabel} title={soundLabel} onClick={() => setMuted(!muted)}>
+        <SoundIcon size={20} aria-hidden="true" /> <span>{soundLabel}</span>
+      </Button>
+    </div>
   );
 }

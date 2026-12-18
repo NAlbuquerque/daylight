@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Check, CloudSun, Disc3, Gamepad2, Grid3X3, Grip, House, Images, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, CloudSun, Disc3, Dices, Gamepad2, Grid3X3, Grip, House, Images, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button, DialogCloseButton } from '../ui/Controls';
 import { defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
@@ -6,6 +6,7 @@ import { DialogPanel, Panel } from '../ui/Panel';
 import { useAppTrayOrder } from './useAppTrayOrder';
 import { WallPageActivity } from '../lib/wallPageActivity';
 import { GameGuide, type GameId } from './GameGuide';
+import { Plinko } from './Plinko';
 import { Shuffleboard } from './Shuffleboard';
 import { FourInARow } from './FourInARow';
 import { TicTacToe } from './TicTacToe';
@@ -22,6 +23,7 @@ const apps = [
   { id: 'tic-tac-toe', label: 'Tic Tac Toe', Icon: Gamepad2 },
   { id: 'four-in-a-row', label: 'Four in a Row', Icon: Grid3X3 },
   { id: 'shuffleboard', label: 'Shuffleboard', Icon: Disc3 },
+  { id: 'plinko', label: 'Plinko', Icon: Dices },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
 const defaultOrder = apps.map(({ id }) => id);
@@ -37,7 +39,7 @@ function loadPins(persist: boolean): WallApp[] {
       }
     } catch { /* Storage is optional. */ }
   }
-  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos' && id !== 'four-in-a-row' && id !== 'shuffleboard');
+  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos' && id !== 'four-in-a-row' && id !== 'shuffleboard' && id !== 'plinko');
 }
 
 function DashboardShortcut({ onBack }: { onBack: () => void }) {
@@ -188,6 +190,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
     dashboard, 'letter-board': letterBoard, photos, weather, calendar, sonos, home,
     'tic-tac-toe': <TicTacToe onHelp={() => setGuide('tic-tac-toe')} />,
     'four-in-a-row': <FourInARow onHelp={() => setGuide('four-in-a-row')} />,
+    plinko: <Plinko onHelp={() => setGuide('plinko')} />,
     shuffleboard: <Shuffleboard onHelp={() => setGuide('shuffleboard')} />,
   };
   const available = tray.order.flatMap((id) => {
