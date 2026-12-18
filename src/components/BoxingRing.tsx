@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { createRing } from './boxing/scene';
-import type { Fight } from '../domain/boxing';
+import { attacks, type Fight } from '../domain/boxing';
 
 function Glove({ blue = false }: { blue?: boolean }) {
   return <g fill={blue ? 'url(#box-blue)' : 'url(#box-pink)'} stroke={blue ? '#96e6ff' : '#ff9cce'} strokeWidth="6">
@@ -46,6 +46,8 @@ export function BoxingRing({ state }: { state: Fight }) {
 
 function FlatRing({ state }: { state: Fight }) {
   const { phase, guard, impact, last } = state;
+  const incoming = attacks[state.attack];
+  const levels = { high: 196, mid: 343, low: 475 };
   const targets = { low: 350, mid: 267, high: 154 };
   return <svg className="boxing-ring" viewBox="0 0 600 680" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
     <defs>
@@ -84,16 +86,19 @@ function FlatRing({ state }: { state: Fight }) {
           <path d={phase === 'windup' ? 'M254 129l41 22m-29-13 11 13M364 129l-40 22m27-13-11 13' : 'M257 130l33 19q-21 20-33-19M364 130l-33 19q21 20 33-19'} fill="white" stroke="#ffb0d5" strokeWidth="5" />
           <path d={impact === 'hit' || impact === 'super' ? 'M301 186q10-14 24 0' : 'M298 181q25 12 45-9'} strokeWidth="5" />
         </g>
+        <g transform={incoming.hand === 'right' ? 'translate(600 0) scale(-1 1)' : undefined}>
         <g transform="translate(429 203) rotate(19) scale(-.77 .77)"><Glove /></g>
-        <g className="boxing-jab"><Glove /></g>
+        <g className="boxing-jab" style={phase === 'strike' ? { transform: `translate(182px, ${levels[incoming.height]}px) scale(1.7)` } : undefined}><Glove /></g>
+        </g>
       </g>
     </g>
     {(['left','right'] as const).map(hand => {
       const punch = state.punches[hand];
       const punching = impact && punch && last && (last.time - punch.time < 120 || impact === 'super');
-      const x = guard ? 230 : punching ? 251 : 62;
+      const covering = guard?.hand === hand;
+      const x = covering ? 182 : punching ? 251 : 62;
       return <g key={hand} transform={hand === 'left' ? undefined : 'translate(600 0) scale(-1 1)'}>
-        <g className="boxing-fist" style={{ transform: `translate(${x}px, ${guard ? 362 : punching ? targets[punch.height] : 591}px) rotate(${guard ? 6 : 24}deg) scale(${punching ? .85 : 1.27})` }}>
+        <g className="boxing-fist" style={{ transform: `translate(${x}px, ${covering ? levels[guard.height] : punching ? targets[punch.height] : 591}px) rotate(${covering ? 6 : 24}deg) scale(${punching ? .85 : 1.27})` }}>
           <path d="M-35 87L-46 250H44L35 87" fill="#032d72" stroke="#75d6ff" strokeWidth="6"/>
           <Glove blue />
         </g>

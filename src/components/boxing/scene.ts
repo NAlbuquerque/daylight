@@ -26,8 +26,12 @@ export function createRing(canvas: HTMLCanvasElement, read: () => Fight) {
   let previous = performance.now(),
     phaseStart = previous,
     phase = read().phase;
-  let guard = 0,
-    frame = 0;
+  const guard = { left: 0, right: 0 };
+  const levels = { high: 1.59, mid: 1.34, low: 1.12 };
+  let guardY = levels.mid;
+  let frame = 0;
+  const lean = new T.Vector2();
+  const target = new T.Vector2();
   function schedule() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
@@ -40,7 +44,15 @@ export function createRing(canvas: HTMLCanvasElement, read: () => Fight) {
     }
     const dt = Math.max(0, now - previous);
     const over = !state.you || !state.pulse;
-    const moving = state.guard !== Boolean(guard) || (guard > 0 && guard < 1);
+    const direction = motion.matches ? null : state.dodge?.direction;
+    target.set(direction === 'left' ? -1 : direction === 'right' ? 1 : 0, direction === 'duck' ? 1 : 0);
+    const side = state.guard?.hand;
+    const nextY = state.guard ? levels[state.guard.height] : guardY;
+    const moving =
+      guard.left !== Number(side === 'left') ||
+      guard.right !== Number(side === 'right') ||
+      guardY !== nextY ||
+      !lean.equals(target);
     const recent = state.last && now - state.last.time < 900;
     const idle = phase === 'ready' || phase === 'idle';
     if (idle && !moving && !recent && dt < 1000 / 30 - 1 && !motion.matches && !over) {
@@ -48,10 +60,25 @@ export function createRing(canvas: HTMLCanvasElement, read: () => Fight) {
       return;
     }
     previous = now;
-    guard = T.MathUtils.clamp(guard + ((state.guard ? 1 : -1) * dt) / 112, 0, 1);
-    const pose = animate(rig, state, now, now - phaseStart, guard, motion.matches);
-    camera.position.set(pose.shake, 1.46 + pose.shake * 0.52, 3.15);
-    camera.rotation.set(-0.104, 0, pose.shake * 0.45);
+    for (const hand of ['left', 'right'] as const) {
+      guard[hand] = T.MathUtils.clamp(guard[hand] + ((side === hand ? 1 : -1) * dt) / 105, 0, 1);
+    }
+    guardY += T.MathUtils.clamp(nextY - guardY, -dt / 260, dt / 260);
+    const pose = animate(rig, state, now, now - phaseStart, guard, guardY, motion.matches);
+    // Follow the player's head and keep their hands in the same stance.
+    // The opponent aims at the original position, so a miss passes the camera.
+    lean.lerp(target, 1 - Math.exp(-dt / (direction ? 42 : 65)));
+    if (lean.distanceToSquared(target) < 0.0001) lean.copy(target);
+    const x = lean.x * 0.51,
+      y = -lean.y * 0.49;
+    camera.position.set(x + pose.shake, 1.46 + y + pose.shake * 0.52, 3.15);
+    camera.rotation.set(-0.104 - y * 0.24, x * 0.21, lean.x * 0.095 + pose.shake * 0.45);
+    for (const { node, forearm } of rig.hands) {
+      node.position.x += x * 0.76;
+      node.position.y += y * 0.83;
+      forearm.position.x += x * 0.76;
+      forearm.position.y += y * 0.83;
+    }
     ring.halo.position.copy(rig.head.position);
     ring.halo.position.z -= 0.27;
     ring.impact(motion.matches ? Infinity : pose.sinceHit, pose.target, !!state.last?.special);

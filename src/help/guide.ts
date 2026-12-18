@@ -98,7 +98,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'boxing',
     title: 'Box against Pulse',
-    summary: 'Open Apps → Boxing. Swipe on the left or right half to throw that glove. Swipe up for high, toward the center for mid or down for low. Vary the height to get past Pulse’s guard. Hold two fingers on the same half to block when Pulse winds up. Release and counter. Hits and blocks charge Super. When full, swipe up on both halves together.',
+    summary: 'Open Apps → Boxing. Swipe on the left or right half to throw that glove. Swipe up for high, toward the center for mid or down for low. A clean hit interrupts Pulse’s windup. Vary the height and pause when Pulse covers up. Match the incoming side and height. Hold two fingers on that side for mid, slide both up for high or down for low. A green cue means you’re covered. A block costs 3 health instead of 16. Swipe sideways from center to sway past jabs and uppercuts, or down to duck hooks. A timed dodge costs no health and gives you a stronger counter. With a keyboard, hold Space and use the arrows to guard. Release Space to dodge with ←, → or ↓. When Super fills, swipe up on both halves together. Tap the speaker to mute or restore sound.',
   },
   {
     id: 'plinko',

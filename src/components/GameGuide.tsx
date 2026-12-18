@@ -74,9 +74,9 @@ const guides = {
   boxing: {
     title: 'Boxing',
     steps: [
-      ['Swipe to punch', 'Start on the side of the glove you want. Swipe up for high, inward for mid or down for low. Change height to beat Pulse’s guard. With the ring focused, use Q/A/Z on the left and P/L/M on the right.', <path d="M30 80V30l-12 12m12-12 12 12M60 56h40L88 44m12 12L88 68M130 30v50l-12-12m12 12 12-12" />],
-      ['Block and counter', 'Hold two fingers on the same half or hold Space when Pulse winds up. Lift to punch back for extra damage. Empty Pulse’s health bar to win.', <path d="M80 18l34 14q0 46-34 62Q46 78 46 32Z" />],
-      ['Double uppercut', 'Hits and blocks charge Super. When full, swipe up on both halves together or press Q and P together.', <path d="M50 85V25L34 41m16-16 16 16M110 85V25L94 41m16-16 16 16" />],
+      ['Swipe to punch', 'Swipe up, inward or down on either side for high, mid or low. Use Q/A/Z for left or P/L/M for right. A clean hit interrupts a windup. Vary the height and pause when Pulse covers up.', <path d="M30 80V30l-12 12m12-12 12 12M60 56h40L88 44m12 12L88 68M130 30v50l-12-12m12 12 12-12" />],
+      ['Match the guard', 'Hold two fingers on the indicated side for mid. Slide both up for high or down for low. Or hold Space and use the arrows. A green cue means the guard matches. Blocking costs 3 health instead of 16.', <path d="M80 18l34 14q0 46-34 62Q46 78 46 32Z" />],
+      ['Dodge and counter', 'Swipe sideways from center to sway past jabs and uppercuts, or down to duck hooks. Use ←, → or ↓. Dodge for zero damage and punch back for a stronger counter. With Super full, swipe both sides up or press Q and P together.', <path d="M50 85V25L34 41m16-16 16 16M110 85V25L94 41m16-16 16 16" />],
     ],
   },
   plinko: {
