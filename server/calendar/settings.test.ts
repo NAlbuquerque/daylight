@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite';
+import { iCloudConnection } from './icloud.ts';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -68,8 +70,8 @@ it('discovers privately, saves independent calendar uses and reloads them withou
       { headers: { 'X-Daylight-Calendar': '1' } }).then((response) => response.json()) as CalendarSnapshot;
     expect((await wall()).calendars).toHaveLength(2);
     const [family, countdowns, mela] = options.calendars;
-    const apply = (calendars: unknown[], revision = options.revision, from = origin, profiles?: unknown) => fetch(url, {
-      method: 'PUT', headers: { ...admin, origin: from }, body: JSON.stringify({ revision, calendars, profiles }),
+    const apply = (calendars: unknown[], revision = options.revision, from = origin) => fetch(url, {
+      method: 'PUT', headers: { ...admin, origin: from }, body: JSON.stringify({ revision, calendars }),
     });
     expect((await apply([], 0, 'https://elsewhere.test')).status).toBe(403);
     expect((await apply([family, family])).status).toBe(400);
@@ -77,9 +79,22 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     const selected = [family, { ...countdowns, showInCalendar: false }, { ...mela, meals: true }];
     const person = { name: 'Taylor', email: 'taylor@example.test' };
     const profiles = [person, { name: 'Alex', email: 'alex@example.test' }];
-    expect((await apply(selected, 0, origin, [person, person])).status).toBe(400);
-    expect((await apply(selected, 0, origin, [{ ...person, photo: 'https://example.test' }])).status).toBe(400);
-    const saved = await apply(selected, options.revision, origin, profiles);
+    const familyUrl = origin + '/api/family';
+    const getFamily = () => fetch(familyUrl, { headers: admin }).then(response => response.json());
+    const saveFamily = (profiles: unknown, revision = 0, from = origin) => fetch(familyUrl, {
+      method: 'PUT', headers: { ...admin, origin: from }, body: JSON.stringify({ revision, profiles }),
+    });
+    expect((await fetch(familyUrl)).status).toBe(401);
+    expect(await getFamily()).toEqual({ revision: 0, profiles: [] });
+    expect((await saveFamily([], 0, 'https://elsewhere.test')).status).toBe(403);
+    expect((await saveFamily([person, person])).status).toBe(400);
+    expect((await saveFamily([{ ...person, photo: 'https://example.test' }])).status).toBe(400);
+    expect((await saveFamily(profiles)).status).toBe(200);
+    const conflict = await saveFamily([]);
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toMatchObject({ latest: { revision: 1, profiles } });
+    expect((await wall()).family?.[0].name).toBe('Taylor');
+    const saved = await apply(selected);
     expect(saved.status).toBe(200);
     expect((await apply([])).status).toBe(409);
     const data = await wall();
@@ -112,19 +127,45 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(9);
     await wall();
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(10);
-    expect((await find()).profiles).toEqual(profiles);
+    expect(await getFamily()).toEqual({ revision: 1, profiles });
+    expect(await find()).not.toHaveProperty('profiles');
     expect((await find()).calendars[2]).toMatchObject({ connected: true, showInCalendar: false, countdown: 'off' });
     const mealData = await Promise.all([dashboard('&meals=1'), dashboard('&meals=1')]);
     expect(mealData[0]).toMatchObject({ calendars: [{ label: 'Mela' }], data: { events: [{ title: 'Mela [Countdown]' }] } });
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(11);
     expect((await apply([{ ...mela, meals: 'invalid' }], 1)).status).toBe(400);
     expect((await apply([], 1)).status).toBe(200);
-    expect((await find()).profiles).toEqual(profiles);
+    expect(await getFamily()).toEqual({ revision: 1, profiles });
+    expect(await find()).not.toHaveProperty('profiles');
     expect((await wall()).calendars).toEqual([]);
     expect(await dashboard('&meals=1')).toMatchObject({ calendars: [], data: { events: [] } });
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(11);
   } finally {
     server.close();
+    layout.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('imports active calendar profiles once and retains independent edits without iCloud', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-family-'));
+  const env = { HOMECALENDAR_ICLOUD_ACCOUNT: 'family@example.test' };
+  const profiles = [{ name: 'Sam', email: 'sam@example.test', photo: 'data:image/jpeg;base64,/9j/AAAA' }];
+  const db = new DatabaseSync(join(directory, 'layout.sqlite'));
+  db.exec('CREATE TABLE calendar_family (account TEXT PRIMARY KEY, profiles TEXT NOT NULL)');
+  db.prepare('INSERT INTO calendar_family VALUES (?, ?)').run(iCloudConnection(env)!.account, JSON.stringify(profiles));
+  db.close();
+  const layout = openLayout(directory);
+  try {
+    openCalendarIntegration({}, layout);
+    expect(layout.familySnapshot().profiles).toEqual([]);
+    openCalendarIntegration(env, layout);
+    expect(layout.familySnapshot()).toEqual({ revision: 0, profiles });
+    openCalendarIntegration({}, layout);
+    expect(layout.saveFamily([], 0)).toBe(true);
+    openCalendarIntegration(env, layout);
+    expect(layout.familySnapshot()).toEqual({ revision: 1, profiles: [] });
+  } finally {
     layout.close();
     rmSync(directory, { recursive: true, force: true });
   }

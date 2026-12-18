@@ -1,66 +1,103 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { acceptedPhotos } from '../lib/preparePhoto';
+import { ProfileCrop } from './ProfileCrop';
+import { Skeleton } from '../ui/Skeleton';
 import { FamilyFaces } from '../modules/today/FamilyFaces';
-import { familyLimit, type FamilyProfile } from '../modules/today/settings';
+import { familyLimit, type FamilyProfile, type FamilySnapshot } from '../modules/today/settings';
 import { Button, Input } from '../ui/Controls';
 
-async function thumbnail(file: File) {
-  const image = await createImageBitmap(file);
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 96;
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error();
-    const size = Math.min(image.width, image.height);
-    context.drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, 96, 96);
-    return canvas.toDataURL('image/jpeg', 0.82);
-  } finally {
-    image.close();
-  }
-}
+export function FamilyProfiles({ setUnlocked }: { setUnlocked: (value: boolean) => void }) {
+  const [saved, setSaved] = useState<FamilySnapshot>();
+  const [profiles, setProfiles] = useState<FamilyProfile[]>([]);
+  const [crop, setCrop] = useState<{ index: number; file: File }>();
+  const [busy, setBusy] = useState(true);
+  const [status, setStatus] = useState('');
+  const request = useRef<AbortController | null>(null);
+  const dirty = saved && JSON.stringify(profiles) !== JSON.stringify(saved.profiles);
 
-export function FamilyProfiles({ profiles, change, busy, setBusy, setStatus }: {
-  profiles: FamilyProfile[];
-  change: (next: FamilyProfile[]) => void;
-  busy: boolean;
-  setBusy: (busy: boolean) => void;
-  setStatus: (message: string) => void;
-}) {
+  const sync = useCallback(async (update?: FamilySnapshot) => {
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setStatus('');
+    try {
+      const response = await fetch('/api/family', {
+        method: update ? 'PUT' : 'GET',
+        headers: update ? { 'Content-Type': 'application/json' } : undefined,
+        body: JSON.stringify(update),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+      });
+      if (controller.signal.aborted) return;
+      if (response.status === 401) return setUnlocked(false);
+      const result = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok && !result.latest) {
+        setStatus(result.error || 'Could not update family profiles.');
+        return;
+      }
+      const next: FamilySnapshot = response.ok ? result : result.latest;
+      setSaved(next);
+      setProfiles(next.profiles);
+      setStatus(!response.ok ? result.error : update ? 'Family profiles saved.' : '');
+    } catch {
+      if (!controller.signal.aborted) setStatus('Could not reach Daylight. Try again.');
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }, [setUnlocked]);
+
+  useEffect(() => {
+    void sync();
+    return () => request.current?.abort();
+  }, [sync]);
+
+  function change(next: FamilyProfile[]) {
+    setProfiles(next);
+    setStatus('');
+  }
+
   function edit(index: number, fields: Partial<FamilyProfile>) {
     change(profiles.map((person, i) => i === index ? { ...person, ...fields } : person));
   }
 
-  async function choose(index: number, file: File) {
-    setBusy(true);
-    try {
-      edit(index, { photo: await thumbnail(file) });
-    } catch {
-      setStatus('Could not read this photo. Try a JPEG or PNG.');
-    } finally {
-      setBusy(false);
-    }
-  }
+  if (!saved) return busy ? <Skeleton label="Loading family profiles" /> : <>
+    <p role="status">{status}</p>
+    <Button onClick={() => void sync()}>Retry</Button>
+  </>;
 
-  return <section className="family-editor">
-    <header><strong>Family profiles</strong>
-      <Button disabled={busy || profiles.length >= familyLimit}
-        onClick={() => change([...profiles, { name: '', email: '' }])}>Add person</Button>
-    </header>
-    <p>Use the email on calendar invitations. The wall shows a photo or initials when that person is invited.</p>
-    {profiles.map((person, index) =>
-      <fieldset key={index} disabled={busy} aria-label={`Person ${index + 1}`}>
-        <header>
-          <FamilyFaces people={[person]} expanded />
-          <Button variant="quiet" onClick={() => change(profiles.filter((_, i) => i !== index))}>Remove person</Button>
-        </header>
-        <label>Name<Input value={person.name} maxLength={48} autoComplete="off"
-          onChange={event => edit(index, { name: event.currentTarget.value })} /></label>
-        <label>Email<Input type="email" value={person.email} maxLength={254} autoComplete="off"
-          onChange={event => edit(index, { email: event.currentTarget.value })} /></label>
-        <label>Photo<Input type="file" accept="image/*" onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (file) void choose(index, file);
-        }} /></label>
-        {person.photo && <Button variant="quiet" onClick={() => edit(index, { photo: undefined })}>Use initials</Button>}
-      </fieldset>)}
-  </section>;
+  return <>
+    <div className="family-editor">
+      <p>Use the email on calendar invitations. The wall shows a photo or initials when that person is invited.</p>
+      {profiles.map((person, index) =>
+        <fieldset key={index} disabled={busy} aria-label={`Person ${index + 1}`}>
+          <header>
+            <FamilyFaces people={[person]} expanded />
+            <Button variant="quiet" onClick={() => change(profiles.filter((_, i) => i !== index))}>Remove person</Button>
+          </header>
+          <label>Name<Input value={person.name} maxLength={48} autoComplete="off"
+            onChange={event => edit(index, { name: event.currentTarget.value })} /></label>
+          <label>Email<Input type="email" value={person.email} maxLength={254} autoComplete="off"
+            onChange={event => edit(index, { email: event.currentTarget.value })} /></label>
+          <label>Photo<Input type="file" accept={acceptedPhotos} onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) setCrop({ index, file });
+          }} /></label>
+          {person.photo && <Button variant="quiet" onClick={() => edit(index, { photo: undefined })}>Use initials</Button>}
+        </fieldset>)}
+      <div className="phone-console-actions">
+        <Button disabled={busy || profiles.length >= familyLimit}
+          onClick={() => change([...profiles, { name: '', email: '' }])}>Add person</Button>
+        {dirty && <>
+          <Button disabled={busy} onClick={() => change(saved.profiles)}>Discard</Button>
+          <Button variant="primary" disabled={busy} onClick={() => void sync({ revision: saved.revision, profiles })}>Apply</Button>
+        </>}
+      </div>
+      {status && <p role="status">{status}</p>}
+    </div>
+    {crop && <ProfileCrop file={crop.file} finish={photo => {
+      if (photo) edit(crop.index, { photo });
+      setCrop(undefined);
+    }} />}
+  </>;
 }

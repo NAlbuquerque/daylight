@@ -201,22 +201,22 @@
   border-radius: 8px;
 }
 
-.calendar-manager {
+.calendar-manager, .family-editor {
   display: grid;
   gap: 12px;
   min-width: 0;
 }
-.calendar-manager header, .calendar-manager label {
+.calendar-manager header, .calendar-manager label, .family-editor header {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: var(--touch-target);
 }
-.calendar-manager header, .calendar-manager label:has(select) {
+.calendar-manager header, .family-editor header, .calendar-manager label:has(select) {
   flex-wrap: wrap;
   justify-content: space-between;
 }
-.calendar-manager fieldset {
+.calendar-manager fieldset, .family-editor fieldset {
   min-width: 0;
   margin: 0;
   padding: 4px 0;
@@ -224,8 +224,28 @@
   border-block-start: 1px solid var(--line-subtle);
 }
 .calendar-manager fieldset div { padding-inline-start: 16px; }
-.calendar-manager p { color: var(--text-muted); font-size: var(--type-supporting); }
+.calendar-manager p, .family-editor p { color: var(--text-muted); font-size: var(--type-supporting); }
 .calendar-manager .ui-select, .calendar-manager select { max-width: 100%; }
-.family-editor { border-top: 1px solid var(--line-subtle); padding-block-start: 12px; min-width: 0; }
 .family-editor label { display: grid; grid-template-columns: 4em minmax(0, 1fr); margin-block: 6px; }
 .family-editor input { width: 100%; min-width: 0; }
+.profile-crop[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: min(400px, calc(100% - 24px));
+  padding: 18px;
+  border-radius: 18px;
+}
+.profile-crop canvas {
+  width: min(100%, 280px, 42dvh);
+  justify-self: center;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+.profile-crop canvas:active { cursor: grabbing; }
+.profile-crop canvas:focus-visible { outline: 3px solid var(--accent-fill); outline-offset: 3px; }
+.profile-crop label { display: flex; gap: 10px; align-items: center; }
+.profile-crop input { flex: 1; min-width: 0; height: var(--touch-target); accent-color: var(--accent-fill); }
+.profile-crop output { font-variant-numeric: tabular-nums; }
+.profile-crop .phone-console-actions { justify-content: end; }

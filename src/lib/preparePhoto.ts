@@ -1,12 +1,16 @@
 export const acceptedPhotos = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif';
 
-export async function preparePhoto(file: File, maxEdge: number, maxBytes: number) {
+export async function decodePhoto(file: File) {
   if (file.size > 30 * 1024 * 1024) throw new Error('Choose photos under 30 MB.');
-  const image = await createImageBitmap(file).catch(async (error: unknown) => {
+  return createImageBitmap(file).catch(async (error: unknown) => {
     if (!/^image\/hei[cf](?:-sequence)?$/i.test(file.type) && !/\.hei[cf]$/i.test(file.name)) throw error;
     const { heicTo } = await import('heic-to/csp');
     return heicTo({ blob: file, type: 'bitmap' });
   });
+}
+
+export async function preparePhoto(file: File, maxEdge: number, maxBytes: number) {
+  const image = await decodePhoto(file);
   const canvas = document.createElement('canvas');
   try {
     const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));

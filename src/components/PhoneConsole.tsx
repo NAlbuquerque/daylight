@@ -10,6 +10,7 @@ import { ReleaseControls } from './AdminSettings';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
 import { SystemPreferences } from './SystemPreferences';
 import { ScreenSaverSettings } from './ScreenSaverSettings';
+import { FamilyProfiles } from './FamilyProfiles';
 import { CalendarSettings } from './CalendarSettings';
 import { ServerSetup } from './ServerSetup';
 import { OrientationControl } from './OrientationControl';
@@ -191,6 +192,10 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
       </>}
 
       {page === 'configuration' && <>
+        <Panel as="section" className="phone-console-panel" aria-labelledby="family-heading">
+          <h2 id="family-heading">Family</h2>
+          <FamilyProfiles setUnlocked={setUnlocked} />
+        </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-regional-heading">
           <h2 id="system-regional-heading">Regional settings</h2>
           <SystemPreferences admin={admin} />

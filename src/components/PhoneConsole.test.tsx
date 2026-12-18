@@ -12,6 +12,8 @@ it.each(['shutdown', 'reboot'])('requires a PIN and explicit %s confirmation', a
   Reflect.set(HTMLDialogElement.prototype, 'close', function (this: HTMLDialogElement) { this.open = false; });
   const fetcher = vi.fn<typeof fetch>(async (url, options) => {
     switch (url) {
+      case '/api/family':
+        return Response.json({ revision: 1, profiles: [] });
       case '/api/calendar-settings':
         return Response.json({ revision: 3, configured: true, available: true, calendars: [
           { id: 'mela', label: 'Mela', meals: options?.method === 'PUT', connected: options?.method === 'PUT', showInCalendar: false, countdown: 'off' },
@@ -64,6 +66,12 @@ it.each(['shutdown', 'reboot'])('requires a PIN and explicit %s confirmation', a
     expect(fetcher).toHaveBeenCalledWith('/api/' + action, expect.objectContaining({ method: 'POST' }));
     expect(container.textContent).toContain(action === 'reboot' ? 'Reboot requested' : 'Shutdown requested');
     await act(async () => { button('Settings')?.click(); });
+    expect(container.querySelector('#family-heading')?.textContent).toBe('Family');
+    await act(async () => { button('Add person')!.click(); });
+    expect(container.querySelector('.family-editor input[type=email]')).not.toBeNull();
+    expect(fetcher.mock.calls.some(([url]) => url === '/api/calendar-settings')).toBe(false);
+    await act(async () => { button('Discard')!.click(); });
+    expect(container.querySelector('.family-editor fieldset')).toBeNull();
     await act(async () => { button('Find calendars')?.click(); });
     const picker = container.querySelector('.calendar-manager')!;
     await act(async () => { picker.querySelector<HTMLInputElement>('[aria-label="Connect Mela"]')!.click(); });

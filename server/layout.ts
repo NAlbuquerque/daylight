@@ -1,4 +1,3 @@
-import type { FamilyProfile } from '../src/modules/today/settings.ts';
 import { castPreferences } from './cast.ts';
 import { handlesPhotos, openPhotos } from './photos.ts';
 import { availableBoardSource } from '../src/domain/screenSaver.ts';
@@ -12,7 +11,7 @@ import { openActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 import { isWallAppearance } from '../src/domain/wallAppearance.ts';
 import { DatabaseSync } from 'node:sqlite';
-import type { CalendarPreference } from '../src/modules/today/settings.ts';
+import type { CalendarPreference, FamilyProfile } from '../src/modules/today/settings.ts';
 import {
   defaultConfiguration,
   isDashboardConfiguration,
@@ -89,11 +88,39 @@ export function openLayout(dataDirectory: string, pin?: string) {
   );
 
   database.exec('CREATE TABLE IF NOT EXISTS calendar_family (account TEXT PRIMARY KEY, profiles TEXT NOT NULL)');
-  const selectFamily = database.prepare('SELECT profiles FROM calendar_family WHERE account = ?');
-  const saveFamily = database.prepare('INSERT OR REPLACE INTO calendar_family VALUES (?, ?)');
-  function familyProfiles(account: string): FamilyProfile[] {
-    const row = selectFamily.get(account);
-    return row ? JSON.parse(String(row.profiles)) : [];
+  database.exec('CREATE TABLE IF NOT EXISTS family (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, profiles TEXT NOT NULL)');
+  function initializeFamily(account?: string) {
+    // Leave migration pending if the Pi starts without its previous iCloud account.
+    if (!account) return;
+    database.exec('BEGIN IMMEDIATE');
+    try {
+      const imported = database.prepare(`
+        INSERT OR IGNORE INTO family (id, revision, profiles)
+        SELECT 1, 0, profiles FROM calendar_family WHERE account = ?
+      `).run(account);
+      if (imported.changes) database.prepare('DELETE FROM calendar_family WHERE account = ?').run(account);
+      database.exec('COMMIT');
+    } catch (error) {
+      database.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  const selectFamily = database.prepare('SELECT revision, profiles FROM family WHERE id = 1');
+  function familySnapshot() {
+    const row = selectFamily.get();
+    return {
+      revision: Number(row?.revision ?? 0),
+      profiles: row ? JSON.parse(String(row.profiles)) as FamilyProfile[] : [],
+    };
+  }
+  const updateFamily = database.prepare(`
+    INSERT INTO family (id, revision, profiles) VALUES (1, 1, ?)
+    ON CONFLICT(id) DO UPDATE SET revision = revision + 1, profiles = excluded.profiles
+    WHERE revision = ?
+  `);
+  function saveFamily(profiles: FamilyProfile[], revision: number) {
+    if (revision !== 0 && !selectFamily.get()) return false;
+    return !!updateFamily.run(JSON.stringify(profiles), revision).changes;
   }
 
   function calendarSources(account: string): string[] | undefined {
@@ -101,7 +128,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     return row ? JSON.parse(String(row.names)) as string[] : undefined;
   }
 
-  function saveCalendarSettings(account: string, names: string[], preferences: Record<string, CalendarPreference>, revision: number, profiles?: FamilyProfile[]) {
+  function saveCalendarSettings(account: string, names: string[], preferences: Record<string, CalendarPreference>, revision: number) {
     const current = snapshot();
     if (current.revision !== revision) return false;
     const { configuration } = current;
@@ -119,7 +146,6 @@ export function openLayout(dataDirectory: string, pin?: string) {
         database.exec('ROLLBACK');
         return false;
       }
-      if (profiles) saveFamily.run(account, JSON.stringify(profiles));
       replaceCalendarSources.run(account, JSON.stringify(names));
       database.exec('COMMIT');
       return true;
@@ -326,7 +352,9 @@ export function openLayout(dataDirectory: string, pin?: string) {
     activity,
     unlocked,
     calendarSources,
-    familyProfiles,
+    initializeFamily,
+    familySnapshot,
+    saveFamily,
     saveCalendarSettings,
     handle(request: IncomingMessage, response: ServerResponse, syncActivity?: () => void) {
       void handle(request, response, syncActivity).catch((error: unknown) => {

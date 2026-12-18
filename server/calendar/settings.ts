@@ -7,9 +7,10 @@ import { onThisDevice, sameDaylightOrigin } from '../device-access.ts';
 import { iCloudConnection, type ICloudEnvironment } from './icloud.ts';
 import { openCalendarRoute } from './route.ts';
 
+const familyPath = '/api/family';
 const settingsPath = '/api/calendar-settings';
 export function handlesCalendar(path?: string) {
-  return path === settingsPath || path === '/api/calendars' || path === '/api/calendar-travel';
+  return path === familyPath || path === settingsPath || path === '/api/calendars' || path === '/api/calendar-travel';
 }
 
 type CalendarSelection = Pick<CalendarOption, 'id' | 'showInCalendar' | 'countdown' | 'meals'>;
@@ -24,6 +25,7 @@ function isSelection(value: unknown): value is CalendarSelection {
 
 export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnType<typeof openLayout>) {
   const connection = iCloudConnection(env);
+  layout.initializeFamily(connection?.account);
   const legacyCountdown = env.HOMECALENDAR_COUNTDOWN_CALENDAR?.trim();
   let live: { key: string; handle: ReturnType<typeof openCalendarRoute> } | undefined;
 
@@ -59,10 +61,11 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
         countdown: isConnected ? countdownCalendarMode(preference, label === legacyCountdown) : 'off' as const,
       };
     });
-    return { revision, profiles: connection ? layout.familyProfiles(connection.account) : [], configured: connection?.configured ?? false, available: discovery.available, calendars };
+    return { revision, configured: connection?.configured ?? false, available: discovery.available, calendars };
   }
 
   async function manage(request: IncomingMessage, response: ServerResponse) {
+    const family = request.url?.split('?')[0] === familyPath;
     function send(status: number, body: unknown) {
       response.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
@@ -75,6 +78,7 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
       if (request.headers.origin && !sameDaylightOrigin(request)) {
         return send(403, { error: 'Open settings from the same Daylight address.' });
       }
+      if (family) return send(200, layout.familySnapshot());
       const discovery = await discover(true);
       if (!layout.unlocked(request)) return send(401, { error: 'Unlock Daylight to continue.' });
       return send(200, snapshot(discovery));
@@ -85,34 +89,42 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
     }
     if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });
     if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
-      return send(415, { error: 'Expected JSON calendar settings.' });
+      return send(415, { error: 'Expected JSON settings.' });
     }
-    if (!connection?.configured) return send(409, { error: 'Set up the iCloud connection on the Pi first.' });
     let body = '';
     let payload: { revision?: unknown; calendars?: unknown; profiles?: unknown };
     try {
       for await (const chunk of request.setEncoding('utf8').iterator({ destroyOnReturn: false })) {
         body += chunk;
-        if (body.length > 224 * 1024) {
+        if (body.length > (family ? 224 * 1024 : 8192)) {
           request.resume();
-          return send(413, { error: 'Calendar settings are too large.' });
+          return send(413, { error: 'Settings are too large.' });
         }
       }
       payload = JSON.parse(body);
-      if (!payload || typeof payload !== 'object') return send(400, { error: 'Invalid calendar settings.' });
+      if (!payload || typeof payload !== 'object') return send(400, { error: 'Invalid settings.' });
     } catch {
-      return send(400, { error: 'Invalid calendar settings.' });
+      return send(400, { error: 'Invalid settings.' });
     }
 
     const { revision, calendars } = payload;
-    const profiles = parseProfiles(payload.profiles);
-    if (payload.profiles !== undefined && !profiles) {
-      return send(400, { error: 'Check each name, photo and email. Use a different email for each person.' });
+    if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) {
+      return send(400, { error: 'Invalid settings revision.' });
     }
-    if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
-      || !Array.isArray(calendars) || !calendars.every(isSelection)
+    if (family) {
+      if (!layout.unlocked(request)) return send(401, { error: 'Unlock Daylight to continue.' });
+      const profiles = parseProfiles(payload.profiles);
+      if (!profiles) return send(400, { error: 'Check each name, photo and email. Use a different email for each person.' });
+      if (!layout.saveFamily(profiles, revision)) {
+        return send(409, { error: 'Family changed on another screen. Review the latest profiles and try again.', latest: layout.familySnapshot() });
+      }
+      return send(200, layout.familySnapshot());
+    }
+    if (!connection?.configured) return send(409, { error: 'Set up the iCloud connection on the Pi first.' });
+    if (payload.profiles !== undefined) return send(400, { error: 'Reload Daylight and edit profiles under Settings → Family.' });
+    if (!Array.isArray(calendars) || !calendars.every(isSelection)
       || new Set(calendars.map(({ id }) => id)).size !== calendars.length) {
-      return send(400, { error: 'Invalid calendar settings.' });
+      return send(400, { error: 'Invalid settings.' });
     }
 
     const discovery = await discover(false);
@@ -146,17 +158,18 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
       const previous = agenda.calendarPreferences?.[id];
       if (!preferences[id] && previous?.meals) preferences[id] = { ...previous, meals: false };
     }
-    if (!layout.saveCalendarSettings(connection.account, names, preferences, revision, profiles)) return conflict();
+    if (!layout.saveCalendarSettings(connection.account, names, preferences, revision)) return conflict();
     return send(200, snapshot(discovery));
   }
 
   return async (request: IncomingMessage, response: ServerResponse) => {
-    if (request.url?.split('?')[0] === settingsPath) {
+    const path = request.url?.split('?')[0];
+    if (path === settingsPath || path === familyPath) {
       try {
         return await manage(request, response);
       } catch {
         response.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify({ error: 'Calendar settings are unavailable.' }));
+        response.end(JSON.stringify({ error: 'Settings are unavailable.' }));
         return;
       }
     }
@@ -170,7 +183,7 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
     const key = JSON.stringify(names);
     if (!live || live.key !== key) {
       live = { key, handle: openCalendarRoute(env, layout.snapshot, layout.activity, connection?.source(names),
-        () => connection ? layout.familyProfiles(connection.account) : []) };
+        () => layout.familySnapshot().profiles) };
     }
     return live.handle(request, response);
   };

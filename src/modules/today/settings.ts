@@ -35,8 +35,12 @@ export interface FamilyProfile {
   photo?: string;
 }
 
+export interface FamilySnapshot {
+  revision: number;
+  profiles: FamilyProfile[];
+}
+
 export interface CalendarSettingsSnapshot {
-  profiles?: FamilyProfile[];
   revision: number;
   configured: boolean;
   available: boolean;

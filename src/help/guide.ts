@@ -116,9 +116,14 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'In the phone console, open Settings → Integrations → Find calendars. Select your shared calendar, turn on Use in Meals and tap Apply.\nAdd Meals from the wall’s Module Tray. Plan recipes and notes in Mela. Meals shows today and the next six days, including empty dates. Wide shows a table. Narrow and Tall stack meals by day. Scroll for more days.',
   },
   {
+    id: 'family-profiles',
+    title: 'Family profiles',
+    summary: 'In the phone console, open Settings → Family and tap Add person. Enter a name and the email used for calendar invitations. Choose a photo, drag to center the face, adjust Zoom, and tap Use photo. Tap Apply to save. Only the cropped thumbnail is saved. Choose the original photo again to change the crop.\nMatching invitees appear beside events as photos or initials. Tap an event to see their names.',
+  },
+  {
     id: 'today-settings',
     title: 'Calendar settings',
-    summary: 'In the phone console, open Settings → Integrations and tap Find calendars. Connect each iCloud calendar, choose Show in Calendar and Countdown independently, then tap Apply. Under Family profiles, tap Add person, enter a name and invitation email, and optionally choose a photo. Tap Apply. Matching invitees appear beside events as photos or initials. Tap an event for their names. Events without matching attendees stay unchanged. On the wall, open Settings → Modules → Calendar to change visibility, colors, and the event limit.',
+    summary: 'In the phone console, open Settings → Integrations and tap Find calendars. Connect each iCloud calendar, choose Show in Calendar and Countdown independently, then tap Apply. On the wall, open Settings → Modules → Calendar to change visibility, colors, and the event limit.',
   },
   {
     id: 'today-look-ahead',
