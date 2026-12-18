@@ -74,9 +74,10 @@ const guides = {
   boxing: {
     title: 'Boxing',
     steps: [
-      ['Swipe to punch', 'Swipe up, inward or down on either side for high, mid or low. Use Q/A/Z for left or P/L/M for right. A clean hit interrupts a windup. Vary the height and pause when Pulse covers up.', <path d="M30 80V30l-12 12m12-12 12 12M60 56h40L88 44m12 12L88 68M130 30v50l-12-12m12 12 12-12" />],
-      ['Match the guard', 'Hold two fingers on the indicated side for mid. Slide both up for high or down for low. Or hold Space and use the arrows. A green cue means the guard matches. Blocking costs 3 health instead of 16.', <path d="M80 18l34 14q0 46-34 62Q46 78 46 32Z" />],
-      ['Dodge and counter', 'Swipe sideways from center to sway past jabs and uppercuts, or down to duck hooks. Use ←, → or ↓. Dodge for zero damage and punch back for a stronger counter. With Super full, swipe both sides up or press Q and P together.', <path d="M50 85V25L34 41m16-16 16 16M110 85V25L94 41m16-16 16 16" />],
+      ['Punch on the sides', 'Swipe up, sideways or down for high, mid or low. Use one finger for light punches or two together for slower, heavier ones. Two up on one side throws an uppercut. Use Q/A/Z or P/L/M and hold Shift for heavy.', <path d="M30 80V30l-12 12m12-12 12 12M60 56h40L88 44m12 12L88 68M130 30v50l-12-12m12 12 12-12" />],
+      ['Defend in the middle', 'Swipe with two fingers sideways to sway past jabs and uppercuts, or down to duck hooks. To block, hold one finger in the middle third and drag to match the side and height. Green means covered. A block costs 2 health, a dodge costs none. Use arrows to dodge or Space + arrows to guard.', <path d="M80 18l34 14q0 46-34 62Q46 78 46 32Z" />],
+      ['Read Pulse', 'A step back signals the next attack. Watch for the gold opening and hit that side and height for stars and 6 extra damage. Punch back after a dodge or block for a counter. With Super full, swipe up on both sides together or press Q and P.', <path d="M80 12l14 28 31 5-23 22 6 31-28-15-28 15 6-31-23-22 31-5Z" />],
+      ['Beat the count', 'Tap or press Space repeatedly to get up before ten. Drop Pulse with a Super or heavy counter for a KO. Three knockdowns in one round mean a TKO. After three 60-second rounds, most damage dealt wins on points.', <text x="80" y="74">10</text>],
     ],
   },
   plinko: {

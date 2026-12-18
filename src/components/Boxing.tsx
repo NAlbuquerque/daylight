@@ -1,9 +1,27 @@
 import { CircleHelp, RotateCcw, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useEffect, useReducer, useRef, type PointerEvent } from 'react';
-import { attacks, blockDamage, BoxingTouches, dodgeWindow, duration, fight, hitDamage, initialFight, matchesGuard, type Fight, type Guard, type Height } from '../domain/boxing';
+import {
+  attacks,
+  blockDamage,
+  dodgeWindow,
+  duration,
+  fight,
+  fighting,
+  hitDamage,
+  incoming,
+  initialFight,
+  matchesGuard,
+  pattern,
+  tapsNeeded,
+  type Fight,
+  type Guard,
+  type Height,
+} from '../domain/boxing';
+import { BoxingTouches } from '../domain/boxingTouches';
 import { useWallPageActive } from '../lib/wallPageActivity';
 import { Button } from '../ui/Controls';
 import { BoxingRing } from './BoxingRing';
+import { reactionDuration } from './boxing/expression';
 import { useBoxingSound } from './boxing/useBoxingSound';
 import './boxing.css';
 
@@ -11,24 +29,36 @@ const heights: Height[] = ['high', 'mid', 'low'];
 
 function fightMessage(state: Fight) {
   const { phase, impact, guard, dodge, blocked, dodged, last } = state;
-  if (!state.pulse) return 'You win!';
-  if (!state.you) return 'Pulse wins';
+  if (state.result) {
+    const { winner, reason } = state.result;
+    return winner === 'Draw' ? 'Draw on points' : `${winner === 'You' ? 'You win' : 'Pulse wins'} by ${reason}`;
+  }
+  if (phase === 'break') return `Round ${state.round + 1} coming up · +25 health`;
+  if (phase === 'down') return state.you ? 'Pulse is down!' : 'Tap to get up!';
   if (phase === 'strike') return dodged ? 'Dodged!' : blocked ? `Blocked −${blockDamage}` : `Hit −${hitDamage}`;
-  if (dodge) return dodge.direction === 'duck' ? 'Ducking' : 'Sway ' + dodge.direction;
-  if (impact === 'super') return 'Double uppercut!';
+  if (phase === 'retreat')
+    return (
+      pattern(state)
+        .map((i) => attacks[i].name)
+        .join(' → ') + ' coming'
+    );
+  if (phase === 'set') return `Gloves up · ${incoming(state).hand} ${incoming(state).name} next`;
   if (phase === 'windup') {
-    const attack = attacks[state.attack];
-    const cue = matchesGuard(guard, attack) ? 'Covered' : attack.name === 'Hook' ? 'Duck' : 'Sway';
+    const attack = incoming(state);
+    const cue = matchesGuard(guard, attack) ? 'Covered' : attack.name === 'Hook' ? '↓ Duck' : '↔ Sway';
     return `${attack.hand} ${attack.height} ${attack.name} · ${cue}`;
   }
+  if (dodge) return dodge.direction === 'duck' ? 'Ducking' : 'Sway ' + dodge.direction;
   if (guard) return `Guard · ${guard.hand} ${guard.height}`;
-  if (impact === 'deflected') return last && last.time < state.coverUntil ? 'Guarded!' : 'Change height';
+  if (impact === 'super') return 'Double uppercut!';
+  if (phase === 'cover') return 'Pulse covers up · Wait';
   if (phase === 'counter' && (blocked || dodged)) return 'Counter now!';
-  if (impact && last?.counter) return 'Counter hit!';
-  if (phase === 'stagger') return 'Staggered!';
-  if (phase === 'ready') return 'Swipe to fight';
-  if (impact && state.combo >= 3) return 'Pulse is covering';
-  return state.power === 100 ? 'Swipe both up!' : 'Two fingers · Slide to guard';
+  if (phase === 'stagger' && last?.precision) return 'Perfect timing! +6';
+  if (phase === 'stagger' && last?.counter) return 'Counter hit!';
+  if (phase === 'ready') return 'Swipe · 1 finger light · 2 heavy';
+  if (state.cover) return `Guarding ${state.cover} · Aim ${state.cover === 'high' ? 'low' : 'high'}`;
+  if (phase === 'stagger') return 'Staggered · Hit again!';
+  return state.power === 100 ? 'Swipe both sides up!' : '1 finger light · 2 heavy';
 }
 
 export function Boxing({ onHelp }: { onHelp: () => void }) {
@@ -36,9 +66,12 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
   const [state, dispatch] = useReducer(fight, initialFight);
   const { phase, impact, dodge, dodged, you, pulse, power, last } = state;
   const { muted, toggleMuted, unlock, close, swing } = useBoxingSound(active, state);
-  const attack = attacks[state.attack];
+  const attack = incoming(state);
   const phaseDuration = duration(state);
-  const over = !you || !pulse;
+  const over = phase === 'over';
+  const running = fighting(state);
+  const playing = running || phase === 'ready';
+  const pending = state.pending[0];
   const touches = useRef(new BoxingTouches());
   const keyboardGuard = useRef<Guard | null>(null);
 
@@ -63,32 +96,60 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
   }, [active]);
 
   useEffect(() => {
-    if (!active || over || phase === 'ready') return;
-    const whoosh = phase === 'windup' ? setTimeout(swing, phaseDuration - 135) : undefined;
-    const timer = setTimeout(() => dispatch({ type: 'advance', time: performance.now() }), phaseDuration);
-    return () => { clearTimeout(timer); clearTimeout(whoosh); };
-  }, [active, phase, phaseDuration, over, swing]);
+    if (!playing) release();
+  }, [playing]);
 
   useEffect(() => {
-    if (!active || !dodge || dodged) return;
+    if (!active || !running) return;
+    const clock = setInterval(() => dispatch({ type: 'tick' }), 1000);
+    return () => clearInterval(clock);
+  }, [active, running]);
+
+  useEffect(() => {
+    if (!active || !pending) return;
+    const timer = setTimeout(
+      () => dispatch({ type: 'land', swing: pending }),
+      Math.max(0, pending.due - performance.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [active, pending]);
+
+  useEffect(() => {
+    if (!active || !phaseDuration) return;
+    const whoosh = phase === 'windup' ? setTimeout(swing, phaseDuration - 135) : undefined;
+    const timer = setTimeout(
+      () => dispatch({ type: 'advance', time: performance.now(), pause: Math.random() < 0.5 ? 0 : 1 }),
+      phaseDuration,
+    );
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(whoosh);
+    };
+  }, [active, phase, phaseDuration, state.count, swing]);
+
+  useEffect(() => {
+    if (!active || !dodge || dodged || phase === 'windup' || phase === 'set') return;
     const timer = setTimeout(() => dispatch({ type: 'center' }), dodgeWindow);
     return () => clearTimeout(timer);
-  }, [active, dodge, dodged]);
+  }, [active, dodge, dodged, phase]);
 
   useEffect(() => {
     if (!active || !impact) return;
-    const timer = setTimeout(() => dispatch({ type: 'recover' }), impact === 'super' ? 420 : 180);
+    const timer = setTimeout(() => dispatch({ type: 'recover' }), reactionDuration(last));
     return () => clearTimeout(timer);
   }, [active, impact, last]);
 
   function swipe(e: PointerEvent<HTMLDivElement>) {
-    const punch = touches.current.move(e.pointerId, e.clientX, e.clientY, Math.min(42, e.currentTarget.clientWidth * .06));
+    const rect = e.currentTarget.getBoundingClientRect();
+    const punch = touches.current.move(e.pointerId, e.clientX - rect.left, e.clientY, rect.width);
     if (!punch) {
       if (touches.current.guard) syncGuard();
       return;
     }
     const time = performance.now();
-    dispatch('dodge' in punch ? { type: 'dodge', direction: punch.dodge, time } : { type: 'punch', ...punch, time });
+    dispatch(
+      'dodge' in punch ? { type: 'dodge', direction: punch.dodge, time } : { type: 'punch', ...punch, time },
+    );
   }
 
   function lift(e: PointerEvent<HTMLDivElement>) {
@@ -96,64 +157,182 @@ export function Boxing({ onHelp }: { onHelp: () => void }) {
     syncGuard();
   }
 
-  return <section className="boxing" aria-label="Boxing" data-active={active} data-phase={phase} data-guard={state.guard?.hand} data-target={phase === 'windup' ? attack.hand : undefined} data-covered={matchesGuard(state.guard, attack)} data-dodge={dodge?.direction} data-attack={attack.name} data-impact={impact} data-over={over}>
-    <header>
-      <div>You<meter min="0" max="100" value={you} aria-label="Your health" /></div>
-      <Button aria-label="How to play Boxing" onClick={onHelp}><CircleHelp /></Button>
-      <Button aria-label={muted ? 'Enable boxing sound' : 'Mute boxing sound'} onClick={toggleMuted}>
-        {muted ? <VolumeX /> : <Volume2 />}
-      </Button>
-      <Button aria-label="Restart Boxing" onClick={() => { release(); close(); dispatch({ type: 'reset' }); }}><RotateCcw /></Button>
-      <div>Pulse<meter min="0" max="100" value={pulse} aria-label="Pulse health" /></div>
-    </header>
-    <div className="boxing-play" role="application" aria-label="Boxing ring. Swipe or use Q A Z and P L M to punch. Use left and right arrows to sway, down to duck, and Space plus arrows to position your guard."
-      tabIndex={0} data-wall-swipe="local" onContextMenu={e => e.preventDefault()}
-      onPointerDown={e => {
-        if (over || e.button !== 0) return;
-        unlock();
-        const zone = e.currentTarget;
-        zone.setPointerCapture(e.pointerId);
-        const rect = zone.getBoundingClientRect();
-        const x = (e.clientX - rect.left) / rect.width;
-        touches.current.start(e.pointerId, x < .5 ? 'left' : 'right', e.clientX, e.clientY, Math.abs(x - .5) <= .1);
-        syncGuard();
-      }}
-      onPointerMove={swipe} onPointerUp={e => { unlock(); swipe(e); lift(e); }} onPointerCancel={lift} onLostPointerCapture={lift}
-      onBlur={release}
-      onKeyDown={e => {
-        const index = 'qazplm'.indexOf(e.key.toLowerCase());
-        const direction = e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : e.key === 'ArrowDown' ? 'duck' : null;
-        if (index < 0 && e.key !== ' ' && !direction && !(keyboardGuard.current && e.key === 'ArrowUp')) return;
-        e.preventDefault();
-        if (e.repeat) return;
-        unlock();
-        if (e.key === ' ' || keyboardGuard.current) {
-          const guard = keyboardGuard.current ?? { hand: 'left', height: 'mid' };
-          if (index >= 0) keyboardGuard.current = { hand: index < 3 ? 'left' : 'right', height: heights[index % 3] };
-          else if (direction === 'left' || direction === 'right') keyboardGuard.current = { ...guard, hand: direction };
-          else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-            const next = heights.indexOf(guard.height) + (e.key === 'ArrowUp' ? -1 : 1);
-            keyboardGuard.current = { ...guard, height: heights[next] ?? guard.height };
-          } else keyboardGuard.current = guard;
+  return (
+    <section
+      className="boxing"
+      aria-label="Boxing"
+      data-active={active}
+      data-phase={phase}
+      data-guard={state.guard?.hand}
+      data-target={phase === 'windup' ? attack.hand : undefined}
+      data-covered={matchesGuard(state.guard, attack)}
+      data-dodge={dodge?.direction}
+      data-attack={attack.name}
+      data-impact={impact}
+      data-over={over}
+      data-down={!you ? 'you' : !pulse ? 'pulse' : undefined}
+      data-cover={state.cover}
+    >
+      <header>
+        <div>
+          You <small>{state.youDown} down</small>
+          <meter min="0" max="100" value={you} aria-label="Your health" />
+        </div>
+        <Button aria-label="How to play Boxing" onClick={onHelp}>
+          <CircleHelp />
+        </Button>
+        <Button aria-label={muted ? 'Enable boxing sound' : 'Mute boxing sound'} onClick={toggleMuted}>
+          {muted ? <VolumeX /> : <Volume2 />}
+        </Button>
+        <Button
+          aria-label="Restart Boxing"
+          onClick={() => {
+            release();
+            close();
+            dispatch({ type: 'reset' });
+          }}
+        >
+          <RotateCcw />
+        </Button>
+        <div>
+          Pulse <small>{state.pulseDown} down</small>
+          <meter min="0" max="100" value={pulse} aria-label="Pulse health" />
+        </div>
+        <div className="boxing-power" data-full={power === 100}>
+          <Zap fill="currentColor" />
+          <span>{power === 100 ? 'Both ↑' : 'Super'}</span>
+          <meter aria-label="Super charge" min="0" max="100" value={power} />
+        </div>
+        <b className="boxing-clock">
+          Round {state.round}/3&emsp;{Math.floor(state.seconds / 60)}:{String(state.seconds % 60).padStart(2, '0')}
+        </b>
+        <div className="boxing-score">
+          Pts&ensp;<span aria-label="Your points">{state.youPoints}</span> –{' '}
+          <span aria-label="Pulse points">{state.pulsePoints}</span>
+        </div>
+      </header>
+      <div
+        className="boxing-play"
+        role="application"
+        aria-label="Boxing ring. Swipe or use Q A Z and P L M to punch. Hold Shift for heavy punches. Tap Space to get up. Use left and right arrows to sway, down to duck, and Space plus arrows to position your guard."
+        tabIndex={0}
+        data-wall-swipe="local"
+        onContextMenu={(e) => e.preventDefault()}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          if (phase === 'down' && !you) dispatch({ type: 'rise' });
+          if (!playing) return;
+          unlock();
+          const zone = e.currentTarget;
+          zone.setPointerCapture(e.pointerId);
+          const rect = zone.getBoundingClientRect();
+          touches.current.start(e.pointerId, e.clientX - rect.left, e.clientY, rect.width);
           syncGuard();
-        } else if (direction) dispatch({ type: 'dodge', direction, time: performance.now() });
-        else dispatch({ type: 'punch', hand: index < 3 ? 'left' : 'right', height: heights[index%3], time: performance.now() });
-      }}
-      onKeyUp={e => {
-        if (e.key === ' ') {
-          keyboardGuard.current = null;
-          syncGuard();
-        }
-      }}>
-      {active && <BoxingRing state={state} />}
-      <strong role="status">{fightMessage(state)}</strong>
-      <div className="boxing-zones">
-        <div>{state.guard?.hand === 'left' ? 'Guard' : '← Sway'}<span>{state.guard?.hand === 'left' ? 'Left · ' + state.guard.height : '↑ High\u2003→ Mid\u2003↓ Low'}</span></div>
-        <div>↔<span>↓ Duck</span></div>
-        <div>{state.guard?.hand === 'right' ? 'Guard' : 'Sway →'}<span>{state.guard?.hand === 'right' ? 'Right · ' + state.guard.height : '↑ High\u2003← Mid\u2003↓ Low'}</span></div>
+        }}
+        onPointerMove={swipe}
+        onPointerUp={(e) => {
+          unlock();
+          swipe(e);
+          lift(e);
+        }}
+        onPointerCancel={lift}
+        onLostPointerCapture={lift}
+        onBlur={release}
+        onKeyDown={(e) => {
+          const index = 'qazplm'.indexOf(e.key.toLowerCase());
+          const direction =
+            e.key === 'ArrowLeft'
+              ? 'left'
+              : e.key === 'ArrowRight'
+                ? 'right'
+                : e.key === 'ArrowDown'
+                  ? 'duck'
+                  : null;
+          if (index < 0 && e.key !== ' ' && !direction && !(keyboardGuard.current && e.key === 'ArrowUp')) return;
+          e.preventDefault();
+          if (e.repeat) return;
+          if (phase === 'down' && (e.key === ' ' || index >= 0)) dispatch({ type: 'rise' });
+          if (!playing) return;
+          unlock();
+          if (e.key === ' ' || keyboardGuard.current) {
+            const guard = keyboardGuard.current ?? { hand: 'left', height: 'mid' };
+            if (index >= 0)
+              keyboardGuard.current = { hand: index < 3 ? 'left' : 'right', height: heights[index % 3] };
+            else if (direction === 'left' || direction === 'right')
+              keyboardGuard.current = { ...guard, hand: direction };
+            else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              const next = heights.indexOf(guard.height) + (e.key === 'ArrowUp' ? -1 : 1);
+              keyboardGuard.current = { ...guard, height: heights[next] ?? guard.height };
+            } else keyboardGuard.current = guard;
+            syncGuard();
+          } else if (direction) dispatch({ type: 'dodge', direction, time: performance.now() });
+          else
+            dispatch({
+              type: 'punch',
+              hand: index < 3 ? 'left' : 'right',
+              height: heights[index % 3],
+              heavy: e.shiftKey,
+              time: performance.now(),
+            });
+        }}
+        onKeyUp={(e) => {
+          if (e.key === ' ') {
+            keyboardGuard.current = null;
+            syncGuard();
+          }
+        }}
+      >
+        {active && <BoxingRing state={state} />}
+        {phase === 'windup' && (
+          <div className="boxing-opening">
+            Open · {attack.hand} {attack.opening}
+          </div>
+        )}
+        {active && phase === 'windup' && (
+          <div className="boxing-tell" key={state.step} style={{ animationDuration: phaseDuration + 'ms' }} />
+        )}
+        {!playing && (
+          <div className="boxing-count">
+            {phase === 'break'
+              ? `End of round ${state.round}`
+              : phase === 'down'
+                ? state.count || 'Down!'
+                : state.result?.reason}
+            {phase === 'down' && !you && (
+              <span>
+                Tap to rise · {state.taps}/{tapsNeeded(state)}
+              </span>
+            )}
+          </div>
+        )}
+        <strong role="status">{fightMessage(state)}</strong>
+        <div className="boxing-zones">
+          <div>
+            Left<span>↑ High&emsp;↔ Mid&emsp;↓ Low</span>
+            <span>2 ↑ Uppercut</span>
+          </div>
+          <div>
+            {state.guard ? state.guard.hand + ' ' + state.guard.height : (dodge?.direction ?? 'Defense')}
+            <span>1 drag · Guard</span>
+            <span>2 ↔ Sway&emsp;↓ Duck</span>
+          </div>
+          <div>
+            Right<span>↑ High&emsp;↔ Mid&emsp;↓ Low</span>
+            <span>2 ↑ Uppercut</span>
+          </div>
+        </div>
       </div>
-      <div className="boxing-power"><Zap fill="currentColor" /> Super <meter aria-label="Super charge" min="0" max="100" value={power} /></div>
-    </div>
-    {over && <Button className="boxing-again" onClick={() => { unlock(); dispatch({ type: 'reset' }); }}>Rematch</Button>}
-  </section>;
+      {over && (
+        <Button
+          className="boxing-again"
+          onClick={() => {
+            close();
+            dispatch({ type: 'reset' });
+          }}
+        >
+          Rematch
+        </Button>
+      )}
+    </section>
+  );
 }

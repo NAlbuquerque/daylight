@@ -13,30 +13,46 @@
   font-weight: 900;
   text-transform: uppercase;
 }
-.boxing header, .boxing-power, .boxing-zones {
+.boxing header, .boxing-zones {
   width: min(94%, 70dvh);
   margin-inline: auto;
   display: flex;
   align-items: center;
   gap: min(2vw, 2dvh);
 }
-.boxing header div { flex: 1; color: var(--accent); text-align: left; }
-.boxing header div:last-child { color: var(--pink); text-align: right; }
+.boxing header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto) minmax(0, 1fr);
+  row-gap: .28em;
+  font-variant-numeric: tabular-nums;
+}
+.boxing header div:first-child { color: var(--accent); text-align: left; }
+.boxing header div:nth-child(5) { color: var(--pink); text-align: right; }
 .boxing header button { padding: .3em; min-width: 48px; min-height: 48px; }
 .boxing meter { display: block; width: 100%; height: .45em; appearance: none; color: inherit; }
 .boxing meter::-webkit-meter-bar { background: #24212e; border: none; border-radius: 1em; height: 100%; }
 .boxing meter::-webkit-meter-optimum-value { background: currentColor; box-shadow: 0 0 .45em currentColor; border-radius: 1em; }
-.boxing-play { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; touch-action: none; cursor: crosshair; }
+.boxing-play { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; touch-action: none; cursor: crosshair; }
 .boxing-play:focus-visible { outline: 4px solid var(--accent); outline-offset: -5px; }
 .boxing-play > * { pointer-events: none; }
 .boxing-ring { min-height: 0; flex: 1; width: min(100%, 74dvh); }
 .boxing-play strong { font-size: .86em; font-weight: 900; text-shadow: 0 0 .5em #93c5ff99; margin: .3em 0; }
 .boxing-zones { color: var(--accent); }
-.boxing-zones div { flex: 1; background: linear-gradient(#0b203a, #020911); border-radius: .65em; padding: .28em 0; }
-.boxing-zones span { display: block; font-size: .51em; white-space: nowrap; color: white; text-transform: none; }
-.boxing-power { margin-top: .85em; color: #ffdf64; font-size: .65em; }
-.boxing-power meter { flex: 1; height: .55em; }
-.boxing .boxing-again { position: absolute; top: 48%; left: 50%; transform: translate(-50%,-50%); font-size: 1em; }
+.boxing-zones div { flex: 1; min-width: 0; background: linear-gradient(#0b203a, #020911); border-radius: .65em; padding: .28em 0; }
+.boxing-zones span { display: block; font-size: .48em; white-space: nowrap; color: white; text-transform: none; }
+.boxing-power {
+  display: flex;
+  align-items: center;
+  gap: .24em;
+  color: #ffdf64;
+  font-size: .55em;
+  white-space: nowrap;
+}
+.boxing-power svg { width: 1em; height: 1em; }
+.boxing-power[data-full="true"] { text-shadow: 0 0 .5em #ffcc32; }
+.boxing-power[data-full="true"] meter { box-shadow: 0 0 .65em #ffcc32; border-radius: 1em; }
+.boxing-power meter { flex: 1; min-width: 0; height: .8em; }
+.boxing .boxing-again { position: absolute; top: 57%; left: 50%; transform: translate(-50%,-50%); font-size: 1em; }
 .boxing-ropes { filter: drop-shadow(0 0 5px #942fff); }
 .boxing-pulse { filter: drop-shadow(0 0 7px #ff0077); }
 .boxing-fist { filter: drop-shadow(0 0 7px #008aff); transition: transform 105ms ease-out; }
@@ -54,14 +70,12 @@
 @media (prefers-reduced-motion: reduce) {
   .boxing-body, .boxing-jab, .boxing-fist { transition: none; }
 }
-.boxing-zones div:nth-child(2) { flex: 0 0 19%; }
-.boxing[data-dodge="left"] .boxing-zones div:first-child,
-.boxing[data-dodge="duck"] .boxing-zones div:nth-child(2),
-.boxing[data-dodge="right"] .boxing-zones div:last-child {
+.boxing-zones div:nth-child(2) { color: #ffdf64; background: linear-gradient(#30243b, #0e0917); }
+.boxing[data-dodge] .boxing-zones div:nth-child(2) {
   background: var(--accent);
   color: var(--accent-on);
 }
-.boxing[data-dodge] .boxing-zones span { color: inherit; }
+.boxing[data-dodge] .boxing-zones div:nth-child(2) span { color: inherit; }
 .boxing:is([data-phase="stagger"], [data-phase="counter"]) strong { color: #ffdf64; }
 @media (prefers-reduced-motion: no-preference) {
   .boxing-pulse { transition: transform 110ms ease-out; }
@@ -84,3 +98,47 @@
 .boxing[data-target="right"] .boxing-zones div:last-child {
   box-shadow: inset 0 0 0 4px var(--cue-color);
 }
+.boxing header small { font-size: .43em; opacity: .85; white-space: nowrap; }
+.boxing-clock { grid-column: 2 / 5; font-size: .58em; }
+.boxing-score { text-align: right; font-size: .58em; }
+@media (max-width: 440px) {
+  .boxing-power:not([data-full="true"]) span { display: none; }
+  .boxing header small { display: block; }
+}
+.boxing-score span:first-child { color: var(--accent); }
+.boxing-score span:last-child { color: var(--pink); }
+.boxing-count, .boxing-opening {
+  position: absolute;
+  top: 30%;
+  padding: .1em .6em;
+  background: #080418e8;
+  border-radius: .5em;
+  font-size: 1.7em;
+  color: #ffdf64;
+}
+.boxing-count span { display: block; font-size: .52em; color: white; }
+.boxing-opening { top: 3%; font-size: .72em; border: 2px solid currentColor; }
+.boxing-tell {
+  width: min(88%, 62dvh);
+  height: .16em;
+  margin-top: -.16em;
+  background: var(--cue-color);
+  border-radius: 1em;
+  box-shadow: 0 0 .4em var(--cue-color);
+}
+.boxing-stars { animation: boxing-stars 1s forwards; }
+@keyframes boxing-stars { 85% { opacity: 1; } 100% { opacity: 0; } }
+.boxing[data-phase="retreat"] .boxing-pulse { transform-origin: 300px 400px; transform: scale(.76); }
+.boxing[data-down="pulse"] .boxing-pulse { transform: translateY(140px) rotate(25deg); transform-origin: center; }
+.boxing:is([data-phase="cover"], [data-phase="set"], [data-cover="high"]:not([data-phase="windup"])) .boxing-jab { transform: translate(250px,156px); }
+.boxing[data-cover="mid"]:not([data-phase="windup"]) .boxing-jab { transform: translate(250px,268px); }
+.boxing[data-cover="low"]:not([data-phase="windup"]) .boxing-jab { transform: translate(250px,350px); }
+@media (prefers-reduced-motion: no-preference) {
+  .boxing-tell { animation-name: boxing-fuse; animation-timing-function: linear; animation-fill-mode: forwards; }
+}
+@keyframes boxing-fuse { to { transform: scaleX(0); } }
+.boxing-cameras { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .boxing-cameras { animation: boxing-photo .28s .09s ease-out; filter: drop-shadow(0 0 8px #b1ecff); }
+}
+@keyframes boxing-photo { 10% { opacity: 1; } 100% { opacity: 0; } }

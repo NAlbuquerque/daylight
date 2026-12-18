@@ -39,11 +39,11 @@ export function createRing(canvas: HTMLCanvasElement, read: () => Fight) {
     frame = 0;
     const state = read();
     if (phase !== state.phase) {
+      if (phase !== 'down' || state.phase !== 'over') phaseStart = now;
       phase = state.phase;
-      phaseStart = now;
     }
     const dt = Math.max(0, now - previous);
-    const over = !state.you || !state.pulse;
+    const over = phase === 'over' || phase === 'down' || phase === 'break';
     const direction = motion.matches ? null : state.dodge?.direction;
     target.set(direction === 'left' ? -1 : direction === 'right' ? 1 : 0, direction === 'duck' ? 1 : 0);
     const side = state.guard?.hand;
@@ -53,7 +53,8 @@ export function createRing(canvas: HTMLCanvasElement, read: () => Fight) {
       guard.right !== Number(side === 'right') ||
       guardY !== nextY ||
       !lean.equals(target);
-    const recent = state.last && now - state.last.time < 900;
+    const bonusAge = state.bonusAt !== null ? now - state.bonusAt : Infinity;
+    const recent = bonusAge < 1050 || Object.values(state.punches).some((p) => now - p.time < 1000);
     const idle = phase === 'ready' || phase === 'idle';
     if (idle && !moving && !recent && dt < 1000 / 30 - 1 && !motion.matches && !over) {
       schedule();
@@ -69,26 +70,30 @@ export function createRing(canvas: HTMLCanvasElement, read: () => Fight) {
     // The opponent aims at the original position, so a miss passes the camera.
     lean.lerp(target, 1 - Math.exp(-dt / (direction ? 42 : 65)));
     if (lean.distanceToSquared(target) < 0.0001) lean.copy(target);
+    const down = !state.you && !motion.matches ? T.MathUtils.smoothstep(now - phaseStart, 0, 570) : 0;
     const x = lean.x * 0.51,
-      y = -lean.y * 0.49;
+      y = -lean.y * 0.49 - down * 0.78;
     camera.position.set(x + pose.shake, 1.46 + y + pose.shake * 0.52, 3.15);
-    camera.rotation.set(-0.104 - y * 0.24, x * 0.21, lean.x * 0.095 + pose.shake * 0.45);
+    camera.rotation.set(-0.104 - y * 0.24, x * 0.21, lean.x * 0.095 + pose.shake * 0.45 + down * 0.35);
     for (const { node, forearm } of rig.hands) {
       node.position.x += x * 0.76;
       node.position.y += y * 0.83;
       forearm.position.x += x * 0.76;
       forearm.position.y += y * 0.83;
     }
+    const flashing = ring.cameras(motion.matches ? null : state.reaction, now);
+    ring.bonus(rig.head.position, bonusAge, motion.matches);
     ring.halo.position.copy(rig.head.position);
     ring.halo.position.z -= 0.27;
     ring.impact(motion.matches ? Infinity : pose.sinceHit, pose.target, !!state.last?.special);
     ring.flash.material.opacity = pose.flash * 0.68;
     renderer.render(scene, camera);
     if (
+      flashing ||
       moving ||
       recent ||
       (!over && (!motion.matches || !idle)) ||
-      (over && phase === 'strike' && now - phaseStart < 300)
+      (!state.you && now - phaseStart < 600)
     )
       schedule();
   }
@@ -102,13 +107,13 @@ export function createRing(canvas: HTMLCanvasElement, read: () => Fight) {
       motion.removeEventListener('change', schedule);
       cancelAnimationFrame(frame);
       const resources = new Set<T.BufferGeometry | T.Material>();
-      scene.traverse(node => {
+      scene.traverse((node) => {
         if (node instanceof T.Mesh || node instanceof T.Sprite || node instanceof T.Points) {
           resources.add(node.geometry);
           resources.add(node.material);
         }
       });
-      resources.forEach(r => r.dispose());
+      resources.forEach((r) => r.dispose());
       ring.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

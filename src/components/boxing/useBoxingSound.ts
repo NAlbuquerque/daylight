@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { contact, type Fight } from '../../domain/boxing';
+import { createCrowd } from './crowd';
+import type { Fight } from '../../domain/boxing';
 
 // A short band of moving air and a separate leather transient over a low
 // pitched thump. Generate the noise once per context, without audio files.
@@ -34,8 +35,8 @@ function createSound() {
     burst(context.currentTime, 2350, 310, 0.26, 0.069, 0.23);
   }
 
-  function hit(kind: 'guard' | 'punch' | 'heavy', delay = 0) {
-    const when = context.currentTime + delay;
+  function hit(kind: 'guard' | 'punch' | 'heavy') {
+    const when = context.currentTime;
     const block = kind === 'guard',
       heavy = kind === 'heavy';
     const length = heavy ? 0.31 : block ? 0.095 : 0.18;
@@ -49,13 +50,28 @@ function createSound() {
     body.stop(when + length);
   }
 
-  return { context, swing, hit };
+  function chime(notes: number[]) {
+    notes.forEach((frequency, i) => {
+      const tone = context.createOscillator();
+      const start = context.currentTime + i * 0.065;
+      tone.frequency.value = frequency;
+      tone.connect(envelope(start, 0.11, 0.008, 0.45));
+      tone.start(start);
+      tone.stop(start + 0.45);
+    });
+  }
+
+  return { context, swing, hit, chime, crowd: createCrowd(context) };
 }
 
-export function useBoxingSound(active: boolean, { phase, last, blocked, dodged }: Fight) {
+export function useBoxingSound(
+  active: boolean,
+  { phase, last, blocked, dodged, punches, you, reaction, result }: Fight,
+) {
   const [muted, setMuted] = useState(false);
   const audio = useRef<ReturnType<typeof createSound> | null>(null);
   const close = useCallback(() => {
+    audio.current?.crowd.dispose();
     void audio.current?.context.close().catch(() => {});
     audio.current = null;
   }, []);
@@ -68,7 +84,10 @@ export function useBoxingSound(active: boolean, { phase, last, blocked, dodged }
   function unlock(enabling = false) {
     if (!active || (muted && !enabling) || !window.AudioContext) return;
     try {
-      audio.current ??= createSound();
+      if (!audio.current) {
+        audio.current = createSound();
+        audio.current.crowd.playMatch(phase !== 'ready' && phase !== 'over');
+      }
       const { context } = audio.current;
       if (context.state === 'suspended') void context.resume().catch(() => {});
     } catch {
@@ -77,16 +96,28 @@ export function useBoxingSound(active: boolean, { phase, last, blocked, dodged }
   }
 
   useEffect(() => {
-    const sound = audio.current;
-    if (!last || !sound) return;
-    sound.swing();
-    const delay = Math.max(0, last.time + contact[last.special ? 'super' : last.height] - performance.now());
-    sound.hit(last.deflected ? 'guard' : last.special || last.counter ? 'heavy' : 'punch', delay / 1000);
+    audio.current?.crowd.playMatch(phase !== 'ready' && phase !== 'over');
+  }, [phase]);
+
+  useEffect(() => {
+    if (reaction) audio.current?.crowd.react(reaction.level);
+  }, [reaction]);
+
+  useEffect(() => {
+    if (punches.left || punches.right) audio.current?.swing();
+  }, [punches]);
+
+  useEffect(() => {
+    if (!last || last.missed) return;
+    audio.current?.hit(last.deflected ? 'guard' : last.special || last.heavy || last.counter ? 'heavy' : 'punch');
+    if (last.precision) audio.current?.chime([880, 1109, 1319]);
   }, [last]);
 
   useEffect(() => {
     if (phase === 'strike' && !dodged) audio.current?.hit(blocked ? 'guard' : 'punch');
-  }, [phase, blocked, dodged]);
+    if ((phase === 'down' || result?.reason === 'TKO') && !you) audio.current?.hit('heavy');
+    if (phase === 'break' || phase === 'over') audio.current?.chime([784, 789, 1568]);
+  }, [phase, blocked, dodged, you, result]);
 
   function toggleMuted() {
     if (muted) unlock(true);

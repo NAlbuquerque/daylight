@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { lipPoint, lipSteps, type expression } from './expression';
 
 export const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const up = v(0, 1, 0);
@@ -88,6 +89,34 @@ function padding(rows: number[][]) {
   return geometry;
 }
 
+// A single reusable ribbon follows the sphere as the jaw opens and closes.
+function mouth(head: T.Group) {
+  const geometry = new T.BufferGeometry();
+  const vertices = new T.BufferAttribute(new Float32Array(lipSteps * 6), 3).setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute('position', vertices);
+  const triangles = [];
+  for (let i = 0; i < lipSteps; i++) {
+    const a = i * 2,
+      b = ((i + 1) % lipSteps) * 2;
+    triangles.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  geometry.setIndex(triangles);
+  mesh(head, geometry, new T.MeshBasicMaterial({ color: '#ff9aca', side: T.DoubleSide })).frustumCulled = false;
+  let previous: number | undefined;
+  return (pose: ReturnType<typeof expression>, now: number, instant: boolean) => {
+    const blend = instant || previous === undefined ? 1 : 1 - Math.exp(-(now - previous) / 38);
+    previous = now;
+    for (let i = 0; i < vertices.count; i++) {
+      const edge = i % 2 ? -0.009 : 0.01;
+      const goal = lipPoint(pose, Math.floor(i / 2), edge);
+      const x = T.MathUtils.lerp(vertices.getX(i), goal.x, blend);
+      const y = T.MathUtils.lerp(vertices.getY(i), goal.y, blend);
+      vertices.setXYZ(i, x, y, Math.sqrt(0.325 ** 2 - x * x - y * y));
+    }
+    vertices.needsUpdate = true;
+  };
+}
+
 export function models(scene: T.Scene) {
   const ball = new T.SphereGeometry(1, 32, 22);
   const flat = (color: string) => new T.MeshBasicMaterial({ color });
@@ -165,7 +194,7 @@ export function models(scene: T.Scene) {
     slit.rotation.y = side * 0.39;
     slit.scale.x = side;
   }
-  const smile = tube(head, [v(-0.043, -0.139, 0.286), v(0.027, -0.141, 0.287), v(0.093, -0.103, 0.29)], 0.009, neon);
+  const setMouth = mouth(head);
   const ribbons = group(head);
   ribbons.position.set(0.28, 0.09, -0.07);
   for (const side of [-1, 1]) {
@@ -198,7 +227,7 @@ export function models(scene: T.Scene) {
   );
   const spine = mesh(scene, limb, pink);
   spine.scale.x = spine.scale.z = 1.35;
-  const legs = [-1, 1].map(side => {
+  const legs = [-1, 1].map((side) => {
     const shorts = mesh(scene, new T.CylinderGeometry(0.108, 0.134, 1, 20), dark);
     const hem = mesh(scene, new T.CylinderGeometry(0.132, 0.137, 1, 20, 1, true), neon);
     const thigh = mesh(scene, limb, pink),
@@ -214,7 +243,7 @@ export function models(scene: T.Scene) {
     for (let i = 0; i < 3; i++) mesh(foot, stripe, neon, 0, 0.076 - i * 0.027, 0.108 + i * 0.044).scale.x = 1.6;
     return { side, thigh, shin, shorts, hem, knee, foot };
   });
-  const arms = [-1, 1].map(side => {
+  const arms = [-1, 1].map((side) => {
     const elbow = mesh(scene, ball, pink);
     elbow.scale.setScalar(0.042);
     return { side, elbow, upper: mesh(scene, limb, pink), ...glove(side, false) };
@@ -223,5 +252,5 @@ export function models(scene: T.Scene) {
     const side = i ? 1 : -1;
     return { side, hand, ...glove(side, true) };
   });
-  return { head, eyes, smile, ribbons, hips, spine, legs, arms, hands };
+  return { head, eyes, setMouth, ribbons, hips, spine, legs, arms, hands };
 }

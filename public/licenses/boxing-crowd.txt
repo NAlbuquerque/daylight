@@ -1,0 +1,17 @@
+Boxing crowd audio
+==================
+
+The bundled crowd.mp3 contains edited excerpts of these CC0 recordings.
+
+Crowd reaction at ice hockey match by icmusic
+https://freesound.org/people/icmusic/sounds/268932/
+Ambient loop and three short reactions
+
+cheering and clapping crowd 1 by AlaskaRobotics
+https://freesound.org/people/AlaskaRobotics/sounds/221568/
+Cheers and applause
+
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The excerpts were trimmed, filtered, level matched, faded and mixed to mono.

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { expression, lipPoint, lipSteps } from './boxing/expression';
 import type { createRing } from './boxing/scene';
-import { attacks, type Fight } from '../domain/boxing';
+import { incoming as nextAttack, type Fight } from '../domain/boxing';
 
 function Glove({ blue = false }: { blue?: boolean }) {
   return <g fill={blue ? 'url(#box-blue)' : 'url(#box-pink)'} stroke={blue ? '#96e6ff' : '#ff9cce'} strokeWidth="6">
@@ -46,9 +47,14 @@ export function BoxingRing({ state }: { state: Fight }) {
 
 function FlatRing({ state }: { state: Fight }) {
   const { phase, guard, impact, last } = state;
-  const incoming = attacks[state.attack];
+  const incoming = nextAttack(state);
   const levels = { high: 196, mid: 343, low: 475 };
   const targets = { low: 350, mid: 267, high: 154 };
+  const pose = expression(state, impact ? 0 : Infinity, 0);
+  const mouth = Array.from({ length: lipSteps }, (_, i) => {
+    const { x, y } = lipPoint(pose, i);
+    return `${310 + x * 280},${133 - y * 280}`;
+  }).join(' ');
   return <svg className="boxing-ring" viewBox="0 0 600 680" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
     <defs>
       {(['pink','blue'] as const).map(color => <radialGradient key={color} id={'box-' + color} cx=".34" cy=".26" r=".8">
@@ -66,6 +72,10 @@ function FlatRing({ state }: { state: Fight }) {
     <ellipse cx="300" cy="491" rx="430" ry="189" fill="url(#box-mat)" />
     <g className="boxing-ropes">
       {Array.from({length: 48}, (_, i) => <circle key={i} cx={i * 83 % 600} cy={143 + i * 53 % 99} r={2+i%4} fill="#c378ff" opacity={.12 + i%5*.09} />)}
+      {state.reaction && <g key={state.reaction.time} className="boxing-cameras" fill="white">
+        <path d="M62 139l4 23 22 5-22 4-4 23-4-23-22-4 22-5Z" />
+        {state.reaction.level > 1 && <path d="M516 168l4 18 18 4-18 4-4 18-4-18-18-4 18-4Z" />}
+      </g>}
       {[235,291,347,403].map(y => <path key={y} d={`M0 ${y+ (330-y)*.25} Q300 ${y+20} 600 ${y+ (330-y)*.25}`} stroke="#ac51ec" strokeWidth="5" fill="none"/>)}
       {[30,570].map(x => <rect key={x} x={x-11} y="221" width="22" height="207" rx="9" fill="#291040" stroke="#a649ca" strokeWidth="3" />)}
     </g>
@@ -84,7 +94,7 @@ function FlatRing({ state }: { state: Fight }) {
           <circle cx="310" cy="124" r="92" fill="#150315" strokeWidth="10" />
           <path d="M389 100Q469 42 504 80Q465 71 402 128Q455 110 482 157Q440 138 392 139Z M213 85Q310 67 405 92L410 126Q315 107 210 122Z" stroke="none" fill="url(#box-band)" />
           <path d={phase === 'windup' ? 'M254 129l41 22m-29-13 11 13M364 129l-40 22m27-13-11 13' : 'M257 130l33 19q-21 20-33-19M364 130l-33 19q21 20 33-19'} fill="white" stroke="#ffb0d5" strokeWidth="5" />
-          <path d={impact === 'hit' || impact === 'super' ? 'M301 186q10-14 24 0' : 'M298 181q25 12 45-9'} strokeWidth="5" />
+          <polygon points={mouth} strokeWidth="5" />
         </g>
         <g transform={incoming.hand === 'right' ? 'translate(600 0) scale(-1 1)' : undefined}>
         <g transform="translate(429 203) rotate(19) scale(-.77 .77)"><Glove /></g>
@@ -104,7 +114,10 @@ function FlatRing({ state }: { state: Fight }) {
         </g>
       </g>;
     })}
-    {impact && last && <g transform={`translate(300 ${targets[last.height]})`} stroke={impact === 'super' ? '#ffde52' : '#fff'} strokeWidth="5">
+    {state.bonusAt !== null && <g className="boxing-stars" key={state.bonusAt} fill="#ffdf53">
+      {[212, 300, 388].map(x => <path key={x} transform={`translate(${x} ${x === 300 ? 20 : 42})`} d="M0-22 6-7 23-7 10 4 14 20 0 11-14 20-10 4-23-7-6-7Z" />)}
+    </g>}
+    {impact && last && !last.missed && <g transform={`translate(300 ${targets[last.height]})`} stroke={impact === 'super' ? '#ffde52' : '#fff'} strokeWidth="5">
       {Array.from({length: 12}, (_, i) => <path key={i} transform={`rotate(${30*i})`} d={i%2 ? 'M0-64v-16' : 'M0-54v-50'}/>)}
     </g>}
   </svg>;

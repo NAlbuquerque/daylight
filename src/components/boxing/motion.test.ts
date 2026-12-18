@@ -26,3 +26,11 @@ it('loads below resting height for an uppercut and lets guard override extension
   expect(new Vector3(0, 1, 0).applyQuaternion(hit.wrist).y).toBeGreaterThan(0.8);
   expect(glovePose(1, 'super', 210, 1, 0, false).position.z).toBeGreaterThan(hit.position.z);
 });
+
+it('loads a single heavy high punch below the jab and turns the palm upward at contact', () => {
+  const upper = (time: number) => glovePose(1, 'high', time, 0, 0, false, 1.34, true);
+  expect(upper(125).position.y).toBeLessThan(upper(0).position.y);
+  expect(upper(285).position.y).toBeGreaterThan(1.8);
+  expect(new Vector3(0, 1, 0).applyQuaternion(upper(285).wrist).y).toBeGreaterThan(0.8);
+  expect(upper(720)).toEqual(upper(0));
+});
