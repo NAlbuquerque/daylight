@@ -1,3 +1,4 @@
+import { openWallHealth } from './wallHealth.ts';
 import { handlesPhotos } from './photos.ts';
 import { handlesScreenSaver } from './screen-saver.ts';
 import { openWallVideoRoute } from './wall-video.ts';
@@ -26,7 +27,8 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
 // Read once at startup. The updater swaps the application directory before restarting us.
 const wallScript = /src="(\/assets\/[^"]+\.js)"/.exec(readFileSync(join(dist, 'index.html'), 'utf8'))?.[1];
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
-const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request), layout.reportDisplay);
+const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request), layout.reportDisplay,
+  openWallHealth(layout.activity.logger('system').log));
 const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked, {
   activity: layout.activity,
   restart: process.env.INVOCATION_ID ? restartService : undefined,

@@ -190,4 +190,12 @@ On the wall, open **Settings → Raspberry Pi**. On a phone, open **Overview →
 
 For an existing installation, run the latest Pi installer once to install and enable the systemd reboot and shutdown units. The in-app updater alone cannot install these units. The installer preserves the Daylight database and settings. If a power request fails, check `journalctl -u daylight-reboot -u daylight-shutdown -b` on the Pi.
 
+### Wall recovery
+
+The local wall checks for missing content every 15 seconds and allows 30 seconds for startup. A failed render or missing wall opens the dashboard after three seconds. Automatic page retries are limited to once per five minutes in the same tab. Tap **Open dashboard** to retry manually.
+
+The kiosk launcher restarts Chromium after 90 seconds without a wall response. After two attempts, it waits for five minutes of healthy reports before allowing more restarts. This check is off in window mode. After updating an existing installation, log out and back in or reboot once to load the new launcher. Page recovery works as soon as the wall loads the new release.
+
+Check **Activity → General log** on the phone for wall errors, unexpected Chromium exits and recovery messages. Browser reports include the app, error type and available bundle locations. The wall cannot detect every display fault, such as an unpowered monitor.
+
 Check startup with `systemctl status daylight` and `journalctl -u daylight -b`. To return to the regular desktop on the next login, remove the `daylight-kiosk` line from the kiosk user’s `labwc/autostart` file.

@@ -1,3 +1,4 @@
+import type { openWallHealth } from './wallHealth.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 
@@ -5,7 +6,8 @@ type BrowserMode = 'kiosk' | 'window';
 const launcherTimeout = 8000;
 const switchTimeout = 12000;
 
-export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean, reportDisplay?: (params: URLSearchParams) => string) {
+export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean, reportDisplay?: (params: URLSearchParams) => string,
+  health?: ReturnType<typeof openWallHealth>) {
   let launcher: { mode: BrowserMode; seen: number } | undefined;
   let pending: { mode: BrowserMode; expires: number } | undefined;
 
@@ -32,14 +34,20 @@ export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean,
         return send(403, { error: 'Launcher access required.' });
       }
       if (mode !== 'kiosk' && mode !== 'window') return send(400, { error: 'Invalid browser mode.' });
+      const watch = params.get('watch') === '1' && mode === 'kiosk' && !pending;
+      const restart = health?.check(now, watch, params.get('crashed') === '1');
       launcher = { mode, seen: now };
       if (pending?.mode === mode) pending = undefined;
       const display = params.has('display') && reportDisplay ? ' ' + reportDisplay(params) : '';
       return response.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })
-        .end((pending?.mode ?? mode) + display);
+        .end((restart ? 'restart' : pending?.mode ?? mode) + display);
     }
 
     if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });
+    if (health && params.has('wall')) {
+      if (!health.report(params, now)) return send(400, { error: 'Invalid wall report.' });
+      return response.writeHead(204).end();
+    }
     if (!canSwitch(request)) return send(401, { error: 'Unlock Daylight to change kiosk mode.' });
     if (mode !== 'kiosk' && mode !== 'window') return send(400, { error: 'Invalid browser mode.' });
     if (!launcher) return send(503, { error: 'The kiosk launcher is unavailable.' });

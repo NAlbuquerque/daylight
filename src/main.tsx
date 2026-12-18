@@ -3,15 +3,24 @@ import { createRoot } from 'react-dom/client';
 import { applyAppearance, readAppearance } from './ui/appearance';
 import { applyTextSize, readTextSize, textSizeKey } from './ui/textSize';
 import { installDragScroll } from './ui/dragScroll';
+import { watchWall } from './lib/wallRecovery';
 import './ui/theme.css';
 import './styles.css';
 
 installDragScroll(document);
 applyAppearance(readAppearance());
 applyTextSize(readTextSize());
-const root = createRoot(document.getElementById('root')!);
+const container = document.getElementById('root')!;
 const query = new URLSearchParams(window.location.search);
 const view = query.get('view');
+const recovery = import.meta.env.PROD && window === window.top && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  && !['touch', 'upload', 'video', 'manage', 'edit'].includes(view ?? '') ? watchWall(container) : undefined;
+const root = createRoot(container, recovery ? {
+  onUncaughtError(error) {
+    console.error(error);
+    recovery('render', error);
+  },
+} : undefined);
 if (import.meta.env.DEV && view === 'modules') {
   window.addEventListener('storage', ({ key }) => {
     if (key === textSizeKey || key === null) applyTextSize(readTextSize());
@@ -49,5 +58,8 @@ if (import.meta.env.DEV && view === 'modules') {
 } else {
   void import('./App').then(({ App }) => {
     root.render(<StrictMode><App /></StrictMode>);
+  }).catch((error) => {
+    if (!recovery) throw error;
+    recovery('startup', error);
   });
 }

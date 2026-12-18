@@ -715,3 +715,17 @@
   @keyframes arrange-controls-in { from { opacity: 0; translate: 0 7px; } }
   @keyframes arrange-drop-in { from { opacity: 0; scale: .9; } }
 }
+
+.wall-recovery {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  background: var(--canvas);
+  color: var(--text);
+  text-align: center;
+}
+.wall-recovery h1 { font-size: var(--type-app-title); }

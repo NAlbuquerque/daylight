@@ -9,7 +9,8 @@ import { openKioskRoute } from './kiosk.ts';
 
 it('switches the launched browser in both directions and restricts who can switch it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'daylight-kiosk-'));
-  const server = createServer(openKioskRoute((request) => request.headers.cookie === 'admin=test')).listen(0, '127.0.0.1');
+  const health = { check: vi.fn(() => false), report: vi.fn(() => true) };
+  const server = createServer(openKioskRoute((request) => request.headers.cookie === 'admin=test', undefined, health)).listen(0, '127.0.0.1');
   let launcher: ReturnType<typeof spawn> | undefined;
   try {
     await once(server, 'listening');
@@ -29,6 +30,12 @@ it('switches the launched browser in both directions and restricts who can switc
     expect((await change('window', { ...authorized, 'X-Forwarded-For': '192.168.1.10' })).status).toBe(403);
     expect((await change('window', { ...authorized, 'X-Daylight-Launcher': '1' })).status).toBe(403);
     expect((await change('invalid')).status).toBe(400);
+
+    const report = (headers: Record<string, string>) => fetch(endpoint + '?wall=ready&view=wall', { method: 'POST', headers });
+    expect((await report({ Origin: 'http://outside.test' })).status).toBe(403);
+    expect((await report({ Origin: origin, 'X-Forwarded-For': '192.168.1.10' })).status).toBe(403);
+    expect((await report({ Origin: origin })).status).toBe(204);
+    expect(health.report).toHaveBeenCalledOnce();
 
     const log = join(dir, 'chromium.log');
     writeFileSync(log, '');
@@ -58,6 +65,9 @@ while :; do /bin/sleep 0.05; done
     await checkLaunch('window', 2);
     expect((await change('kiosk')).status).toBe(202);
     await checkLaunch('kiosk', 3);
+    expect(health.check).toHaveBeenCalledWith(expect.any(Number), true, false);
+    health.check.mockReturnValueOnce(true);
+    await checkLaunch('kiosk', 4);
     const launches = readFileSync(log, 'utf8').trim().split('\n');
     expect(launches.every((launch) => launch.includes(`--user-data-dir=${dir}/daylight/chromium`))).toBe(true);
   } finally {

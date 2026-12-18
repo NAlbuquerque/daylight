@@ -26,6 +26,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → App lock.\nOn the wall, open Settings → About to find Help, the installed version, and software updates. On your phone, open Overview. Under Software update, tap Check for updates. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nTo refresh the current page, open Settings → Browser → Reload browser.',
   },
   {
+    id: 'wall-recovery',
+    title: 'Recover a blank wall',
+    summary: 'If the wall fails to open or loses its content, Daylight tries to reopen the dashboard. If the problem repeats, tap Open dashboard to retry. Unsaved edits may be lost.\nIf the kiosk stops responding for 90 seconds, the Pi can restart Chromium up to twice. On your phone, open Activity → General log to check failures and recoveries.',
+  },
+  {
     id: 'send-youtube',
     title: 'Send and control wall video',
     summary: 'To cast from YouTube, open Settings → Video on the wall, turn on experimental casting and apply with your edit PIN. Use a trusted network because casting skips the PIN. Close Settings, tap Cast in YouTube on the same Wi-Fi and choose Daylight or your device name. Disconnect to return to the dashboard.\nTo send a link instead, unlock the phone console with your edit PIN and open Video, or scan the QR code under Settings → Video on the wall. Paste a YouTube link and tap Send video. The remote shows the video title and playback status. Use it to play, pause, skip 15 seconds, mute, or set the volume.\nOpening a video dismisses the wall screen saver and keeps it off while the player is open. If autoplay is blocked, tap Play on the wall. Tap the floating X in the upper-right corner of the wall or the close button on your phone to return to Daylight.',

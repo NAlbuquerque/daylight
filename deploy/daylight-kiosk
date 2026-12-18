@@ -82,18 +82,20 @@ apply_rotation() {
 }
 
 mode=kiosk
+crashed=0
 heartbeat() {
   local reply connector target seconds previous report=$display
   requested=$mode
   if [[ $display == ready ]]; then report="ready&output=$output&rotation=$rotation"; fi
   if ! reply=$(curl --fail --silent --max-time 1 --request POST --header 'X-Daylight-Launcher: 1' \
-      "$base_url/api/kiosk?mode=$mode&display=$report"); then
+      "$base_url/api/kiosk?mode=$mode&watch=1&crashed=$crashed&display=$report"); then
     if [[ $rollback && $SECONDS -ge $deadline ]]; then
       read_display
       apply_rotation "$rollback" "$prior_rotation"
     fi
     return 0
   fi
+  crashed=0
   read -r requested connector target seconds previous <<< "$reply"
   if [[ $connector == auto || $connector == probe || -z $connector ]]; then
     if [[ $rollback ]]; then
@@ -125,9 +127,20 @@ while ((failures < 3)); do
     --disable-background-mode --user-data-dir="$profile" "$base_url/" 9>&- &
   browser_pid=$!
   next_mode=$mode
+  restarting=false
 
   while kill -0 "$browser_pid" 2>/dev/null; do
     heartbeat
+    if [[ $requested == restart ]]; then
+      restarting=true
+      kill -TERM "$browser_pid" 2>/dev/null || true
+      for attempt in {1..10}; do
+        if ! kill -0 "$browser_pid" 2>/dev/null; then break; fi
+        sleep 0.5
+      done
+      kill -KILL "$browser_pid" 2>/dev/null || true
+      break
+    fi
     if [[ $requested != "$mode" && ($requested == kiosk || $requested == window) ]]; then
       if kill -HUP "$browser_pid" 2>/dev/null; then
         next_mode=$requested
@@ -140,12 +153,15 @@ while ((failures < 3)); do
   status=0
   wait "$browser_pid" || status=$?
   browser_pid=
+  if "$restarting"; then continue; fi
   if [[ $next_mode != "$mode" ]]; then
     mode=$next_mode
     failures=0
     continue
   fi
   if ((status == 0)); then exit 0; fi
+  crashed=1
+  heartbeat
   failures=$((failures + 1))
   sleep 3
 done
