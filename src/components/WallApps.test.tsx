@@ -1128,7 +1128,7 @@ it('shifts icons on hold and drag, persists the order, and keeps Settings fixed'
       .toEqual(['letter-board', 'dashboard']);
     touch(row, 'pointerup', 130, 25, 400);
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(
-      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard', 'plinko'],
+      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard', 'plinko', 'boxing'],
     );
     expect(row.nextElementSibling?.textContent).toBe('Apps');
     expect(row.parentElement?.lastElementChild?.textContent).toBe('Settings');

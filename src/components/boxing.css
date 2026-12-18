@@ -1,0 +1,57 @@
+.boxing {
+  color-scheme: dark;
+  position: relative;
+  height: 100dvh;
+  padding: min(6dvh, var(--wall-tray-clearance)) 0;
+  background: black;
+  color: white;
+  text-align: center;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  font-size: min(4.5vw, 3.4dvh);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+.boxing header, .boxing-power, .boxing-zones {
+  width: min(94%, 70dvh);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: min(2vw, 2dvh);
+}
+.boxing header div { flex: 1; color: var(--accent); text-align: left; }
+.boxing header div:last-child { color: var(--pink); text-align: right; }
+.boxing header button { padding: .3em; min-width: 48px; min-height: 48px; }
+.boxing meter { display: block; width: 100%; height: .45em; appearance: none; color: inherit; }
+.boxing meter::-webkit-meter-bar { background: #24212e; border: none; border-radius: 1em; height: 100%; }
+.boxing meter::-webkit-meter-optimum-value { background: currentColor; box-shadow: 0 0 .45em currentColor; border-radius: 1em; }
+.boxing-play { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; touch-action: none; cursor: crosshair; }
+.boxing-play:focus-visible { outline: 4px solid var(--accent); outline-offset: -5px; }
+.boxing-play > * { pointer-events: none; }
+.boxing-ring { min-height: 0; flex: 1; width: min(100%, 74dvh); }
+.boxing-play strong { font-size: .86em; font-weight: 900; text-shadow: 0 0 .5em #93c5ff99; margin: .3em 0; }
+.boxing[data-phase="windup"] strong { color: var(--pink); }
+.boxing-zones { color: var(--accent); }
+.boxing-zones div { flex: 1; background: linear-gradient(#0b203a, #020911); border-radius: .65em; padding: .28em 0; }
+.boxing-zones span { display: block; font-size: .58em; color: white; text-transform: none; }
+.boxing-power { margin-top: .85em; color: #ffdf64; font-size: .65em; }
+.boxing-power meter { flex: 1; height: .55em; }
+.boxing .boxing-again { position: absolute; top: 48%; left: 50%; transform: translate(-50%,-50%); font-size: 1em; }
+.boxing-ropes { filter: drop-shadow(0 0 5px #942fff); }
+.boxing-pulse { filter: drop-shadow(0 0 7px #ff0077); }
+.boxing-fist { filter: drop-shadow(0 0 7px #008aff); transition: transform 105ms ease-out; }
+.boxing-jab { transform: translate(172px,234px) rotate(-24deg) scale(1.05); transition: transform 150ms; }
+.boxing-body { transform-origin: 291px 341px; transition: transform 95ms; }
+.boxing[data-phase="windup"] .boxing-jab { transform: translate(139px,167px) rotate(-40deg) scale(.76); }
+.boxing[data-phase="windup"] .boxing-head { filter: drop-shadow(0 0 10px #ff2560); }
+.boxing[data-phase="strike"] .boxing-jab { transform: translate(277px,290px) scale(2); }
+.boxing[data-impact="deflected"] .boxing-jab { transform: translate(276px,197px) scale(1.2); }
+.boxing:is([data-impact="hit"], [data-impact="super"]) .boxing-body { transform: rotate(10deg) scale(.94); }
+@media (prefers-reduced-motion: no-preference) {
+  .boxing[data-phase="idle"][data-impact=""][data-over="false"] .boxing-body { animation: boxing-bob .66s ease-in-out infinite alternate; }
+}
+@keyframes boxing-bob { to { transform: translate(9px,10px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .boxing-body, .boxing-jab, .boxing-fist { transition: none; }
+}

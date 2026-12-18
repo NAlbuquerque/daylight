@@ -36,6 +36,7 @@
     "react-markdown": "^10.1.0",
     "saxes": "^6.0.0",
     "temporal-polyfill": "^1.0.8",
+    "three": "^0.180.0",
     "tsdav": "^2.5.2",
     "vite": "^7.1.4",
     "yt-cast-receiver": "^2.1.0"
@@ -45,6 +46,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
+    "@types/three": "^0.180.0",
     "esbuild": "^0.28.2",
     "eslint": "^9.34.0",
     "eslint-plugin-react-hooks": "^5.2.0",

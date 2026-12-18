@@ -1,0 +1,28 @@
+import { expect, it } from 'vitest';
+import { Vector3 } from 'three';
+import { glovePose } from './motion';
+
+it.each([-1, 1])('turns glove %i over for a jab and arcs inward for a hook', side => {
+  const rest = glovePose(side, 'high', 0, 0, 0, false);
+  const jab = glovePose(side, 'high', 125, 0, 0, false);
+  const swing = glovePose(side, 'mid', 90, 0, 0, false);
+  const hook = glovePose(side, 'mid', 145, 0, 0, false);
+  const low = glovePose(side, 'low', 140, 0, 0, false);
+  expect(jab.position.y).toBeGreaterThan(hook.position.y);
+  expect(low.position.y).toBeLessThan(hook.position.y);
+  expect(jab.position.z).toBeLessThan(rest.position.z);
+  expect(jab.wrist.angleTo(rest.wrist)).toBeGreaterThan(0.7);
+  expect(Math.abs(swing.position.x)).toBeGreaterThan(Math.abs(rest.position.x));
+  expect(new Vector3(0, 1, 0).applyQuaternion(hook.wrist).x * side).toBeLessThan(-0.7);
+  expect(glovePose(side, 'mid', 350, 0, 0, false)).toEqual(rest);
+});
+
+it('loads below resting height for an uppercut and lets guard override extension', () => {
+  const rest = glovePose(1, 'super', 0, 0, 0, false);
+  const load = glovePose(1, 'super', 83, 0, 0, false);
+  const hit = glovePose(1, 'super', 210, 0, 0, false);
+  expect(load.position.y).toBeLessThan(rest.position.y);
+  expect(hit.position.y).toBeGreaterThan(rest.position.y);
+  expect(new Vector3(0, 1, 0).applyQuaternion(hit.wrist).y).toBeGreaterThan(0.8);
+  expect(glovePose(1, 'super', 210, 1, 0, false).position.z).toBeGreaterThan(hit.position.z);
+});
