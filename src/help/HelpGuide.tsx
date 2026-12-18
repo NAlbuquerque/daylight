@@ -5,7 +5,7 @@ import { Reader, ReaderPages } from './Reader';
 
 const chapters = [
   { id: 'start', title: 'Getting started', topics: ['wall-dock', 'dashboard-shortcut', 'scroll-panels', 'wall-notifications', 'app-tray-order', 'phone-console'] },
-  { id: 'dashboard', title: 'Dashboard & display', topics: ['arrange', 'hidden-modules', 'appearance', 'display-orientation', 'auto-rotate-display', 'regional-settings', 'clock', 'time-weather'] },
+  { id: 'dashboard', title: 'Dashboard & display', topics: ['arrange', 'hidden-modules', 'appearance', 'display-orientation', 'auto-rotate-display', 'regional-settings', 'clock', 'time-weather', 'word'] },
   { id: 'calendar', title: 'Calendar & meals', topics: ['calendar-app', 'today-settings', 'family-profiles', 'today-look-ahead', 'next-up', 'today-travel', 'meals'] },
   { id: 'boards', title: 'Letter Board & photos', topics: ['letter-board', 'photos', 'screen-saver'] },
   { id: 'home', title: 'Home & weather', topics: ['indoor-home', 'front-door', 'weather-app', 'presence-display'] },

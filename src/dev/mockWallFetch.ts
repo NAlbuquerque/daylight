@@ -51,6 +51,7 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
       { id: 'home', enabled: true, size: 'medium' },
       { id: 'countdown', enabled: true, size: 'medium' },
       { id: 'photos', enabled: false, size: 'medium' },
+      { id: 'word', enabled: false, size: 'medium' },
     ] },
   };
   const home: Extract<HomeSnapshot, { status: 'ready' }> = {

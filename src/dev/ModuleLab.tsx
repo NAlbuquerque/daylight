@@ -32,6 +32,10 @@ function countdownFixture(eventType: CountdownEventType, title: string, startsAt
 }
 
 const fixtures: Record<ModuleId, Record<string, Fixture>> = {
+  word: {
+    typical: { label: 'Illustrated', data: { word: 'flabbergasted' } },
+    long: { label: 'Long word', data: { word: 'higgledy-piggledy' } },
+  },
   photos: { typical: { label: 'Latest photo', data: { photo: coast } }, empty: { label: 'Empty' } },
   meals: mealFixtures,
   clock: { typical: { ...typical, data: { clock: new Date('2026-12-06T07:42:00-05:00') } } },

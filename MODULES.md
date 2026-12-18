@@ -86,6 +86,7 @@ This inventory records the shipped IDs, links, and settings relationships that a
 | --- | --- | --- | --- |
 | Dashboard | Shell | `dashboard` → `wall` | Layout and regional preferences owned by the shell |
 | Clock | `clock` · wide · enabled | — | — |
+| Word of the Day | `word` · medium · disabled | — | — |
 | Weather | `weather` · wide · enabled, `time-weather` · wide · disabled | `weather` → `weather` | — |
 | Calendar and Countdown | `agenda` · wide · enabled, `countdown` · medium · enabled | `calendar` → `calendar` | `agenda` · both cards and Calendar app |
 | Home | `home` · medium · enabled | `home` → `home` | `home` · card and app |

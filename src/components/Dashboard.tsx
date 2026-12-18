@@ -5,7 +5,7 @@ import { defaultArrangeHoldMs } from '../domain/uiConfig';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
-import { CalendarDays, Check, Clock, CloudSun, EyeOff, House, Images, Music2, Timer, Utensils } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, Clock, CloudSun, EyeOff, House, Images, Music2, Timer, Utensils } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -55,7 +55,7 @@ interface Props {
 type Gesture = { pointer: number; source: ModuleId; x: number; y: number; kind: 'move' | 'add' };
 
 type DropPreview = ModuleDrop & { axis: 'horizontal' | 'vertical' };
-const moduleIcons = { clock: Clock, weather: CloudSun, 'time-weather': CloudSun, agenda: CalendarDays, home: House, countdown: Timer, sonos: Music2, photos: Images, meals: Utensils };
+const moduleIcons = { clock: Clock, weather: CloudSun, 'time-weather': CloudSun, agenda: CalendarDays, home: House, countdown: Timer, sonos: Music2, photos: Images, meals: Utensils, word: BookOpen };
 const arrangeSizes = [
   { size: 'medium', label: 'Narrow' },
   { size: 'wide', label: 'Wide' },

@@ -11,6 +11,7 @@ export const moduleCatalog = {
   'time-weather': { label: 'Time & Weather', defaultSize: 'wide' },
   meals: { label: 'Meals', defaultSize: 'wide' },
   photos: { label: 'Photos', defaultSize: 'medium' },
+  word: { label: 'Word of the Day', defaultSize: 'medium' },
 } as const satisfies Record<string, { label: string; defaultSize: ModuleSize }>;
 
 export type ModuleId = keyof typeof moduleCatalog;

@@ -76,6 +76,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Tap Apps → Edit tray. Select the apps to keep in the tray, then tap Done. Other apps appear only while open. Your choices and order stay on this browser. Press and hold an app icon in the tray, then drag it left or right.\nWith a keyboard, focus an icon and use Alt and the arrow keys.',
   },
   {
+    id: 'word',
+    title: 'Word of the Day',
+    summary: 'Add Word of the Day from the Module Tray in Arrange and tap Apply. Each browser shuffles a year of words with playful definitions for middle schoolers and up. A new word appears at midnight in the dashboard time zone. Tap the card to reveal the skip icon, then tap the icon to move the word to the back of the pile. Tap Picture when available to see a cartoon.',
+  },
+  {
     id: 'photos',
     title: 'Photos',
     summary: 'Open Apps → Photos. On the same network, scan the + tile with your phone and choose one or more photos. You can also upload from Settings in the phone console.\nTap a photo to fit it on a black screen. Tap again to return. The trash icon moves photos to Removed, where you can restore them. The optional dashboard card shows the latest photo.',

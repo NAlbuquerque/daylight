@@ -13,6 +13,7 @@ const sources: Record<ActivitySource, string> = {
   home: moduleCatalog.home.label,
   countdown: 'Next up',
   photos: moduleCatalog.photos.label,
+  word: moduleCatalog.word.label,
   meals: moduleCatalog.meals.label,
   sonos: moduleCatalog.sonos.label,
   'letter-board': 'Letter Board',

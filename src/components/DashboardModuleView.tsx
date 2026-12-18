@@ -1,3 +1,5 @@
+import { DailyWord } from '../modules/word/DailyWord';
+import type { Word } from '../modules/word/deck';
 import { Skeleton } from '../ui/Skeleton';
 import '../modules/photos/photos.css';
 import { Ghost, Heart, Images, Sparkles, TreePine } from 'lucide-react';
@@ -27,6 +29,7 @@ import { todayFixtures } from '../modules/today/fixtures';
 import { defaultTodaySettings } from '../modules/today/settings';
 
 export interface DashboardModuleData {
+  word?: Word;
   clock?: Date;
   home?: HomeSnapshot;
   thermostatHistory?: ThermostatHistory | null;
@@ -152,6 +155,7 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
   switch (id) {
     case 'sonos': return <SonosCard state={data?.sonos} onOpen={onOpenSonos} controls={sonosControls}
       favorites={sonosFavorites} layout={moduleSettings?.sonos?.layout} />;
+    case 'word': return <DailyWord timeZone={preferences.timeZone} sample={data?.word} />;
     case 'clock': return <Clock preferences={preferences} sampleTime={data?.clock} />;
     case 'time-weather': return <TimeWeather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;
     case 'weather': return <Weather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;

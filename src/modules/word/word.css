@@ -1,0 +1,49 @@
+.module.daily-word {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  text-align: center;
+  padding: clamp(8px, 5cqi, 22px);
+  background: radial-gradient(ellipse at top left, var(--accent-soft), transparent 72%), var(--surface);
+}
+.daily-word > span {
+  font-size: var(--type-supporting);
+  font-weight: 700;
+  color: var(--accent);
+}
+.daily-word > [aria-live] {
+  align-content: safe center;
+  overflow: auto;
+  padding-block: 4px;
+}
+.module.daily-word h2 {
+  color: var(--pink);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  font-weight: 850;
+}
+.daily-word p {
+  font-size: var(--type-body);
+  line-height: 1.25;
+  text-wrap: balance;
+  margin: .4em 0 0;
+}
+.word-actions, .word-actions .ui-button, .word-picture form {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.word-actions { min-height: var(--touch-target); }
+.word-actions .ui-button { position: relative; min-width: var(--touch-target); }
+.word-actions .ui-button[aria-label="Skip word"] { position: absolute; right: clamp(8px, 5cqi, 22px); }
+.word-picture { width: min(92vw, 480px); padding: 16px; }
+.word-picture::backdrop { background: var(--scrim); }
+.word-picture form { justify-content: space-between; font-size: var(--type-section-title); overflow-wrap: anywhere; }
+.word-picture figure { margin: 12px 0; }
+.word-picture figcaption { margin-top: 12px; font-size: var(--type-body); text-wrap: balance; }
+@container (width < 260px) {
+  .module.daily-word { padding: 8px; }
+  .daily-word p { font-size: var(--type-supporting); }
+  .word-actions .ui-button { padding-inline: 6px; }
+  .word-actions span { display: none; }
+}

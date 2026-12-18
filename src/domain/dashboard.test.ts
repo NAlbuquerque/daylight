@@ -56,6 +56,13 @@ describe('dashboard layout', () => {
     }
   });
 
+  it('adds Word of the Day hidden without disturbing saved cards', () => {
+    const modules = defaultConfiguration.modules.filter(({ id }) => id !== 'word').reverse();
+    expect(readDashboardConfiguration({ ...defaultConfiguration, modules })).toEqual({
+      ...defaultConfiguration, modules: [...modules, { id: 'word', enabled: false, size: 'medium' }],
+    });
+  });
+
   it('adds Photos without changing saved modules or settings', () => {
     const modules = defaultConfiguration.modules.filter(({ id }) => id !== 'photos').reverse();
     expect(readDashboardConfiguration({ ...defaultConfiguration, modules })).toEqual({
@@ -74,7 +81,7 @@ describe('dashboard layout', () => {
 
   it('moves a module to the target module position', () => {
     const reordered = moveModuleTo(defaultConfiguration.modules, 'countdown', { target: 'agenda', side: 'before' });
-    expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home', 'sonos', 'time-weather', 'meals', 'photos']);
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'weather', 'countdown', 'agenda', 'home', 'sonos', 'time-weather', 'meals', 'photos', 'word']);
   });
 
   it('inserts after a target and keeps hidden slots in place', () => {
@@ -82,7 +89,7 @@ describe('dashboard layout', () => {
       module.id === 'agenda' ? { ...module, enabled: false } : module,
     );
     const reordered = moveModuleTo(modules, 'weather', { target: 'home', side: 'after' });
-    expect(reordered.map((module) => module.id)).toEqual(['clock', 'home', 'agenda', 'weather', 'countdown', 'sonos', 'time-weather', 'meals', 'photos']);
+    expect(reordered.map((module) => module.id)).toEqual(['clock', 'home', 'agenda', 'weather', 'countdown', 'sonos', 'time-weather', 'meals', 'photos', 'word']);
     expect(reordered[2]).toBe(modules[2]);
     expect(moveModuleTo(reordered, 'weather', { target: 'home', side: 'after' })).toBe(reordered);
   });
