@@ -259,13 +259,13 @@ function CompactCard({ state, onOpen, controls, onBrowseFavorites }: CardProps &
           </div>
           {!stopped && <PlaybackSource context={ready?.playbackContext} />}
           {(controls && ready || onBrowseFavorites) && <div className="sonos-card-actions">
-            {controls && ready ? <PlaybackControls state={ready} {...controls} showVolume={false} onBrowseFavorites={browseInActions} />
+            {controls && ready ? <PlaybackControls state={ready} pending={controls.pending} send={controls.send} showVolume={false} onBrowseFavorites={browseInActions} />
               : onBrowseFavorites && <CompactFavoritesButton onClick={onBrowseFavorites} />}
           </div>}
           {!!ready?.rooms.length || (controls && ready?.volume !== undefined) ? (
             <div className="sonos-card-output">
               {ready && <PlayingRooms rooms={ready.rooms} transport={ready.transport} />}
-              {controls && ready?.volume !== undefined && <GroupVolume volume={ready.volume} {...controls} />}
+              {controls && ready?.volume !== undefined && <GroupVolume volume={ready.volume} pending={controls.pending} send={controls.send} />}
             </div>
           ) : null}
           {controls?.error && <small className="sonos-card-error" role="alert">{controls.error}</small>}
@@ -476,7 +476,7 @@ function VinylCard({ state, controls, onOpen, quickPlayback, deckOnly }: CardPro
         aria-label={expanded ? 'Hide Sonos controls' : 'Show Sonos controls'} aria-expanded={expanded}
         aria-controls={controlId} onClick={() => setExpanded(!expanded)} />}
       {!deckOnly && <div id={controlId} className="sonos-vinyl-controls" inert={!expanded || !controls || !ready}>
-        {controls && ready && <PlaybackControls state={ready} {...controls} verticalVolume />}
+        {controls && ready && <PlaybackControls state={ready} pending={controls.pending} send={controls.send} verticalVolume />}
         {onOpen && <Button variant="quiet" shape="circle" className="sonos-vinyl-full" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
       </div>}
     </div>
