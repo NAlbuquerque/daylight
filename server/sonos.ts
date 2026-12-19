@@ -276,6 +276,20 @@ export function createSonos(seed: string, request = fetch) {
     }
   }
 
+  // Each pair keeps the same repeat setting when shuffle changes.
+  const playModes = [
+    ['NORMAL', 'SHUFFLE_NOREPEAT'],
+    ['REPEAT_ALL', 'SHUFFLE'],
+    ['REPEAT_ONE', 'SHUFFLE_REPEAT_ONE'],
+  ];
+
+  async function readPlayMode(ip: string) {
+    const settings = await soap(ip, 'AVTransport', 'GetTransportSettings', instance, 1000);
+    const mode = settings.find(({ name }) => name === 'PlayMode')?.text.trim();
+    const pair = mode && playModes.find((modes) => modes.includes(mode));
+    return pair ? { pair, shuffle: mode === pair[1] } : undefined;
+  }
+
   async function queueIsActive({ ip, id }: Group) {
     const media = await soap(ip, 'AVTransport', 'GetMediaInfo', instance);
     return media.some(({ name, text }) => name === 'CurrentURI' && text.trim() === `x-rincon-queue:${id}#0`);
@@ -370,8 +384,19 @@ export function createSonos(seed: string, request = fetch) {
         const index = (current ?? 1) - 1;
         return browseQueue(group, start === 'nearby' ? Math.max(0, index - 1) : Math.floor(index / count) * count, count);
       });
-      const [tracks, current] = await Promise.all([page, position]);
-      return { status: 'ready', ...tracks, current };
+      const [tracks, current, mode] = await Promise.all([page, position, readPlayMode(group.ip).catch(() => undefined)]);
+      return { status: 'ready', ...tracks, current, shuffle: mode?.shuffle };
+    },
+    async setShuffle(enabled: boolean, target?: string) {
+      const group = await displayedGroup(target);
+      if (!await queueIsActive(group)) return false;
+      const mode = await readPlayMode(group.ip);
+      if (!mode) return false;
+      if (mode.shuffle !== enabled) {
+        await soap(group.ip, 'AVTransport', 'SetPlayMode', instance
+          + `<NewPlayMode>${mode.pair[enabled ? 1 : 0]}</NewPlayMode>`);
+      }
+      return true;
     },
     async playQueueTrack(number: number, key: string, target?: string) {
       const group = await displayedGroup(target);
@@ -619,6 +644,10 @@ export function openSonosRoute(address?: string) {
       } else if (mute !== null) {
         if (mute !== '0' && mute !== '1') return send(400, { error: 'Invalid mute setting.' });
         await sonos.setMute(mute === '1', target);
+      } else if (query.has('shuffle')) {
+        const shuffle = query.get('shuffle');
+        if (shuffle !== '0' && shuffle !== '1') return send(400, { error: 'Invalid shuffle setting.' });
+        if (!await sonos.setShuffle(shuffle === '1', target)) return send(409, { error: 'Shuffle is unavailable for this source.' });
       } else if (query.has('queueTrack')) {
         const number = query.get('queueTrack') ?? '';
         const key = query.get('queueKey') ?? '';

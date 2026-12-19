@@ -304,6 +304,9 @@ it('controls selected rooms and transfers coordination while regrouping', async 
 it('browses and plays only verified tracks in the active local queue', async () => {
   const ip = '192.168.1.10';
   let source = 'x-rincon-queue:speaker#0';
+  let playMode = 'NORMAL';
+  let modeReads = 0;
+  const modeWrites: string[] = [];
   let title = 'Second track';
   let artwork = '/getaa?u=cover';
   let current = 1;
@@ -315,6 +318,16 @@ it('browses and plays only verified tracks in the active local queue', async () 
       <ZoneGroupMember UUID="speaker" ZoneName="Kitchen" Location="http://${ip}:1400/device"/>
     </ZoneGroup></ZoneGroups>]]></ZoneGroupState>`);
     if (action === 'GetMediaInfo') return soap(`<CurrentURI>${source}</CurrentURI>`);
+    if (action === 'GetTransportSettings') {
+      modeReads++;
+      if (!playMode) return new Response('', { status: 500 });
+      return soap(`<PlayMode>${playMode}</PlayMode>`);
+    }
+    if (action === 'SetPlayMode') {
+      playMode = String(options?.body).match(/<NewPlayMode>([^<]+)</)?.[1] ?? '';
+      modeWrites.push(playMode);
+      return soap('<Result/>');
+    }
     if (action === 'GetPositionInfo') return soap(`<Track>${current}</Track>`);
     if (action === 'Browse') {
       expect(options?.body).toContain('<ObjectID>Q:0</ObjectID>');
@@ -346,12 +359,33 @@ it('browses and plays only verified tracks in the active local queue', async () 
   await expect(sonos.queue('current', 'speaker', 1)).resolves.toMatchObject({
     status: 'ready', current: 2, tracks: [{ number: 2 }],
   });
+  expect(queue.shuffle).toBe(false);
+  expect(modeReads).toBe(4);
+  playMode = '';
+  await expect(sonos.queue(0, 'speaker')).resolves.toMatchObject({ status: 'ready', shuffle: undefined });
+  playMode = 'REPEAT_ALL';
+  await expect(sonos.setShuffle(true, 'speaker')).resolves.toBe(true);
+  await expect(sonos.queue(0, 'speaker')).resolves.toMatchObject({ shuffle: true });
+  await sonos.setShuffle(true, 'speaker');
+  await sonos.setShuffle(false, 'speaker');
+  playMode = 'REPEAT_ONE';
+  await sonos.setShuffle(true, 'speaker');
+  await sonos.setShuffle(false, 'speaker');
+  playMode = 'NORMAL';
+  await sonos.setShuffle(true, 'speaker');
+  await sonos.setShuffle(false, 'speaker');
+  playMode = 'UNKNOWN';
+  await expect(sonos.setShuffle(true, 'speaker')).resolves.toBe(false);
+  expect(modeWrites).toEqual(['SHUFFLE', 'REPEAT_ALL', 'SHUFFLE_REPEAT_ONE', 'REPEAT_ONE', 'SHUFFLE_NOREPEAT', 'NORMAL']);
   const key = queue.tracks[1].key;
   artwork = 'https://example.test/new-cover.jpg';
   await expect(sonos.playQueueTrack(2, key, 'speaker')).resolves.toBe(true);
   title = 'Replaced track';
   await expect(sonos.playQueueTrack(2, key, 'speaker')).resolves.toBe(false);
   source = 'x-sonosapi-stream:station';
+  const readsBeforeRadio = modeReads;
+  await expect(sonos.setShuffle(true, 'speaker')).resolves.toBe(false);
+  expect(modeReads).toBe(readsBeforeRadio);
   await expect(sonos.playQueueTrack(2, key, 'speaker')).resolves.toBe(false);
   await expect(sonos.queue(0, 'speaker')).resolves.toEqual({ status: 'unsupported' });
   expect(commands).toEqual(['Seek', 'Play']);

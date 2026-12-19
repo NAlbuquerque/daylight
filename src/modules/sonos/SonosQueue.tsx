@@ -1,5 +1,5 @@
 import { Skeleton } from '../../ui/Skeleton';
-import { ChevronDown, ChevronLeft, ChevronRight, Disc3 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Disc3, Shuffle } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useWallPageActive } from '../../lib/wallPageActivity';
 import { Button } from '../../ui/Controls';
@@ -75,10 +75,15 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
         {!target && ready && <p>Waiting for Sonos</p>}
         {ready && ready.total > 0 && <p>{current === undefined ? `${ready.total} tracks` : `Track ${current} of ${ready.total}`}</p>}
       </div>
-      {((ready && ready.total > 0) || expanded) && <Button variant="soft" aria-expanded={expanded} aria-controls={bodyId}
-        onClick={() => { setPage(undefined); setExpanded(!expanded); }}>
-        {expanded ? 'Collapse' : 'Expand queue'} <ChevronDown size={18} aria-hidden="true" />
-      </Button>}
+      <div className="sonos-queue-actions">
+        {ready?.shuffle !== undefined && <Button variant="quiet" shape="circle" aria-label="Shuffle" title="Shuffle"
+          aria-pressed={ready.shuffle} disabled={pending || !target}
+          onClick={() => void send({ shuffle: !ready.shuffle })}><Shuffle size={20} aria-hidden="true" /></Button>}
+        {((ready && ready.total > 0) || expanded) && <Button variant="soft" aria-expanded={expanded} aria-controls={bodyId}
+          onClick={() => { setPage(undefined); setExpanded(!expanded); }}>
+          {expanded ? 'Collapse' : 'Expand queue'} <ChevronDown size={18} aria-hidden="true" />
+        </Button>}
+      </div>
     </header>
     <div className="sonos-queue-body" id={bodyId}>
       {expanded && ready && (ready.total > count || page !== undefined) && <div className="sonos-queue-pages">

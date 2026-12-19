@@ -119,9 +119,9 @@ function PlaybackRing({ duration }: { duration: number }) {
   const elapsed = useContext(PlaybackElapsed);
   const fraction = Math.max(0, Math.min(1, elapsed / duration));
   return (
-    <svg className="sonos-progress" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
-      <circle cx="24" cy="24" r="22" opacity=".22" />
-      {fraction > 0 && <circle cx="24" cy="24" r="22" pathLength="1" strokeDasharray="1" strokeDashoffset={1 - fraction}
+    <svg className="sonos-progress" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <circle cx="24" cy="24" r="23" opacity=".22" />
+      {fraction > 0 && <circle cx="24" cy="24" r="23" pathLength="1" strokeDasharray="1" strokeDashoffset={1 - fraction}
         strokeLinecap="round" transform="rotate(-90 24 24)" />}
     </svg>
   );

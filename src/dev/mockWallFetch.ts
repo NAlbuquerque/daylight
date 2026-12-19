@@ -65,6 +65,7 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
       { id: 'light.porch', name: 'Front porch', room: 'Entry', on: false },
     ],
   };
+  let shuffle = false;
   const sonos: Extract<SonosState, { status: 'ready' }> = {
     status: 'ready', rooms: ['Kitchen'], transport: scenarios.sonos === 'paused' ? 'PAUSED_PLAYBACK' : 'PLAYING',
     title: tracks[0], artist: 'Sample Radio', trackKey: '0', progress: { elapsed: 42, duration: 255 }, volume: 35,
@@ -143,14 +144,22 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
         if (query.has('config')) return Response.json({ enabled: scenarios.sonos !== 'off' });
         if (scenarios.sonos === 'offline' || scenarios.sonos === 'off') return Response.json({ status: 'unavailable' }, { status: writing ? 503 : 200 });
         if (query.has('favorites')) return Response.json(favorites);
-        if (query.has('queue')) return Response.json({ status: 'unsupported' });
+        if (query.has('queue')) return Response.json({
+          status: 'ready', current: Number(sonos.trackKey) + 1, total: tracks.length, shuffle,
+          tracks: tracks.map((title, index) => ({ number: index + 1, title, artist: sonos.artist, key: String(index), artwork: covers[index] })),
+        });
         if (!writing) {
           if (scenarios.sonos === 'playlist' && sonos.transport === 'PLAYING' && Date.now() >= nextTrack) {
             playTrack((Number(sonos.trackKey) + 1) % tracks.length);
           }
-          return Response.json({ ...sonos, artwork: covers[Number(sonos.trackKey)] });
+          return Response.json({ ...sonos, system: query.has('rooms') ? {
+            selected: 'kitchen', rooms: [{ id: 'kitchen', name: 'Kitchen', volume: sonos.volume }],
+            groups: [{ id: 'kitchen', members: ['kitchen'] }],
+          } : undefined, artwork: covers[Number(sonos.trackKey)] });
         }
         const action = query.get('action');
+        if (query.has('shuffle')) shuffle = query.get('shuffle') === '1';
+        if (query.has('queueTrack')) playTrack(Number(query.get('queueTrack')) - 1);
         const favorite = query.get('favorite');
         if (favorite !== null || action === 'Next' || action === 'Previous') {
           const index = favorite !== null ? Number(favorite) : (Number(sonos.trackKey) + tracks.length + (action === 'Next' ? 1 : -1)) % tracks.length;

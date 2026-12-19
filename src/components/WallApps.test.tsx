@@ -13,6 +13,7 @@ import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
 import { TimeWeather } from '../modules/weather/TimeWeather';
 import { Sonos, SonosCard } from '../modules/sonos/Sonos';
+import { TensionSlider } from '../ui/TensionSlider';
 import { SonosQueue } from '../modules/sonos/SonosQueue';
 import { Favorites } from '../modules/sonos/Favorites';
 import { installDragScroll } from '../ui/dragScroll';
@@ -367,7 +368,7 @@ it('tracks the pointer outside a Sonos slider while scaling only horizontal volu
   expect(slider.value).toBe('15');
   touch(slider, 'pointermove', 390, 20, 40);
   expect(slider.value).toBe('25');
-  const guide = document.querySelector('.sonos-volume-guide')!;
+  const guide = document.querySelector('.tension-guide')!;
   expect(guide.querySelector('circle')?.getAttribute('cx')).toBe('390');
   expect(guide.querySelector('circle')?.getAttribute('cy')).toBe('20');
   expect(guide.querySelector('line')?.getAttribute('y1')).toBe('122');
@@ -383,6 +384,37 @@ it('tracks the pointer outside a Sonos slider while scaling only horizontal volu
   expect(send).not.toHaveBeenCalled();
   await act(async () => touch(slider, 'pointerup', 390, 20, 80));
   expect(send).toHaveBeenCalledExactlyOnceWith({ volume: 35 });
+});
+
+it.each(['horizontal', 'vertical'] as const)('uses a deliberate cross-axis pull at the edge for a %s slider', (orientation) => {
+  vi.stubGlobal('innerWidth', 1000);
+  vi.stubGlobal('innerHeight', 1000);
+  const commit = vi.fn();
+  const preview = vi.fn();
+  act(() => root.render(<TensionSlider orientation={orientation} label="Level" value={40} onPreview={preview} onCommit={commit} />));
+  const slider = container.querySelector('input')!;
+  slider.setPointerCapture = vi.fn();
+  const vertical = orientation === 'vertical';
+  slider.getBoundingClientRect = () => vertical ? new DOMRect(478, 400, 44, 200) : new DOMRect(400, 478, 200, 44);
+  const point = (type: string, along: number, cross: number) =>
+    touch(slider, type, vertical ? cross : along, vertical ? 1000 - along : cross, 0);
+  point('pointerdown', 500, 500);
+  point('pointermove', 980, 410);
+  expect(preview).toHaveBeenLastCalledWith(64);
+  point('pointermove', 980, 600);
+  expect(preview).toHaveBeenLastCalledWith(71);
+  point('pointermove', 980, 410);
+  expect(preview).toHaveBeenLastCalledWith(64);
+  point('pointermove', 980, 900);
+  expect(preview).toHaveBeenLastCalledWith(100);
+  expect(commit).not.toHaveBeenCalled();
+  point('pointerup', 980, 900);
+  expect(commit).toHaveBeenCalledExactlyOnceWith(100);
+  point('pointerdown', 500, 500);
+  point('pointermove', 20, 500);
+  point('pointermove', 20, 10);
+  point('pointerup', 20, 10);
+  expect(commit).toHaveBeenLastCalledWith(0);
 });
 
 it('previews a Vinyl needle drag and sends one seek only when released', () => {
@@ -467,6 +499,26 @@ it('parks a Vinyl arm on drop, pauses once, and lets it seek back onto the recor
   expect(send).toHaveBeenLastCalledWith({ seek: 0, trackKey: 'track' });
   expect(arm.style.getPropertyValue('--needle-angle')).toBe('0deg');
   expect(deck.dataset.playing).toBe('false');
+});
+
+it('toggles shuffle for supported queues and avoids predicting the next shuffled track', async () => {
+  const send = vi.fn(async () => {});
+  const render = async (shuffle?: boolean) => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      status: 'ready', shuffle, current: 1, total: 2, tracks: [{ number: 2, key: '2', title: 'Track two' }],
+    })));
+    await act(async () => root.render(<SonosQueue target="kitchen" trackKey={String(shuffle)} pending={false} send={send} />));
+  };
+  const toggle = () => container.querySelector<HTMLButtonElement>('[aria-label="Shuffle"]');
+  await render(false);
+  expect(toggle()?.getAttribute('aria-pressed')).toBe('false');
+  act(() => toggle()!.click());
+  expect(send).toHaveBeenCalledWith({ shuffle: true });
+  await render(true);
+  expect(toggle()?.getAttribute('aria-pressed')).toBe('true');
+  expect(container.textContent).not.toContain('Up next');
+  await render();
+  expect(toggle()).toBeNull();
 });
 
 it('hides the entire Sonos queue for radio and restores it for queued playback', async () => {

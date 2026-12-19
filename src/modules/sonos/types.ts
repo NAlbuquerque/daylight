@@ -19,10 +19,10 @@ export type SonosRoomControls = {
   applyRooms: (group: string, expected: string[], rooms: string[]) => Promise<boolean>;
 };
 export type SonosQueueTrack = { number: number; key: string; title: string; artist?: string; artwork?: string };
-export type SonosQueue = { status: 'ready'; tracks: SonosQueueTrack[]; total: number; current?: number }
+export type SonosQueue = { status: 'ready'; tracks: SonosQueueTrack[]; total: number; current?: number; shuffle?: boolean }
   | { status: 'unavailable' | 'unsupported' };
 export const sonosQueuePageSize = 30;
-export type SonosCommand = SonosAction | { volume: number; room?: string } | { mute: boolean } | { seek: number; trackKey: string } | { queueTrack: number; queueKey: string };
+export type SonosCommand = SonosAction | { volume: number; room?: string } | { mute: boolean } | { shuffle: boolean } | { seek: number; trackKey: string } | { queueTrack: number; queueKey: string };
 export interface SonosControls {
   pending: boolean;
   changingTrack?: boolean;

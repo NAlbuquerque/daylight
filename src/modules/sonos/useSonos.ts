@@ -116,8 +116,9 @@ export function useSonos(active: boolean, fullScreen = false, includeFavorites =
     const query = new URLSearchParams(typeof command === 'string'
       ? { action: command } : 'volume' in command ? { volume: String(command.volume) }
         : 'mute' in command ? { mute: command.mute ? '1' : '0' }
-          : 'queueTrack' in command ? { queueTrack: String(command.queueTrack), queueKey: command.queueKey }
-            : { seek: String(command.seek), trackKey: command.trackKey });
+          : 'shuffle' in command ? { shuffle: command.shuffle ? '1' : '0' }
+            : 'queueTrack' in command ? { queueTrack: String(command.queueTrack), queueKey: command.queueKey }
+              : { seek: String(command.seek), trackKey: command.trackKey });
     if (typeof command === 'object' && 'volume' in command && command.room) query.set('room', command.room);
     await run(query, query.has('seek') ? 'Sonos could not confirm the new playback position. Try again.'
       : 'Sonos could not complete that command. Try again.');
