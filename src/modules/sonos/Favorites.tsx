@@ -2,7 +2,9 @@ import { Skeleton } from '../../ui/Skeleton';
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Music2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Button } from '../../ui/Controls';
+import { ArrangeFavorites } from './ArrangeFavorites';
+import { orderedFavorites, type LibraryControls } from './library';
+import { Button, Select } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import type { SonosFavorite, SonosFavorites } from './types';
 import './favorites.css';
@@ -16,8 +18,9 @@ const galleryOptions = {
 } as const;
 const noFavorites: readonly SonosFavorite[] = [];
 
-export function Favorites({ list, pending, startingId, error, showLogo, crate = false, onOpen, onBack, backLabel = 'Back to Sonos player', onPlay }: {
+export function Favorites({ list, library, pending, startingId, error, showLogo, crate = false, onOpen, onBack, backLabel = 'Back to Sonos player', onPlay }: {
   list?: SonosFavorites;
+  library?: LibraryControls;
   pending: boolean;
   startingId?: string;
   error?: string;
@@ -28,7 +31,16 @@ export function Favorites({ list, pending, startingId, error, showLogo, crate = 
   backLabel?: string;
   onPlay: (favorite: SonosFavorite, button: HTMLButtonElement) => void;
 }) {
-  const items = list?.status === 'ready' ? list.items : noFavorites;
+  const [editing, setEditing] = useState<SonosFavorite[]>();
+  const [filter, setFilter] = useState('');
+  const all = list?.status === 'ready' ? orderedFavorites(list.items.filter(item => item.playable), library?.saved) : noFavorites;
+  const collections = library?.saved?.collections ?? [];
+  const kinds = [...new Set(all.flatMap(item => item.kind ? [item.kind] : []))];
+  const canFilter = collections.length > 0 || kinds.length > 1 || (kinds.length > 0 && all.some(item => !item.kind));
+  const collection = collections.find(item => filter === 'group:' + item.name);
+  const kind = kinds.find(item => filter === 'kind:' + item);
+  const items = collection ? all.filter(item => collection.ids.includes(item.id))
+    : kind ? all.filter(item => item.kind === kind) : all;
   const [selectedId, setSelectedId] = useState<string>();
   const selectedIndex = Math.max(0, items.findIndex(({ id }) => id === selectedId));
   const selected = items[selectedIndex];
@@ -110,7 +122,7 @@ export function Favorites({ list, pending, startingId, error, showLogo, crate = 
   }
 
   const empty = list?.status === 'unavailable'
-    ? 'Favorites are unavailable.' : 'Save a favorite in the Sonos app to see it here.';
+    ? 'Favorites are unavailable.' : 'Save a playable favorite in the Sonos app to see it here.';
 
   const pagination = selected && (
     <div className="sonos-favorites-pagination">
@@ -136,7 +148,19 @@ export function Favorites({ list, pending, startingId, error, showLogo, crate = 
           {showLogo && <span className="sonos-wordmark" role="img" aria-label="Sonos" />}
           <h2>Favorites</h2>
         </div>
-        {crate && pagination}
+        {crate && !editing && canFilter && <div className="sonos-tools">
+          <Select aria-label="Filter favorites" value={collection || kind ? filter : ''} onChange={e => {
+            setSelectedId(undefined);
+            setFilter(e.target.value);
+          }}>
+            <option value="">All favorites</option>
+            {collections.map(({ name }) => <option key={name} value={'group:' + name}>{name}</option>)}
+            {kinds.map(item => <option key={item} value={'kind:' + item}>{item}s</option>)}
+          </Select>
+        </div>}
+        {crate && library && !!all.length && !editing && <Button variant="soft" disabled={library.locked || pending}
+          onClick={() => { setFilter(''); setSelectedId(undefined); setEditing([...all]); }}>Arrange</Button>}
+        {crate && !editing && pagination}
         {onBack && (
           <Button className="sonos-favorites-return" variant="quiet" shape="circle" aria-label={backLabel}
             title={backLabel} onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
@@ -144,48 +168,49 @@ export function Favorites({ list, pending, startingId, error, showLogo, crate = 
         {onOpen && <Button variant="quiet" shape="circle" aria-label="Open Sonos app" onClick={onOpen}><ArrowUpRight aria-hidden="true" /></Button>}
       </header>
       {error && <p role="alert">{error}</p>}
-      {selected ? <>
-        <div className="sonos-favorites-gallery" ref={galleryRef} role="group" aria-label="Favorite album covers" aria-busy={pending}>
-          <div className="sonos-favorites-track">
-            {Array.from({ length: slideCount }, (_, slide) => {
-              const start = slide * itemsPerSlide;
-              return (
-                <div className="sonos-favorites-slide" key={items[start].id} inert={!crate && Math.abs(slide - selectedSlide) > 1}
-                  data-position={slide === selectedSlide ? 'center' : slide < selectedSlide ? 'before' : 'after'}>
-                  {items.slice(start, start + itemsPerSlide).map((favorite, offset) => {
-                    const active = start + offset === selectedIndex;
-                    const starting = startingId === favorite.id;
-                    const direct = crate || active;
-                    const disabled = pending || (direct && !favorite.playable);
-                    return <Button key={favorite.id} variant="quiet" className="sonos-favorite" aria-current={active ? 'true' : undefined}
-                      aria-label={starting ? `Starting ${favorite.title}` : direct ? favorite.playable ? `Play ${favorite.title}` : `${favorite.title} · Open in the Sonos app` : `Show ${favorite.title}`}
-                      aria-disabled={disabled} title={favorite.title} onClick={(event) => {
-                        if (disabled) return;
-                        if (direct) onPlay(favorite, event.currentTarget);
-                        else browse(slide);
-                      }}>
-                      <span className="sonos-favorite-jacket" aria-hidden="true">
-                        <span className="sonos-favorite-disc sonos-vinyl-record">
-                          {favorite.artwork && <img key={favorite.artwork} className="sonos-favorite-label" src={favorite.artwork} alt="" loading="lazy"
-                            referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />}
+      {editing && library ? <ArrangeFavorites items={editing} controls={library} close={() => setEditing(undefined)} /> : <>
+        {selected ? <>
+          <div className="sonos-favorites-gallery" ref={galleryRef} role="group" aria-label="Favorite album covers" aria-busy={pending}>
+            <div className="sonos-favorites-track">
+              {Array.from({ length: slideCount }, (_, slide) => {
+                const start = slide * itemsPerSlide;
+                return (
+                  <div className="sonos-favorites-slide" key={items[start].id} inert={!crate && Math.abs(slide - selectedSlide) > 1}
+                    data-position={slide === selectedSlide ? 'center' : slide < selectedSlide ? 'before' : 'after'}>
+                    {items.slice(start, start + itemsPerSlide).map((favorite, offset) => {
+                      const active = start + offset === selectedIndex;
+                      const starting = startingId === favorite.id;
+                      const direct = crate || active;
+                      return <Button key={favorite.id} variant="quiet" className="sonos-favorite" aria-current={active ? 'true' : undefined}
+                        aria-label={starting ? `Starting ${favorite.title}` : direct ? `Play ${favorite.title}` : `Show ${favorite.title}`}
+                        aria-disabled={pending} title={favorite.title} onClick={(event) => {
+                          if (pending) return;
+                          if (direct) onPlay(favorite, event.currentTarget);
+                          else browse(slide);
+                        }}>
+                        <span className="sonos-favorite-jacket" aria-hidden="true">
+                          <span className="sonos-favorite-disc sonos-vinyl-record">
+                            {favorite.artwork && <img key={favorite.artwork} className="sonos-favorite-label" src={favorite.artwork} alt="" loading="lazy"
+                              referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />}
+                          </span>
+                          <span className="sonos-favorite-sleeve">
+                            <Music2 />
+                            {favorite.artwork && <img key={favorite.artwork} src={favorite.artwork} alt="" loading="lazy" referrerPolicy="no-referrer"
+                              onError={(event) => { event.currentTarget.hidden = true; }} />}
+                          </span>
+                          {starting && <span className="sonos-favorite-loading" />}
                         </span>
-                        <span className="sonos-favorite-sleeve">
-                          <Music2 />
-                          {favorite.artwork && <img key={favorite.artwork} src={favorite.artwork} alt="" loading="lazy" referrerPolicy="no-referrer"
-                            onError={(event) => { event.currentTarget.hidden = true; }} />}
-                        </span>
-                        {starting && <span className="sonos-favorite-loading" />}
-                      </span>
-                      {crate && <span className="sonos-crate-title">{starting ? 'Starting…' : favorite.title}</span>}
-                    </Button>;
-                  })}
-                </div>
-              );
-            })}
+                        {crate && <span className="sonos-crate-title">{starting ? 'Starting…' : favorite.title}</span>}
+                      </Button>;
+                    })}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
-        {!crate && pagination}
-      </> : !list ? <Skeleton label="Loading favorites" /> : <p role="status">{empty}</p>}
+          {!crate && pagination}
+        </> : !list ? <Skeleton label="Loading favorites" /> : <p role="status">{collection && all.length ? 'Use Arrange to add favorites to this collection.' : empty}</p>}
+      </>}
     </Panel>
   );
 }

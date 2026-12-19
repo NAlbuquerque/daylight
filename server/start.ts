@@ -49,7 +49,7 @@ const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STA
     ? process.env.RUNTIME_DIRECTORY : undefined,
 });
 const calendar = openCalendarIntegration(process.env, layout);
-const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP);
+const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP, process.env.HOMECALENDAR_MUSICBRAINZ_CONTACT);
 const homeAssistant = openHomeAssistantRoute(process.env);
 const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
 const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast);

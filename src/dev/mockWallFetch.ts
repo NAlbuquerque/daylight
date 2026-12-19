@@ -15,7 +15,7 @@ import type { WallScenarios } from './wallScenarios';
 const hour = 60 * 60_000;
 const covers = [coast, dunes, forest, mountains];
 const tracks = ['Blue Hour', 'Sunday Soul', 'Golden Hour', 'City Lights'];
-const favorites: SonosFavorites = { status: 'ready', items: tracks.map((title, index) => ({ id: String(index), title, playable: true })) };
+const favorites: SonosFavorites = { status: 'ready', items: tracks.map((title, index) => ({ id: String(index), title, playable: true, artwork: covers[index], kind: index % 2 ? 'Album' : 'Playlist' })) };
 const noContent = () => new Response(null, { status: 204 });
 
 function waitForPreview(signal: AbortSignal): Promise<void> {

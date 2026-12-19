@@ -2,10 +2,11 @@ export const sonosActions = ['Play', 'Pause', 'Previous', 'Next'] as const;
 export type SonosAction = (typeof sonosActions)[number];
 
 export type SonosLayout = 'compact' | 'vinyl';
-export type SonosFavorite = { id: string; title: string; artwork?: string; playable: boolean };
+export type SonosFavorite = { id: string; title: string; artwork?: string; playable: boolean; kind?: 'Album' | 'Station' | 'Playlist' | 'Track' };
 export type SonosFavorites = { status: 'ready'; items: SonosFavorite[] } | { status: 'unavailable' };
 export interface SonosFavoriteControls {
   list?: SonosFavorites;
+  library?: import('./library.ts').LibraryControls;
   play: (id: string) => Promise<boolean>;
 }
 export type SonosRoom = { id: string; name: string; model?: string; volume?: number };
@@ -32,11 +33,14 @@ export interface SonosControls {
 
 export interface SonosPlaybackContext {
   album?: string;
+  year?: string;
   playlist?: string;
   service?: string;
   quality?: 'Lossless';
 }
 
+export type RecordingNotes = { year?: string; musician?: string; instrument?: string };
+
 export type SonosState =
   | { status: 'disabled' | 'unavailable' }
-  | { status: 'ready'; rooms: string[]; transport: string; title: string; artist: string; artwork?: string; playbackContext?: SonosPlaybackContext; volume?: number; muted?: boolean; trackKey?: string; progress?: { elapsed: number; duration: number }; system?: SonosSystem };
+  | { status: 'ready'; rooms: string[]; transport: string; notesAvailable?: boolean; title: string; artist: string; artwork?: string; playbackContext?: SonosPlaybackContext; volume?: number; muted?: boolean; trackKey?: string; progress?: { elapsed: number; duration: number }; system?: SonosSystem };

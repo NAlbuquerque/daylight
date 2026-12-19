@@ -143,7 +143,7 @@ it.each([
       </ZoneGroups>]]></ZoneGroupState>`);
     if (action?.includes('#GetTransportInfo')) return soap('<CurrentTransportState>PLAYING</CurrentTransportState>');
     if (action?.includes('#GetPositionInfo')) return soap(`<TrackURI>${uri}</TrackURI><TrackMetaData><![CDATA[
-      <DIDL-Lite><item><dc:title>Track</dc:title><upnp:album>Test Album</upnp:album>
+      <DIDL-Lite><item><dc:title>Track</dc:title><dc:creator>Test Artist</dc:creator><upnp:album>Test Album</upnp:album><dc:date>1995-03-01</dc:date>
       <res protocolInfo="sonos.com-http:*:${mime}:*">${uri}</res></item></DIDL-Lite>]]></TrackMetaData>`);
     if (action?.includes('#GetMediaInfo')) return hasPlaylist ? soap(`<CurrentURIMetaData><![CDATA[
       <DIDL-Lite><container><dc:title>Kitchen mix</dc:title><upnp:class>object.container.playlistContainer.#DEFAULT</upnp:class>
@@ -151,11 +151,15 @@ it.each([
     return soap('<Result/>');
   });
 
-  const current = await createSonos(ip, request).state();
+  const sonos = createSonos(ip, request);
+  const current = await sonos.state();
+  expect(sonos.recording('another-track')).toBeUndefined();
+  if (current.status !== 'ready' || !current.trackKey) throw new Error('Missing track key');
+  expect(sonos.recording(current.trackKey)).toEqual({ title: 'Track', artist: 'Test Artist', album: 'Test Album' });
   expect(current).toMatchObject({
     status: 'ready',
     playbackContext: {
-      album: 'Test Album', service,
+      album: 'Test Album', year: '1995', service,
       playlist: hasPlaylist ? 'Kitchen mix' : undefined,
       quality: lossless ? 'Lossless' : undefined,
     },
@@ -205,7 +209,7 @@ it('pages through favorites and plays radio and queue favorites on the coordinat
   });
   const sonos = createSonos(seed, request);
   await expect(sonos.favorites()).resolves.toEqual([
-    { id: 'FV:2/1', title: 'Jazz & Soul', artwork: `http://${seed}:1400/getaa?u=test`, playable: true },
+    { id: 'FV:2/1', title: 'Jazz & Soul', kind: 'Station', artwork: `http://${seed}:1400/getaa?u=test`, playable: true },
     { id: 'FV:2/2', title: 'Morning Mix', playable: true },
     { id: 'FV:2/3', title: 'Artist shortcut', playable: false },
   ]);

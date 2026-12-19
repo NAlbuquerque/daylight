@@ -4,6 +4,7 @@ import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize }
 import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
 import { defaultBoardMessage, isBoardSettings, upgradeBoardFinishes, type BoardSettings } from '../modules/letter-board/message.ts';
 import { isHomeSettings, type HomeSettings } from '../modules/home/settings.ts';
+import { isLibrary, type Library } from '../modules/sonos/library.ts';
 import type { SonosLayout } from '../modules/sonos/types.ts';
 
 export { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize };
@@ -27,7 +28,7 @@ export interface DashboardConfiguration {
   regionalPreferences: RegionalPreferences;
   wallAppearance?: WallAppearance;
   screenSaver?: ScreenSaverSettings;
-  moduleSettings: { agenda: TodaySettings; letterBoard: BoardSettings; sonos?: { layout: SonosLayout }; home?: HomeSettings };
+  moduleSettings: { agenda: TodaySettings; letterBoard: BoardSettings; sonos?: { layout?: SonosLayout; library?: Library }; home?: HomeSettings };
 }
 
 export interface LayoutSnapshot {
@@ -58,7 +59,8 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
     || !isBoardSettings(value.moduleSettings.letterBoard)) return false;
   if (value.moduleSettings.home !== undefined && !isHomeSettings(value.moduleSettings.home)) return false;
   const sonos = value.moduleSettings.sonos;
-  if (sonos !== undefined && (!record(sonos) || (sonos.layout !== 'compact' && sonos.layout !== 'vinyl'))) return false;
+  if (sonos !== undefined && (!record(sonos) || (sonos.layout !== undefined && sonos.layout !== 'compact' && sonos.layout !== 'vinyl')
+    || (sonos.library !== undefined && !isLibrary(sonos.library)))) return false;
   if (value.modules.length !== moduleIds.length) return false;
   const remaining = new Set<string>(moduleIds);
   for (const module of value.modules) {

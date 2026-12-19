@@ -4,11 +4,7 @@
   padding-block-end: var(--wall-app-inset);
 }
 .sonos-app-grid {
-  width: min(100%, 1400px);
-  margin-inline: auto;
   padding-inline: var(--wall-app-inset-left) var(--wall-app-inset-right);
-}
-.sonos-app-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
@@ -490,8 +486,34 @@ span.sonos-speaker-icon {
   .sonos-wordmark { forced-color-adjust: none; background: CanvasText; }
 }
 
+.sonos-program {
+  display: grid;
+  gap: clamp(12px, 2vw, 22px);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sonos-program .sonos-notes {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: clamp(18px, 2.2vi, 32px);
+  overflow-wrap: anywhere;
+  color: #fff7e6;
+  background: repeating-radial-gradient(circle at 107% -12%, transparent 0 9px, #ffffff0d 10px 11px, transparent 12px 15px),
+    light-dark(#214a48, #193c3c);
+}
+.sonos-notes h2 { font-size: var(--type-supporting); letter-spacing: .12em; text-transform: uppercase; }
+.sonos-notes small { font-size: var(--type-supporting); color: #d0e2d9; }
+.sonos-notes p { font: 500 calc(var(--type-body) * 1.35)/1.19 Georgia, serif; margin-top: 5px; }
+@media (min-width: 760px) {
+  .sonos-program:has(.sonos-notes) { grid-template-columns: minmax(0, 1fr) clamp(290px, 32vi, 420px); }
+  .sonos-program .sonos-notes { aspect-ratio: 1; width: 100%; align-self: center; }
+}
 .sonos-queue {
-  --sonos-queue-row-size: max(48px, calc(12px + (var(--type-control) + var(--type-supporting)) * 1.2 * var(--sonos-font-scale)));
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  --sonos-queue-row-size: max(66px, min(7.4vi, 92px), calc(18px + (var(--type-control) + var(--type-supporting)) * 1.2 * var(--sonos-font-scale)));
   display: grid;
   gap: 8px;
 }
@@ -523,26 +545,22 @@ span.sonos-speaker-icon {
   block-size: min(52dvh, 560px, calc((var(--sonos-queue-row-size) + 2px) * var(--visible-rows)));
 }
 .sonos-queue[data-expanded="true"] .sonos-queue-list { max-block-size: 100%; overflow: auto; }
-@media (min-width: 760px) {
-  .sonos-queue[data-expanded="false"] .sonos-queue-body { min-block-size: var(--sonos-queue-row-size); }
-  .sonos-queue[data-expanded="false"] .sonos-queue-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .sonos-queue[data-expanded="false"] .sonos-queue-list li:has([aria-current="true"]):first-child { grid-column: 2; }
-  .sonos-queue[data-expanded="true"] .sonos-queue-tracks { --visible-rows: var(--queue-rows-wide); }
-  .sonos-queue[data-expanded="true"] .sonos-queue-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 .sonos-queue-list .ui-button {
   display: grid;
-  grid-template-columns: auto 32px minmax(0, 1fr);
+  grid-template-columns: calc(var(--sonos-queue-row-size) - 14px) minmax(0, 1fr);
   align-items: center;
   width: 100%;
   height: var(--sonos-queue-row-size);
   text-align: start;
-  gap: 7px;
-  padding: 4px 8px;
+  gap: 14px;
+  padding: 4px;
   border: 0;
   border-radius: 8px;
 }
-.sonos-queue-index { color: var(--text-muted); font-size: var(--type-compact); font-variant-numeric: tabular-nums; }
+.sonos-queue[data-expanded="true"] .sonos-queue-list .ui-button {
+  grid-template-columns: 3ch calc(var(--sonos-queue-row-size) - 14px) minmax(0, 1fr);
+}
+.sonos-queue-index { text-align: center; color: var(--text-muted); font-size: var(--type-compact); font-variant-numeric: tabular-nums; }
 .sonos-queue-list .ui-button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); }
 .sonos-queue-list [aria-current="true"] .sonos-queue-index { color: inherit; font-weight: 700; }
 .sonos-queue-track > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -558,3 +576,8 @@ span.sonos-speaker-icon {
 }
 .sonos-queue-artwork > * { grid-area: 1 / 1; }
 .sonos-queue-artwork img { width: 100%; height: 100%; object-fit: cover; background: var(--surface-muted); }
+
+@media (max-width: 520px) {
+  .sonos-queue-heading { display: grid; gap: 2px; }
+  .sonos-queue > header .ui-button { padding-inline: 4px; }
+}

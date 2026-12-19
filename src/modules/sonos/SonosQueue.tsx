@@ -1,14 +1,17 @@
 import { Skeleton } from '../../ui/Skeleton';
-import { ChevronDown, ChevronLeft, ChevronRight, Disc3, Shuffle } from 'lucide-react';
+import { AudioLines, ChevronDown, ChevronLeft, ChevronRight, Disc3, Shuffle } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useWallPageActive } from '../../lib/wallPageActivity';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
-import { sonosQueuePageSize, type SonosControls, type SonosQueue as Queue } from './types';
+import { sonosQueuePageSize, type SonosControls, type SonosState, type SonosQueue as Queue } from './types';
+import { LinerNotes } from './LinerNotes';
 
+// The nearby page starts one track before the current one.
 const previewSize = 3;
 
-export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosControls, 'pending' | 'send'> & {
+export function SonosQueue({ target, trackKey, track, pending, send }: Pick<SonosControls, 'pending' | 'send'> & {
+  track?: Extract<SonosState, { status: 'ready' }>;
   target?: string;
   trackKey?: string;
 }) {
@@ -18,15 +21,19 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
   const bodyId = useId();
   const list = useRef<HTMLOListElement>(null);
   const active = useWallPageActive();
-  const count = expanded ? sonosQueuePageSize : previewSize;
+  const count = expanded ? sonosQueuePageSize : previewSize + 2;
   const request = expanded ? String(page ?? 'current') : 'nearby';
   const queue = snapshot?.request === request ? snapshot.queue : undefined;
   const ready = snapshot?.queue.status === 'ready' ? snapshot.queue : undefined;
   const current = ready?.current && ready.current <= ready.total ? ready.current : undefined;
   const start = page ?? (current ? Math.floor((current - 1) / count) * count : 0);
   const loaded = queue?.status === 'ready' ? queue : undefined;
-  const expandedTracks = Math.max(1, Math.min(ready?.total ?? count, count));
-  const tracks = loaded?.tracks.filter(({ number }) => expanded || current === undefined || Math.abs(number - current) <= 1) ?? [];
+  const expandedTracks = Math.max(1, loaded?.tracks.length ?? count);
+  // Sonos exposes queue order, not the order in which shuffle will play it.
+  const items = loaded?.tracks ?? [];
+  const tracks = expanded ? items : items
+    .filter(({ number }) => loaded?.shuffle || current === undefined || number > current).slice(0, previewSize);
+  const showNotes = !expanded && ready && track && (track.artist || track.playbackContext?.album || track.playbackContext?.playlist);
 
   useEffect(() => {
     if (!active || !target || pending) return;
@@ -68,56 +75,58 @@ export function SonosQueue({ target, trackKey, pending, send }: Pick<SonosContro
 
   if ((!snapshot && !target) || snapshot?.queue.status === 'unsupported') return null;
 
-  return <Panel as="section" className="sonos-queue" aria-label="Sonos queue" data-expanded={expanded}>
-    <header>
-      <div className="sonos-queue-heading">
-        <h2>Queue</h2>
-        {!target && ready && <p>Waiting for Sonos</p>}
-        {ready && ready.total > 0 && <p>{current === undefined ? `${ready.total} tracks` : `Track ${current} of ${ready.total}`}</p>}
+  return <div className="sonos-program">
+    <Panel as="section" className="sonos-queue" aria-label="Sonos queue" data-expanded={expanded}>
+      <header>
+        <div className="sonos-queue-heading">
+          <h2>{expanded || !current || ready?.shuffle ? 'Queue' : 'Up next'}</h2>
+          {!target && ready && <p>Waiting for Sonos</p>}
+          {ready && ready.total > 0 && <p>{current === undefined ? `${ready.total} tracks` : `Track ${current} of ${ready.total}`}</p>}
+        </div>
+        <div className="sonos-queue-actions">
+          {ready?.shuffle !== undefined && <Button variant="quiet" shape="circle" aria-label="Shuffle" title="Shuffle"
+            aria-pressed={ready.shuffle} disabled={pending || !target}
+            onClick={() => void send({ shuffle: !ready.shuffle })}><Shuffle size={20} aria-hidden="true" /></Button>}
+          {((ready && ready.total > 0) || expanded) && <Button variant="quiet" aria-expanded={expanded} aria-controls={bodyId}
+            onClick={() => { setPage(undefined); setExpanded(!expanded); }}>
+            {expanded ? 'Collapse' : 'View queue'} <ChevronDown size={18} aria-hidden="true" />
+          </Button>}
+        </div>
+      </header>
+      <div className="sonos-queue-body" id={bodyId}>
+        {expanded && ready && (ready.total > count || page !== undefined) && <div className="sonos-queue-pages">
+          {page !== undefined && <Button variant="quiet" onClick={() => setPage(undefined)}>Show current track</Button>}
+          <Button shape="circle" aria-label="Previous queue page" disabled={start === 0 || pending || !loaded}
+            onClick={() => setPage(start - count)}><ChevronLeft aria-hidden="true" /></Button>
+          <Button shape="circle" aria-label="Next queue page" disabled={start + count >= ready.total || pending || !loaded}
+            onClick={() => setPage(start + count)}><ChevronRight aria-hidden="true" /></Button>
+        </div>}
+        <div className="sonos-queue-tracks" style={expanded ? {
+          '--queue-rows': expandedTracks,
+        } as CSSProperties : undefined}>
+          {tracks.length > 0 ? <ol ref={list} className="sonos-queue-list" start={tracks[0].number}>
+            {tracks.map(({ number, key, title, artist, artwork }) => <li key={key}>
+              <Button disabled={pending || !target} aria-current={current === number ? 'true' : undefined}
+                onClick={() => { setPage(undefined); void send({ queueTrack: number, queueKey: key }); }}>
+                {expanded && <span className="sonos-queue-index">
+                  {number === current ? <AudioLines aria-label="Now playing" /> : number}
+                </span>}
+                <span className="sonos-queue-artwork" aria-hidden="true">
+                  <Disc3 size={18} />
+                  {artwork && <img key={artwork} src={artwork} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                    onError={(event) => { event.currentTarget.hidden = true; }} />}
+                </span>
+                <span className="sonos-queue-track">
+                  <span title={title}>{title}</span>
+                  {artist && <small title={artist}>{artist}</small>}
+                </span>
+              </Button>
+            </li>)}
+          </ol> : target && !queue ? <Skeleton label="Loading queue" /> : <p className="sonos-queue-status" role="status">{!target ? 'Queue will appear when Sonos connects.'
+            : queue?.status === 'unavailable' ? 'Queue unavailable.' : current ? 'End of queue.' : 'The queue is empty.'}</p>}
+        </div>
       </div>
-      <div className="sonos-queue-actions">
-        {ready?.shuffle !== undefined && <Button variant="quiet" shape="circle" aria-label="Shuffle" title="Shuffle"
-          aria-pressed={ready.shuffle} disabled={pending || !target}
-          onClick={() => void send({ shuffle: !ready.shuffle })}><Shuffle size={20} aria-hidden="true" /></Button>}
-        {((ready && ready.total > 0) || expanded) && <Button variant="soft" aria-expanded={expanded} aria-controls={bodyId}
-          onClick={() => { setPage(undefined); setExpanded(!expanded); }}>
-          {expanded ? 'Collapse' : 'Expand queue'} <ChevronDown size={18} aria-hidden="true" />
-        </Button>}
-      </div>
-    </header>
-    <div className="sonos-queue-body" id={bodyId}>
-      {expanded && ready && (ready.total > count || page !== undefined) && <div className="sonos-queue-pages">
-        {page !== undefined && <Button variant="quiet" onClick={() => setPage(undefined)}>Show current track</Button>}
-        <Button shape="circle" aria-label="Previous queue page" disabled={start === 0 || pending || !loaded}
-          onClick={() => setPage(start - count)}><ChevronLeft aria-hidden="true" /></Button>
-        <Button shape="circle" aria-label="Next queue page" disabled={start + count >= ready.total || pending || !loaded}
-          onClick={() => setPage(start + count)}><ChevronRight aria-hidden="true" /></Button>
-      </div>}
-      <div className="sonos-queue-tracks" style={expanded ? {
-        '--queue-rows': expandedTracks,
-        '--queue-rows-wide': Math.ceil(expandedTracks / 2),
-      } as CSSProperties : undefined}>
-        {tracks.length > 0 ? <ol ref={list} className="sonos-queue-list" start={tracks[0].number}>
-          {tracks.map(({ number, key, title, artist, artwork }) => <li key={key}>
-            <Button disabled={pending || !target} aria-current={current === number ? 'true' : undefined}
-              onClick={() => { setPage(undefined); void send({ queueTrack: number, queueKey: key }); }}>
-              <span className="sonos-queue-index">
-                {expanded || current === undefined ? number : number === current ? 'Now' : number < current ? 'Previous' : 'Next'}
-              </span>
-              <span className="sonos-queue-artwork" aria-hidden="true">
-                <Disc3 size={18} />
-                {artwork && <img key={artwork} src={artwork} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                  onError={(event) => { event.currentTarget.hidden = true; }} />}
-              </span>
-              <span className="sonos-queue-track">
-                <span title={title}>{title}</span>
-                {artist && <small title={artist}>{artist}</small>}
-              </span>
-            </Button>
-          </li>)}
-        </ol> : target && !queue ? <Skeleton label="Loading queue" /> : <p className="sonos-queue-status" role="status">{!target ? 'Queue will appear when Sonos connects.'
-          : queue?.status === 'unavailable' ? 'Queue unavailable.' : 'The queue is empty.'}</p>}
-      </div>
-    </div>
-  </Panel>;
+    </Panel>
+    {showNotes && <LinerNotes track={track} />}
+  </div>;
 }

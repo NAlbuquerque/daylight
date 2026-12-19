@@ -242,7 +242,7 @@ function SonosFavoritesCard({ state, favorites, onOpen, controls, layout }: Card
   return (
     <div className="module sonos-stage" ref={stage}>
       <div className="sonos-favorites-view" inert={showPlayer}>
-        <Favorites showLogo list={favorites.list} pending={!!controls?.pending || starting} error={error} onOpen={onOpen}
+        <Favorites showLogo list={favorites.list} library={favorites.library} pending={!!controls?.pending || starting} error={error} onOpen={onOpen}
           startingId={starting ? selection?.id : undefined}
           onBack={browsingFavorites && canShowPlayer && !starting ? goBackToPlayer : undefined}
           backLabel={vinyl ? 'Back to Vinyl player' : 'Back to Compact player'}
@@ -581,9 +581,9 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
         </section>
       </PlaybackClock>
       <div className="sonos-app-grid">
-        <SonosQueue key={ready?.system?.selected ?? roomControls?.system?.selected} target={ready?.system?.selected}
+        <SonosQueue track={stopped ? undefined : ready} key={ready?.system?.selected ?? roomControls?.system?.selected} target={ready?.system?.selected}
           trackKey={ready?.trackKey} pending={pending} send={send} />
-        {favorites && <Favorites crate list={favorites.list} pending={pending || !!starting} startingId={starting?.id} error={startError}
+        {favorites && <Favorites crate list={favorites.list} library={favorites.library} pending={pending || !!starting} startingId={starting?.id} error={startError}
           onPlay={(favorite) => void playFavorite(favorite.id)} />}
       </div>
     </section>

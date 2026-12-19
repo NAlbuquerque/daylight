@@ -187,7 +187,8 @@
 .sonos-favorites[data-crate] .sonos-favorite.ui-button {
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
-  padding: 6px 10px 4px 3px;
+  padding: 6px 14px 4px 0;
+  border-inline-start: 0;
   align-self: start;
 }
 .sonos-favorites[data-crate] .sonos-favorite-jacket {
@@ -208,4 +209,29 @@
   font-size: calc(var(--type-list) * var(--sonos-font-scale, 1));
   line-height: 1.18;
   font-weight: 600;
+}
+
+.sonos-favorites[data-crate] > header { flex-wrap: wrap; }
+.sonos-favorites[data-crate] .sonos-favorites-heading { flex: 1 0 auto; }
+.sonos-favorites[data-crate] .sonos-tools { max-width: 100%; }
+.sonos-tools, .sonos-sort-row, .sonos-sort-row label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: var(--touch-target);
+  overflow-wrap: anywhere;
+}
+.sonos-tools { flex-wrap: wrap; }
+.sonos-tools > * { min-width: 0; max-width: 100%; }
+.sonos-arrange { display: grid; gap: 8px; }
+.sonos-arrange > .sonos-tools:first-child { justify-content: end; }
+.sonos-sort-row { border-bottom: 1px solid var(--line); padding-block: 5px; }
+.sonos-sort-row[data-over="true"] { background: var(--accent-soft); }
+.sonos-sort-row img { width: 44px; height: 44px; border-radius: 5px; object-fit: cover; }
+.sonos-sort-title, .sonos-sort-row label { flex: 1; }
+.sonos-sort-row input { width: 24px; height: 24px; flex-shrink: 0; }
+.sonos-grip { display: grid; place-items: center; width: var(--touch-target); align-self: stretch; touch-action: none; cursor: grab; user-select: none; }
+@container (max-width: 420px) {
+  .sonos-sort-row { gap: 2px; }
+  .sonos-sort-row img { display: none; }
 }

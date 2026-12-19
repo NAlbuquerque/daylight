@@ -13,6 +13,7 @@ import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
 import { TimeWeather } from '../modules/weather/TimeWeather';
 import { Sonos, SonosCard } from '../modules/sonos/Sonos';
+import { LinerNotes } from '../modules/sonos/LinerNotes';
 import { TensionSlider } from '../ui/TensionSlider';
 import { SonosQueue } from '../modules/sonos/SonosQueue';
 import { Favorites } from '../modules/sonos/Favorites';
@@ -501,6 +502,55 @@ it('parks a Vinyl arm on drop, pauses once, and lets it seek back onto the recor
   expect(deck.dataset.playing).toBe('false');
 });
 
+it('uses local album details unless enabled, and drops credits when the next lookup fails', async () => {
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ year: '1965', musician: 'Ron Carter', instrument: 'bass' }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', request);
+  const render = (trackKey: string, notesAvailable = false) => act(async () => {
+    root.render(<LinerNotes track={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Song', artist: 'Artist',
+      playbackContext: { album: 'Album' }, trackKey, notesAvailable }} />);
+  });
+  await render('a');
+  expect(container.textContent).toContain('Album');
+  expect(request).not.toHaveBeenCalled();
+  await render('a', true);
+  expect(container.textContent).toContain('Ron Carter plays bass');
+  await render('b', true);
+  expect(container.textContent).toContain('Album');
+  expect(container.textContent).not.toContain('Ron Carter');
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it.each([true, false])('hides artist shortcuts and selects the first playable favorite (crate %s)', crate => {
+  const items = [{ id: 'a', title: 'Artist', playable: false }, { id: 'b', title: 'Album', playable: true }];
+  const play = vi.fn();
+  act(() => root.render(<Favorites crate={crate} pending={false} list={{ status: 'ready', items }} onPlay={play} />));
+  const covers = container.querySelectorAll<HTMLButtonElement>('.sonos-favorite');
+  expect(covers).toHaveLength(1);
+  act(() => covers[0].click());
+  expect(play).toHaveBeenCalledWith(items[1], covers[0]);
+});
+
+it('keeps favorites edits local until Apply and blocks a stale revision', () => {
+  const apply = vi.fn();
+  const items = ['Jazz', 'Blues'].map(id => ({ id, title: id, playable: true }));
+  const render = (revision: number) => act(() => root.render(<Favorites crate pending={false} list={{ status: 'ready', items }}
+    onPlay={vi.fn()} library={{ revision, locked: false, apply }} />));
+  const action = (label: string) => [...container.querySelectorAll('button')].find(b => b.textContent === label)!;
+  render(1);
+  act(() => action('Arrange').click());
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Move Blues up"]')!.click());
+  expect(container.querySelector('.sonos-sort-title')?.textContent).toBe('Blues');
+  expect(apply).not.toHaveBeenCalled();
+  render(2);
+  expect(action('Apply').disabled).toBe(true);
+  act(() => action('Cancel').click());
+  act(() => action('Arrange').click());
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Pin Blues"]')!.click());
+  act(() => action('Apply').click());
+  expect(apply).toHaveBeenCalledWith({ order: ['Blues', 'Jazz'], pinned: ['Blues'], collections: [] }, expect.any(Function));
+});
+
 it('toggles shuffle for supported queues and avoids predicting the next shuffled track', async () => {
   const send = vi.fn(async () => {});
   const render = async (shuffle?: boolean) => {
@@ -561,8 +611,9 @@ it('follows the playing queue track across pages and lets the user return after 
   const playing = () => container.querySelector('[aria-current="true"]')?.textContent;
 
   await render('track-38');
-  expect(page()).toBe(37);
-  expect(playing()).toContain('Track 38');
+  expect(page()).toBe(39);
+  expect(playing()).toBeUndefined();
+  expect(container.textContent).toContain('Track 41');
   expect(container.querySelectorAll('ol li')).toHaveLength(3);
   expect(container.textContent).toContain('Track 38 of 75');
 
@@ -584,8 +635,12 @@ it('follows the playing queue track across pages and lets the user return after 
   expect(page()).toBe(61);
   expect(playing()).toContain('Track 65');
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-expanded="true"]')!.click());
-  expect(page()).toBe(64);
+  expect(page()).toBe(66);
   expect(container.querySelectorAll('ol li')).toHaveLength(3);
+  current = 75;
+  await render('track-75');
+  expect(container.textContent).toContain('End of queue.');
+  expect(container.querySelector('ol')).toBeNull();
 });
 
 describe('wall app gestures', () => {

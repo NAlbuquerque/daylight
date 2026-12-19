@@ -275,3 +275,7 @@ Restart Daylight. On the wall, open **Home → Front-door camera** for an on-dem
 3. Open the wall through `http://127.0.0.1:4173/` on the Pi and tap **Sonos** in the App Tray. In development, use Vite's loopback URL.
 
 Use Previous and Next in the Sonos Favorites gallery on the dashboard, then tap the centered sleeve to start playback. Open Sonos in the App Tray to see Now Playing and Favorites together. Use Playing on to switch groups, Group rooms to add or remove rooms, and the group and room volume sliders to adjust levels. The queue shows album artwork when Sonos provides it. The dashboard prefers the configured speaker’s group when it is playing and checks other groups when it is idle. Save and manage your favorites in the Sonos app. Daylight’s Sonos controls are available on the kiosk’s loopback address.
+
+Use **Arrange** in the full Sonos view to save a custom order, pins, and collections in the shared layout. Sonos still owns the favorites. New items appear after the saved order.
+
+Liner notes uses local playback details by default. To enable optional recording credits and first release years, set `HOMECALENDAR_MUSICBRAINZ_CONTACT` to a contact email or URL in the same environment file and restart. When Liner notes is displayed, the Pi sends the track title, artist, and album to MusicBrainz with that contact in the user agent. It caches up to 256 results in memory for 24 hours. Missing, ambiguous, or offline results fall back to Sonos details. Remove the setting and restart to disable lookups.

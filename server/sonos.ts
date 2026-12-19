@@ -1,9 +1,10 @@
+import { musicBrainz } from './musicbrainz.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIPv4 } from 'node:net';
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SaxesParser } from 'saxes';
-import { sonosActions, sonosQueuePageSize, type SonosQueue, type SonosQueueTrack, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosRoom, type SonosState } from '../src/modules/sonos/types.ts';
+import { sonosActions, sonosQueuePageSize, type RecordingNotes, type SonosQueue, type SonosQueueTrack, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosRoom, type SonosState } from '../src/modules/sonos/types.ts';
 
 const services = {
   ZoneGroupTopology: '/ZoneGroupTopology/Control',
@@ -72,6 +73,7 @@ function playbackContext(track: ReturnType<typeof readXml>, position: ReturnType
   const containerXml = media.find(({ name }) => name === 'CurrentURIMetaData')?.text.trim();
   let container: ReturnType<typeof readXml> = [];
   try { if (containerXml?.startsWith('<')) container = readXml(containerXml); } catch { /* The track is still usable. */ }
+  const year = track.find(({ name }) => name === 'date')?.text.trim().match(/^([12]\d{3})(?:-|$)/)?.[1];
   const album = track.find(({ name }) => name === 'album')?.text.trim();
   const playlistContainer = container.find(({ name, text }) => name === 'class' && /^object\.container\.playlistContainer(?:\.|$)/.test(text.trim()));
   const playlist = playlistContainer ? container.find(({ name }) => name === 'title')?.text.trim() : undefined;
@@ -84,7 +86,7 @@ function playbackContext(track: ReturnType<typeof readXml>, position: ReturnType
   const quality = track.some(({ name, text, attrs }) =>
     name === 'res' && (!text.trim() || !trackUri || text.trim() === trackUri)
     && /^audio\/(?:x-)?(?:flac|alac)$/i.test(attrs.protocolInfo?.split(':')[2] ?? '')) ? 'Lossless' : undefined;
-  if (album || playlist || service || quality) return { album, playlist, service, quality };
+  if (album || playlist || service || quality || year) return { album, playlist, service, quality, year };
 }
 
 type FavoriteResource = { item: SonosFavorite; uri: string; metadata: string; direct: boolean };
@@ -113,7 +115,13 @@ function readFavorites(xml: string, ip: string): FavoriteResource[] {
     const uri = fields.get('type') === 'shortcut' && !playlist ? '' : source;
     const direct = /^(?:x-sonosapi-(?:stream|radio|hls)|x-sonosprog-http|x-rincon-mp3radio|pndrradio|x-rincon-stream|x-sonos-htastream):/i.test(uri)
       || reference.some(({ name, text }) => name === 'class' && text.trim() === 'object.item.audioItem.audioBook');
-    favorites.push({ item: { id, title, artwork: artworkUrl(fields.get('albumArtURI')
+    const mediaClass = reference.find(({ name }) => name === 'class')?.text.trim() ?? fields.get('class') ?? '';
+    const kind = mediaClass.includes('.musicAlbum') ? 'Album'
+      : mediaClass.includes('.playlistContainer') ? 'Playlist'
+      : mediaClass.includes('.musicTrack') ? 'Track'
+      : mediaClass.includes('.audioBroadcast') || /^(x-sonosapi-(stream|radio)|x-rincon-mp3radio|pndrradio):/i.test(uri)
+        ? 'Station' : undefined;
+    favorites.push({ item: { id, title, kind, artwork: artworkUrl(fields.get('albumArtURI')
       ?? reference.find(({ name }) => name === 'albumArtURI')?.text, ip), playable: !!uri }, uri, metadata, direct });
   }
   for (const { name, attrs, parent, text } of readXml(xml)) {
@@ -373,6 +381,12 @@ export function createSonos(seed: string, request = fetch) {
   }
 
   return {
+    recording(key: string) {
+      if (!key || lastReady?.trackKey !== key) return;
+      const { title, artist, playbackContext } = lastReady;
+      const album = playbackContext?.album;
+      if (title && artist && album && Math.max(title.length, artist.length, album.length) <= 256) return { title, artist, album };
+    },
     async queue(start: number | 'nearby' | 'current', target?: string, count = sonosQueuePageSize): Promise<SonosQueue> {
       const group = await displayedGroup(target);
       if (!await queueIsActive(group)) return { status: 'unsupported' };
@@ -573,14 +587,15 @@ export function createSonos(seed: string, request = fetch) {
   };
 }
 
-export function openSonosRoute(address?: string) {
+export function openSonosRoute(address?: string, contact?: string) {
+  const notes = contact?.trim() ? musicBrainz(contact.trim()) : undefined;
   const seed = address?.trim();
   if (seed && !isIPv4(seed)) throw new Error('HOMECALENDAR_SONOS_IP must be a speaker IPv4 address.');
   const sonos = seed ? createSonos(seed) : undefined;
   let writing = false;
 
   return async (request: IncomingMessage, response: ServerResponse) => {
-    function send(code: number, body: SonosState | SonosFavorites | SonosQueue | { error: string } | { enabled: boolean } | { target: string }) {
+    function send(code: number, body: RecordingNotes | SonosState | SonosFavorites | SonosQueue | { error: string } | { enabled: boolean } | { target: string }) {
       response.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
     }
@@ -591,6 +606,12 @@ export function openSonosRoute(address?: string) {
 
     const query = new URL(request.url ?? '/', 'http://localhost').searchParams;
     const target = query.get('target') ?? undefined;
+    if (request.method === 'GET' && query.has('notes')) {
+      const track = sonos.recording(query.get('notes') ?? '');
+      if (!notes || !track) return send(200, {});
+      try { return send(200, await notes(track)); }
+      catch { return send(503, { error: 'Recording notes unavailable.' }); }
+    }
     if (request.method === 'GET' && query.has('queue')) {
       const start = query.get('queue') || '0';
       const limit = query.get('count');
@@ -610,7 +631,11 @@ export function openSonosRoute(address?: string) {
       }
     }
     if (request.method === 'GET') {
-      try { return send(200, await sonos.state(target, query.has('rooms'), query.has('rooms') && query.get('volumes') !== '0')); }
+      try {
+        const state = await sonos.state(target, query.has('rooms'), query.has('rooms') && query.get('volumes') !== '0');
+        return send(200, notes && query.has('rooms') && state.status === 'ready' && sonos.recording(state.trackKey ?? '')
+          ? { ...state, notesAvailable: true } : state);
+      }
       catch { return send(503, { status: 'unavailable' }); }
     }
     if (request.method !== 'POST') return send(405, { error: 'Method not allowed.' });

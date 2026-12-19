@@ -143,7 +143,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   const thermostatHistory = useThermostatHistory(thermostatId, homeVisible);
   const showSonos = wallApp === 'sonos' || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled));
-  const sonos = useSonos(wallVisible && sonosEnabled, wallApp === 'sonos', showSonos);
+  const player = useSonos(wallVisible && sonosEnabled, wallApp === 'sonos', showSonos);
   const dashboardActive = !!saved && wallVisible && wallApp === 'dashboard';
   const showCountdown = !!saved && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
   const photosActive = wallVisible && wallApp === 'photos';
@@ -203,7 +203,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         const script = response.headers.get('X-Daylight-Script');
         if ((response.ok || response.status === 304) && loadedScript && script && script !== loadedScript
           && !mockWall && !deferReload.current
-          && !document.querySelector('dialog[open], .wall-preview.arranging, .letter-board-view[data-editing="true"]')) {
+          && !document.querySelector('dialog[open], .sonos-arrange, .wall-preview.arranging, .letter-board-view[data-editing="true"]')) {
           window.location.reload();
           return;
         }
@@ -334,6 +334,29 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     }
   }
 
+  const library = applied.moduleSettings.sonos?.library;
+  const sonos = {
+    ...player,
+    favorites: {
+      ...player.favorites,
+      library: {
+        revision: saved?.revision ?? -1, saved: library,
+        locked: layoutLocked || !connected || !!draft || !!settingsDraft,
+        error: error || (!connected ? 'Waiting for the shared layout.' : undefined),
+        apply(next: import('./modules/sonos/library').Library, done: () => void) {
+          if (!saved) return;
+          const finish = async () => {
+            const settings = applied.moduleSettings;
+            const configuration = { ...applied, moduleSettings: { ...settings, sonos: { ...settings.sonos, library: next } } };
+            if (await apply({ revision: saved.revision, configuration })) done();
+          };
+          if (needsSettingsPin) promptUnlock(() => void finish());
+          else void finish();
+        },
+      },
+    },
+  };
+
   function renderSettingsStatus() {
     const message = settingsError || (!connected ? 'Connecting to the shared layout…' : '');
     if (settingsDraft && needsSettingsPin) return <div className="layout-sync">
@@ -415,7 +438,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         homeSnapshot={homeSnapshot} homeSettings={moduleSettings.home}
         onHomeSettingsChange={(home) => editSettings({ home })}
         sonosLayout={moduleSettings.sonos?.layout}
-        onSonosLayoutChange={(layout) => editSettings({ sonos: layout ? { layout } : undefined })}
+        onSonosLayoutChange={(layout) => editSettings({ sonos: layout || moduleSettings.sonos?.library ? { ...moduleSettings.sonos, layout } : undefined })}
         trayEdge={trayEdge} onTrayEdgeChange={(edge) => {
           setTrayEdge(edge);
           if (!mockWall) {
