@@ -11,6 +11,8 @@ import { Plinko } from './Plinko';
 import { Shuffleboard } from './Shuffleboard';
 import { FourInARow } from './FourInARow';
 import { TicTacToe } from './TicTacToe';
+import { GamesLauncher } from './GamesLauncher';
+import type { AdminControls } from './useAdminAccess';
 import './wall-apps.css';
 
 const apps = [
@@ -59,7 +61,8 @@ function DashboardShortcut({ onBack }: { onBack: () => void }) {
   ) : null;
 }
 
-export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard, photos, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef, persistTrayOrder = true, paused = false }: {
+export function WallApps({ admin, active, onSwitch, onSettings, dashboard, letterBoard, photos, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef, persistTrayOrder = true, paused = false }: {
+  admin?: AdminControls;
   transition?: AppTransition;
   trayEdge?: 'top' | 'bottom';
   active: WallApp;
@@ -252,6 +255,7 @@ export function WallApps({ active, onSwitch, onSettings, dashboard, letterBoard,
                   </div>
                 ))}
               </div>
+              {admin && <GamesLauncher admin={admin} active={expanded && !paused && !keepDockOpen} />}
               <Button variant="quiet" aria-haspopup="dialog" onClick={() => {
                 picker.current?.showModal();
                 setPickerOpen(true);

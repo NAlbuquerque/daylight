@@ -219,3 +219,8 @@ test('kiosk restores its locked display after reconnect without waking or changi
       ['270', '270', '90', '270'].map((rotation) => '--output HDMI-A-1 --transform ' + rotation));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Batocera drive selection, one-time reboot and failure recovery', () => {
+  const result = run('python3', ['scripts/test-games.py']);
+  assert.equal(result.status, 0, result.stderr);
+});

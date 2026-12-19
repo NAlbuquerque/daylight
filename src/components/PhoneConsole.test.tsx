@@ -4,8 +4,9 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { PhoneConsole } from './PhoneConsole';
 
-it.each(['shutdown', 'reboot'])('requires a PIN and explicit %s confirmation', async (action) => {
-  const buttonLabel = action === 'reboot' ? 'Reboot Pi' : 'Shut down Pi';
+it.each(['shutdown', 'reboot', 'games'])('requires a PIN and explicit %s confirmation', async (action) => {
+  const confirmation = action === 'games' ? 'Launch Games' : 'Confirm ' + action;
+  const buttonLabel = action === 'games' ? 'Games' : action === 'reboot' ? 'Reboot Pi' : 'Shut down Pi';
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
   Reflect.set(HTMLDialogElement.prototype, 'showModal', showModal);
@@ -21,7 +22,7 @@ it.each(['shutdown', 'reboot'])('requires a PIN and explicit %s confirmation', a
       case '/api/access':
         return Response.json({ configured: true, unlocked: options?.method === 'PUT' });
       case '/api/system?view=manage':
-        return Response.json({ startedAt: Date.now(), restartEnabled: true, shutdownEnabled: true, rebootEnabled: true, shutdownPending: false });
+        return Response.json({ startedAt: Date.now(), gamingDrive: 'ready', restartEnabled: true, shutdownEnabled: true, rebootEnabled: true, shutdownPending: false });
       case '/api/update':
         return Response.json({ available: false });
       case '/api/wall-video?view=remote':
@@ -29,6 +30,7 @@ it.each(['shutdown', 'reboot'])('requires a PIN and explicit %s confirmation', a
           connected: true, playbackId: 'active-video', videoId: 'M7lc1UVf-VE', title: 'YouTube Player Demo',
           player: { status: 'playing', volume: 72, muted: false },
         });
+      case '/api/games':
       case '/api/reboot':
       case '/api/shutdown':
         return Response.json({ startedAt: Date.now() }, { status: 202 });
@@ -57,14 +59,14 @@ it.each(['shutdown', 'reboot'])('requires a PIN and explicit %s confirmation', a
     expect(fetcher).toHaveBeenCalledWith('/api/access', expect.objectContaining({ body: JSON.stringify({ action: 'unlock', pin: '012345' }) }));
     expect(container.querySelector('nav')).not.toBeNull();
     await act(async () => { button(buttonLabel)?.click(); });
-    expect(container.textContent).toContain(action === 'reboot' ? 'The Raspberry Pi will restart' : 'Use the Pi’s power button');
+    expect(container.textContent).toContain(action === 'games' ? 'Restart System' : action === 'reboot' ? 'The Raspberry Pi will restart' : 'Use the Pi’s power button');
     expect(fetcher.mock.calls.some(([url]) => url === '/api/' + action)).toBe(false);
     await act(async () => { button('Cancel')?.click(); });
-    expect(button('Confirm ' + action)).toBeUndefined();
+    expect(button(confirmation)).toBeUndefined();
     await act(async () => { button(buttonLabel)?.click(); });
-    await act(async () => { button('Confirm ' + action)?.click(); });
+    await act(async () => { button(confirmation)?.click(); });
     expect(fetcher).toHaveBeenCalledWith('/api/' + action, expect.objectContaining({ method: 'POST' }));
-    expect(container.textContent).toContain(action === 'reboot' ? 'Reboot requested' : 'Shutdown requested');
+    expect(container.textContent).toContain(action === 'games' ? 'Games requested' : action === 'reboot' ? 'Reboot requested' : 'Shutdown requested');
     await act(async () => { button('Settings')?.click(); });
     expect(container.querySelector('#family-heading')?.textContent).toBe('Family');
     await act(async () => { button('Add person')!.click(); });

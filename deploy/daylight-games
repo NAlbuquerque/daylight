@@ -1,0 +1,70 @@
+#!/usr/bin/python3 -I
+"""Inspect a stock Pi 5 Batocera SSD. Only the systemd service can arm a reboot."""
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True, timeout=3)
+
+
+def select_drive(disks):
+    # The firmware selects USB as a class, not an individual drive.
+    usb = [d for d in disks if d["type"] == "disk" and d["tran"] == "usb"]
+    if len(usb) > 1:
+        return "multiple", None
+    if not usb:
+        return "missing", None
+    parts = usb[0].get("children", [])
+    if not parts or parts[0]["label"] != "BATOCERA" or parts[0]["fstype"] != "vfat":
+        return "missing", None
+    if not re.fullmatch(r"/dev/sd[a-z]+1", parts[0]["name"]):
+        return "missing", None
+    if not any("/" in p["mountpoints"] for d in disks if d["name"] == "/dev/mmcblk0"
+               for p in d.get("children", [])):
+        return "unsupported", None
+    return "ready", parts[0]["name"]
+
+
+def inspect():
+    if b"raspberrypi,5-model-b" not in Path("/proc/device-tree/compatible").read_bytes().split(b"\0"):
+        return "unsupported", None
+    disks = json.loads(run("/usr/bin/lsblk", "--json", "--paths", "--output",
+                           "NAME,TYPE,TRAN,LABEL,FSTYPE,MOUNTPOINTS"))
+    return select_drive(disks["blockdevices"])
+
+
+def set_order(order):
+    reply = run("/usr/bin/vcmailbox", "0x0003808b", "4", "4", order)
+    words = [int(word, 0) for word in reply.split()]
+    # vcmailbox can exit successfully even if firmware ignored the tag.
+    if len(words) != 7 or words[1] != 0x80000000 or not words[4] & 0x80000000:
+        raise RuntimeError("Firmware did not acknowledge the one-time boot order")
+
+
+def launch(partition):
+    config = run("/usr/bin/vcgencmd", "bootloader_config")
+    order = re.search(r"^BOOT_ORDER=(0x[0-9a-fA-F]+)", config, re.M)
+    if not order or int(order[1], 16) & 15 != 1:
+        raise RuntimeError("Set the permanent boot order to SD first")
+    for filename in ("config.txt", "batocera-boot.conf", "bcm2712-rpi-5-b.dtb", "boot/linux"):
+        run("/usr/bin/mdir", "-i", partition, "::/" + filename)
+    try:
+        set_order("0xf14")  # USB, then SD, then repeat. Applies only to this reboot.
+        run("/usr/bin/systemctl", "--no-block", "reboot")
+    except Exception:
+        set_order("0")
+        raise
+
+
+if __name__ == "__main__":
+    status, device = inspect()
+    if sys.argv[1:] == ["--status"]:
+        print(status)
+    elif sys.argv[1:] == ["--launch"] and device:
+        launch(device)
+    else:
+        sys.exit("Cannot launch Batocera: " + status)

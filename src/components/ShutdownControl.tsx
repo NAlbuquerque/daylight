@@ -1,24 +1,27 @@
-import { Power, RotateCw } from 'lucide-react';
+import { Gamepad2, Power, RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
 
-type PowerAction = 'reboot' | 'shutdown';
+type PowerAction = 'reboot' | 'shutdown' | 'games';
 export type ShutdownStatus = {
   startedAt: number;
   shutdownEnabled: boolean;
   shutdownPending: boolean;
+  gamingDrive?: 'ready' | 'missing' | 'multiple' | 'unsupported' | 'error';
+  gamesPending?: boolean;
   rebootEnabled: boolean;
   rebootPending: boolean;
 };
 
-export function ShutdownControl({ admin, disabled, phoneStatus }: {
+export function ShutdownControl({ admin, disabled, phoneStatus, closeGames }: {
   admin: AdminControls;
   disabled?: boolean;
+  closeGames?: () => void;
   phoneStatus?: { system?: ShutdownStatus; connected?: boolean };
 }) {
   const [wallStatus, setWallStatus] = useState<ShutdownStatus | null>();
-  const [confirm, setConfirm] = useState<PowerAction>();
+  const [confirm, setConfirm] = useState<PowerAction | undefined>(closeGames ? 'games' : undefined);
   const [sending, setSending] = useState(false);
   const [accepted, setAccepted] = useState<{ startedAt: number; action: PowerAction; previous?: ShutdownStatus }>();
   const [error, setError] = useState('');
@@ -49,7 +52,8 @@ export function ShutdownControl({ admin, disabled, phoneStatus }: {
   const failed = checkedAfterRequest && !pending && system.startedAt === accepted.startedAt;
   const waiting = pending || (accepted && !checkedAfterRequest);
   const blocked = disabled || sending || waiting || phoneStatus?.connected === false;
-  const rebooting = system?.rebootPending || accepted?.action === 'reboot';
+  const gaming = system?.gamesPending || accepted?.action === 'games';
+  const rebooting = gaming || system?.rebootPending || accepted?.action === 'reboot';
 
   async function requestPower(action: PowerAction) {
     setSending(true);
@@ -79,19 +83,32 @@ export function ShutdownControl({ admin, disabled, phoneStatus }: {
     {wallStatus === null ? 'Could not reach the Pi. Reopen this page to try again.' : 'Checking power controls…'}
   </p>;
   if (!system) return null;
-  const enabled = system.shutdownEnabled || system.rebootEnabled;
+  const ready = system.gamingDrive === 'ready';
+  const enabled = system.shutdownEnabled || system.rebootEnabled || ready;
   return <>
-    {!system.rebootEnabled && <p>Run the latest Pi installer once to enable {enabled ? 'reboot' : 'power controls'}.</p>}
+    {system.gamingDrive && <p role="status">{{
+      ready: 'Batocera gaming drive connected.',
+      missing: 'No Batocera USB drive detected.',
+      multiple: 'Disconnect other USB drives to launch Games.',
+      unsupported: 'Games requires a Pi 5 running Daylight from microSD.',
+      error: 'Could not check the gaming drive.',
+    }[system.gamingDrive]}</p>}
+    {!closeGames && !system.rebootEnabled && <p>Run the latest Pi installer once to enable {enabled ? 'reboot' : 'power controls'}.</p>}
     {enabled && !admin.configured && <p>Set an edit PIN on the Pi to enable power controls.</p>}
     {enabled && admin.configured && (confirm ? <div className="shutdown-actions">
-      <p>{confirm === 'reboot'
+      <p>{confirm === 'games'
+        ? 'The Pi will restart into Batocera. Daylight and the phone console will go offline. In Batocera, choose Restart System to return to Daylight.'
+        : confirm === 'reboot'
         ? 'The Raspberry Pi will restart. The wall and phone console will disconnect until it comes back online.'
         : 'The Raspberry Pi and wall display will go offline. Use the Pi’s power button to turn it back on.'}</p>
-      <Button disabled={sending} onClick={() => setConfirm(undefined)}>Cancel</Button>
-      <Button variant="primary" disabled={blocked} onClick={() => admin.authorize(() => void requestPower(confirm))}>
-        Confirm {confirm}
+      <Button disabled={sending} onClick={closeGames ?? (() => setConfirm(undefined))}>Cancel</Button>
+      <Button variant="primary" disabled={blocked || (confirm === 'games' && !ready)} onClick={() => admin.authorize(() => void requestPower(confirm))}>
+        {confirm === 'games' ? 'Launch Games' : 'Confirm ' + confirm}
       </Button>
-    </div> : <div className="shutdown-actions">
+    </div> : !closeGames && <div className="shutdown-actions">
+      {ready && <Button disabled={blocked} onClick={() => choose('games')}>
+        <Gamepad2 size={18} aria-hidden="true" /> Games
+      </Button>}
       {system.rebootEnabled && <Button disabled={blocked} onClick={() => choose('reboot')}>
         <RotateCw size={18} aria-hidden="true" /> Reboot Pi
       </Button>}
@@ -99,9 +116,11 @@ export function ShutdownControl({ admin, disabled, phoneStatus }: {
         <Power size={18} aria-hidden="true" /> Shut down Pi
       </Button>}
     </div>)}
-    {waiting && <p role="status">{rebooting ? 'Reboot requested. Waiting for the Pi to reconnect…'
+    {waiting && <p role="status">{gaming ? 'Games requested. Choose Restart System in Batocera to return to Daylight.'
+      : rebooting ? 'Reboot requested. Waiting for the Pi to reconnect…'
       : 'Shutdown requested. Use the Pi’s power button to turn it back on.'}</p>}
     {checkedAfterRequest && rebooting && !pending && !failed && <p role="status">The Pi is back online.</p>}
-    {(error || failed) && <p role="alert">{error || 'The Pi is still online. Check the power service log or try again.'}</p>}
+    {failed && gaming && <p role="alert">Games did not start. Check the SSD, SD-first boot order and daylight-games service log.</p>}
+    {(error || (failed && !gaming)) && <p role="alert">{error || 'The Pi is still online. Check the power service log or try again.'}</p>}
   </>;
 }

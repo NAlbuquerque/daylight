@@ -101,6 +101,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Open Apps → Four in a Row. Tap Help to pause and see illustrated instructions. Blue X goes first. Tap anywhere in a column to drop a disc, then wait for it to land. Line up four across, down, or diagonally to win. There’s no time limit.\nTake turns on the same screen or tap Solo to have the computer play pink O. Play again keeps the scores. Reset scores clears both totals. Switching apps keeps your game until the page reloads.',
   },
   {
+    id: 'batocera',
+    title: 'Launch Games on a USB drive',
+    summary: 'Open the App Tray and tap Games when the Batocera SSD is connected. Confirm Launch Games and enter the edit PIN if asked. Daylight and the phone console go offline during play. Quit the game, then choose Restart System in Batocera to return to Daylight.',
+  },
+  {
     id: 'boxing',
     title: 'Box against Pulse',
     summary: 'Open Apps → Boxing. Tap the ring or press Space to start. Swipe on either side for that glove. Up, sideways and down target high, mid and low. One finger throws a light punch, two a slower heavy punch. Swipe two up for an uppercut. In the middle third, swipe two fingers sideways to sway or down to duck hooks. Drag one finger from the middle to match the side and height of an attack. Green means covered. A block costs 2 health, a hit costs 10. Dodge for free and counter. Use Q/A/Z or P/L/M with Shift for heavy punches, arrows to dodge and Space + arrows to guard. Pulse steps back before combinations. Hit the gold opening for stars and 6 extra damage. Mix heights. Two blocked punches in a row turn your gloves amber and halve punch power. Rest briefly or dodge to recover. Land a punch to gain one Super notch. Lose one when Pulse blocks. At eight, swipe both sides up together or press Q and P, then keep punching until the gold line runs out. Charge clears on use, knockdowns and at the bell. Drop Pulse with a Super or heavy counter for a KO. Tap or press Space repeatedly to beat the ten-count. Three knockdowns in one round mean a TKO. After three 60-second rounds, total damage decides the match. Big hits draw cheers and camera flashes. Tap the speaker to mute the crowd, punches and round bells. Reduced motion turns off camera flashes.',

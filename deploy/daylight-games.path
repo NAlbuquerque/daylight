@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for a Daylight Raspberry Pi games request
+
+[Path]
+PathExists=/run/daylight-shutdown/games-request
+Unit=daylight-games.service
+
+[Install]
+WantedBy=multi-user.target

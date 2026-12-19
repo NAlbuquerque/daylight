@@ -184,6 +184,17 @@ This uses unofficial YouTube DIAL support and the same embedded player as the re
 
 Leave Daylight open in Chromium on the Pi at `http://127.0.0.1:4173` (the kiosk launcher uses this address). Open **Settings → Video** on the wall and scan the QR code with a phone on the same network. Unlock the video remote with your edit PIN, paste a YouTube link, and tap **Send video**. Close Settings on the wall to let the video open. Use the remote to play or pause, skip 15 seconds in either direction, mute or unmute, or adjust the video volume. The Pi needs internet access to load YouTube. Some videos restrict embedded playback, and Chromium may require a tap on **Play**. Tap the floating **X** in the upper-right corner to return to Daylight.
 
+## Optional Batocera gaming SSD
+
+Use a Raspberry Pi 5 with Daylight on microSD, an edit PIN and a trusted USB SSD. Keep the permanent boot order **SD first** so restarting Batocera returns to Daylight. Check `vcgencmd bootloader_config` for a `BOOT_ORDER` ending in `1`. The Pi needs firmware supporting [one-time boot order](https://www.raspberrypi.com/documentation/computers/config_txt.html#set_reboot_order). Daylight never edits the EEPROM.
+
+1. Flash the [Batocera Raspberry Pi 5 image](https://www.batocera.org/download?group=raspberry-pi) to the SSD. Flashing erases the selected disk. Keep the original FAT boot partition labeled `BATOCERA`. With the Pi powered off, remove the SD card and boot the SSD alone to finish setup. Test the controller, display orientation and audio in Batocera.
+2. Shut down, reinstall the microSD and leave the SSD connected. Confirm that Daylight boots normally. Run the updated Pi installer once to install the Games service and tools. The in-app updater alone cannot install them.
+3. Open the App Tray → **Games** or the phone console → **Overview** → **Games**. Confirm **Launch Games** and unlock if prompted. The service checks the Pi 5 boot files and requests USB first with SD fallback for one reboot. Keep only the gaming SSD attached as USB storage because firmware selects a boot medium, not a specific disk.
+4. Daylight, the phone console and wall alerts are offline while playing. Quit the game and choose **Restart System** in Batocera. Verify Daylight returns with the SSD still connected. Shut down before unplugging the SSD.
+
+Reopen the tray after connecting a drive. Check the drive status under power controls or run `/usr/local/sbin/daylight-games --status` without sudo. If launch fails, check `journalctl -u daylight-games -b`. The firmware fallback only handles bootloader failures. If Batocera hangs, power down, disconnect the SSD and start from microSD.
+
 ## Reboot or shut down the Raspberry Pi
 
 On the wall, open **Settings → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Choose **Reboot Pi** to restart the entire device and wait for it to reconnect. **Restart Daylight** in the phone console restarts only the app service. To power off, tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.

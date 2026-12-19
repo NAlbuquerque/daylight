@@ -25,9 +25,11 @@ function read(path: string) {
 
 export function openAppUpdate(root: string, stateDirectory: string | undefined, unlocked: (request: IncomingMessage) => boolean, {
   requestProvider = fetch, servicePath = '/etc/systemd/system/daylight-update.path', statusPath = '/var/lib/daylight-updater/status',
-  restart, shutdownDirectory, rebootDirectory, activity,
+  restart, shutdownDirectory, rebootDirectory, gamesDirectory, inspectGames, activity,
 }: {
   requestProvider?: typeof fetch; servicePath?: string; statusPath?: string; restart?: () => void; shutdownDirectory?: string; rebootDirectory?: string;
+  gamesDirectory?: string;
+  inspectGames?: () => Promise<string>;
   activity?: Pick<ModuleActivity, 'logger' | 'recordUpdateResult'>;
 } = {}) {
   const history = createReleaseHistory(requestProvider);
@@ -39,7 +41,15 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
   const restartEnabled = !!restart && !!current && !!stateDirectory;
   const shutdownTrigger = current && shutdownDirectory ? join(shutdownDirectory, 'shutdown-request') : undefined;
   const rebootTrigger = current && rebootDirectory ? join(rebootDirectory, 'reboot-request') : undefined;
-  const rebootPending = () => !!rebootTrigger && existsSync(rebootTrigger);
+  const gamesTrigger = current && gamesDirectory && inspectGames ? join(gamesDirectory, 'games-request') : undefined;
+  const gamesPending = () => !!gamesTrigger && existsSync(gamesTrigger);
+  const rebootPending = () => gamesPending() || (!!rebootTrigger && existsSync(rebootTrigger));
+  let driveRead: Promise<string> | undefined;
+  function gamingDrive() {
+    if (!gamesTrigger || !inspectGames) return;
+    driveRead ??= inspectGames().catch(() => 'error').finally(() => { driveRead = undefined; });
+    return driveRead;
+  }
   const shutdownPending = () => !!shutdownTrigger && existsSync(shutdownTrigger);
   const logger = activity?.logger('system');
   let restartQueued = false;
@@ -134,6 +144,8 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
         version: current || undefined,
         startedAt,
         restartEnabled,
+        gamingDrive: await gamingDrive(),
+        gamesPending: gamesPending(),
         rebootEnabled: !!rebootTrigger,
         rebootPending: rebootPending(),
         shutdownEnabled: !!shutdownTrigger,
@@ -158,14 +170,16 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       response.once('close', () => { if (!response.writableFinished) restartQueued = false; });
       return send(202, { startedAt });
     }
-    if (path === '/api/shutdown' || path === '/api/reboot') {
-      const reboot = path === '/api/reboot';
-      const action = reboot ? 'reboot' : 'shutdown';
-      const powerTrigger = reboot ? rebootTrigger : shutdownTrigger;
+    if (path === '/api/shutdown' || path === '/api/reboot' || path === '/api/games') {
+      const action = path.slice('/api/'.length);
+      const powerTrigger = action === 'games' ? gamesTrigger : action === 'reboot' ? rebootTrigger : shutdownTrigger;
       if (request.method !== 'POST') return send(405, { error: 'Method unavailable.' });
       if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });
       if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to control Raspberry Pi power.' });
       if (!powerTrigger) return send(503, { error: `Run the Pi installer to enable ${action}.` });
+      if (action === 'games' && await gamingDrive() !== 'ready') {
+        return send(409, { error: 'Connect only the Batocera SSD and try again.' });
+      }
       if (rebootPending() || shutdownPending()) return send(409, { error: 'A power request is already pending.' });
       if (restartQueued || (trigger && existsSync(trigger))) return send(409, { error: 'Wait until Daylight finishes restarting or updating.' });
       try {

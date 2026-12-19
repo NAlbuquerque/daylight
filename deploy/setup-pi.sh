@@ -47,6 +47,12 @@ staging=$(mktemp -d)
 trap 'rm -rf -- "$staging"' EXIT
 archive=${1:-${DAYLIGHT_RELEASE_ARCHIVE:-}}
 packages=(curl ca-certificates xz-utils)
+if grep -aq 'raspberrypi,5-model-b' /proc/device-tree/compatible; then
+  packages+=(python3 mtools util-linux)
+  if ! command -v vcmailbox >/dev/null || ! command -v vcgencmd >/dev/null; then
+    packages+=(raspi-utils-core)
+  fi
+fi
 if "$kiosk"; then packages+=(chromium wlr-randr); fi
 if ! dpkg -s "${packages[@]}" > "$staging/packages" 2>/dev/null ||
     [[ $(grep -c '^Status: install ok installed$' "$staging/packages") != "${#packages[@]}" ]]; then
@@ -106,7 +112,12 @@ fi
 if [[ -f $app/deploy/daylight-reboot.path ]]; then
   sudo install -m 644 "$app/deploy/daylight-reboot.path" "$app/deploy/daylight-reboot.service" /etc/systemd/system/
 fi
+if [[ -f $app/deploy/daylight-games.path ]] && grep -aq 'raspberrypi,5-model-b' /proc/device-tree/compatible; then
+  sudo install -m 755 "$app/deploy/daylight-games" /usr/local/sbin/daylight-games
+  sudo install -m 644 "$app/deploy/daylight-games.path" "$app/deploy/daylight-games.service" /etc/systemd/system/
+fi
 sudo systemctl daemon-reload
+if [[ -f /etc/systemd/system/daylight-games.path ]]; then sudo systemctl enable --now daylight-games.path; fi
 if [[ -f $app/deploy/daylight-reboot.path ]]; then sudo systemctl enable --now daylight-reboot.path; fi
 if [[ -f $app/deploy/daylight-update.path ]]; then sudo systemctl enable --now daylight-update.path; fi
 if [[ -f $app/deploy/daylight-shutdown.path ]]; then sudo systemctl enable --now daylight-shutdown.path; fi

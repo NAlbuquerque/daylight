@@ -139,9 +139,10 @@ it('protects diagnostics and queues a single authenticated restart without racin
   }
 });
 
-it.each(['shutdown', 'reboot'])('only queues Pi %s for an unlocked same-origin POST and coordinates with restart and update', async (action) => {
+it.each(['shutdown', 'reboot', 'games'])('only queues Pi %s for an unlocked same-origin POST and coordinates with restart and update', async (action) => {
   const dir = mkdtempSync(join(tmpdir(), 'daylight-shutdown-route-'));
   const runtime = join(dir, 'run');
+  const inspectGames = vi.fn(async () => 'ready');
   const powerTrigger = join(runtime, action + '-request');
   const updateTrigger = join(dir, 'update-request');
   mkdirSync(runtime);
@@ -152,7 +153,7 @@ it.each(['shutdown', 'reboot'])('only queues Pi %s for an unlocked same-origin P
   const activity = openActivity(database);
   const { handle } = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test', {
     activity,
-    restart: vi.fn(), shutdownDirectory: runtime, rebootDirectory: runtime, servicePath: release,
+    restart: vi.fn(), shutdownDirectory: runtime, rebootDirectory: runtime, gamesDirectory: runtime, inspectGames, servicePath: release,
     requestProvider: vi.fn(async () => Response.json({
       tag_name: 'v0.1.10', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'a'.repeat(64) }],
     })),
@@ -170,6 +171,12 @@ it.each(['shutdown', 'reboot'])('only queues Pi %s for an unlocked same-origin P
     expect((await fetch(`${origin}/api/${action}`, { headers })).status).toBe(405);
     expect((await post(action, { ...headers, Cookie: '' })).status).toBe(401);
     expect((await post(action, { ...headers, Origin: 'https://unrelated.test' })).status).toBe(403);
+    if (action === 'games') {
+      expect(await system()).toMatchObject({ gamingDrive: 'ready' });
+      inspectGames.mockResolvedValueOnce('missing').mockRejectedValueOnce(new Error('lsblk failed'));
+      expect((await post(action)).status).toBe(409);
+      expect((await post(action)).status).toBe(409);
+    }
     writeFileSync(updateTrigger, '');
     expect((await post(action)).status).toBe(409);
     expect(existsSync(powerTrigger)).toBe(false);

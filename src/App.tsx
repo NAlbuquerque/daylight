@@ -428,7 +428,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
       {wallVisible && !draft && !settingsOpen && !frontDoor.view && saved &&
         <WallNotifications persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences} sonos={sonos.state}
           travel={travel} travelEnabled={travelEnabled} />}
-      <WallApps transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
+      <WallApps admin={mockWall || draft ? undefined : admin} transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
         persistTrayOrder={!mockWall} paused={!wallVisible}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
         photos={<Photos {...photos} addresses={phoneAddresses} />}

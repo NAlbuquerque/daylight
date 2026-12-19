@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { openWallHealth } from './wallHealth.ts';
 import { handlesPhotos } from './photos.ts';
 import { handlesScreenSaver } from './screen-saver.ts';
@@ -32,6 +34,13 @@ const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request), layo
 const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked, {
   activity: layout.activity,
   restart: process.env.INVOCATION_ID ? restartService : undefined,
+  gamesDirectory: process.platform === 'linux' && process.env.INVOCATION_ID &&
+    existsSync('/etc/systemd/system/multi-user.target.wants/daylight-games.path')
+    ? process.env.RUNTIME_DIRECTORY : undefined,
+  inspectGames: async () => {
+    const { stdout } = await promisify(execFile)('/usr/local/sbin/daylight-games', ['--status'], { timeout: 3000 });
+    return stdout.trim();
+  },
   rebootDirectory: process.platform === 'linux' && process.env.INVOCATION_ID &&
     existsSync('/etc/systemd/system/multi-user.target.wants/daylight-reboot.path')
     ? process.env.RUNTIME_DIRECTORY : undefined,
@@ -53,7 +62,7 @@ const assetTypes: Record<string, string> = {
 };
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
-  if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/releases' || path === '/api/system') {
+  if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/games' || path === '/api/releases' || path === '/api/system') {
     return void appUpdate.handle(request, response);
   }
   if (path === '/api/wall-video') return void wallVideo(request, response);
