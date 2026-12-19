@@ -18,7 +18,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'scroll-panels',
     title: 'Scroll panels',
-    summary: 'Swipe inside a panel to see more. Scrollbars appear while you scroll and hide shortly after you stop.',
+    summary: 'Swipe inside a panel to see more. Pinching does not zoom the page. Scrollbars appear while you scroll and hide shortly after you stop.',
   },
   {
     id: 'administration',

@@ -19,7 +19,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 
 .wall-app-page {
@@ -30,14 +30,14 @@
   padding-bottom: var(--wall-page-end);
   scroll-padding-bottom: var(--wall-page-end);
   overscroll-behavior: contain;
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 
 .wall-app-page[inert] .countdown-pet-zzz span {
   animation-play-state: paused;
 }
 
-.wall-app-page[data-touch-scroll] { touch-action: pinch-zoom; }
+.wall-app-page[data-touch-scroll] { touch-action: none; }
 
 .wall-app-page:is([data-app="dashboard"], [data-app="sonos"]) {
   background: var(--canvas);
@@ -157,7 +157,7 @@
   max-width: calc(100% - 12px);
   margin-inline: auto;
   pointer-events: auto;
-  touch-action: pan-x pinch-zoom;
+  touch-action: pan-x;
   transform: translateY(var(--dock-swipe, 0px));
   transition: opacity 180ms ease, transform 220ms ease, visibility 0s;
 }
@@ -187,7 +187,7 @@
   place-items: center;
   width: min(112px, 28vi);
   margin-inline: auto;
-  touch-action: pan-x pinch-zoom;
+  touch-action: pan-x;
   min-height: 44px;
   visibility: hidden;
   opacity: 0;

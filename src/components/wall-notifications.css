@@ -14,7 +14,7 @@
 
 .wall-notifications article {
   pointer-events: auto;
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
   margin-bottom: 10px;
   transform: translateX(var(--drag-x, 0px));
   display: grid;
