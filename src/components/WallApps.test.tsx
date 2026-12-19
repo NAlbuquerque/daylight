@@ -122,7 +122,7 @@ it('keeps the selected favorite on the turntable when paused until Favorites is 
   render('PAUSED_PLAYBACK');
   expect(container.querySelector('.sonos-vinyl')).not.toBeNull();
   expect(container.querySelector('.sonos-favorites-view')?.hasAttribute('inert')).toBe(true);
-  const resume = container.querySelector<HTMLButtonElement>('.sonos-vinyl-quick-playback')!;
+  const resume = container.querySelector<HTMLButtonElement>('.sonos-vinyl .sonos-play-toggle')!;
   expect(resume.getAttribute('aria-label')).toBe('Play');
   await act(async () => resume.click());
   expect(send).toHaveBeenLastCalledWith('Play');
@@ -316,6 +316,75 @@ it('keeps the Vinyl record through provisional URI and metadata updates for the 
   expect(outgoing()).not.toBeNull();
 });
 
+it('keeps Vinyl playback available while the record toggles track and volume controls', () => {
+  const send = vi.fn(async () => {});
+  const open = vi.fn();
+  act(() => root.render(<SonosCard layout="vinyl" onOpen={open} state={{
+    status: 'ready', transport: 'PLAYING', rooms: ['Kitchen'], title: 'Track', artist: 'Artist',
+    volume: 45, muted: false,
+  }} controls={{ send, pending: false, error: '' }} />));
+  const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  const pause = button('Pause');
+  act(() => pause.click());
+  expect(send).toHaveBeenLastCalledWith('Pause');
+  expect(button('Next track')).toBeNull();
+  act(() => button('Show Sonos controls').click());
+  expect(button('Pause')).toBe(pause);
+  act(() => button('Previous track').click());
+  expect(send).toHaveBeenLastCalledWith('Previous');
+  act(() => button('Next track').click());
+  expect(send).toHaveBeenLastCalledWith('Next');
+  act(() => button('Mute group').click());
+  expect(send).toHaveBeenLastCalledWith({ mute: true });
+  const slider = container.querySelector<HTMLInputElement>('input[aria-label="Group volume"]')!;
+  act(() => {
+    slider.value = '51';
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(send).toHaveBeenLastCalledWith({ volume: 51 });
+  act(() => button('Open Sonos app').click());
+  expect(open).toHaveBeenCalledOnce();
+  act(() => button('Hide Sonos controls').click());
+  expect(container.contains(slider)).toBe(false);
+  expect(button('Pause')).toBe(pause);
+});
+
+it('tracks the pointer outside a Sonos slider while scaling only horizontal volume changes', async () => {
+  vi.stubGlobal('innerWidth', 1000);
+  const send = vi.fn(async () => {});
+  act(() => root.render(<SonosCard layout="compact" state={{
+    status: 'ready', transport: 'PLAYING', rooms: ['Kitchen'], title: 'Track', artist: 'Artist', volume: 15,
+  }} controls={{ send, pending: false, error: '' }} />));
+  const slider = container.querySelector<HTMLInputElement>('[aria-label="Group volume"]')!;
+  slider.setPointerCapture = vi.fn();
+  slider.getBoundingClientRect = () => new DOMRect(0, 100, 200, 44);
+  touch(slider, 'pointerdown', 190, 122, 0);
+  touch(slider, 'pointerup', 190, 122, 10);
+  expect(send).not.toHaveBeenCalled();
+
+  touch(slider, 'pointerdown', 190, 122, 20);
+  touch(slider, 'pointermove', 190, 20, 30);
+  expect(slider.value).toBe('15');
+  touch(slider, 'pointermove', 390, 20, 40);
+  expect(slider.value).toBe('25');
+  const guide = document.querySelector('.sonos-volume-guide')!;
+  expect(guide.querySelector('circle')?.getAttribute('cx')).toBe('390');
+  expect(guide.querySelector('circle')?.getAttribute('cy')).toBe('20');
+  expect(guide.querySelector('line')?.getAttribute('y1')).toBe('122');
+  touch(slider, 'pointercancel', 390, 20, 50);
+  expect(slider.value).toBe('15');
+  expect(guide.getAttribute('data-closing')).toBe('true');
+  expect(send).not.toHaveBeenCalled();
+
+  slider.getBoundingClientRect = () => new DOMRect(0, 100, 1000, 44);
+  touch(slider, 'pointerdown', 190, 122, 60);
+  touch(slider, 'pointermove', 390, 20, 70);
+  expect(slider.value).toBe('35');
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => touch(slider, 'pointerup', 390, 20, 80));
+  expect(send).toHaveBeenCalledExactlyOnceWith({ volume: 35 });
+});
+
 it('previews a Vinyl needle drag and sends one seek only when released', () => {
   const send = vi.fn(async () => {});
   act(() => root.render(<SonosCard layout="vinyl" state={{
@@ -330,7 +399,7 @@ it('previews a Vinyl needle drag and sends one seek only when released', () => {
     const radians = angle * Math.PI / 180;
     touch(needle, type, 326.8 - 248 * Math.sin(radians), 96 + 248 * Math.cos(radians), 0);
   }
-  expect(deck.querySelector('.sonos-vinyl-controls')?.hasAttribute('inert')).toBe(true);
+  expect(deck.querySelector('.sonos-vinyl-reveal')?.getAttribute('aria-expanded')).toBe('false');
   point('pointerdown', 0);
   point('pointerup', 0);
   expect(send).not.toHaveBeenCalled();

@@ -40,10 +40,8 @@
 }
 .sonos-favorites header h2 { margin: 0; }
 .sonos-favorites header .sonos-wordmark { width: clamp(40px, 12cqi, 68px); color: var(--text-muted); }
-.sonos-favorites header .ui-button svg, .sonos-vinyl-quick-playback svg, .sonos-back-to-favorites svg { width: 18px; height: 18px; }
+.sonos-favorites header .ui-button svg { width: 18px; height: 18px; }
 .sonos-now-playing { position: relative; }
-.sonos-back-to-favorites.ui-button { position: absolute; z-index: 3; inset: 5px 5px auto auto; }
-.sonos-now-playing:has(.sonos-back-to-favorites) .sonos-vinyl-full { right: 54px; }
 .sonos-favorites p { margin: 0; color: var(--text-muted); font-size: var(--type-supporting); }
 .sonos-favorites-gallery {
   container-type: size;

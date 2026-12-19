@@ -12,3 +12,12 @@ export function SpeakerIcon({ model }: { model?: string }) {
     ? <span className="sonos-speaker-icon" aria-hidden="true" style={{ maskImage: `url("${icon}")` }} />
     : <Speaker className="sonos-speaker-icon" aria-hidden="true" />;
 }
+
+export function SpeakerBadge({ count }: { count: number }) {
+  return (
+    <span className="sonos-room-icon" aria-hidden="true">
+      <Speaker size={22} />
+      {count > 0 && <span className="sonos-speaker-count">{count}</span>}
+    </span>
+  );
+}

@@ -64,3 +64,93 @@ it.each(['compact', 'vinyl'] as const)('keeps the %s dashboard controls on their
     vi.unstubAllGlobals();
   }
 });
+
+it.each(['compact', 'vinyl', 'full'] as const)('shows playback progress in the %s player', (layout) => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const controls = { pending: false, error: '', send: vi.fn() };
+  const rooms = ['Kitchen', 'Living Room', 'Office'];
+  const render = (transport: string, progress?: { elapsed: number; duration: number }) => {
+    const state = { status: 'ready' as const, transport, rooms, title: 'Track', artist: 'Artist', progress };
+    act(() => root.render(layout === 'full' ? <Sonos state={state} {...controls} />
+      : <SonosCard layout={layout} state={state} controls={controls} />));
+  };
+  const offset = () => host.querySelector('.sonos-play-toggle .sonos-progress circle[stroke-dashoffset]')?.getAttribute('stroke-dashoffset');
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.useFakeTimers();
+  try {
+    render('PLAYING', { elapsed: 25, duration: 100 });
+    expect(offset()).toBe('0.75');
+    if (layout !== 'full') {
+      expect(host.querySelector('.sonos-speaker-count')?.textContent).toBe('3');
+      expect(host.querySelector('.sonos-room-names')?.textContent).toBe('Kitchen, Living Room, Office');
+    }
+    act(() => vi.advanceTimersByTime(5000));
+    expect(offset()).toBe('0.7');
+    render('PAUSED_PLAYBACK', { elapsed: 50, duration: 100 });
+    act(() => vi.advanceTimersByTime(5000));
+    expect(offset()).toBe('0.5');
+    render('PLAYING');
+    expect(host.querySelector('.sonos-progress')).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('stages speaker checkboxes separately from volume and rejects stale group edits', async () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const send = vi.fn(async () => {});
+  const roomControls = {
+    setVolumesVisible: vi.fn(), selectRoom: vi.fn(), applyRooms: vi.fn(async () => false),
+  };
+  const rooms = [{ id: 'k', name: 'Kitchen', volume: 22 }, { id: 'o', name: 'Office', volume: 12 }];
+  function render(members: string[]) {
+    const system = { rooms, selected: 'k', groups: [{ id: 'k', members },
+      ...(members.includes('o') ? [] : [{ id: 'o', members: ['o'] }])] };
+    act(() => root.render(<Sonos state={{ status: 'ready', title: 'Track', artist: 'Artist', transport: 'PLAYING',
+      rooms: ['Kitchen'], system }} send={send} pending={false} error="" roomControls={roomControls} />));
+  }
+  const button = (text: string) => Array.from(host.querySelectorAll('button')).find((button) => button.textContent === text)!;
+  const box = (name: string) => host.querySelector<HTMLInputElement>(`input[type="checkbox"][aria-label="${name}"]`)!;
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  try {
+    render(['k']);
+    act(() => host.querySelector<HTMLButtonElement>('.sonos-speaker-pill')!.click());
+    expect(roomControls.setVolumesVisible).toHaveBeenCalledWith(true);
+    expect(box('Kitchen').checked).toBe(true);
+    expect(box('Office').checked).toBe(false);
+    act(() => box('Kitchen').click());
+    expect(button('Apply').disabled).toBe(true);
+    act(() => button('Cancel').click());
+    expect(box('Kitchen').checked).toBe(true);
+    act(() => button('All speakers').click());
+    expect(box('Office').checked).toBe(true);
+    expect(host.querySelector('select')?.disabled).toBe(true);
+    const volume = host.querySelector<HTMLInputElement>('input[aria-label="Office volume"]')!;
+    await act(async () => {
+      volume.value = '24';
+      volume.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(send).toHaveBeenCalledWith({ room: 'o', volume: 24 });
+    expect(roomControls.applyRooms).not.toHaveBeenCalled();
+    await act(async () => button('Apply').click());
+    expect(roomControls.applyRooms).toHaveBeenCalledWith('k', ['k'], ['k', 'o']);
+    expect(box('Office').checked).toBe(true);
+    render(['k', 'o']);
+    expect(button('Apply').disabled).toBe(true);
+    act(() => button('Reset edits').click());
+    act(() => box('Office').click());
+    roomControls.applyRooms.mockResolvedValue(true);
+    await act(async () => button('Apply').click());
+    expect(roomControls.applyRooms).toHaveBeenLastCalledWith('k', ['k', 'o'], ['k']);
+    expect(button('Apply').disabled).toBe(true);
+    act(() => host.querySelector<HTMLButtonElement>('.sonos-speaker-pill')!.click());
+    expect(roomControls.setVolumesVisible).toHaveBeenLastCalledWith(false);
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

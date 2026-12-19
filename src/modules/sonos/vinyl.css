@@ -1,7 +1,9 @@
 .wall-preview .module.sonos-vinyl {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(65px, 1fr) auto;
+  grid-template-rows: minmax(65px, 1fr) 94px;
+  background: #674832 url('./t1-walnut-plinth.png') center / cover no-repeat;
+  color: white;
   padding: 0;
 }
 .sonos-vinyl-deck {
@@ -12,7 +14,6 @@
   place-items: center;
   min-width: 0;
   overflow: hidden;
-  background: #674832 url('./t1-walnut-plinth.png') center / cover no-repeat;
   color: #fff2e4;
 }
 .sonos-vinyl-mechanism {
@@ -278,120 +279,100 @@
   pointer-events: none;
 }
 .sonos-vinyl-reveal.ui-button { z-index: 1; }
-.sonos-vinyl-controls {
-  z-index: 8;
+.sonos-vinyl-links {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  visibility: hidden;
-}
-.sonos-vinyl-controls:not([inert]) { visibility: visible; }
-.sonos-vinyl-controls .sonos-controls,
-.sonos-vinyl-controls .sonos-volume,
-.sonos-vinyl-controls .sonos-vinyl-full {
-  position: absolute;
-  pointer-events: auto;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  box-shadow: 0 5px 18px #0008;
-}
-.sonos-vinyl-controls .sonos-controls { inset: auto auto 5px 50%; translate: -50% 0; padding: 2px; gap: 0; transform: translateY(calc(100% + 8px)); }
-.sonos-vinyl-controls .sonos-controls .ui-button { --button-size: 44px; }
-.sonos-vinyl-controls .sonos-controls svg { width: 19px; height: 19px; }
-.sonos-vinyl-controls .sonos-vinyl-full { inset: 5px 5px auto auto; }
-.sonos-vinyl-controls .sonos-volume {
-  inset: auto 10px 10px auto;
-  border-radius: 12px;
-  transform: translateX(calc(100% + 12px));
-  block-size: min(230px, calc(100% - 20px), max(140px, 72%));
-  grid-template-columns: 1fr;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  justify-items: center;
-  width: clamp(60px, 15cqi, 78px);
-  padding: 7px 6px;
+  inset: 6px 6px auto auto;
+  display: flex;
   gap: 5px;
-  color-scheme: dark;
-  color: #f4f6fa;
-  border-color: #707480;
-  background: linear-gradient(110deg, #333640, #1a1b21);
 }
-@container (max-width: 320px) {
-  .sonos-vinyl-controls .sonos-controls { left: 5px; translate: none; }
+.sonos-vinyl-footer {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 10px clamp(9px, 4cqi, 22px);
+  background: linear-gradient(#100a06aa, #100a06e6);
+  --text-muted: #e3d9d1;
 }
-.sonos-vinyl-controls .sonos-fader-mute.ui-button {
-  border-color: #6b6f77;
-  color: #f4f6fa;
-  background: #30323a;
-}
-.sonos-vinyl-controls .sonos-fader-mute.ui-button[aria-pressed="true"] {
-  border-color: #ffab93;
-  color: #ffab93;
-  background: #532e29;
-}
-.sonos-vinyl-controls:not([inert]) .sonos-controls { transform: translateY(0); }
-.sonos-vinyl-controls:not([inert]) .sonos-volume { transform: translateX(0); }
-.sonos-vinyl-controls .sonos-volume input {
-  appearance: none;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 100%;
-  height: 100%;
-  background: repeating-linear-gradient(to bottom, #a9aab6 0 1px, transparent 1px 8px)
-    right center / 9px calc(100% - 10px) no-repeat;
-}
-.sonos-vinyl-controls input::-webkit-slider-runnable-track {
-  width: 7px;
-  height: 100%;
-  border-radius: 4px;
-  background: #101115;
-  box-shadow: 0 0 0 1px #717482, inset 0 2px 3px #0009;
-}
-.sonos-vinyl-controls input::-webkit-slider-thumb {
-  appearance: none;
-  width: 34px;
-  height: 22px;
-  margin-left: -13px;
-  border-radius: 3px;
-  background: linear-gradient(#c3bdba, #76717a 45%, #312e33 46% 54%, #9e9899 55%, #66616a);
-  box-shadow: 0 2px 4px #000b;
+.sonos-vinyl-footer::before {
+  content: "";
+  position: absolute;
+  inset: -28px 0 100%;
+  background: linear-gradient(transparent, #100a06aa);
+  pointer-events: none;
 }
 .sonos-vinyl-copy {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
   gap: 3px;
-  padding: 10px clamp(11px, 4cqw, 24px) 8px;
 }
-.sonos-vinyl-copy h2 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  margin: 0;
-  font-size: var(--type-list);
-  font-weight: 650;
-  line-height: 1.16;
-}
-.sonos-vinyl-artist {
+.sonos-vinyl-copy :is(h2, .sonos-vinyl-artist) {
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-muted);
-  font-size: var(--type-supporting);
 }
-.sonos-vinyl-footer {
+.module .sonos-vinyl-copy h2 {
+  font-size: var(--type-section-title);
+  font-weight: var(--type-heading-weight);
+  letter-spacing: -.035em;
+  line-height: 1.14;
+}
+.sonos-vinyl-artist { color: var(--text-muted); font-size: var(--type-supporting); }
+.sonos-vinyl-copy .sonos-rooms { font-size: var(--type-compact); }
+.sonos-vinyl-copy .sonos-quality { color: white; background: #fff2; }
+.sonos-vinyl-controls {
   display: flex;
-  min-width: 0;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
 }
-.sonos-vinyl-footer .sonos-rooms { flex: 1; }
-.sonos-vinyl-footer .sonos-vinyl-quick-playback { margin-inline-start: auto; }
-.sonos-vinyl-error { color: var(--text-muted); overflow-wrap: anywhere; }
+.sonos-vinyl-controls .sonos-controls { gap: 6px; }
+.sonos-vinyl-controls .sonos-controls .ui-button { --button-size: var(--touch-target); }
+.sonos-vinyl-controls .sonos-controls .sonos-play-toggle { --button-size: 52px; }
+.sonos-vinyl-controls .sonos-controls svg { width: 20px; height: 20px; }
+.sonos-vinyl-controls .sonos-play-toggle svg { width: 25px; height: 25px; }
+.sonos-vinyl-controls .sonos-volume {
+  width: min(100%, 180px);
+  min-width: 0;
+  gap: 4px;
+  padding-inline: 9px;
+}
+.sonos-vinyl-controls .sonos-volume:has(button) { padding-inline-start: 0; }
+.sonos-vinyl-controls .sonos-fader-mute.ui-button { color: white; background: transparent; }
+.sonos-vinyl-controls .sonos-fader-mute.ui-button[aria-pressed="true"] { color: #ffab93; }
+.sonos-vinyl-controls .ui-button:focus-visible, .sonos-vinyl-links .ui-button:focus-visible { outline-color: white; }
+.sonos-vinyl-copy .sonos-source { flex-wrap: wrap; font-size: var(--type-compact); }
+.sonos-vinyl-error { grid-column: 1 / -1; overflow-wrap: anywhere; }
+@container (height <= 275px) {
+  .sonos-vinyl-footer[data-expanded="true"] .sonos-source { display: none; }
+  .module .sonos-vinyl-copy h2 { font-size: var(--type-module-title); }
+  .sonos-vinyl-copy .sonos-vinyl-artist { font-size: var(--type-compact); }
+  .sonos-vinyl-footer { padding-block: 8px; }
+}
+@container (width < 600px) {
+  .sonos-vinyl-footer[data-expanded="true"] { grid-template-columns: minmax(0, 1fr); }
+  .sonos-vinyl-footer[data-expanded="true"] :is(.sonos-source, .sonos-rooms) { display: none; }
+}
+@container (width < 350px) and (height <= 275px) {
+  .sonos-vinyl-copy .sonos-source { display: none; }
+}
+@container (width < 350px) {
+  .module .sonos-vinyl-copy h2 { font-size: var(--type-list); }
+  .sonos-vinyl-footer[data-expanded="false"] h2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .sonos-vinyl-footer[data-expanded="true"] .sonos-vinyl-artist { display: none; }
+  .sonos-vinyl-controls { flex-direction: column; gap: 4px; }
+  .sonos-vinyl-controls .sonos-controls { gap: 3px; }
+  .sonos-vinyl-controls .sonos-controls .sonos-play-toggle { --button-size: 48px; }
+}
 .sonos-vinyl-out { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .sonos-vinyl-rotation { --record-turn-duration: 14s; animation: sonos-vinyl-spin var(--record-turn-duration) linear infinite paused; }
@@ -407,7 +388,6 @@
   .sonos-vinyl-deck[data-track-changing="true"] .sonos-vinyl-arm {
     transition: transform 300ms ease-in-out;
   }
-  .sonos-vinyl-controls :is(.sonos-volume, .sonos-controls) { transition: transform 220ms ease; }
   .sonos-vinyl-in { animation: sonos-vinyl-in 460ms 300ms ease-out both; }
   .sonos-vinyl-out { display: block; animation: sonos-vinyl-out 460ms 300ms ease-out both; }
   @keyframes sonos-vinyl-spin { to { transform: rotate(1turn); } }
