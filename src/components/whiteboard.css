@@ -1,0 +1,50 @@
+.wall-app-page[data-app="whiteboard"] { padding-bottom: var(--wall-page-inset); }
+
+.whiteboard {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2vi, 24px);
+  padding: max(80px, var(--wall-app-inset-top)) var(--wall-app-inset-right) 0 var(--wall-app-inset-left);
+}
+
+.wall-app-shell:has(.wall-dock-layer[data-edge="top"]) .whiteboard {
+  padding-top: calc(var(--wall-tray-clearance) + 8px);
+}
+
+.whiteboard header, .whiteboard-tools, .whiteboard [role="group"], .whiteboard .ui-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.whiteboard header, .whiteboard-tools { flex-wrap: wrap; }
+.whiteboard h1 { margin: 0 auto 0 0; font-size: var(--type-app-title); font-weight: var(--type-heading-weight); }
+.whiteboard-tools { justify-content: space-between; }
+.whiteboard [role="group"] { flex-wrap: wrap; gap: 4px; }
+.whiteboard [role="group"] .ui-button { --button-size: clamp(44px, 6vi, 60px); min-height: var(--button-size); }
+.whiteboard-tools span {
+  display: grid;
+  place-items: center;
+  width: 80%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: white;
+  border: 1px solid #ffffff60;
+}
+.whiteboard-tools [data-shape="circle"][aria-pressed="true"] {
+  background: var(--surface);
+  border: 2px solid var(--text);
+}
+
+.whiteboard canvas {
+  flex: 1;
+  min-height: 120px;
+  width: 100%;
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px var(--line), 0 4px 18px var(--shadow);
+  touch-action: none;
+  cursor: crosshair;
+}

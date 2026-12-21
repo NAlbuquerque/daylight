@@ -1,4 +1,4 @@
-import { ArrowLeft, BicepsFlexed, CalendarDays, Check, CloudSun, Disc3, Dices, Gamepad2, Grid3X3, Grip, House, Images, LayoutDashboard, Music2, Settings, Type } from 'lucide-react';
+import { ArrowLeft, BicepsFlexed, CalendarDays, Check, CloudSun, Disc3, Dices, Gamepad2, Grid3X3, Grip, House, Images, LayoutDashboard, Music2, PenLine, Settings, Type } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button, DialogCloseButton } from '../ui/Controls';
 import { defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
@@ -13,6 +13,7 @@ import { FourInARow } from './FourInARow';
 import { TicTacToe } from './TicTacToe';
 import { GamesLauncher } from './GamesLauncher';
 import type { AdminControls } from './useAdminAccess';
+import { Whiteboard } from './Whiteboard';
 import './wall-apps.css';
 
 const apps = [
@@ -28,6 +29,7 @@ const apps = [
   { id: 'shuffleboard', label: 'Shuffleboard', Icon: Disc3 },
   { id: 'plinko', label: 'Plinko', Icon: Dices },
   { id: 'boxing', label: 'Boxing', Icon: BicepsFlexed },
+  { id: 'whiteboard', label: 'Whiteboard', Icon: PenLine },
 ] as const;
 export type WallApp = (typeof apps)[number]['id'];
 const defaultOrder = apps.map(({ id }) => id);
@@ -43,7 +45,7 @@ function loadPins(persist: boolean): WallApp[] {
       }
     } catch { /* Storage is optional. */ }
   }
-  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos' && id !== 'four-in-a-row' && id !== 'shuffleboard' && id !== 'plinko' && id !== 'boxing');
+  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos' && id !== 'four-in-a-row' && id !== 'shuffleboard' && id !== 'plinko' && id !== 'boxing' && id !== 'whiteboard');
 }
 
 function DashboardShortcut({ onBack }: { onBack: () => void }) {
@@ -195,6 +197,7 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
     dashboard, 'letter-board': letterBoard, photos, weather, calendar, sonos, home,
     'tic-tac-toe': <TicTacToe onHelp={() => setGuide('tic-tac-toe')} />,
     'four-in-a-row': <FourInARow onHelp={() => setGuide('four-in-a-row')} />,
+    whiteboard: <Whiteboard />,
     boxing: <Boxing onHelp={() => setGuide('boxing')} />,
     plinko: <Plinko onHelp={() => setGuide('plinko')} />,
     shuffleboard: <Shuffleboard onHelp={() => setGuide('shuffleboard')} />,

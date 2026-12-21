@@ -1324,7 +1324,7 @@ it('shifts icons on hold and drag, persists the order, and keeps Settings fixed'
       .toEqual(['letter-board', 'dashboard']);
     touch(row, 'pointerup', 130, 25, 400);
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(
-      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard', 'plinko', 'boxing'],
+      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard', 'plinko', 'boxing', 'whiteboard'],
     );
     expect(row.nextElementSibling?.textContent).toBe('Apps');
     expect(row.parentElement?.lastElementChild?.textContent).toBe('Settings');
@@ -1792,4 +1792,45 @@ it.each([10, 15, 20, 25])('plays Plinko to %i points and keeps the target for a 
   } finally {
     shot.mockRestore();
   }
+});
+
+it('draws and erases on the wall, preserving strokes across app switches and undoing a clear', () => {
+  renderApps('whiteboard', false);
+  const board = container.querySelector<HTMLCanvasElement>('.whiteboard canvas')!;
+  const ctx = {
+    beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
+    arc: vi.fn(), fill: vi.fn(), clearRect: vi.fn(), globalCompositeOperation: '',
+  };
+  Object.assign(board, {
+    setPointerCapture: vi.fn(), getContext: () => ctx,
+    getBoundingClientRect: () => new DOMRect(10, 20, 400, 600),
+  });
+  Object.defineProperties(board, { clientWidth: { value: 400 }, clientHeight: { value: 600 } });
+  const click = (name: string) => act(() => {
+    const button = Array.from(container.querySelectorAll<HTMLButtonElement>('.whiteboard button'))
+      .find((item) => (item.ariaLabel ?? item.textContent?.trim()) === name)!;
+    button.click();
+  });
+  touch(board, 'pointerdown', 20, 40, 0);
+  expect(board.setPointerCapture).toHaveBeenCalledWith(1);
+  expect(ctx.arc).toHaveBeenCalledWith(10, 20, 3, 0, 2 * Math.PI);
+  touch(board, 'pointermove', 200, 300, 5, 2);
+  expect(ctx.lineTo).not.toHaveBeenCalled();
+  touch(board, 'pointerup', 60, 70, 10);
+  expect(ctx.lineTo).toHaveBeenCalledWith(50, 50);
+
+  renderApps('dashboard');
+  renderApps('whiteboard', false);
+  click('Eraser');
+  touch(board, 'pointerdown', 40, 50, 20);
+  touch(board, 'pointerup', 40, 50, 30);
+  expect(ctx.globalCompositeOperation).toBe('destination-out');
+  expect(ctx.fill).toHaveBeenCalledTimes(2);
+  click('Undo');
+  expect(ctx.globalCompositeOperation).toBe('source-over');
+  expect(ctx.stroke).toHaveBeenCalledTimes(2);
+  click('Clear');
+  expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 400, 600);
+  click('Undo');
+  expect(ctx.stroke).toHaveBeenCalledTimes(3);
 });

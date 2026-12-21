@@ -7,7 +7,7 @@ const chapters = [
   { id: 'start', title: 'Getting started', topics: ['wall-dock', 'dashboard-shortcut', 'scroll-panels', 'wall-notifications', 'app-tray-order', 'phone-console'] },
   { id: 'dashboard', title: 'Dashboard & display', topics: ['arrange', 'dashboard-pet', 'hidden-modules', 'appearance', 'display-orientation', 'auto-rotate-display', 'regional-settings', 'clock', 'time-weather', 'word'] },
   { id: 'calendar', title: 'Calendar & meals', topics: ['calendar-app', 'today-settings', 'family-profiles', 'today-look-ahead', 'next-up', 'today-travel', 'meals'] },
-  { id: 'boards', title: 'Letter Board & photos', topics: ['letter-board', 'photos', 'screen-saver'] },
+  { id: 'boards', title: 'Boards & photos', topics: ['letter-board', 'whiteboard', 'photos', 'screen-saver'] },
   { id: 'home', title: 'Home & weather', topics: ['indoor-home', 'front-door', 'weather-app', 'presence-display'] },
   { id: 'media', title: 'Music, video & games', topics: ['sonos', 'send-youtube', 'tic-tac-toe', 'quick-turn', 'four-in-a-row', 'shuffleboard', 'plinko', 'boxing', 'batocera'] },
   { id: 'admin', title: 'Updates & maintenance', topics: ['administration', 'update-troubleshooting', 'pi-shutdown', 'kiosk-mode', 'wall-recovery', 'activity', 'server-setup', 'demo-modules'] },

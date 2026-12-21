@@ -126,6 +126,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Tap Quick Turn to start a 15-second clock for each move. The bar shrinks as time runs out. The tiles start shaking gently with 10 seconds left and move faster as zero approaches. Quick Turn also starts automatically after three straight draws. Each further draw cuts the next round to 10 seconds, then 5. Run out of time and the other player wins. A win ends Quick Turn. Tap Quick Turn again to turn it off at any time.',
   },
   {
+    id: 'whiteboard',
+    title: 'Draw on the Whiteboard',
+    summary: 'Open Apps → Whiteboard. Choose a color and draw with your finger. Drag the eraser over marks to remove them. Undo reverses the last stroke, erase, or clear.\nYour drawing stays while you switch apps and disappears when the wall reloads.',
+  },
+  {
     id: 'letter-board',
     title: 'Letter Board',
     summary: 'Tap the board, then Edit. Current board is the message on display. Use the touch keyboard to type, Select all to replace text, or ☺♪ for symbols. Tap between letters or use the arrows to move the cursor. Drag letters between lines. Tap Text again to hide the keyboard, or drag the grip to move the editor.\nIn Style, pick the felt, font and border finish. Set Theme to Christmas to decorate the frame with bulbs or LEDs. Choose None to remove the lights and keep the frame.\nUnder Saved, check the previews or choose New board to start blank or Copy current to reuse the message and style. Tap Create to add it to the list. Edit and Update change a saved board without replacing the current one. Load puts it on display.\nTap Save to send your changes to the Pi. If other layout edits are pending, review them together and tap Apply.',
