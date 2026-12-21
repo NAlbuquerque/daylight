@@ -148,6 +148,12 @@ The full Weather view shows hourly temperature, precipitation chance, and wind, 
 
 For encrypted phone access, run an HTTPS reverse proxy on the Pi with a certificate trusted by the phone. Bind Daylight to `127.0.0.1` and forward the entire site to `http://127.0.0.1:4173`. Preserve the original Host header including any port, and set X-Forwarded-For to the client address. Keep the edit PIN configured. Set `HOMECALENDAR_CONSOLE_ORIGIN=https://daylight.example.test` to your proxy’s HTTPS origin and restart once to update the wall QR code. The origin setting advertises the URL. The proxy provides TLS. The default LAN URL uses HTTP.
 
+### Install Daylight on a phone
+
+Open the trusted HTTPS console URL ending in `/?view=manage` on your phone. In **Settings → This phone**, choose **Add to Home Screen**. If the browser offers instructions instead of an install prompt, use **Share → Add to Home Screen** in iPhone Safari or **Menu → Add to Home screen → Install** in Android Chrome. The default HTTP LAN address may only create a shortcut.
+
+The icon opens the console directly. Keep the Pi reachable for sign-in and controls. If the Pi is offline after installation, reconnect and tap **Try again**. Choose **System**, **Light**, or **Dark** under **This phone** to change the appearance locally. An installed app may have separate preferences and require its own PIN sign-in.
+
 ### Photos
 
 Open **Apps → Photos** on the Pi or visit `?view=photos` on the wall. The + tile uses the phone console’s LAN or HTTPS address. Scan the code to upload without entering an edit PIN. Anyone with the link can add photos until Daylight restarts. Only the wall and unlocked console can read or manage saved photos. You can also upload from **Phone console → Settings → Photos**.

@@ -99,3 +99,40 @@ it.each(['shutdown', 'reboot', 'games'])('requires a PIN and explicit %s confirm
     vi.unstubAllGlobals();
   }
 });
+
+it('keeps appearance local and offers the browser install prompt once', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', vi.fn(async (url) => Response.json(url === '/api/access'
+    ? { configured: true, unlocked: true } : {}, { status: url === '/api/access' ? 200 : 404 })));
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const click = async (label: string) => {
+    const button = [...container.querySelectorAll('button')].find((element) => element.textContent?.trim() === label);
+    expect(button).toBeDefined();
+    await act(async () => button!.click());
+  };
+  try {
+    await act(async () => root.render(<StrictMode><PhoneConsole /></StrictMode>));
+    const prompt = vi.fn().mockResolvedValue(undefined);
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt });
+    await act(async () => { window.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+    await click('Settings');
+    await click('Dark');
+    expect(document.documentElement.dataset.appearance).toBe('dark');
+    expect(localStorage.getItem('home-calendar.appearance')).toBe('dark');
+    expect(fetch).not.toHaveBeenCalledWith('/api/preferences', expect.objectContaining({ method: 'PUT' }));
+    await click('Add to Home Screen');
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(container.querySelector('.phone-preferences summary')).toBeTruthy();
+    await act(async () => { window.dispatchEvent(new Event('appinstalled')); });
+    expect(container.querySelector('.phone-preferences summary')).toBeNull();
+    await click('System');
+    expect(document.documentElement.dataset.appearance).toBe('system');
+  } finally {
+    act(() => root.unmount());
+    delete document.documentElement.dataset.appearance;
+    localStorage.removeItem('home-calendar.appearance');
+    vi.unstubAllGlobals();
+  }
+});

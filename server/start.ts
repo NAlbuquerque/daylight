@@ -56,6 +56,7 @@ const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast);
 const weather = openWeatherRoute(process.env);
 const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png|jpg|webp|svg|mp3)$/;
 const assetTypes: Record<string, string> = {
+  '.webmanifest': 'application/manifest+json',
   '.mp3': 'audio/mpeg',
   '.svg': 'image/svg+xml', '.webp': 'image/webp',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css', '.js': 'text/javascript', '.woff': 'font/woff', '.woff2': 'font/woff2',
@@ -75,7 +76,8 @@ const server = createServer((request, response) => {
   if (path === '/api/activity') return layout.handle(request, response, appUpdate.syncUpdateResult);
   if (path === '/api/layout' && wallScript) response.setHeader('X-Daylight-Script', wallScript);
   if (handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/preferences' || path === '/api/orientation') return layout.handle(request, response);
-  if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !assetPattern.test(path))) {
+  const consoleAsset = path === '/console.webmanifest' || path === '/console-worker.js';
+  if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !consoleAsset && !assetPattern.test(path))) {
     response.writeHead(404).end();
     return;
   }
@@ -85,7 +87,7 @@ const server = createServer((request, response) => {
     response.writeHead(404).end();
     return;
   }
-  if (path === '/') response.setHeader('Cache-Control', 'no-store');
+  if (path === '/' || consoleAsset) response.setHeader('Cache-Control', 'no-store');
   response.writeHead(200, {
     'Content-Type': path === '/' ? 'text/html; charset=utf-8' : assetTypes[extname(path)],
     'Content-Length': file.size,

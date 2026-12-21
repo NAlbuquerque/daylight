@@ -223,7 +223,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'phone-console',
     title: 'Manage Daylight from your phone',
-    summary: 'On the wall, open Settings → Phone console. Scan the QR code with a phone on the same network and enter your edit PIN to open the console. Restart Daylight, reboot the Pi, install an update, change regional settings, or review activity. Arrange dashboard cards on the wall.',
+    summary: 'On the wall, open Settings → Phone console. Scan the QR code with a phone on the same network and enter your edit PIN to open the console. Use the bottom tabs to check status, change settings, review activity, or control video.\nIn Settings → This phone, choose System, Light, or Dark. Tap Add to Home Screen for installation options. Use HTTPS for full app installation. Arrange dashboard cards on the wall.',
   },
   {
     id: 'regional-settings',

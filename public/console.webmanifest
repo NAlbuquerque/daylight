@@ -1,0 +1,15 @@
+{
+  "id": "/?view=manage",
+  "name": "Daylight",
+  "short_name": "Daylight",
+  "description": "Manage your Daylight wall display.",
+  "start_url": "/?view=manage",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0b1129",
+  "background_color": "#0b1129",
+  "icons": [
+    { "src": "/assets/horizon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/horizon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

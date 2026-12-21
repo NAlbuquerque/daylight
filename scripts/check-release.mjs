@@ -63,6 +63,22 @@ try {
     assert.equal(icon.status, 200);
     assert.equal(icon.headers.get('content-type'), file.endsWith('.svg') ? 'image/svg+xml' : 'image/png');
   }
+  const manifest = await fetch(base + '/console.webmanifest');
+  assert.equal(manifest.headers.get('content-type'), 'application/manifest+json');
+  const app = await manifest.json();
+  assert.equal(app.start_url, '/?view=manage');
+  assert.equal(app.display, 'standalone');
+  for (const size of [192, 512]) {
+    const icon = app.icons.find((entry) => entry.sizes === `${size}x${size}`);
+    const png = await fetch(base + icon.src);
+    assert.equal(png.headers.get('content-type'), 'image/png');
+    const bytes = Buffer.from(await png.arrayBuffer());
+    assert.equal(bytes.readUInt32BE(16), size);
+    assert.equal(bytes.readUInt32BE(20), size);
+  }
+  const worker = await fetch(base + '/console-worker.js');
+  assert.equal(worker.headers.get('content-type'), 'text/javascript');
+  assert.equal(worker.headers.get('cache-control'), 'no-store');
   const asset = /src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1];
   assert.ok(asset, 'Wall view should reference a packaged script');
   const script = await fetch(`${base}${asset}`, { signal: AbortSignal.timeout(5000) });

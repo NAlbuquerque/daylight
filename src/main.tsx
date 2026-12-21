@@ -45,6 +45,10 @@ if (import.meta.env.DEV && view === 'modules') {
     root.render(<StrictMode><VideoRemote /></StrictMode>);
   });
 } else if (view === 'manage' || view === 'edit') {
+  document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.register('/console-worker.js').catch((error) => console.warn('Console offline page unavailable', error));
+  }
   void import('./components/PhoneConsole').then(({ PhoneConsole }) => {
     root.render(<StrictMode><PhoneConsole /></StrictMode>);
   });

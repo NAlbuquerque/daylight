@@ -1,6 +1,6 @@
 import { HelpGuide } from '../help/HelpGuide';
 import { Skeleton } from '../ui/Skeleton';
-import { Activity, Bell, List, Lock, RotateCw, Settings2, SlidersHorizontal, Tv } from 'lucide-react';
+import { Activity, Bell, List, Lock, RotateCw, LayoutGrid, Cpu, CloudDownload, Power, Server, SlidersHorizontal, Tv } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
@@ -18,10 +18,11 @@ import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
 import { useAdminAccess, type AdminControls } from './useAdminAccess';
 import { PhotoUpload } from '../modules/photos/PhotoUpload';
 import { VideoRemoteControls } from './VideoRemote';
+import { PhonePreferences, usePhoneInstall } from './PhonePreferences';
 import './phone-console.css';
 
 const pages = [
-  { id: 'overview', label: 'Overview', Icon: Settings2 },
+  { id: 'overview', label: 'Overview', Icon: LayoutGrid },
   { id: 'configuration', label: 'Settings', Icon: SlidersHorizontal },
   { id: 'activity', label: 'Activity', Icon: Activity },
   { id: 'video', label: 'Video', Icon: Tv },
@@ -47,7 +48,15 @@ function formatUptime(startedAt: number) {
   return `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
 }
 
+function Brand() {
+  return <div className="phone-brand">
+    <img src="/assets/horizon.svg" width="42" height="42" alt="" />
+    <div><h1>Daylight</h1><p>System console</p></div>
+  </div>;
+}
+
 export function PhoneConsole() {
+  const installation = usePhoneInstall();
   const { admin, checked, prompt, setUnlocked } = useAdminAccess();
   const { configured, unlocked, requestUnlock } = admin;
   useEffect(() => {
@@ -55,9 +64,10 @@ export function PhoneConsole() {
   }, [checked, configured, unlocked, requestUnlock]);
 
   return <>
-    {checked && configured && unlocked ? <UnlockedConsole admin={admin} setUnlocked={setUnlocked} /> :
+    <link rel="manifest" href="/console.webmanifest" />
+    {checked && configured && unlocked ? <UnlockedConsole installation={installation} admin={admin} setUnlocked={setUnlocked} /> :
       <main className="phone-console">
-        <header className="phone-console-header"><h1>Daylight</h1><p>System console</p></header>
+        <header className="phone-console-header"><Brand /></header>
         <Panel className="phone-console-panel">
           {!checked ? <Skeleton label="Checking access" /> : configured
             ? <Button variant="primary" onClick={() => requestUnlock()}>Unlock with PIN</Button>
@@ -68,7 +78,11 @@ export function PhoneConsole() {
   </>;
 }
 
-function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlocked: (unlocked: boolean) => void }) {
+function UnlockedConsole({ admin, setUnlocked, installation }: {
+  installation: ReturnType<typeof usePhoneInstall>;
+  admin: AdminControls;
+  setUnlocked: (unlocked: boolean) => void;
+}) {
   const [page, setPage] = useState<(typeof pages)[number]['id']>('overview');
   const [system, setSystem] = useState<SystemInfo>();
   const powerPending = system?.shutdownPending || system?.rebootPending;
@@ -133,10 +147,7 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
   return (
     <main className="phone-console">
       <header className="phone-console-header">
-        <div>
-          <h1>Daylight</h1>
-          <p>System console</p>
-        </div>
+        <Brand />
         <HelpGuide />
         <Button variant="quiet" shape="circle" aria-label="Lock Daylight" title="Lock Daylight"
           onClick={admin.lock}><Lock size={19} aria-hidden="true" /></Button>
@@ -145,8 +156,8 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
       <nav className="phone-console-nav" aria-label="System console">
         {pages.map(({ id, label, Icon }) => (
           <Button key={id} variant={page === id ? 'soft' : 'quiet'} aria-current={page === id ? 'page' : undefined}
-            onClick={() => setPage(id)}>
-            <Icon size={18} aria-hidden="true" /> {label}
+            onClick={() => { setPage(id); document.scrollingElement?.scrollTo(0, 0); }}>
+            <Icon size={22} aria-hidden="true" /> {label}
           </Button>
         ))}
       </nav>
@@ -154,7 +165,7 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
       {page === 'overview' && <>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-status-heading">
           <header>
-            <h2 id="system-status-heading">System status</h2>
+            <h2 id="system-status-heading"><Cpu aria-hidden="true" />System status</h2>
             <span className="phone-console-status" data-online={connected === true && !restart} role="status">
               {restart ? 'Restarting' : connected === undefined ? 'Connecting' : connected ? 'Online' : 'Offline'}
             </span>
@@ -168,11 +179,11 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
           </dl>}
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-software-heading">
-          <h2 id="system-software-heading">Software update</h2>
+          <h2 id="system-software-heading"><CloudDownload aria-hidden="true" />Software update</h2>
           <ReleaseControls admin={admin} restarting={sendingRestart || !!restart || powerPending} onUpdateBusyChange={setUpdating} />
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-service-heading">
-          <h2 id="system-service-heading">Daylight service</h2>
+          <h2 id="system-service-heading"><Server aria-hidden="true" />Daylight service</h2>
           {confirmRestart ? <div className="phone-console-actions">
             <p>The wall display will briefly disconnect.</p>
             <Button disabled={sendingRestart} onClick={() => setConfirmRestart(false)}>Cancel</Button>
@@ -186,12 +197,13 @@ function UnlockedConsole({ admin, setUnlocked }: { admin: AdminControls; setUnlo
           {(restart || restartStatus) && <p role="status">{restart ? 'Waiting for Daylight to reconnect…' : restartStatus}</p>}
         </Panel>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-power-heading">
-          <h2 id="system-power-heading">Raspberry Pi</h2>
+          <h2 id="system-power-heading"><Power aria-hidden="true" />Raspberry Pi</h2>
           <ShutdownControl admin={admin} disabled={!connected || sendingRestart || !!restart || updating} phoneStatus={{ system, connected }} />
         </Panel>
       </>}
 
       {page === 'configuration' && <>
+        <PhonePreferences {...installation} />
         <Panel as="section" className="phone-console-panel" aria-labelledby="family-heading">
           <h2 id="family-heading">Family</h2>
           <FamilyProfiles setUnlocked={setUnlocked} />
