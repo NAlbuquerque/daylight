@@ -310,10 +310,18 @@ export function WallScreenSaver({ dismiss, ...props }: SaverProps & { dismiss: (
   useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
+    // Reserve the dismiss button's focus cue for keyboard navigation.
+    element?.focus({ preventScroll: true });
     return () => element?.close();
   }, []);
 
   return <DialogPanel ref={dialog} data-maximized="true" className="wall-screen-saver" aria-label={preview ? 'Screen saver preview' : 'Screen saver'}
+    onKeyDown={(event) => {
+      if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        dismiss();
+      }
+    }}
     onCancel={(event) => { event.preventDefault(); dismiss(); }}>
     {style === 'clock' ? <AgendaClock {...props} />
       : style === 'photos' ? <SaverPhotos {...props} /> : <SaverBoard {...props} />}
