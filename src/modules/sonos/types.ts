@@ -39,7 +39,7 @@ export interface SonosPlaybackContext {
   quality?: 'Lossless';
 }
 
-export type RecordingNotes = { year?: string; musician?: string; instrument?: string };
+export type RecordingNotes = { article?: string; note?: string; year?: string; musician?: string; instrument?: string };
 
 export type SonosState =
   | { status: 'disabled' | 'unavailable' }

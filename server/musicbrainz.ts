@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { RecordingNotes } from '../src/modules/sonos/types.ts';
 
-type Track = { title: string; artist: string; album: string; duration?: number };
+export type Track = { title: string; artist: string; album: string; duration?: number };
 type Recording = {
   id: string;
   length?: number;
@@ -12,7 +12,64 @@ type Recording = {
   'first-release-date'?: string;
   releases?: { title: string }[];
 };
-type Relation = { type: string; artist?: { name: string }; attributes?: string[] };
+type Artist = { id: string; name: string };
+type Relation = {
+  type: string;
+  artist?: Artist;
+  attributes?: string[];
+  work?: { relations?: Relation[] };
+  place?: { name: string };
+};
+
+const list = new Intl.ListFormat('en-US');
+function credits(relations: Relation[], artist: string): RecordingNotes {
+  // A medley can link to several works with different writers.
+  const works = relations.filter(r => r.type === 'performance' && r.work);
+  const writing = works.length === 1 ? works[0].work?.relations ?? [] : [];
+  const writers = new Map<string, string>();
+  for (const r of writing) {
+    if (['composer', 'writer', 'lyricist'].includes(r.type) && r.artist?.id && r.artist.name) {
+      writers.set(r.artist.id, r.artist.name);
+    }
+  }
+
+  const players = new Map<string, { name: string; instruments: Set<string> }>();
+  for (const r of relations) {
+    if (r.type !== 'instrument' || !r.artist?.name || !r.attributes?.length) continue;
+    // MusicBrainz mixes qualifiers and instruments in the same array.
+    const instruments = r.attributes.filter(a => !/^(additional|guest|solo|lead|original|supporting|session)$/i.test(a));
+    if (!instruments.length) continue;
+    const id = r.artist.id || r.artist.name;
+    const player = players.get(id) ?? { name: r.artist.name, instruments: new Set<string>() };
+    for (const instrument of instruments) player.instruments.add(instrument);
+    players.set(id, player);
+  }
+
+  const studio = relations.find(r => r.type === 'recorded at' && r.place?.name)?.place?.name;
+  const producer = relations.find(r => r.type === 'producer' && !r.attributes?.length && r.artist?.name)?.artist?.name;
+  const ranked = [...players].sort(([a, x], [b, y]) =>
+    Number(writers.has(b)) - Number(writers.has(a)) || y.instruments.size - x.instruments.size);
+  if (writers.size && writers.size <= 3) {
+    const roles = new Set(writing.map(r => r.type));
+    const subject = roles.has('writer') || (roles.has('composer') && roles.has('lyricist')) ? 'the song'
+      : roles.has('composer') ? 'the music' : 'the lyrics';
+    for (const [id, player] of ranked) {
+      if (!writers.has(id)) continue;
+      const others = [...writers].filter(([key]) => key !== id).map(([, name]) => name);
+      const action = others.length ? `co-wrote ${subject} with ${list.format(others)}` : `wrote ${subject}`;
+      const note = `${player.name} ${action} and played ${list.format(player.instruments)} on this recording.`;
+      if (note.length <= 150) return { note };
+    }
+    const note = `${list.format(writers.values())} wrote ${subject}.`;
+    if (note.length <= 150) return { note };
+  }
+  const player = ranked.find(([, p]) => normalized(p.name) !== normalized(artist))?.[1] ?? ranked[0]?.[1];
+  if (player) return { musician: player.name, instrument: list.format([...player.instruments].slice(0, 3)) };
+  if (producer && studio) return { note: `${producer} produced this track. It was recorded at ${studio}.` };
+  if (studio) return { note: `The sessions for this track took place at ${studio}.` };
+  if (producer) return { note: `${producer} produced this recording.` };
+  return {};
+}
 
 const normalized = (value: string) => value.normalize('NFKC').toLowerCase().trim();
 const quoted = (value: string) => '"' + value.replace(/["\\]/g, '\\$&') + '"';
@@ -76,10 +133,8 @@ export function musicBrainz(contact: string, request = fetch) {
     const recording = selectRecording(result.recordings, track);
     if (!recording || !/^[a-f0-9-]{36}$/.test(recording.id)) return {};
     const year = recording['first-release-date']?.match(/^\d{4}/)?.[0];
-    const detail: { relations: Relation[] } = await read('/' + recording.id + '?inc=artist-rels&fmt=json');
-    const credit = detail.relations.find(r => r.type === 'instrument' && r.artist?.name && r.attributes?.length === 1
-      && normalized(r.artist.name) !== normalized(artist));
-    return { year, musician: credit?.artist?.name, instrument: credit?.attributes?.[0] };
+    const detail: { relations: Relation[] } = await read('/' + recording.id + '?inc=artist-rels+work-rels+work-level-rels+place-rels&fmt=json');
+    return { year, ...credits(detail.relations, artist) };
   }
 
   return async (track: Track): Promise<RecordingNotes> => {

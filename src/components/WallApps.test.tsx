@@ -521,6 +521,18 @@ it('uses local album details unless enabled, and drops credits when the next loo
   expect(request).toHaveBeenCalledTimes(2);
 });
 
+it('labels generated liner notes separately from MusicBrainz credits', async () => {
+  const note = 'Stuart Matthewman plays tenor saxophone.';
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ note, article: 'Your Love Is King' })));
+  await act(async () => {
+    root.render(<LinerNotes track={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Your Love Is King',
+      artist: 'Sade', playbackContext: { album: 'The Best of Sade' }, trackKey: 'sade', notesAvailable: true }} />);
+  });
+  expect(container.textContent).toContain(note);
+  expect(container.textContent).toContain('Gemini · Wikipedia');
+  expect(container.textContent).not.toContain('MusicBrainz');
+});
+
 it('retries liner notes only for the current track and features a year without credits', async () => {
   vi.useFakeTimers();
   try {

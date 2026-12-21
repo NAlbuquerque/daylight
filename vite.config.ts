@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
         configureServer(server) {
           const layout = openLayout(env.HOMECALENDAR_DATA_DIR || '.homecalendar', env.HOMECALENDAR_PIN);
           const calendar = openCalendarIntegration(env, layout);
-          const sonos = openSonosRoute(env.HOMECALENDAR_SONOS_IP, env.HOMECALENDAR_MUSICBRAINZ_CONTACT);
+          const sonos = openSonosRoute(env);
           const homeAssistant = openHomeAssistantRoute(env);
           const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked);
           const uiConfig = openUiConfigRoute(env, undefined, layout.unlocked);

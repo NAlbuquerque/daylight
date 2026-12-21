@@ -15,7 +15,7 @@ export function LinerNotes({ track }: { track: Extract<SonosState, { status: 're
     async function load(trackKey: string, retry: boolean) {
       try {
         const response = await fetch(url, {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(18_000)]),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(32_000)]),
         });
         if (response.status >= 500) throw new Error('Recording notes unavailable');
         if (!response.ok) return;
@@ -31,16 +31,19 @@ export function LinerNotes({ track }: { track: Extract<SonosState, { status: 're
 
   const notes = result?.key === key ? result?.notes : undefined;
   const { album, playlist, quality, service, year } = track.playbackContext ?? {};
-  const credit = notes?.musician && notes.instrument;
+  const credit = notes?.note ?? (notes?.musician && notes.instrument
+    ? `${notes.musician} plays ${notes.instrument} on this recording.` : undefined);
   const source = [year, service, quality].filter(Boolean).join(' · ') || (album && (playlist || track.artist));
-  const attribution = credit && notes?.year ? `First released in ${notes.year} · MusicBrainz` : credit || notes?.year ? 'MusicBrainz' : source;
+  const attribution = notes?.article ? 'Gemini · Wikipedia'
+    : credit && notes?.year ? `First released in ${notes.year} · MusicBrainz`
+    : credit || notes?.year ? 'MusicBrainz' : source;
   return <Panel as="article" className="sonos-notes" aria-label="Liner notes">
     <h2>Liner notes</h2>
-    <div>{credit ? <p>{notes.musician} plays {notes.instrument} on this recording.</p>
+    <div>{credit ? <p className="sonos-credit">{credit}</p>
       : notes?.year ? <p>{track.title} was first released in {notes.year}.</p>
       : <><small>{album ? 'From the album' : playlist ? 'From the playlist' : 'Performed by'}</small>
         <p>{album || playlist || track.artist}</p></>}
     </div>
-    <small>{attribution}</small>
+    <small title={notes?.article}>{attribution}</small>
   </Panel>;
 }

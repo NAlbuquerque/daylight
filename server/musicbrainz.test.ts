@@ -54,3 +54,26 @@ it('matches dotted titles and anniversary compilations, retrying a busy provider
   expect(request.mock.calls[2][0]).toContain(recording.id);
   expect(request).toHaveBeenCalledTimes(3);
 });
+
+it('connects the songwriter and multi-instrumentalist on The Best of Sade by artist ID', async () => {
+  const title = 'Your Love Is King';
+  const album = 'The Best of Sade';
+  const sade = { id: 'adu', name: 'Sade Adu' };
+  const stuart = { id: 'matthewman', name: 'Stuart Matthewman' };
+  const recording = { ...match, title, 'artist-credit': [{ name: 'Sade' }], length: 222000,
+    releases: [{ title: album }], 'first-release-date': '1984' };
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ count: 1, recordings: [recording] }))
+    .mockResolvedValueOnce(Response.json({ relations: [
+      { type: 'instrument', artist: { id: 'denman', name: 'Paul S. Denman' }, attributes: ['bass guitar'] },
+      { type: 'instrument', artist: stuart, attributes: ['guitar', 'saxophone'] },
+      { type: 'performance', work: { relations: [
+        { type: 'lyricist', artist: sade }, { type: 'composer', artist: sade }, { type: 'composer', artist: stuart },
+      ] } },
+    ] }));
+  const lookup = musicBrainz('test@example.org', request);
+  await expect(lookup({ title, artist: 'Sade', album, duration: 222 })).resolves.toEqual({
+    year: '1984', note: 'Stuart Matthewman co-wrote the song with Sade Adu and played guitar and saxophone on this recording.',
+  });
+  expect(request.mock.calls[1][0]).toContain('work-level-rels');
+  expect(request).toHaveBeenCalledTimes(2);
+});

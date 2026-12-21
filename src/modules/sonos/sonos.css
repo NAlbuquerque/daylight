@@ -505,6 +505,7 @@ span.sonos-speaker-icon {
 }
 .sonos-notes h2 { font-size: var(--type-supporting); letter-spacing: .12em; text-transform: uppercase; }
 .sonos-notes small { font-size: var(--type-supporting); color: #d0e2d9; }
+.sonos-notes .sonos-credit { font-size: var(--type-body); line-height: 1.32; }
 .sonos-notes p { font: 500 calc(var(--type-body) * 1.35)/1.19 Georgia, serif; margin-top: 5px; }
 @media (min-width: 760px) {
   .sonos-program:has(.sonos-notes) { grid-template-columns: minmax(0, 1fr) clamp(290px, 32vi, 420px); }
