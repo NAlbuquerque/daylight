@@ -177,7 +177,8 @@
   gap: 8px;
   pointer-events: none;
 }
-.dashboard-pet-message {
+.dashboard-pet-message.ui-button {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   min-width: 0;
@@ -196,4 +197,67 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.dashboard-pet-message[aria-expanded="true"] { opacity: 0; }
+
+dialog.ui-panel.pet-briefing:modal[data-surface="sheet"] {
+  position: fixed;
+  inset: auto var(--bubble-right) var(--bubble-bottom) auto;
+  margin: 0;
+  translate: none;
+  width: min(max(520px, var(--bubble-width)), 100dvw - var(--bubble-right) - 12px);
+  max-block-size: min(70dvh, 100dvh - var(--bubble-bottom) - 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(14px, 2.2vw, 24px);
+  border-radius: 22px 22px 4px 22px;
+  pointer-events: auto;
+  font-size: var(--type-body);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 32px var(--shadow);
+}
+.pet-briefing::backdrop { background: color-mix(in srgb, var(--scrim) 44%, transparent); }
+.pet-briefing form { display: flex; align-items: center; gap: 10px; }
+.pet-briefing form > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.pet-briefing h2 { font-size: var(--type-section-title); margin: 0; }
+.pet-briefing small { color: var(--text-muted); font-size: var(--type-supporting); }
+.pet-briefing .ui-dialog-close { margin-left: auto; flex-shrink: 0; }
+.briefing-body { overflow-y: auto; overscroll-behavior: contain; }
+.briefing-body p, .briefing-body ul { padding: 0; margin: 0; list-style: none; }
+.briefing-body li { padding-block: 8px; }
+.briefing-body li + li { border-top: 1px solid var(--line-subtle); }
+.briefing-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.briefing-actions:empty { display: none; }
+
+.briefing-tips li {
+  --tip-color: var(--accent);
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding-block: 12px;
+  line-height: 1.35;
+}
+.briefing-tips li[data-topic="meal"], .briefing-tips li[data-topic="celebration"] { --tip-color: var(--pink); }
+.briefing-tips li[data-topic="weather"], .briefing-tips li[data-topic="alert"] { --tip-color: var(--orange); }
+.briefing-tips li[data-topic="plan"], .briefing-tips li[data-topic="reminder"] { --tip-color: light-dark(var(--pet-start), var(--pet-end)); }
+.briefing-tips li > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--tip-color);
+  background: color-mix(in srgb, currentColor 12%, var(--surface));
+  border-radius: 48% 52% 45% 55%;
+  rotate: -7deg;
+}
+.briefing-tips li:nth-child(even) > span { rotate: 6deg; }
+.briefing-tips strong { color: var(--tip-color); }
+.briefing-tips p { margin-top: 3px; }
+.pet-briefing:modal[data-closing] > * { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .pet-briefing:modal > * { animation: briefing-reveal 160ms 60ms backwards; }
+  @keyframes briefing-reveal { from { opacity: 0; } }
 }

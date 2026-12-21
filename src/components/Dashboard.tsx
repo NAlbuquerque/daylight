@@ -26,6 +26,7 @@ import { ModuleGrid, ModuleSlot } from './ModuleLayout';
 import type { WeatherData } from '../modules/weather/forecast';
 
 interface Props {
+  prepareBriefing?: boolean;
   weather?: WeatherData;
   configuration: DashboardConfiguration;
   calendar?: CalendarSnapshot;
@@ -68,7 +69,7 @@ function arrangeSize(size: ModuleSize) {
   return size === 'small' ? 'medium' : size;
 }
 
-export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
   const active = useWallPageActive();
   const devices = useDashboardSnapshot(home, 30 * 60_000);
   const playback = useDashboardSnapshot(sonos, 5 * 60_000);
@@ -414,7 +415,8 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
         ))}
       </ModuleGrid>
       {active && !overlay && aboveSlide(
-        <DashboardPet timeZone={configuration.regionalPreferences.timeZone} settings={configuration.moduleSettings?.agenda}
+        <DashboardPet prepareBriefing={prepareBriefing} onOpenWeather={onOpenWeather} onOpenCalendar={onOpenCalendar}
+          preferences={configuration.regionalPreferences} meals={shown('meals') ? meals : undefined} settings={configuration.moduleSettings?.agenda}
           calendar={shown('agenda') ? calendar : undefined} travel={travel}
           countdown={shown('countdown') ? countdown : undefined}
           weather={shown('weather') || shown('time-weather') ? weather : undefined}

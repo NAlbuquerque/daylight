@@ -1,3 +1,4 @@
+import { openBriefingRoute } from './briefing.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { openWallHealth } from './wallHealth.ts';
@@ -53,6 +54,7 @@ const sonos = openSonosRoute(process.env.HOMECALENDAR_SONOS_IP, process.env.HOME
 const homeAssistant = openHomeAssistantRoute(process.env);
 const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
 const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast);
+const briefing = openBriefingRoute(process.env);
 const weather = openWeatherRoute(process.env);
 const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png|jpg|webp|svg|mp3)$/;
 const assetTypes: Record<string, string> = {
@@ -69,6 +71,7 @@ const server = createServer((request, response) => {
   if (path === '/api/wall-video') return void wallVideo(request, response);
   if (path === '/api/kiosk') return void kiosk(request, response);
   if (path === '/api/ui-config') return uiConfig(request, response);
+  if (path === '/api/briefing') return void briefing(request, response);
   if (path === '/api/weather') return void weather(request, response);
   if (path === '/api/home-assistant') return void homeAssistant(request, response);
   if (path === '/api/sonos') return void sonos(request, response);

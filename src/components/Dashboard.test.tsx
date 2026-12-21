@@ -242,3 +242,62 @@ it('uses the wall overlay for the pet independent of module count and removes it
   render(false, false);
   expect(overlayHost.querySelector('.dashboard-companion')).toBeNull();
 });
+
+it('prepares the briefing before a tap and shows hourly details without another model call', async () => {
+  const original = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const openWeather = vi.fn();
+  request.mockImplementation(async (_, init) => Response.json(init?.method === 'POST'
+    ? { summary: [{ topic: 'rain', title: 'Puddle patrol', text: 'Take a raincoat.' }] } : { enabled: true }));
+  vi.setSystemTime(new Date('2026-07-03T14:00:00Z'));
+  try {
+    await act(async () => root.render(<Dashboard configuration={configuration} prepareBriefing
+      weather={{ status: 'ready', current: 20, high: 24, condition: 'rain',
+        station: { hourly: [{ time: Date.now(), precipitation: 90 }] } }}
+      onOpenWeather={openWeather} layoutLocked={false} onChange={() => {}} />));
+    await act(async () => vi.advanceTimersByTimeAsync(3200));
+    expect(request.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+    act(() => host.querySelector<HTMLButtonElement>('.dashboard-pet-message')!.click());
+    expect(host.querySelector('.briefing-tips strong')?.textContent).toBe('Puddle patrol');
+    expect(host.querySelector('dialog')?.textContent).toContain('Take a raincoat.');
+    expect(host.querySelector('dialog')?.textContent).not.toContain('Gemini');
+    expect(host.querySelector('.dashboard-pet-message .lucide-sparkles')).toBeNull();
+    const action = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('.briefing-actions button')]
+      .find(button => button.textContent === name)!;
+    act(() => action('Details').click());
+    expect(host.querySelector('.briefing-body')?.textContent).toContain('Forecast');
+    act(() => action('Summary').click());
+    expect(host.querySelector('.briefing-body')?.textContent).toContain('Puddle patrol');
+    act(() => action('Hourly weather').click());
+    expect(host.querySelector('dialog')?.textContent).toContain('90% chance');
+    act(() => action('Weather').click());
+    expect(openWeather).toHaveBeenCalledOnce();
+    expect(request).toHaveBeenCalledTimes(2);
+  } finally { HTMLDialogElement.prototype.showModal = original; }
+});
+
+it('prepares on the scheduled minute, skips routine weather changes and sends fresh data on a warning', async () => {
+  request.mockImplementation(async (_, init) => Response.json(init?.method === 'POST'
+    ? { summary: [{ topic: 'plan', title: 'All set', text: 'Prepared' }] } : { enabled: true }));
+  vi.setSystemTime(new Date('2026-07-03T15:59:45Z'));
+  const render = (current: number, severe = false) => act(async () => root.render(
+    <Dashboard configuration={configuration} prepareBriefing layoutLocked={false} onChange={() => {}}
+      weather={{ status: 'ready', current, high: 25, condition: 'cloudy',
+        alerts: severe ? [{ id: '1', event: 'Storm warning', severity: 'Severe' }] : [] }} />));
+  const advance = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  const posts = () => request.mock.calls.filter(([, init]) => init?.method === 'POST');
+  await render(18);
+  await advance(4000);
+  expect(posts()).toHaveLength(1);
+  await render(20);
+  await advance(4000);
+  expect(posts()).toHaveLength(1);
+  await advance(7000);
+  await advance(4000);
+  expect(posts()).toHaveLength(2);
+  expect(String(posts()[1][1]?.body)).toContain('68°F');
+  await render(21, true);
+  await advance(4000);
+  expect(posts()).toHaveLength(3);
+  expect(String(posts()[2][1]?.body)).toContain('Storm warning');
+});

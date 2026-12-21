@@ -1,3 +1,4 @@
+import { openBriefingRoute } from './server/briefing.ts';
 import { handlesPhotos } from './server/photos.ts';
 import { handlesScreenSaver } from './server/screen-saver.ts';
 import { openWallVideoRoute } from './server/wall-video.ts';
@@ -26,12 +27,14 @@ export default defineConfig(({ mode }) => {
           const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked);
           const uiConfig = openUiConfigRoute(env, undefined, layout.unlocked);
           const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast);
+          const briefing = openBriefingRoute(env);
           const weather = openWeatherRoute(env);
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
             if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/releases' || path === '/api/system') void appUpdate.handle(request, response);
             else if (path === '/api/wall-video') void wallVideo(request, response);
             else if (path === '/api/ui-config') uiConfig(request, response);
+            else if (path === '/api/briefing') void briefing(request, response);
             else if (path === '/api/weather') void weather(request, response);
             else if (path === '/api/home-assistant') void homeAssistant(request, response);
             else if (path === '/api/sonos') void sonos(request, response);

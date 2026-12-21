@@ -198,6 +198,29 @@ Open **Calendar** in the App Tray for a seven-day agenda starting today. Use the
 
 For a dedicated countdown calendar, select **All events** in the phone calendar settings. Turn off **Show in Calendar** to keep the dates visible only in Next up. Existing installations use `HOMECALENDAR_COUNTDOWN_CALENDAR` as the initial dedicated calendar. Other calendars start with **Marked & special dates** when previously visible, or **Off** when hidden. Titles containing Birthday, Christmas, New Year, Halloween, or Valentine also qualify and are labeled by type. Matching ignores capitalization.
 
+## Prepare a Daylight briefing with Gemini
+
+Tap the pet’s speech bubble for today’s details. **Hourly weather** shows temperature and precipitation chances for the remaining hours available today (up to 12 hours). The Weather and Calendar buttons open the full apps. These actions work without Gemini.
+
+To enable automatic summaries, create a [Gemini API key](https://aistudio.google.com/apikey) and set it in the Pi’s `/etc/daylight/daylight.env` or the local server’s `.env`. Restart Daylight (`sudo systemctl restart daylight` on the Pi). Remove the key and restart to turn off sharing.
+
+```dotenv
+HOMECALENDAR_GEMINI_API_KEY=your-key
+HOMECALENDAR_GEMINI_MODEL=gemini-3.1-flash-lite
+```
+
+**Setting the key enables background sharing with Google.** While the local wall dashboard is active, Daylight sends the local date and time and fresh details from visible modules. These can include up to 24 remaining or all-day events from enabled calendars (including events beyond the tile limit), their titles and times, today’s countdown titles, meal names, weather, and alert names and severity. Titles can contain personal information. Daylight excludes separate location, notes, family profile and credential fields. The API key stays on the server and authenticates requests to Google.
+
+Daylight prepares a briefing at **6 AM, noon, 4 PM and 8 PM** in the wall’s time zone. If the dashboard is inactive, it catches up for the current time period when it returns. Before 6 AM, only local details appear. Tap the bubble to see up to four illustrated tips and when they were prepared. Choose **Details** for the live list. Without a summary, the list opens directly.
+
+The Pi keeps the latest summary in memory. Returning to the dashboard reuses it until the next scheduled time unless the following details change.
+
+- Today’s calendar plans (titles, start or end times, additions and cancellations) or meal plan
+- Severe or extreme weather alerts
+- Forecast thunderstorms, snow, a high of at least 95°F (35°C) or a low at or below 32°F (0°C)
+
+Routine weather updates, countdowns expiring and appointments starting or ending do not trigger Gemini. Restarting Daylight clears the cache. The Pi starts at most one generation every five minutes, so a change close to a scheduled time can delay it briefly. Provider usage charges may apply. If Gemini fails, the local details remain available. Check the calendar and official alerts for important decisions.
+
 ## Add Google Maps travel estimates
 
 Enable [Routes API](https://developers.google.com/maps/documentation/routes/get-api-key) for your Google Cloud project and restrict the API key to Routes API. Put these settings in the ignored `.env` file for local development or `/etc/daylight/daylight.env` on the Pi. Restart Daylight after editing.

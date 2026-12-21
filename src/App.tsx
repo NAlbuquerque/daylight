@@ -410,7 +410,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     />
   );
   const dashboard = (
-    <Dashboard weather={weather} home={homeSnapshot} homeControls={home} thermostatHistory={thermostatHistory}
+    <Dashboard prepareBriefing={dashboardActive && !mockWall && !draft && !settingsOpen} weather={weather} home={homeSnapshot} homeControls={home} thermostatHistory={thermostatHistory}
       photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : photos.library || photos.error ? undefined : null} onOpenPhotos={() => switchWallApp('photos')}
       onOpenHome={() => switchWallApp('home')}
       sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
