@@ -33,7 +33,7 @@ export function SonosQueue({ target, trackKey, track, pending, send }: Pick<Sono
   const items = loaded?.tracks ?? [];
   const tracks = expanded ? items : items
     .filter(({ number }) => loaded?.shuffle || current === undefined || number > current).slice(0, previewSize);
-  const showNotes = !expanded && ready && track && (track.artist || track.playbackContext?.album || track.playbackContext?.playlist);
+  const showNotes = track && (track.artist || track.playbackContext?.album || track.playbackContext?.playlist);
 
   useEffect(() => {
     if (!active || !target || pending) return;
@@ -73,10 +73,12 @@ export function SonosQueue({ target, trackKey, track, pending, send }: Pick<Sono
     else if (row.bottom > bounds.bottom) container.scrollTop += row.bottom - bounds.bottom;
   }, [active, showingCurrentPage, current]);
 
-  if ((!snapshot && !target) || snapshot?.queue.status === 'unsupported') return null;
+  const showQueue = (snapshot || target) && snapshot?.queue.status !== 'unsupported'
+    && !(showNotes && ready?.total === 0);
+  if (!showQueue && !showNotes) return null;
 
   return <div className="sonos-program">
-    <Panel as="section" className="sonos-queue" aria-label="Sonos queue" data-expanded={expanded}>
+    {showQueue && <Panel as="section" className="sonos-queue" aria-label="Sonos queue" data-expanded={expanded}>
       <header>
         <div className="sonos-queue-heading">
           <h2>{expanded || !current || ready?.shuffle ? 'Queue' : 'Up next'}</h2>
@@ -126,7 +128,7 @@ export function SonosQueue({ target, trackKey, track, pending, send }: Pick<Sono
             : queue?.status === 'unavailable' ? 'Queue unavailable.' : current ? 'End of queue.' : 'The queue is empty.'}</p>}
         </div>
       </div>
-    </Panel>
+    </Panel>}
     {showNotes && <LinerNotes track={track} />}
   </div>;
 }

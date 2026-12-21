@@ -1,10 +1,12 @@
+import { openSleeves } from './sleeves.ts';
+import { musicBrainzReader } from './musicbrainz.ts';
 import { linerNotes } from './liner-notes.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIPv4 } from 'node:net';
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SaxesParser } from 'saxes';
-import { sonosActions, sonosQueuePageSize, type RecordingNotes, type SonosQueue, type SonosQueueTrack, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosRoom, type SonosState } from '../src/modules/sonos/types.ts';
+import { sonosActions, sonosQueuePageSize, type SleeveArt, type RecordingNotes, type SonosQueue, type SonosQueueTrack, type SonosAction, type SonosFavorites, type SonosFavorite, type SonosPlaybackContext, type SonosRoom, type SonosState } from '../src/modules/sonos/types.ts';
 
 const services = {
   ZoneGroupTopology: '/ZoneGroupTopology/Control',
@@ -588,14 +590,21 @@ export function createSonos(seed: string, request = fetch) {
 }
 
 export function openSonosRoute(env: Record<string, string | undefined>) {
-  const notes = linerNotes(env);
+  const contact = env.HOMECALENDAR_MUSICBRAINZ_CONTACT?.trim();
+  const read = contact ? musicBrainzReader(contact) : undefined;
+  const notes = linerNotes(env, fetch, read);
   const seed = env.HOMECALENDAR_SONOS_IP?.trim();
   if (seed && !isIPv4(seed)) throw new Error('HOMECALENDAR_SONOS_IP must be a speaker IPv4 address.');
   const sonos = seed ? createSonos(seed) : undefined;
+  let sleeves: ReturnType<typeof openSleeves> | undefined;
+  if (sonos && read) {
+    try { sleeves = openSleeves(env.HOMECALENDAR_DATA_DIR || '.homecalendar', read); }
+    catch { console.warn('Sonos sleeve cache unavailable. Using speaker artwork.'); }
+  }
   let writing = false;
 
   return async (request: IncomingMessage, response: ServerResponse) => {
-    function send(code: number, body: RecordingNotes | SonosState | SonosFavorites | SonosQueue | { error: string } | { enabled: boolean } | { target: string }) {
+    function send(code: number, body: SleeveArt | RecordingNotes | SonosState | SonosFavorites | SonosQueue | { error: string } | { enabled: boolean } | { target: string }) {
       response.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
     }
@@ -606,6 +615,21 @@ export function openSonosRoute(env: Record<string, string | undefined>) {
 
     const query = new URL(request.url ?? '/', 'http://localhost').searchParams;
     const target = query.get('target') ?? undefined;
+    if (request.method === 'GET' && query.has('scan')) {
+      try {
+        const image = sleeves?.image(query.get('scan')!, query.get('side') ?? '');
+        if (!image) return send(404, {});
+        response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400',
+          'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
+        return response.end(image);
+      } catch { return send(503, {}); }
+    }
+    if (request.method === 'GET' && query.has('sleeve')) {
+      const track = sonos.recording(query.get('sleeve')!);
+      if (!sleeves || !track) return send(200, {});
+      try { return send(200, await sleeves.lookup(track)); }
+      catch { return send(503, { error: 'Sleeve unavailable.' }); }
+    }
     if (request.method === 'GET' && query.has('notes')) {
       const track = sonos.recording(query.get('notes') ?? '');
       if (!notes || !track) return send(200, {});
@@ -634,7 +658,7 @@ export function openSonosRoute(env: Record<string, string | undefined>) {
       try {
         const state = await sonos.state(target, query.has('rooms'), query.has('rooms') && query.get('volumes') !== '0');
         return send(200, notes && query.has('rooms') && state.status === 'ready' && sonos.recording(state.trackKey ?? '')
-          ? { ...state, notesAvailable: true } : state);
+          ? { ...state, notesAvailable: true, sleeveAvailable: !!sleeves } : state);
       }
       catch { return send(503, { status: 'unavailable' }); }
     }

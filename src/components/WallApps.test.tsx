@@ -603,6 +603,32 @@ it('toggles shuffle for supported queues and avoids predicting the next shuffled
   expect(toggle()).toBeNull();
 });
 
+it('keeps liner notes visible as the queue changes and expands', async () => {
+  const queue = { status: 'ready', total: 1, tracks: [{ number: 1, key: '1', title: 'Song' }] };
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: 'unsupported' }))
+    .mockResolvedValueOnce(Response.json({ status: 'ready', total: 0, tracks: [] }))
+    .mockResolvedValueOnce(Response.json({ status: 'unavailable' }))
+    .mockImplementation(async () => Response.json(queue)));
+  const render = (trackKey: string) => act(async () => {
+    root.render(<SonosQueue target="kitchen" trackKey={trackKey} pending={false} send={vi.fn()}
+      track={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Song', artist: 'Sade', trackKey }} />);
+  });
+  const notes = () => container.querySelector('[aria-label="Liner notes"]')?.textContent;
+  for (const key of ['radio', 'empty']) {
+    await render(key);
+    expect(container.querySelector('[aria-label="Sonos queue"]')).toBeNull();
+    expect(notes()).toContain('Sade');
+  }
+  await render('offline');
+  expect(notes()).toContain('Sade');
+  await render('queued');
+  expect(notes()).toContain('Sade');
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-expanded="false"]')!.click());
+  expect(container.textContent).toContain('Collapse');
+  expect(notes()).toContain('Sade');
+});
+
 it('hides the entire Sonos queue for radio and restores it for queued playback', async () => {
   const empty = { status: 'ready', total: 0, tracks: [] };
   vi.stubGlobal('fetch', vi.fn()

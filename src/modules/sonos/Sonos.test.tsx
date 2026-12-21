@@ -154,3 +154,30 @@ it('stages speaker checkboxes separately from volume and rejects stale group edi
     vi.unstubAllGlobals();
   }
 });
+
+it('only loads and displays a sleeve in the full app and keeps it across album tracks', async () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const controls = { pending: false, error: '', send: vi.fn() };
+  const state = { status: 'ready' as const, transport: 'PLAYING', rooms: ['Kitchen'], title: 'First', artist: 'Artist',
+    trackKey: 'one', sleeveAvailable: true, artwork: '/speaker.jpg', playbackContext: { album: 'Album' } };
+  const request = vi.fn(async () => Response.json({ front: '/front.jpg', back: '/back.jpg' }));
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', request);
+  try {
+    for (const layout of ['compact', 'vinyl'] as const) {
+      await act(async () => root.render(<SonosCard layout={layout} state={state} controls={controls} />));
+      expect(host.querySelector('.sonos-sleeve')).toBeNull();
+      expect(request).not.toHaveBeenCalled();
+    }
+    await act(async () => root.render(<Sonos state={state} {...controls} />));
+    expect(host.querySelector('.sonos-sleeve img')?.getAttribute('src')).toBe('/front.jpg');
+    await act(async () => root.render(<Sonos state={{ ...state, title: 'Second', trackKey: 'two' }} {...controls} />));
+    expect(request).toHaveBeenCalledOnce();
+    await act(async () => root.render(<Sonos state={{ ...state, transport: 'STOPPED' }} {...controls} />));
+    expect(host.querySelector('.sonos-sleeve')).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

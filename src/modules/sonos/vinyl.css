@@ -56,16 +56,23 @@
 }
 .sonos-vinyl-disc { position: absolute; inset: 0; }
 .sonos-player [data-parked="true"] .sonos-vinyl-disc { visibility: hidden; }
-.sonos-player [data-parked="true"] .sonos-vinyl-platter::after {
+.sonos-player [data-parked="true"] .sonos-vinyl-platter::after,
+.sonos-vinyl-record::after {
   content: '';
+  width: 2.6%;
+  aspect-ratio: 1;
   position: absolute;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 25% 30% at 36% 30%, white 30%, #f3fcff 56%, transparent),
+    radial-gradient(ellipse 10% 21% at 77% 40%, white 18%, transparent),
+    radial-gradient(circle at 46% 34%, #eef9ff 6%, #a6bcc9 29%, #485965 45%, #111820 61%, #06090c 74%, #5c6971 90%);
+  box-shadow: 0 0 0 1px #0a1119a6, 1px 2px 2px #0009, 3px 5px 4px #0007;
+}
+.sonos-player [data-parked="true"] .sonos-vinyl-platter::after {
   inset: 50% auto auto 50%;
   translate: -50% -70%;
-  width: 1.4%;
-  aspect-ratio: .8;
-  border-radius: 50% 50% 24% 24%;
-  background: linear-gradient(90deg, #363d3d, #e6eeea 48%, #788685 78%, #333c3a);
-  box-shadow: 0 5px 0 4px #222b29, 0 8px 7px 5px #0007;
+  box-shadow: 1px 3px 2px #000c, 3px 6px 3px #0009, 0 4px 0 5px #182126, 3px 7px 6px 5px #0006;
 }
 .sonos-vinyl-record {
   --record-label-size: 39%;
@@ -158,15 +165,6 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-}
-.sonos-vinyl-record::after {
-  content: '';
-  position: absolute;
-  width: 2.6%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: linear-gradient(130deg, #e0d9cf, #7c7671 50%, #373333);
-  box-shadow: 0 0 0 1px #1814148c;
 }
 /* The crops share one bearing point and are sized against an 818 px reference mechanism. */
 .sonos-vinyl-arm-base {

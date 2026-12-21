@@ -39,8 +39,9 @@ export interface SonosPlaybackContext {
   quality?: 'Lossless';
 }
 
+export type SleeveArt = { front?: string; back?: string; label?: string };
 export type RecordingNotes = { article?: string; note?: string; year?: string; musician?: string; instrument?: string };
 
 export type SonosState =
   | { status: 'disabled' | 'unavailable' }
-  | { status: 'ready'; rooms: string[]; transport: string; notesAvailable?: boolean; title: string; artist: string; artwork?: string; playbackContext?: SonosPlaybackContext; volume?: number; muted?: boolean; trackKey?: string; progress?: { elapsed: number; duration: number }; system?: SonosSystem };
+  | { status: 'ready'; rooms: string[]; transport: string; notesAvailable?: boolean; sleeveAvailable?: boolean; title: string; artist: string; artwork?: string; playbackContext?: SonosPlaybackContext; volume?: number; muted?: boolean; trackKey?: string; progress?: { elapsed: number; duration: number }; system?: SonosSystem };

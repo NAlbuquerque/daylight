@@ -105,17 +105,15 @@ function selectRecording(items: Recording[], { title, artist, album, duration }:
     && first.editions >= 5 * second.editions) return first.item;
 }
 
-export function musicBrainz(contact: string, request = fetch) {
-  const cache = new Map<string, { expires: number; data: RecordingNotes }>();
-  let pending: { key: string; data: Promise<RecordingNotes> } | undefined;
+export function musicBrainzReader(contact: string, request = fetch) {
   let next = 0;
 
   async function read<T>(path: string, retry = true): Promise<T> {
-    if (next > Date.now()) await delay(next - Date.now());
+    while (next > Date.now()) await delay(next - Date.now());
     next = Date.now() + 1100;
-    const response = await request('https://musicbrainz.org/ws/2/recording' + path, {
+    const response = await request('https://musicbrainz.org/ws/2/' + path, {
       headers: { 'User-Agent': `Daylight/1.0 ( ${contact} )` },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(path.startsWith('release?') ? 12_000 : 3500),
     });
     if (response.status === 503 && retry) {
       await response.body?.cancel();
@@ -125,15 +123,38 @@ export function musicBrainz(contact: string, request = fetch) {
     return await response.json() as T;
   }
 
+  return read;
+}
+
+export type MusicBrainzReader = ReturnType<typeof musicBrainzReader>;
+
+export async function vinylReleases({ artist, album }: Track, read: MusicBrainzReader) {
+  const title = albumName(album, artist);
+  const query = `release:${quoted(title)} AND artist:${quoted(artist)} AND format:vinyl`;
+  type Release = {
+    id: string; title: string; status?: string; date?: string;
+    'artist-credit'?: Recording['artist-credit']; media?: { format?: string }[];
+  };
+  const { releases } = await read<{ releases: Release[] }>('release?' + new URLSearchParams({ query, fmt: 'json', limit: '50' }));
+  return releases.filter(r => /^[a-f0-9-]{36}$/.test(r.id) && r.status === 'Official'
+    && normalized(albumName(r.title, artist)) === normalized(title)
+    && normalized(r['artist-credit']?.map(c => (c.name ?? c.artist?.name ?? '') + (c.joinphrase ?? '')).join('') ?? '') === normalized(artist)
+    && r.media?.some(m => /vinyl/i.test(m.format ?? '')))
+    .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).map(r => r.id);
+}
+
+export function musicBrainz(contact: string, request = fetch, read = musicBrainzReader(contact, request)) {
+  const cache = new Map<string, { expires: number; data: RecordingNotes }>();
+  let pending: { key: string; data: Promise<RecordingNotes> } | undefined;
   async function lookup(track: Track): Promise<RecordingNotes> {
     const { title, artist, album } = track;
     const query = `recording:${quoted(songName(title))} AND artist:${quoted(artist)} AND release:${quoted(albumName(album, artist))}`;
-    const result: { recordings: Recording[]; count: number } = await read('?' + new URLSearchParams({ query, fmt: 'json', limit: '50' }));
+    const result: { recordings: Recording[]; count: number } = await read('recording?' + new URLSearchParams({ query, fmt: 'json', limit: '50' }));
     if (result.count > result.recordings.length) return {};
     const recording = selectRecording(result.recordings, track);
     if (!recording || !/^[a-f0-9-]{36}$/.test(recording.id)) return {};
     const year = recording['first-release-date']?.match(/^\d{4}/)?.[0];
-    const detail: { relations: Relation[] } = await read('/' + recording.id + '?inc=artist-rels+work-rels+work-level-rels+place-rels&fmt=json');
+    const detail: { relations: Relation[] } = await read('recording/' + recording.id + '?inc=artist-rels+work-rels+work-level-rels+place-rels&fmt=json');
     return { year, ...credits(detail.relations, artist) };
   }
 

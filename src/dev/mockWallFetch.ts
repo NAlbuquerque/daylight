@@ -14,6 +14,7 @@ import type { WallScenarios } from './wallScenarios';
 
 const hour = 60 * 60_000;
 const covers = [coast, dunes, forest, mountains];
+const albums = ['Evening Sessions', 'Desert Light', 'Forest Floor', 'Mountain Air'];
 const tracks = ['Blue Hour', 'Sunday Soul', 'Golden Hour', 'City Lights'];
 const favorites: SonosFavorites = { status: 'ready', items: tracks.map((title, index) => ({ id: String(index), title, playable: true, artwork: covers[index], kind: index % 2 ? 'Album' : 'Playlist' })) };
 const noContent = () => new Response(null, { status: 204 });
@@ -69,7 +70,6 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
   const sonos: Extract<SonosState, { status: 'ready' }> = {
     status: 'ready', rooms: ['Kitchen'], transport: scenarios.sonos === 'paused' ? 'PAUSED_PLAYBACK' : 'PLAYING',
     title: tracks[0], artist: 'Sample Radio', trackKey: '0', progress: { elapsed: 42, duration: 255 }, volume: 35,
-    playbackContext: { album: 'Evening Sessions', service: 'Sample Music' },
   };
 
   let nextTrack = now + 12_000;
@@ -152,10 +152,11 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
           if (scenarios.sonos === 'playlist' && sonos.transport === 'PLAYING' && Date.now() >= nextTrack) {
             playTrack((Number(sonos.trackKey) + 1) % tracks.length);
           }
-          return Response.json({ ...sonos, system: query.has('rooms') ? {
+          const index = Number(sonos.trackKey);
+          return Response.json({ ...sonos, playbackContext: { album: albums[index], service: 'Sample Music' }, system: query.has('rooms') ? {
             selected: 'kitchen', rooms: [{ id: 'kitchen', name: 'Kitchen', volume: sonos.volume }],
             groups: [{ id: 'kitchen', members: ['kitchen'] }],
-          } : undefined, artwork: covers[Number(sonos.trackKey)] });
+          } : undefined, artwork: covers[index] });
         }
         const action = query.get('action');
         if (query.has('shuffle')) shuffle = query.get('shuffle') === '1';

@@ -1,5 +1,5 @@
 import type { RecordingNotes } from '../src/modules/sonos/types.ts';
-import { musicBrainz, type Track } from './musicbrainz.ts';
+import { musicBrainz, type MusicBrainzReader, type Track } from './musicbrainz.ts';
 
 type Page = { title: string; ns: number; extract?: string };
 const instructions = `Write one vivid, family-friendly liner note in US English, at most 150 characters.
@@ -62,9 +62,9 @@ async function generate({ title, artist, album }: Track, key: string, model: str
   return { note: note.trim(), article: page.title };
 }
 
-export function linerNotes(env: Record<string, string | undefined>, request = fetch) {
+export function linerNotes(env: Record<string, string | undefined>, request = fetch, read?: MusicBrainzReader) {
   const contact = env.HOMECALENDAR_MUSICBRAINZ_CONTACT?.trim();
-  const credits = contact && musicBrainz(contact, request);
+  const credits = contact && musicBrainz(contact, request, read);
   const key = env.HOMECALENDAR_GEMINI_LINER_NOTES === '1' && env.HOMECALENDAR_GEMINI_API_KEY?.trim();
   const model = env.HOMECALENDAR_GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite';
   if (!key) return credits || undefined;

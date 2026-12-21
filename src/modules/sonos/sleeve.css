@@ -1,0 +1,109 @@
+.sonos-player .sonos-vinyl-deck:has(.sonos-sleeve) .sonos-vinyl-mechanism {
+  --player-deck-width: min(66cqi, 108cqh);
+}
+.sonos-sleeve {
+  position: absolute;
+  right: 76%;
+  bottom: -19%;
+  width: min(61cqi, 100cqh);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: #82694c;
+  isolation: isolate;
+}
+.sonos-sleeve::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -5px -5px 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(to top, #38291d, transparent 5px),
+    linear-gradient(to left, #483324, #806449 3px, #a88b65 5px);
+  box-shadow: 2px 3px 6px #170e09b3, 5px 11px 23px #1c100d80;
+}
+.sonos-sleeve svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sonos-sleeve img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.sonos-sleeve::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #fff4, #0003 1%, #fff2 2%, transparent 3%),
+    linear-gradient(128deg, #fff2 4%, transparent 52%, #180f071a);
+}
+.sonos-sleeve:focus-visible, .sleeve-viewport:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+dialog.ui-panel.sleeve-view:modal {
+  color-scheme: dark;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #fff;
+  --size: min(92vi, calc(100dvh - 190px), 1200px);
+  padding: clamp(8px, 1.6vi, 20px);
+  margin: auto;
+  max-width: 100vi;
+  max-height: 100dvh;
+}
+.sleeve-view::backdrop { background: #0e0b09eb; }
+.sleeve-view :is(header, footer), .sleeve-view .ui-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.sleeve-view header { justify-content: space-between; width: var(--size); }
+.sleeve-view strong { font-size: var(--type-section-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sleeve-view .ui-button { flex-shrink: 0; background: #343231; color: #fff; border-color: #ffffff40; }
+.sleeve-view footer { flex-wrap: wrap; }
+.sleeve-viewport {
+  margin-block: 14px;
+  width: var(--size);
+  height: var(--size);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  perspective: 2000px;
+  box-shadow: 0 12px 36px #0008;
+}
+.sleeve-viewport[data-zoom="true"] { overflow: auto; scrollbar-width: none; touch-action: none; cursor: grab; }
+.sleeve-viewport[data-zoom="true"]:active { cursor: grabbing; }
+.sleeve-faces { position: relative; width: 100%; aspect-ratio: 1; transform-style: preserve-3d; }
+.sleeve-viewport[data-zoom="true"] .sleeve-faces { width: 200%; }
+.sleeve-faces[data-back="true"], .sleeve-faces img + img { transform: rotateY(180deg); }
+.sleeve-faces img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  backface-visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sonos-sleeve { animation: sleeve-arrive 800ms cubic-bezier(.22, .58, .3, 1) both; }
+  .sonos-sleeve[data-leaving="true"] { animation: sleeve-depart 450ms ease-in both; }
+  .sleeve-view[open] { animation: sleeve-lift 300ms ease-out; }
+  .sleeve-faces { transition: transform 430ms ease-in-out; }
+  /* Add a turn to the jacket's own tilt, keeping its lower corner clear of the platter. */
+  @keyframes sleeve-depart {
+    45% { translate: -11cqi -65cqh; transform: rotate(-4deg); animation-timing-function: linear; }
+    to { translate: -12cqi -145cqh; transform: rotate(-8deg); }
+  }
+  @keyframes sleeve-arrive {
+    from { translate: calc(-24cqi - 22%) 0; transform: rotate(-8deg); }
+  }
+  @keyframes sleeve-lift { from { opacity: 0; transform: translate(-32%, 8%) rotate(-7deg) scale(.25); } }
+}

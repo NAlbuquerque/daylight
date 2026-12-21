@@ -5,6 +5,8 @@ import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { Favorites } from './Favorites';
 import { GroupVolume } from './GroupVolume';
+import { Sleeve } from './Sleeve';
+import { useSleeve } from './useSleeve';
 import { SonosQueue } from './SonosQueue';
 import { SpeakerBadge } from './SpeakerIcon';
 import { SonosRooms } from './SonosRooms';
@@ -309,7 +311,9 @@ function CompactCard({ state, onOpen, controls, onBrowseFavorites }: CardProps &
 const modulePivot = { x: .817, y: .24 };
 const playerPivot = { x: .923, y: .215 };
 
-function VinylCard({ state, controls, onOpen, onBrowseFavorites, deckOnly }: CardProps & { onBrowseFavorites?: () => void; deckOnly?: boolean }) {
+function VinylCard({ state, controls, onOpen, onBrowseFavorites, deckOnly, sleeve }: CardProps & {
+  onBrowseFavorites?: () => void; deckOnly?: boolean; sleeve?: ReturnType<typeof useSleeve>;
+}) {
   const tonearmPivot = deckOnly ? playerPivot : modulePivot;
   // The stylus travels from the outer lead-in to the smooth runout around the label.
   const outerAngle = deckOnly ? 21 : 22;
@@ -424,10 +428,12 @@ function VinylCard({ state, controls, onOpen, onBrowseFavorites, deckOnly }: Car
     else seek(active.position);
   }
 
+  const label = sleeve?.art?.label ?? record.artwork ?? sleeve?.art?.front;
   const deck = (
     <div className="sonos-vinyl-deck" data-playing={armOnRecord} data-seeking={draggingNeedle} data-seek-pending={!!target}
       data-record-changing={changingRecord} data-track-changing={changingTrack} data-parked={parked}>
       {!deckOnly && <span className="sonos-wordmark" role="img" aria-label="Sonos" />}
+      {sleeve?.album && <Sleeve sleeve={sleeve} />}
       <div className="sonos-vinyl-mechanism" ref={mechanism} style={{
         '--tonearm-x': `${tonearmPivot.x * 100}%`, '--tonearm-y': `${tonearmPivot.y * 100}%`,
       } as CSSProperties}>
@@ -444,7 +450,7 @@ function VinylCard({ state, controls, onOpen, onBrowseFavorites, deckOnly }: Car
           </div>}
           <div key={record.id} className={`sonos-vinyl-disc${record.previous ? ' sonos-vinyl-in' : ''}`}>
             <div className="sonos-vinyl-record">
-              <div className="sonos-vinyl-rotation"><RecordLabel key={record.artwork} url={record.artwork} /></div>
+              <div className="sonos-vinyl-rotation"><RecordLabel key={label} url={label} /></div>
             </div>
           </div>
         </div>
@@ -532,6 +538,7 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
 }) {
   const ready = state?.status === 'ready' ? state : undefined;
   const stopped = ready?.transport === 'STOPPED' || ready?.transport === 'NO_MEDIA_PRESENT';
+  const sleeve = useSleeve(stopped ? undefined : ready);
   const [starting, setStarting] = useState<{ id: string; initial: SonosState | undefined; confirmed: boolean }>();
   const [startError, setStartError] = useState('');
   if (starting?.confirmed && state !== starting.initial && ready?.transport === 'PLAYING') setStarting(undefined);
@@ -571,7 +578,7 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
                   {error && <p className="sonos-app-error" role="alert">{error}</p>}
                 </div>
               </div>
-              <VinylCard deckOnly state={state} controls={{ pending, changingTrack, error, send }} />
+              <VinylCard deckOnly sleeve={sleeve} state={state} controls={{ pending, changingTrack, error, send }} />
             </>}>
             {ready && <>
               <PlaybackControls state={ready} pending={pending} send={send} />
