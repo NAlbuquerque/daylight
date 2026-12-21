@@ -26,11 +26,31 @@ it('shares recording searches and credits and expires them after one day', async
 });
 
 it('retries provider failures and skips credits for ambiguous recordings', async () => {
-  const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+  const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 500 }))
     .mockResolvedValueOnce(Response.json({ count: 2, recordings: [match, match] }));
   const lookup = musicBrainz('test@example.org', request);
   await expect(lookup(track)).rejects.toThrow();
   await expect(lookup(track)).resolves.toEqual({});
   await expect(lookup(track)).resolves.toEqual({});
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('matches dotted titles and anniversary compilations, retrying a busy provider', async () => {
+  const album = 'ABBA Gold: Greatest Hits (40th Anniversary Edition)';
+  const release = { title: 'Gold: Greatest Hits' };
+  const recording = {
+    ...match, title: 'SOS', 'artist-credit': [{ name: 'ABBA' }], length: 202000,
+    releases: Array(35).fill(release), 'first-release-date': '1975-04-21',
+  };
+  const other = { ...recording, id: 'bb57378e-cd60-4e10-85ef-ce2dca5fd84c', releases: [release], length: 201426 };
+  const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ count: 2, recordings: [other, recording] }))
+    .mockResolvedValueOnce(Response.json({ relations: [{ type: 'instrument', artist: { name: 'Benny Andersson' }, attributes: ['keyboard'] }] }));
+  const lookup = musicBrainz('test@example.org', request);
+  await expect(lookup({ title: 'S.O.S.', artist: 'ABBA', album, duration: 201 })).resolves.toEqual({
+    year: '1975', musician: 'Benny Andersson', instrument: 'keyboard',
+  });
+  expect(new URL(request.mock.calls[0][0]).searchParams.get('query')).toBe('recording:"SOS" AND artist:"ABBA" AND release:"Gold: Greatest Hits"');
+  expect(request.mock.calls[2][0]).toContain(recording.id);
+  expect(request).toHaveBeenCalledTimes(3);
 });

@@ -385,7 +385,7 @@ export function createSonos(seed: string, request = fetch) {
       if (!key || lastReady?.trackKey !== key) return;
       const { title, artist, playbackContext } = lastReady;
       const album = playbackContext?.album;
-      if (title && artist && album && Math.max(title.length, artist.length, album.length) <= 256) return { title, artist, album };
+      if (title && artist && album && Math.max(title.length, artist.length, album.length) <= 256) return { title, artist, album, duration: lastReady.progress?.duration };
     },
     async queue(start: number | 'nearby' | 'current', target?: string, count = sonosQueuePageSize): Promise<SonosQueue> {
       const group = await displayedGroup(target);

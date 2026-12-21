@@ -10,24 +10,34 @@ export function LinerNotes({ track }: { track: Extract<SonosState, { status: 're
   useEffect(() => {
     if (!active || !key) return;
     const controller = new AbortController();
-    void fetch('/api/sonos?' + new URLSearchParams({ notes: key }), {
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
-    }).then(async response => {
-      if (!response.ok) return;
-      const notes: RecordingNotes = await response.json();
-      if (!controller.signal.aborted) setResult({ key, notes });
-    }).catch(() => { /* The album and playback source are available locally. */ });
-    return () => controller.abort();
+    const url = '/api/sonos?' + new URLSearchParams({ notes: key });
+    let timer: ReturnType<typeof setTimeout>;
+    async function load(trackKey: string, retry: boolean) {
+      try {
+        const response = await fetch(url, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(18_000)]),
+        });
+        if (response.status >= 500) throw new Error('Recording notes unavailable');
+        if (!response.ok) return;
+        const notes: RecordingNotes = await response.json();
+        if (!controller.signal.aborted) setResult({ key: trackKey, notes });
+      } catch {
+        if (retry && !controller.signal.aborted) timer = setTimeout(() => void load(trackKey, false), 15_000);
+      }
+    }
+    void load(key, true);
+    return () => { controller.abort(); clearTimeout(timer); };
   }, [active, key]);
 
   const notes = result?.key === key ? result?.notes : undefined;
   const { album, playlist, quality, service, year } = track.playbackContext ?? {};
   const credit = notes?.musician && notes.instrument;
   const source = [year, service, quality].filter(Boolean).join(' · ') || (album && (playlist || track.artist));
-  const attribution = notes?.year ? `First released in ${notes.year} · MusicBrainz` : credit ? 'MusicBrainz' : source;
+  const attribution = credit && notes?.year ? `First released in ${notes.year} · MusicBrainz` : credit || notes?.year ? 'MusicBrainz' : source;
   return <Panel as="article" className="sonos-notes" aria-label="Liner notes">
     <h2>Liner notes</h2>
     <div>{credit ? <p>{notes.musician} plays {notes.instrument} on this recording.</p>
+      : notes?.year ? <p>{track.title} was first released in {notes.year}.</p>
       : <><small>{album ? 'From the album' : playlist ? 'From the playlist' : 'Performed by'}</small>
         <p>{album || playlist || track.artist}</p></>}
     </div>

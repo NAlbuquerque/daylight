@@ -521,6 +521,26 @@ it('uses local album details unless enabled, and drops credits when the next loo
   expect(request).toHaveBeenCalledTimes(2);
 });
 
+it('retries liner notes only for the current track and features a year without credits', async () => {
+  vi.useFakeTimers();
+  try {
+    const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ year: '1976' }));
+    vi.stubGlobal('fetch', request);
+    const render = (trackKey: string) => act(async () => {
+      root.render(<LinerNotes track={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Dancing Queen',
+        artist: 'ABBA', playbackContext: { album: 'Gold' }, trackKey, notesAvailable: true }} />);
+    });
+    await render('a');
+    await render('b');
+    expect(container.textContent).toContain('Gold');
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/sonos?notes=a', '/api/sonos?notes=b', '/api/sonos?notes=b']);
+    expect(container.textContent).toContain('Dancing Queen was first released in 1976.');
+  } finally { vi.useRealTimers(); }
+});
+
 it.each([true, false])('hides artist shortcuts and selects the first playable favorite (crate %s)', crate => {
   const items = [{ id: 'a', title: 'Artist', playable: false }, { id: 'b', title: 'Album', playable: true }];
   const play = vi.fn();
