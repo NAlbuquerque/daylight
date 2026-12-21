@@ -33,10 +33,6 @@
   touch-action: pan-y;
 }
 
-.wall-app-page[inert] .countdown-pet-zzz span {
-  animation-play-state: paused;
-}
-
 .wall-app-page[data-touch-scroll] { touch-action: none; }
 
 .wall-app-page:is([data-app="dashboard"], [data-app="sonos"]) {

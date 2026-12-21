@@ -1,3 +1,5 @@
+import { useWallPageActive } from '../lib/wallPageActivity';
+import { DashboardPet } from './DashboardPet';
 import { useDashboardSnapshot } from '../lib/useDashboardSnapshot';
 import type { MealPlan } from '../modules/meals/plan';
 import type { HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
@@ -67,6 +69,7 @@ function arrangeSize(size: ModuleSize) {
 }
 
 export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+  const active = useWallPageActive();
   const devices = useDashboardSnapshot(home, 30 * 60_000);
   const playback = useDashboardSnapshot(sonos, 5 * 60_000);
   const favorites = useDashboardSnapshot(sonos?.status === 'disabled' ? undefined : sonosFavorites?.list, 30 * 60_000);
@@ -296,6 +299,7 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
   }
 
   const visibleModules = (drag?.order ?? configuration.modules).filter((module) => module.enabled);
+  const shown = (id: ModuleId) => visibleModules.some(module => module.id === id);
   const DragIcon = drag ? moduleIcons[drag.source] : undefined;
   const hiddenModules = configuration.modules.filter((module) => !module.enabled);
   const overlay = isArranging ? (renderTrayActions ? 'status' : 'tray') : status ? 'status' : undefined;
@@ -409,6 +413,13 @@ export function Dashboard({ configuration, photo, onOpenPhotos, meals, calendar,
           </ModuleSlot>
         ))}
       </ModuleGrid>
+      {active && !overlay && aboveSlide(
+        <DashboardPet timeZone={configuration.regionalPreferences.timeZone} settings={configuration.moduleSettings?.agenda}
+          calendar={shown('agenda') ? calendar : undefined} travel={travel}
+          countdown={shown('countdown') ? countdown : undefined}
+          weather={shown('weather') || shown('time-weather') ? weather : undefined}
+          sonos={shown('sonos') ? sonos : undefined} />
+      )}
       {drag ? aboveSlide(
         <div ref={dragPreview} className="drag-preview" style={{ '--drag-x': `${drag.x}px`, '--drag-y': `${drag.y}px` } as CSSProperties} aria-hidden="true">
           {DragIcon && <DragIcon size={20} />}

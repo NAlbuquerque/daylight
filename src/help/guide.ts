@@ -156,9 +156,14 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'The Calendar tile groups events under Today, Tomorrow, and Coming up. In Tall size it fills the available space with events from the next seven days and counts the extra events that don’t fit. After 6 PM it keeps any events still ahead today and shows tomorrow’s schedule. Tap the tile to open Calendar.',
   },
   {
+    id: 'dashboard-pet',
+    title: 'Dashboard pet',
+    summary: 'The pet floats in the bottom right as you scroll the dashboard. Tap it to make it jump. It looks around and bobs along to music. It follows visible modules. Weather alerts come first, followed by Leave now reminders, countdowns within the hour, and celebrations. During the day it also notices rain and Sonos playback. The nearest Countdown event sets its hat. It gets sleepy at 9 PM and sleeps from 10 PM to 7 AM.',
+  },
+  {
     id: 'next-up',
     title: 'Next up',
-    summary: 'The Narrow tile shows the nearest event. Wide and Tall show up to three. Tap the tile to see dates. The counter shows days, then hours and minutes, minutes and seconds, and finally seconds. All-day events count down to midnight at the start of the event date. When a birthday or recognized holiday countdown reaches zero, a themed greeting stays until local midnight. Drag a day counter up or down to flip through numbers. It flips back to the real count after you let go. Tap the pet to make it jump. It gets sleepy at 9 PM and falls asleep at 10 PM. Marked & special dates includes birthdays and recognized holidays. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
+    summary: 'The Narrow tile shows the nearest event. Wide and Tall show up to three. Tap the tile to switch between short dates and full dates with start times. The counter shows days, then hours and minutes, minutes and seconds, and finally seconds. All-day events count calendar days in the wall’s time zone, then count down to midnight on the final day. When a birthday or recognized holiday countdown reaches zero, a themed greeting stays until local midnight. Drag a day counter up or down to flip through numbers. It flips back to the real count after you let go. Marked & special dates includes birthdays and recognized holidays. For other events, put [Countdown] at either end of the title or use a dedicated countdown calendar.',
   },
   {
     id: 'today-travel',

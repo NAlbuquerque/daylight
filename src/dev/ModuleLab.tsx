@@ -154,8 +154,6 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
       new Date('2026-12-19T15:00:00-05:00'), '12 minutes, 34 seconds left'),
     finalSeconds: countdownFixture('Birthday', 'Alex’s birthday party', '2026-12-19T15:00:24-05:00',
       new Date('2026-12-19T15:00:00-05:00'), '24 seconds left'),
-    sleepy: countdownFixture('Birthday', 'Alex’s birthday', '2026-12-19', new Date('2026-12-06T21:15:00-05:00'), '9:15 PM • Sleepy pet'),
-    asleep: countdownFixture('Birthday', 'Alex’s birthday', '2026-12-19', new Date('2026-12-06T22:15:00-05:00'), '10:15 PM • Sleeping pet'),
     christmas: countdownFixture('Christmas', 'Christmas', '2026-12-25', new Date('2026-12-18T12:00:00-05:00')),
     newYear: countdownFixture('New Year’s', 'New Year’s Eve', '2026-12-31', new Date('2026-12-24T12:00:00-05:00')),
     halloween: countdownFixture('Halloween', 'Halloween', '2026-10-31', new Date('2026-10-24T12:00:00-04:00')),

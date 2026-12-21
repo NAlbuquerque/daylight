@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useWallPageActive } from '../../lib/wallPageActivity';
-import { nextCountdownChange } from './timing';
+import { countdownDisplay } from './timing';
 
-export function useCountdownTime(entries: readonly { deadline: number; expiresAt: number }[], limit: number, sample?: Date) {
+export function useCountdownTime(entries: readonly { event: { startsAt: string }; deadline: number; expiresAt: number }[],
+  limit: number, timeZone: string, sample?: Date) {
   const [now, setNow] = useState(Date.now);
   const active = useWallPageActive();
 
@@ -16,8 +17,8 @@ export function useCountdownTime(entries: readonly { deadline: number; expiresAt
       const time = Date.now();
       setNow(time);
       const visible = entries.filter(({ expiresAt }) => expiresAt > time).slice(0, limit);
-      const delay = Math.min(...visible.map(({ deadline, expiresAt }) =>
-        deadline > time ? nextCountdownChange(deadline - time) : expiresAt - time));
+      const delay = Math.min(...visible.map(({ event, deadline, expiresAt }) =>
+        deadline > time ? countdownDisplay(event.startsAt, deadline, time, timeZone).delay : expiresAt - time));
       if (Number.isFinite(delay)) timer = window.setTimeout(update, delay);
     }
     update();
@@ -26,7 +27,7 @@ export function useCountdownTime(entries: readonly { deadline: number; expiresAt
       document.removeEventListener('visibilitychange', update);
       window.clearTimeout(timer);
     };
-  }, [active, entries, limit, sample]);
+  }, [active, entries, limit, timeZone, sample]);
 
   return sample?.getTime() ?? now;
 }

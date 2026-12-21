@@ -1441,7 +1441,7 @@ it('replaces an elapsed birthday countdown with balloons until local midnight', 
     act(() => vi.advanceTimersByTime(1000));
     expect(container.querySelector('.countdown-celebration-greeting')?.textContent).toBe('Happy birthday!');
     expect(container.querySelectorAll('.countdown-balloon')).toHaveLength(3);
-    expect(container.querySelector('[data-hat="party"]')).not.toBeNull();
+    expect(container.querySelector('.dashboard-pet')).toBeNull();
     act(() => vi.advanceTimersByTime(1999));
     expect(container.querySelector('.countdown-celebration-greeting')).not.toBeNull();
     act(() => vi.advanceTimersByTime(1));

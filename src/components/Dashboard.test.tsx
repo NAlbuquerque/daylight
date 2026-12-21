@@ -186,3 +186,59 @@ it('shows real failures after the retry and cancels pending retries when hidden'
   await act(async () => vi.advanceTimersByTimeAsync(300_000));
   expect(request).toHaveBeenCalledTimes(3);
 });
+
+it('keeps one themed pet outside the grid and prioritizes live signals from visible modules', () => {
+  vi.setSystemTime(new Date('2026-12-19T16:00:00Z'));
+  function render(ids: string[], stale = false) {
+    act(() => root.render(<Dashboard layoutLocked={false} onChange={() => {}} configuration={{
+      ...defaultConfiguration,
+      modules: defaultConfiguration.modules.map(module => ({ ...module, enabled: ids.includes(module.id) })),
+    }} weather={{ status: 'ready', condition: 'rain', current: 8, high: 12,
+      alerts: [{ id: 'alert', event: 'Storm warning', severity: 'Severe', endsAt: Date.now() + 60000 }] }}
+      travel={{ eventId: 'trip', leaveBy: '2026-12-19T16:01:00Z', minutes: 15 }}
+      calendar={{ calendars: [{ id: 'family', color: '#abc', label: 'Family' }], data: { status: 'ready', events: [
+        { id: 'trip', title: 'Lunch', calendar: 'family', startsAt: '2026-12-19T16:16:00Z' },
+      ] } }}
+      countdown={{ calendars: [], data: { status: 'ready', events: [] }, upcoming: { status: 'ready', stale, events: [
+        { id: 'party', title: 'Birthday party', dedicated: true, calendar: 'family', eventType: 'Birthday', startsAt: '2026-12-19T16:02:00Z' },
+      ] } }} sonos={{ status: 'ready', rooms: [], title: 'Blue Hour', transport: 'PLAYING', artist: '' }} />));
+  }
+  const message = () => host.querySelector('.dashboard-companion')?.textContent;
+  render(['agenda', 'weather', 'countdown', 'sonos']);
+  expect(host.querySelectorAll('.dashboard-pet')).toHaveLength(1);
+  expect(host.querySelector('.dashboard-grid .dashboard-pet')).toBeNull();
+  expect(host.querySelector('.dashboard-pet')?.getAttribute('data-hat')).toBe('party');
+  expect(message()).toBe('Storm warning');
+  act(() => vi.advanceTimersByTime(60000));
+  expect(message()).toBe('Leave now · Lunch');
+  render(['countdown', 'sonos']);
+  expect(message()).toBe('Coming up · Birthday party');
+  act(() => vi.advanceTimersByTime(60000));
+  expect(message()).toBe('Birthday party');
+  render(['countdown', 'sonos'], true);
+  expect(message()).toBe('Blue Hour');
+  render(['sonos']);
+  expect(host.querySelector('.dashboard-pet')?.hasAttribute('data-hat')).toBe(false);
+  expect(message()).toBe('Blue Hour');
+  expect(host.querySelector('.dashboard-pet')?.getAttribute('data-music')).toBe('true');
+  render([]);
+  expect(message()).toBe('Good morning');
+});
+
+it('uses the wall overlay for the pet independent of module count and removes it offscreen', () => {
+  const overlayHost = document.createElement('div');
+  function render(active: boolean, empty: boolean) {
+    act(() => root.render(<WallPageActivity value={active}>
+      <Dashboard wall overlayHost={overlayHost} layoutLocked={false} onChange={() => {}}
+        configuration={empty ? { ...configuration, modules: [] } : configuration} />
+    </WallPageActivity>));
+  }
+  render(true, true);
+  const pet = overlayHost.querySelector('.dashboard-pet-button');
+  expect(pet).not.toBeNull();
+  render(true, false);
+  expect(overlayHost.querySelector('.dashboard-pet-button')).toBe(pet);
+  expect(host.querySelector('.dashboard-companion')).toBeNull();
+  render(false, false);
+  expect(overlayHost.querySelector('.dashboard-companion')).toBeNull();
+});

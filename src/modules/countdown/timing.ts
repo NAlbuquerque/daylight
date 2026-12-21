@@ -33,3 +33,18 @@ export function nextCountdownChange(remaining: number) {
   const next = Math.floor(seconds / step) * step - 1;
   return remaining - next * 1000;
 }
+
+// An all-day event is a local date. Count midnight boundaries until the final day,
+// even when a daylight saving transition makes a day shorter or longer than 24 hours.
+export function countdownDisplay(startsAt: string, deadline: number, now: number, timeZone: string) {
+  const remaining = deadline - now;
+  if (startsAt.length === 10 && remaining > 0) {
+    const today = Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(timeZone).toPlainDate();
+    const days = today.until(Temporal.PlainDate.from(startsAt)).days;
+    if (days > 1) {
+      const tomorrow = today.add({ days: 1 }).toZonedDateTime(timeZone).epochMilliseconds;
+      return { reading: { unit: 'days', value: days } as const, delay: tomorrow - now };
+    }
+  }
+  return { reading: countdownReading(remaining), delay: nextCountdownChange(remaining) };
+}

@@ -1,8 +1,9 @@
+import '../modules/countdown/countdown.css';
 import { DailyWord } from '../modules/word/DailyWord';
 import type { Word } from '../modules/word/deck';
 import { Skeleton } from '../ui/Skeleton';
 import '../modules/photos/photos.css';
-import { Ghost, Heart, Images, Sparkles, TreePine } from 'lucide-react';
+import { CalendarDays, Cake, Ghost, Heart, Images, Sparkles, TreePine } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { HomeCard } from '../modules/home/HomeCard';
 import type { HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
@@ -10,10 +11,11 @@ import { SonosCard } from '../modules/sonos/Sonos';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { CountdownTime } from '../modules/countdown/CountdownTime';
-import { countdownWindow, countdownReading } from '../modules/countdown/timing';
+import { countdownDisplay } from '../modules/countdown/timing';
 import { useCountdownTime } from '../modules/countdown/useCountdownTime';
 import type { CountdownEventType } from '../modules/countdown/eventTypes';
-import { CountdownPet } from '../modules/countdown/CountdownPet';
+import { useCountdownEntries } from '../modules/countdown/useCountdownEntries';
+import { formatTime } from '../lib/format';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
 import type { DashboardConfiguration, ModuleId, ModuleSize, RegionalPreferences } from '../domain/dashboard';
@@ -24,7 +26,7 @@ import { MealsCard } from '../modules/meals/MealsCard';
 import type { MealPlan } from '../modules/meals/plan';
 import { TodayCard } from '../modules/today/TodayCard';
 import type { TravelEstimate } from '../modules/today/travel';
-import { calendarPreference, countdownCalendarMode, upcomingDays, upcomingEventLimit, type CalendarInfo, type TodayData, type UpcomingData, type WeekAhead } from '../modules/today/events';
+import { upcomingDays, upcomingEventLimit, type CalendarInfo, type TodayData, type UpcomingData, type WeekAhead } from '../modules/today/events';
 import { todayFixtures } from '../modules/today/fixtures';
 import { defaultTodaySettings } from '../modules/today/settings';
 
@@ -53,8 +55,7 @@ const countdownCelebrations = {
   'Valentine’s Day': { theme: 'valentines', greeting: 'Happy Valentine’s Day!', Icon: Heart },
 } satisfies Record<CountdownEventType, { theme: string; greeting: string; Icon: typeof Heart | null }>;
 
-function renderCountdown(remaining: number, format: Intl.NumberFormat, onTap: () => void) {
-  const reading = countdownReading(remaining);
+function renderCountdown(reading: ReturnType<typeof countdownDisplay>['reading'], format: Intl.NumberFormat, onTap: () => void) {
   return reading.unit === 'days'
     ? <CountdownCounter key={reading.value} days={reading.value} format={format} onTap={onTap} />
     : <CountdownTime reading={reading} format={format} />;
@@ -70,23 +71,19 @@ function Countdown({ data, size, settings, preferences }: {
   const eventListId = useId();
   const toggleDates = () => setShowDates((visible) => !visible);
   const { locale, timeZone } = preferences;
-  const { dateFormat, allDayFormat, countFormat } = useMemo(() => ({
-    dateFormat: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone }),
-    allDayFormat: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }),
-    countFormat: new Intl.NumberFormat(locale),
-  }), [locale, timeZone]);
+  const { dateFormat, allDayFormat, countFormat } = useMemo(() => {
+    const options: Intl.DateTimeFormatOptions = showDates ? { dateStyle: 'medium' }
+      : { weekday: 'short', month: 'short', day: 'numeric' };
+    return {
+      dateFormat: new Intl.DateTimeFormat(locale, { ...options, timeZone }),
+      allDayFormat: new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }),
+      countFormat: new Intl.NumberFormat(locale),
+    };
+  }, [locale, timeZone, showDates]);
   const { agenda, calendars, upcoming } = data ?? {};
-  const entries = useMemo(() => {
-    if (upcoming?.status !== 'ready') return [];
-    const preferences = new Map(calendars?.map((calendar) => [calendar.id, calendarPreference(calendar, settings)]));
-    return upcoming.events.filter((event) => {
-      const preference = preferences.get(event.calendar);
-      return preference ? countdownCalendarMode(preference, event.dedicated) !== 'off' : event.dedicated;
-    })
-      .map((event) => ({ event, ...countdownWindow(event.startsAt, timeZone, event.eventType) }));
-  }, [upcoming, calendars, settings, timeZone]);
+  const entries = useCountdownEntries(upcoming, calendars, settings, timeZone);
   const limit = size === 'small' || size === 'medium' ? 1 : upcomingEventLimit;
-  const now = useCountdownTime(entries, limit, data?.clock);
+  const now = useCountdownTime(entries, limit, timeZone, data?.clock);
   const events = entries.filter(({ expiresAt }) => expiresAt > now).slice(0, limit);
   const message = !agenda ? 'Connect a calendar to see what’s next.'
     : agenda.status === 'wall-only' ? 'Upcoming events are available on the wall display.'
@@ -98,19 +95,22 @@ function Countdown({ data, size, settings, preferences }: {
       {agenda?.status === 'loading' || (agenda?.status === 'ready' && !upcoming) ? <Skeleton label="Loading upcoming events" /> : events.length ? (
         <ul className="countdown-events" id={eventListId} role="list">
           {events.map(({ event, deadline }, index) => {
-            const celebration = now >= deadline && event.eventType ? countdownCelebrations[event.eventType] : undefined;
+            const theme = event.eventType && countdownCelebrations[event.eventType];
+            const celebration = now >= deadline ? theme : undefined;
+            const Badge = theme?.Icon ?? (theme ? Cake : CalendarDays);
+            const date = new Date(event.startsAt);
+            const allDay = event.startsAt.length === 10;
             const Icon = celebration?.Icon;
             return (
               <li key={event.id} className={index === 0 ? 'countdown-featured' : undefined}
-                data-countdown-theme={celebration?.theme}>
-                <div className="countdown-title">
-                  <b title={event.title}>{event.title}</b>
-                  {!showDates && !celebration && event.eventType && event.eventType !== event.title ? <small>{event.eventType}</small> : null}
-                  {showDates && (
-                    <time dateTime={event.startsAt}>
-                      {(event.startsAt.length === 10 ? allDayFormat : dateFormat).format(new Date(event.startsAt))}
-                    </time>
-                  )}
+                data-countdown-theme={theme?.theme} data-celebrating={!!celebration}>
+                <div className="countdown-details">
+                  {!celebration && <Badge className="countdown-badge" aria-hidden="true" />}
+                  <b className="countdown-title" title={event.title}>{event.title}</b>
+                  <time dateTime={event.startsAt}>
+                    {(allDay ? allDayFormat : dateFormat).format(date)}
+                    {showDates && !allDay && <span>{formatTime(date, preferences)}</span>}
+                  </time>
                 </div>
                 {celebration ? <>
                   <div className="countdown-celebration-greeting">{celebration.greeting}</div>
@@ -121,16 +121,15 @@ function Countdown({ data, size, settings, preferences }: {
                       <span className="countdown-balloon" />
                     </>}
                   </div>
-                </> : renderCountdown(deadline - now, countFormat, toggleDates)}
-                {index === 0 && <CountdownPet eventType={event.eventType} timeZone={timeZone} sampleTime={data?.clock} />}
+                </> : renderCountdown(countdownDisplay(event.startsAt, deadline, now, timeZone).reading, countFormat, toggleDates)}
               </li>
             );
           })}
         </ul>
-      ) : <div className="countdown-empty"><p>{message}</p><CountdownPet timeZone={preferences.timeZone} sampleTime={data?.clock} /></div>}
+      ) : <div className="countdown-empty"><p>{message}</p></div>}
       {events.length > 0 && (
         <Button className="ui-module-trigger countdown-trigger" variant="quiet"
-          aria-label={showDates ? 'Hide countdown event dates' : 'Show countdown event dates'}
+          aria-label={showDates ? 'Show short countdown dates' : 'Show full countdown dates and times'}
           aria-expanded={showDates} aria-controls={eventListId} onClick={toggleDates} />
       )}
     </Panel>
