@@ -33,3 +33,17 @@ export interface HomeControls {
   error: string;
   setLights: (ids: string[], on: boolean) => Promise<void>;
 }
+
+export type Delivery = { at: number; image: boolean; notice?: number; capture?: boolean };
+export type DoorStatus = {
+  sensors: Record<string, boolean | null>;
+  delivery?: Delivery | null;
+  offline?: boolean;
+};
+
+export type DoorControls = {
+  status: DoorStatus;
+  open?: () => void;
+  collect: () => void;
+  failed: boolean;
+};

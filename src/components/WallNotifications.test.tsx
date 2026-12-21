@@ -128,3 +128,24 @@ it('animates automatic track expiry', () => {
   act(() => vi.advanceTimersByTime(6000));
   finishExit();
 });
+
+it('opens delivery alerts once, updates artwork without restarting the ten seconds and skips historical packages', () => {
+  const onCamera = vi.fn();
+  const at = Date.now();
+  function show(time: number, image = false, notice?: number) {
+    act(() => root.render(<WallNotifications {...props} onCamera={onCamera} delivery={{ at: time, image, notice }} />));
+  }
+  show(at);
+  expect(host.textContent).toBe('');
+  show(at, false, at);
+  expect(host.textContent).toContain('Package delivered');
+  act(() => vi.advanceTimersByTime(6000));
+  show(at, true, at);
+  expect(host.querySelector('img')?.src).toContain('camera-feed=delivery');
+  act(() => vi.advanceTimersByTime(4000));
+  expect(host.textContent).toBe('');
+  show(at + 10000, false, Date.now());
+  act(() => host.querySelector<HTMLButtonElement>('.notice-open')!.click());
+  expect(onCamera).toHaveBeenCalledOnce();
+  expect(host.textContent).toBe('');
+});

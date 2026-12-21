@@ -31,6 +31,16 @@ describe('dashboard layout', () => {
     }
   });
 
+  it('persists sleeve visibility independently of the Sonos dashboard layout', () => {
+    const read = (showSleeves: unknown) => readDashboardConfiguration({
+      ...defaultConfiguration,
+      moduleSettings: { ...defaultConfiguration.moduleSettings, sonos: { layout: 'compact', showSleeves } },
+    });
+    expect(read(false)?.moduleSettings.sonos).toEqual({ layout: 'compact', showSleeves: false });
+    expect(read(true)?.moduleSettings.sonos?.showSleeves).toBe(true);
+    expect(read('false')).toBeNull();
+  });
+
   it('preserves the saved Sonos layout and accepts layouts from before Sonos styling', () => {
     expect(readDashboardConfiguration(defaultConfiguration)).toBe(defaultConfiguration);
     const moduleSettings = { ...defaultConfiguration.moduleSettings, sonos: { layout: 'vinyl' } };

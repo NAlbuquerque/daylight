@@ -3,7 +3,7 @@
 }
 .sonos-sleeve {
   position: absolute;
-  right: 76%;
+  right: 79%;
   bottom: -19%;
   width: min(61cqi, 100cqh);
   aspect-ratio: 1;
@@ -93,17 +93,17 @@ dialog.ui-panel.sleeve-view:modal {
   backface-visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sonos-sleeve { animation: sleeve-arrive 800ms cubic-bezier(.22, .58, .3, 1) both; }
-  .sonos-sleeve[data-leaving="true"] { animation: sleeve-depart 450ms ease-in both; }
+  .sonos-sleeve { animation: sleeve-arrive 1s cubic-bezier(.22, .58, .3, 1) both; }
+  .sonos-sleeve[data-leaving="true"] { animation: sleeve-depart 562.5ms cubic-bezier(.42, 0, .74, .54) both; }
   .sleeve-view[open] { animation: sleeve-lift 300ms ease-out; }
   .sleeve-faces { transition: transform 430ms ease-in-out; }
-  /* Add a turn to the jacket's own tilt, keeping its lower corner clear of the platter. */
+  /* Turn clockwise early so the lower corner clears the platter on the way up. */
   @keyframes sleeve-depart {
-    45% { translate: -11cqi -65cqh; transform: rotate(-4deg); animation-timing-function: linear; }
-    to { translate: -12cqi -145cqh; transform: rotate(-8deg); }
+    50% { translate: -2cqi -48cqh; transform: rotate(13deg); animation-timing-function: cubic-bezier(.32, .3, .68, .88); }
+    to { translate: 1.5cqi -140cqh; transform: rotate(21deg); }
   }
   @keyframes sleeve-arrive {
-    from { translate: calc(-24cqi - 22%) 0; transform: rotate(-8deg); }
+    from { translate: calc(-21cqi - 22%) 0; transform: rotate(-8deg); }
   }
   @keyframes sleeve-lift { from { opacity: 0; transform: translate(-32%, 8%) rotate(-7deg) scale(.25); } }
 }

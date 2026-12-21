@@ -7,6 +7,7 @@ import { WallScreenSaver } from './components/WallScreenSaver';
 import { initialRetryMs } from './lib/useInitialRetry';
 import { useWallIdle } from './lib/useWallIdle';
 import { WallVideo } from './components/WallVideo';
+import { DeliveryPanel } from './modules/home/DeliveryPanel';
 import { FrontDoor } from './modules/home/FrontDoor';
 import { useFrontDoor } from './modules/home/useFrontDoor';
 import { defaultArrangeHoldMs, readArrangeHoldMs } from './domain/uiConfig';
@@ -410,7 +411,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     />
   );
   const dashboard = (
-    <Dashboard prepareBriefing={dashboardActive && !mockWall && !draft && !settingsOpen} weather={weather} home={homeSnapshot} homeControls={home} thermostatHistory={thermostatHistory}
+    <Dashboard prepareBriefing={dashboardActive && !mockWall && !draft && !settingsOpen} weather={weather} home={homeSnapshot} homeControls={home} frontDoor={frontDoor} thermostatHistory={thermostatHistory}
       photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : photos.library || photos.error ? undefined : null} onOpenPhotos={() => switchWallApp('photos')}
       onOpenHome={() => switchWallApp('home')}
       sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
@@ -429,7 +430,10 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   return (
     <>
       {!mockWall && <WallVideo blocked={settingsOpen || !!frontDoor.view} onOpen={idle.dismiss} />}
-      {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close} />}
+      {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close}>
+        {frontDoor.status.delivery && <DeliveryPanel delivery={frontDoor.status.delivery} preferences={applied.regionalPreferences}
+          collect={frontDoor.collect} failed={frontDoor.failed} offline={frontDoor.status.offline} />}
+      </FrontDoor>}
       <AdminUnlockDialog prompt={prompt} touch onCancel={() => setSettingsDraft(null)} />
       <SystemSettings agenda={{ calendar: calendarSnapshot, settings: moduleSettings.agenda }} admin={admin} phoneAddresses={phoneAddresses} open={settingsOpen}
         preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
@@ -437,8 +441,8 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         savingSettings={settingsOpen && !!settingsDraft && !needsSettingsPin && connected}
         homeSnapshot={homeSnapshot} homeSettings={moduleSettings.home}
         onHomeSettingsChange={(home) => editSettings({ home })}
-        sonosLayout={moduleSettings.sonos?.layout}
-        onSonosLayoutChange={(layout) => editSettings({ sonos: layout || moduleSettings.sonos?.library ? { ...moduleSettings.sonos, layout } : undefined })}
+        sonosSettings={moduleSettings.sonos}
+        onSonosSettingsChange={(sonos) => editSettings({ sonos })}
         trayEdge={trayEdge} onTrayEdgeChange={(edge) => {
           setTrayEdge(edge);
           if (!mockWall) {
@@ -449,7 +453,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
       {wallVisible && !draft && !settingsOpen && !frontDoor.view && saved &&
-        <WallNotifications persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences} sonos={sonos.state}
+        <WallNotifications delivery={frontDoor.status.delivery} onCamera={frontDoor.open} persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences} sonos={sonos.state}
           travel={travel} travelEnabled={travelEnabled} />}
       <WallApps admin={mockWall || draft ? undefined : admin} transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
         persistTrayOrder={!mockWall} paused={!wallVisible}
@@ -458,9 +462,9 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallVisible && wallApp === 'weather'} />}
         calendar={<CalendarApp agenda={calendarSnapshot} active={wallVisible && wallApp === 'calendar'} preferences={configuration.regionalPreferences}
           settings={configuration.moduleSettings.agenda} weather={weather} persistView={!mockWall} />}
-        home={<HomeApp onOpenCamera={frontDoor.open} snapshot={homeSnapshot} settings={homeSettings}
+        home={<HomeApp door={frontDoor} snapshot={homeSnapshot} settings={homeSettings}
           thermostatHistory={thermostatHistory} controls={home} preferences={configuration.regionalPreferences} />}
-        sonos={sonosEnabled ? <Sonos {...sonos} /> : undefined}
+        sonos={sonosEnabled ? <Sonos {...sonos} showSleeves={moduleSettings.sonos?.showSleeves} /> : undefined}
         status={showStatus && wallApp !== 'dashboard' && wallApp !== 'letter-board' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
       {idle.active && screenSaver && <WallScreenSaver style={screenSaver.style} photoSources={screenSaver.photoIds.map(screenSaverPhotoUrl)}
         board={applied.moduleSettings.letterBoard} boardSource={screenSaver.boardSource} protection={screenSaver.protection} shufflePhotos={screenSaver.shufflePhotos}

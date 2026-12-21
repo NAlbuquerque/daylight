@@ -295,7 +295,11 @@ When the dashboard reading is a thermostat, the tile shows a dial and an eight-h
 
 Add the camera entity ID as `HOMECALENDAR_FRONT_DOOR_CAMERA` in the same Daylight server environment file. For automatic display, set `HOMECALENDAR_DOORBELL_ENTITY` to the press entity you see change in **Developer Tools → States** when you ring the bell. Daylight accepts a `binary_sensor.*` entity that goes from off to on, or an `event.*` entity that reports a `ring` event. [Home Assistant doorbell events](https://www.home-assistant.io/integrations/event/)
 
-Restart Daylight. On the wall, open **Home → Front-door camera** for an on-demand view. A ring opens the camera over the current app for 30 seconds. Daylight uses Home Assistant’s live HLS stream. If the live feed is unavailable, Daylight refreshes camera snapshots. Camera access stays on the kiosk’s loopback address.
+Restart Daylight. On the wall, open **Home → Watch live**. A ring opens the camera for 30 seconds. Daylight requests a still while connecting to Home Assistant WebRTC on the local network, then falls back to HLS if necessary. Camera and package access stays on the kiosk’s loopback address.
+
+For Starling, set the bell to its `binary_sensor.*_doorbell_pushed` entity. Daylight uses the matching prefix for `package_delivered`, `package_retrieved`, `is_online`, `person_detected`, `motion_detected`, `animal_detected` and `vehicle_detected`. Enable package notifications in Google Home and include both package sensors in Home Assistant Recorder so Daylight can catch up after disconnects (up to 24 hours). For stills, verify **Read** and **Camera** access on Home Assistant’s Starling Developer Connect key. Check the Starling integration logs if a still is missing.
+
+Delivery triggers a ten-second notification and a persistent package indicator. Daylight requests one snapshot and, if unavailable, briefly tries to capture a WebRTC frame. The Pi keeps only the latest delivery and its optional photo in SQLite. Retrieval or **Mark collected** removes the photo and indicator. Clearing a notification only dismisses the banner.
 
 ## Control Sonos from the wall
 

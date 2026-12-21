@@ -1,3 +1,4 @@
+import { cameraStills, doorMonitor, type openDeliveries, readCameraBody, signalCamera } from './front-door.ts';
 import { pipeline } from 'node:stream/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { thermostatHistoryMs, type HomeLight, type HomeReading, type HomeSnapshot, type ThermostatActivity, type ThermostatHistory } from '../src/modules/home/types.ts';
@@ -119,7 +120,7 @@ function normalize(id: string, payload: unknown, climateUnit: unknown, room: unk
   }
 }
 
-export function openHomeAssistantRoute(env: Environment, requestProvider: typeof fetch = fetch) {
+export function openHomeAssistantRoute(env: Environment, requestProvider: typeof fetch = fetch, deliveries?: ReturnType<typeof openDeliveries>) {
   const config = readConfig(env);
   const lightIds = new Set(config?.ids.filter((id) => id.startsWith('light.')));
   const thermostatIds = new Set(config?.ids.filter((id) => id.startsWith('climate.')));
@@ -296,17 +297,17 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
     }
   }
 
-  async function cameraFeed(connection: NonNullable<typeof config>, response: ServerResponse, stream: boolean) {
+  async function cameraStream(connection: NonNullable<typeof config>, response: ServerResponse) {
     const controller = new AbortController();
     response.once('close', () => controller.abort());
     try {
-      const source = await requestProvider(connection.base + '/api/camera_proxy' + (stream ? '_stream/' : '/') + connection.cameraId, {
+      const source = await requestProvider(connection.base + '/api/camera_proxy_stream/' + connection.cameraId, {
         headers: { Authorization: `Bearer ${connection.token}` },
         redirect: 'error',
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(stream ? 300_000 : 12_000)]),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(300_000)]),
       });
       const type = source.headers.get('content-type');
-      const supported = stream ? /^multipart\/x-mixed-replace\s*;/i : /^image\/(?:jpeg|png|webp)(?:;|$)/i;
+      const supported = /^multipart\/x-mixed-replace\s*;/i;
       if (!source.ok || !source.body || !type || !supported.test(type)) {
         await source.body?.cancel();
         response.writeHead(502).end();
@@ -320,32 +321,8 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
     }
   }
 
-  function bellEvents(connection: NonNullable<typeof config>, bell: string, response: ServerResponse) {
-    const url = new URL(connection.base + '/api/websocket');
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(url);
-    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
-    response.flushHeaders();
-    const timeout = setTimeout(() => response.end(), 300_000);
-    response.on('close', () => { clearTimeout(timeout); socket.close(); });
-    socket.addEventListener('close', () => response.end());
-    socket.addEventListener('error', () => response.end());
-    socket.addEventListener('message', ({ data }) => {
-      try {
-        const message = JSON.parse(String(data));
-        if (message.type === 'auth_required') socket.send(JSON.stringify({ type: 'auth', access_token: connection.token }));
-        if (message.type === 'auth_ok') socket.send(JSON.stringify({ id: 1, type: 'subscribe_events', event_type: 'state_changed' }));
-        if (message.type === 'auth_invalid' || (message.type === 'result' && !message.success)) response.end();
-        const event = message.event?.data;
-        if (event?.entity_id !== bell || !event.new_state || !event.old_state) return;
-        const { state, attributes } = event.new_state;
-        const previous = event.old_state.state;
-        const ring = bell.startsWith('binary_sensor.') ? previous === 'off' && state === 'on'
-          : state !== previous && Number.isFinite(Date.parse(state)) && attributes?.event_type === 'ring';
-        if (ring) response.write('event: ring\ndata: {}\n\n');
-      } catch { /* Ignore malformed upstream messages. */ }
-    });
-  }
+  const still = config?.cameraId && cameraStills(config, requestProvider);
+  const door = config?.bellId && still ? doorMonitor(config, config.bellId, deliveries, request, still) : undefined;
 
   return async (incoming: IncomingMessage, response: ServerResponse) => {
     function send(status: number, data: HomeSnapshot | ThermostatHistory) {
@@ -353,7 +330,7 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
     }
 
     const query = new URLSearchParams(incoming.url?.split('?')[1]);
-    if (incoming.method === 'GET' && (query.has('camera-feed') || query.has('doorbell'))) {
+    if (query.has('camera-feed') || query.has('doorbell')) {
       if (!onThisDevice(incoming) || incoming.headers['sec-fetch-site'] !== 'same-origin') {
         response.writeHead(403).end();
         return;
@@ -362,9 +339,41 @@ export function openHomeAssistantRoute(env: Environment, requestProvider: typeof
         response.writeHead(404).end();
         return;
       }
-      if (query.has('doorbell') && config.bellId) bellEvents(config, config.bellId, response);
-      else if (query.get('camera-feed') === 'hls') await hlsFeed(config, query, response);
-      else await cameraFeed(config, response, query.get('camera-feed') === 'stream');
+      const feed = query.get('camera-feed');
+      const at = Number(query.get('at'));
+      const camera = config.cameraId;
+      if (incoming.method === 'POST') {
+        if (incoming.headers.origin !== 'http://' + incoming.headers.host || incoming.headers[accessHeader] !== '1') {
+          response.writeHead(403).end();
+          return;
+        }
+        if (feed === 'webrtc') return signalCamera(config, incoming, response);
+        let saved = false;
+        if (deliveries && door && Number.isSafeInteger(at)) {
+          if (feed === 'collect') saved = deliveries.collect(camera, at);
+          if (feed === 'delivery' && door.canCapture(at)) {
+            try {
+              const jpeg = await readCameraBody(incoming, 1_000_000);
+              if (jpeg[0] === 255 && jpeg[1] === 216 && jpeg[2] === 255) saved = deliveries.save(camera, at, jpeg, 'image/jpeg');
+            } catch { /* An interrupted capture leaves the package indicator intact. */ }
+          }
+        }
+        if (saved) door?.update();
+        response.writeHead(saved ? 204 : 409).end();
+        return;
+      }
+      if (incoming.method !== 'GET') { response.writeHead(405).end(); return; }
+      if (query.has('doorbell') && door) door.listen(response);
+      else if (feed === 'hls') await hlsFeed(config, query, response);
+      else if (feed === 'stream') await cameraStream(config, response);
+      else {
+        try {
+          const frame = feed === 'delivery' && Number.isSafeInteger(at) ? deliveries?.photo(camera, at) : undefined;
+          const image = frame ? { bytes: frame.photo, type: frame.mime } : feed === 'snapshot' && still ? await still() : undefined;
+          if (!image) { response.writeHead(404).end(); return; }
+          response.writeHead(200, { 'Content-Type': image.type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).end(image.bytes);
+        } catch { response.writeHead(502).end(); }
+      }
       return;
     }
 

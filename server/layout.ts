@@ -1,3 +1,4 @@
+import { openDeliveries } from './front-door.ts';
 import { castPreferences } from './cast.ts';
 import { handlesPhotos, openPhotos } from './photos.ts';
 import { availableBoardSource } from '../src/domain/screenSaver.ts';
@@ -347,6 +348,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
 
   return {
     snapshot,
+    deliveries: openDeliveries(database),
     cast: castPreferences(database),
     reportDisplay: orientation.report,
     activity,

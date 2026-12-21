@@ -1,5 +1,7 @@
+import { deliveryImage } from '../modules/home/camera';
+import type { Delivery } from '../modules/home/types';
 import { type PointerEvent, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { CalendarDays, Car, Music2, X, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Car, Music2, Package, X, type LucideIcon } from 'lucide-react';
 import { Temporal } from 'temporal-polyfill';
 import type { RegionalPreferences } from '../domain/dashboard';
 import { formatTime } from '../lib/format';
@@ -16,12 +18,15 @@ interface Notice {
   title: string;
   detail: string;
   artwork?: string;
+  open?: () => void;
   at: number;
   until: number;
 }
 
 interface Sources {
   persist?: boolean;
+  delivery?: Delivery | null;
+  onCamera?: () => void;
   preferences: RegionalPreferences;
   calendar?: CalendarSnapshot;
   travel?: TravelEstimate | null;
@@ -151,6 +156,8 @@ function NoticeCard({ notice, exiting, dismiss, remove }: {
           {artwork && <img src={artwork} draggable={false} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true; }} />}
         </span>
         <div><strong>{label}</strong><b>{title}</b><span>{detail}</span></div>
+        {notice.open && <Button variant="quiet" className="notice-open" aria-label="Open front-door camera"
+          onClick={() => { dismiss(); notice.open?.(); }} />}
         <Button shape="circle" variant="quiet" aria-label={`Dismiss ${label}: ${title}`} onClick={dismiss}>
           <X size={20} aria-hidden="true" />
         </Button>
@@ -167,7 +174,14 @@ export function WallNotifications(props: Sources) {
   const { calendar, preferences, travel, travelEnabled } = props;
   const reminders = useMemo(() => calendarNotices({ calendar, preferences, travel, travelEnabled }, history),
     [calendar, preferences, travel, travelEnabled, history]);
-  const notices = track ? [track, ...reminders] : reminders;
+  const { delivery, onCamera } = props;
+  const parcel = useMemo<Notice | undefined>(() => delivery?.notice ? {
+    id: 'package-' + delivery.at, icon: Package, label: 'Front door', title: 'Package delivered',
+    detail: formatTime(new Date(delivery.at), preferences) + ' · View camera',
+    at: delivery.notice, until: delivery.notice + 10_000, open: onCamera,
+    artwork: delivery.image ? deliveryImage(delivery.at) : undefined,
+  } : undefined, [delivery, onCamera, preferences]);
+  const notices = [...(parcel ? [parcel] : []), ...(track ? [track] : []), ...reminders];
   const active = notices.filter(({ id, at, until }) => !history[id]?.dismissed && at <= now && now < until);
   const next = notices.reduce((time, { at, until }) => Math.min(time,
     at > now ? at : Infinity, until > now ? until : Infinity), Infinity);

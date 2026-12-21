@@ -1,23 +1,40 @@
-import { useEffect, useState } from 'react';
+import { captureDelivery, collectDelivery } from './camera';
+import type { DoorStatus } from './types';
+import { useCallback, useEffect, useState } from 'react';
 
 const endpoint = '/api/home-assistant';
 
 export function useFrontDoor(active: boolean) {
   const [config, setConfig] = useState<{ enabled: boolean; doorbell: boolean }>();
+  const [status, setStatus] = useState<DoorStatus>({ sensors: {} });
+  const [error, setError] = useState<number>();
   const [view, setView] = useState<{ ringing: boolean }>();
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    void fetch(endpoint + '?camera-config', { headers: { 'X-Daylight-Home': '1' }, signal: controller.signal })
-      .then(async (response) => {
-        if (response.ok && !controller.signal.aborted) setConfig(await response.json());
-      }).catch(() => {});
-    return () => controller.abort();
+    let retry: number | undefined;
+    async function load() {
+      try {
+        const response = await fetch(endpoint + '?camera-config', {
+          headers: { 'X-Daylight-Home': '1' }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
+        });
+        if (response.status === 403) return;
+        if (!response.ok) throw new Error();
+        const settings = await response.json();
+        if (!controller.signal.aborted) setConfig(settings);
+      } catch {
+        if (!controller.signal.aborted) retry = window.setTimeout(load, 10_000);
+      }
+    }
+    void load();
+    return () => { controller.abort(); window.clearTimeout(retry); };
   }, [active]);
   useEffect(() => {
     if (!active || !config?.doorbell) return;
     const events = new EventSource(endpoint + '?doorbell');
     events.addEventListener('ring', () => setView((current) => current?.ringing === false ? current : { ringing: true }));
+    events.addEventListener('door', (event) => setStatus(JSON.parse(event.data)));
+    events.onerror = () => setStatus(current => ({ ...current, offline: true, sensors: {} }));
     return () => events.close();
   }, [active, config]);
   useEffect(() => {
@@ -25,5 +42,21 @@ export function useFrontDoor(active: boolean) {
     const timer = window.setTimeout(() => setView(undefined), 30_000);
     return () => window.clearTimeout(timer);
   }, [view]);
-  return { view, open: config?.enabled ? () => setView({ ringing: false }) : undefined, close: () => setView(undefined) };
+  const at = status.delivery?.at;
+  const capture = status.delivery?.capture && !status.delivery.image && at;
+  useEffect(() => {
+    if (active && capture && window.RTCPeerConnection && 'requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+      return captureDelivery(capture);
+    }
+  }, [active, capture]);
+  const open = useCallback(() => setView({ ringing: false }), []);
+  const collect = async () => {
+    if (!at) return;
+    setError(undefined);
+    try {
+      await collectDelivery(at);
+      setStatus(current => current.delivery?.at === at ? { ...current, delivery: null } : current);
+    } catch { setError(at); }
+  };
+  return { view, status, collect, failed: !!at && error === at, open: config?.enabled ? open : undefined, close: () => setView(undefined) };
 }

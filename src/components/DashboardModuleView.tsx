@@ -6,7 +6,7 @@ import '../modules/photos/photos.css';
 import { CalendarDays, Cake, Ghost, Heart, Images, Sparkles, TreePine } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { HomeCard } from '../modules/home/HomeCard';
-import type { HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
+import type { DoorControls, HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
 import { SonosCard } from '../modules/sonos/Sonos';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
@@ -136,12 +136,13 @@ function Countdown({ data, size, settings, preferences }: {
   );
 }
 
-export function DashboardModuleView({ id, size, preferences, data, moduleSettings, onOpenPhotos, onOpenHome, homeControls, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
+export function DashboardModuleView({ id, size, preferences, data, moduleSettings, onOpenPhotos, onOpenHome, homeControls, frontDoor, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
   id: ModuleId;
   size: ModuleSize;
   onOpenPhotos?: () => void;
   onOpenHome?: () => void;
   homeControls?: HomeControls;
+  frontDoor?: Pick<DoorControls, 'status' | 'open'>;
   onOpenWeather?: () => void;
   onOpenCalendar?: () => void;
   onOpenSonos?: () => void;
@@ -161,7 +162,7 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
     case 'agenda': return <TodayCard preferences={preferences} data={data?.agenda ?? todayFixtures.typical.data} calendars={data?.calendars}
       refreshFailed={data?.refreshFailed} travel={data?.travel} previewTime={data?.clock} week={data?.week} fillUpcoming={size === 'tall'}
       settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
-    case 'home': return <HomeCard preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
+    case 'home': return <HomeCard door={frontDoor} preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
       controls={homeControls} onOpen={onOpenHome} thermostatHistory={data?.thermostatHistory} />;
     case 'photos': return <Panel as="article" className="module photos-card">
       {data?.photo === null ? <Skeleton label="Loading photos" /> : data?.photo ? <img src={data.photo} alt="" /> : <Images size={36} aria-hidden="true" />}

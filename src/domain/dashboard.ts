@@ -22,13 +22,19 @@ export interface RegionalPreferences {
   timeZone: string;
 }
 
+export interface SonosSettings {
+  layout?: SonosLayout;
+  library?: Library;
+  showSleeves?: boolean;
+}
+
 export interface DashboardConfiguration {
   schemaVersion: 3;
   modules: DashboardModule[];
   regionalPreferences: RegionalPreferences;
   wallAppearance?: WallAppearance;
   screenSaver?: ScreenSaverSettings;
-  moduleSettings: { agenda: TodaySettings; letterBoard: BoardSettings; sonos?: { layout?: SonosLayout; library?: Library }; home?: HomeSettings };
+  moduleSettings: { agenda: TodaySettings; letterBoard: BoardSettings; sonos?: SonosSettings; home?: HomeSettings };
 }
 
 export interface LayoutSnapshot {
@@ -60,6 +66,7 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
   if (value.moduleSettings.home !== undefined && !isHomeSettings(value.moduleSettings.home)) return false;
   const sonos = value.moduleSettings.sonos;
   if (sonos !== undefined && (!record(sonos) || (sonos.layout !== undefined && sonos.layout !== 'compact' && sonos.layout !== 'vinyl')
+    || (sonos.showSleeves !== undefined && typeof sonos.showSleeves !== 'boolean')
     || (sonos.library !== undefined && !isLibrary(sonos.library)))) return false;
   if (value.modules.length !== moduleIds.length) return false;
   const remaining = new Set<string>(moduleIds);

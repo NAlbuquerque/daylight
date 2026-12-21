@@ -13,7 +13,7 @@ import type { AdminControls } from './useAdminAccess';
 import { AppWindow, Bell, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Power, RotateCw, Server, Settings, Shield, Volume2, Smartphone, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
-import type { RegionalPreferences } from '../domain/dashboard';
+import type { RegionalPreferences, SonosSettings } from '../domain/dashboard';
 import type { TodaySettings } from '../modules/today/settings';
 import { TodaySettingsFields } from '../modules/today/TodaySettingsFields';
 import { HelpGuide } from '../help/HelpGuide';
@@ -22,7 +22,6 @@ import { SettingChoices } from '../ui/SettingChoices';
 import { HomeSettingsFields } from '../modules/home/HomeSettingsFields';
 import type { HomeSettings } from '../modules/home/settings';
 import type { HomeSnapshot } from '../modules/home/types';
-import type { SonosLayout } from '../modules/sonos/types';
 import { DialogPanel } from '../ui/Panel';
 import { ActivityList } from './ActivityList';
 import { ServerSetup } from './ServerSetup';
@@ -71,7 +70,7 @@ const sonosLayouts = [
   { value: 'vinyl', label: 'Vinyl' },
 ] as const;
 
-export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef, onClose, preferences, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosLayout, onSonosLayoutChange }: {
+export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef, onClose, preferences, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosSettings, onSonosSettingsChange }: {
   agenda: ClockAgenda;
   admin: AdminControls;
   phoneAddresses?: string[];
@@ -79,8 +78,8 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
   homeSnapshot?: HomeSnapshot;
   homeSettings?: HomeSettings;
   onHomeSettingsChange: (settings: HomeSettings) => void;
-  sonosLayout?: SonosLayout;
-  onSonosLayoutChange: (layout?: SonosLayout) => void;
+  sonosSettings?: SonosSettings;
+  onSonosSettingsChange: (settings: SonosSettings) => void;
   trayEdge?: 'top' | 'bottom';
   onTrayEdgeChange: (edge: 'top' | 'bottom') => void;
   dialogRef: Ref<HTMLDialogElement>;
@@ -197,9 +196,12 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
                 </fieldset>
               )}
               {page === 'sonos' && (
-                <fieldset className="system-module-fields" disabled={layoutLocked}>
-                  <SettingChoices label="Dashboard layout" value={sonosLayout} options={sonosLayouts}
-                    onChange={onSonosLayoutChange} />
+                <fieldset className="system-module-fields system-settings-rows" disabled={layoutLocked}>
+                  <SettingChoices label="Dashboard layout" value={sonosSettings?.layout} options={sonosLayouts}
+                    onChange={(layout) => onSonosSettingsChange({ ...sonosSettings, layout })} />
+                  <SettingChoices label="Album sleeves in the Sonos app" value={sonosSettings?.showSleeves === false ? 'hide' : 'show'}
+                    options={[{ value: 'show', label: 'Show' }, { value: 'hide', label: 'Hide' }]}
+                    onChange={(value) => onSonosSettingsChange({ ...sonosSettings, showSleeves: value === 'show' })} />
                 </fieldset>
               )}
               {page === 'appearance' && <div className="system-settings-rows">

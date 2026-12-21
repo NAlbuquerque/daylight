@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite';
+import { openDeliveries } from './front-door';
 import { createServer, type Server } from 'node:http';
 import { once } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,8 +14,8 @@ const env = {
 };
 const servers: Server[] = [];
 
-async function start(provider: typeof fetch, environment: Parameters<typeof openHomeAssistantRoute>[0] = env) {
-  const handler = openHomeAssistantRoute(environment, provider);
+async function start(provider: typeof fetch, environment: Parameters<typeof openHomeAssistantRoute>[0] = env, deliveries?: ReturnType<typeof openDeliveries>) {
+  const handler = openHomeAssistantRoute(environment, provider, deliveries);
   const server = createServer((request, response) => void handler(request, response));
   servers.push(server);
   server.listen(0, '127.0.0.1');
@@ -45,6 +47,32 @@ describe('Home Assistant route', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.text()).toBe('frame');
     expect(provider.mock.calls[0][0]).toBe(home + '/api/camera_proxy/camera.front_door');
+  });
+
+  it('restricts delivery media and signaling to the wall and rejects stale collection commands', async () => {
+    const db = new DatabaseSync(':memory:');
+    const deliveries = openDeliveries(db);
+    const camera = 'camera.entry';
+    deliveries.event(camera, 123, true);
+    deliveries.save(camera, 123, Buffer.from('photo'), 'image/jpeg');
+    const provider = vi.fn<typeof fetch>();
+    const { origin, route, headers } = await start(provider, {
+      ...env, HOMECALENDAR_FRONT_DOOR_CAMERA: camera, HOMECALENDAR_DOORBELL_ENTITY: 'binary_sensor.entry_doorbell_pushed',
+    }, deliveries);
+    const local = { ...headers, Origin: origin, 'Sec-Fetch-Site': 'same-origin' };
+    const photo = route + '?camera-feed=delivery&at=123';
+    expect((await fetch(photo)).status).toBe(403);
+    expect((await fetch(route + '?camera-feed=webrtc', { method: 'POST', headers })).status).toBe(403);
+    expect((await fetch(route + '?camera-feed=webrtc', { method: 'POST', headers: local, body: 'invalid' })).status).toBe(400);
+    const image = await fetch(photo, { headers: local });
+    expect(image.headers.get('cache-control')).toBe('no-store');
+    expect(await image.text()).toBe('photo');
+    const collect = (at: number) => fetch(route + '?camera-feed=collect&at=' + at, { method: 'POST', headers: local });
+    expect((await collect(122)).status).toBe(409);
+    expect((await collect(123)).status).toBe(204);
+    expect((await fetch(photo, { headers: local })).status).toBe(404);
+    expect(provider).not.toHaveBeenCalled();
+    db.close();
   });
 
   it('proxies HLS playlists and segments without exposing the upstream stream token', async () => {

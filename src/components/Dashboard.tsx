@@ -2,7 +2,7 @@ import { useWallPageActive } from '../lib/wallPageActivity';
 import { DashboardPet } from './DashboardPet';
 import { useDashboardSnapshot } from '../lib/useDashboardSnapshot';
 import type { MealPlan } from '../modules/meals/plan';
-import type { HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
+import type { DoorControls, HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
 import { defaultArrangeHoldMs } from '../domain/uiConfig';
 import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
 import { Button } from '../ui/Controls';
@@ -37,6 +37,7 @@ interface Props {
   home?: HomeSnapshot;
   thermostatHistory?: ThermostatHistory | null;
   homeControls?: HomeControls;
+  frontDoor?: Pick<DoorControls, 'status' | 'open'>;
   onOpenHome?: () => void;
   travel?: TravelEstimate | null;
   onChange: (configuration: DashboardConfiguration) => void;
@@ -69,7 +70,7 @@ function arrangeSize(size: ModuleSize) {
   return size === 'small' ? 'medium' : size;
 }
 
-export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, frontDoor, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
   const active = useWallPageActive();
   const devices = useDashboardSnapshot(home, 30 * 60_000);
   const playback = useDashboardSnapshot(sonos, 5 * 60_000);
@@ -360,7 +361,7 @@ export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos,
                   size={module.size}
                   homeControls={stale.home ? undefined : homeControls}
                   onOpenPhotos={onOpenPhotos}
-                  onOpenHome={onOpenHome}
+                  onOpenHome={onOpenHome} frontDoor={frontDoor}
                   onOpenWeather={onOpenWeather}
                   onOpenCalendar={onOpenCalendar}
                   onOpenSonos={onOpenSonos}

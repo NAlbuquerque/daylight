@@ -533,12 +533,13 @@ function VinylCard({ state, controls, onOpen, onBrowseFavorites, deckOnly, sleev
   );
 }
 
-export function Sonos({ state, pending, changingTrack, error, send, favorites, roomControls }: SonosControls & {
+export function Sonos({ state, pending, changingTrack, error, send, favorites, roomControls, showSleeves = true }: SonosControls & {
+  showSleeves?: boolean;
   state?: SonosState; favorites?: SonosFavoriteControls; roomControls?: SonosRoomControls;
 }) {
   const ready = state?.status === 'ready' ? state : undefined;
   const stopped = ready?.transport === 'STOPPED' || ready?.transport === 'NO_MEDIA_PRESENT';
-  const sleeve = useSleeve(stopped ? undefined : ready);
+  const sleeve = useSleeve(showSleeves && !stopped ? ready : undefined);
   const [starting, setStarting] = useState<{ id: string; initial: SonosState | undefined; confirmed: boolean }>();
   const [startError, setStartError] = useState('');
   if (starting?.confirmed && state !== starting.initial && ready?.transport === 'PLAYING') setStarting(undefined);

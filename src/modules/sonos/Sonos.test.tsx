@@ -170,6 +170,9 @@ it('only loads and displays a sleeve in the full app and keeps it across album t
       expect(host.querySelector('.sonos-sleeve')).toBeNull();
       expect(request).not.toHaveBeenCalled();
     }
+    await act(async () => root.render(<Sonos state={state} {...controls} showSleeves={false} />));
+    expect(host.querySelector('.sonos-sleeve')).toBeNull();
+    expect(request).not.toHaveBeenCalled();
     await act(async () => root.render(<Sonos state={state} {...controls} />));
     expect(host.querySelector('.sonos-sleeve img')?.getAttribute('src')).toBe('/front.jpg');
     await act(async () => root.render(<Sonos state={{ ...state, title: 'Second', trackKey: 'two' }} {...controls} />));

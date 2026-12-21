@@ -65,3 +65,11 @@
   @keyframes notice-in { from { opacity: 0; transform: translateX(100%); } }
   @keyframes notice-out { to { opacity: 0; transform: translateX(var(--exit-x, 110%)); } }
 }
+
+.wall-notifications article:has(.notice-open) { position: relative; }
+.wall-notifications .notice-open.ui-button { position: absolute; inset: 0 56px 0 0; border-radius: 20px; background: transparent; }
+.wall-notifications .notice-open:focus-visible { outline-offset: -4px; }
+
+.wall-notifications:has(.notice-open) { z-index: 6; }
+.wall-notifications article:has(.notice-open) :is(strong, .notice-icon) { color: var(--orange); }
+.wall-notifications article:has(.notice-open) .notice-icon { background: color-mix(in srgb, var(--orange) 12%, var(--surface)); }

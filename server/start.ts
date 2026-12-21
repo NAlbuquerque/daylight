@@ -54,7 +54,7 @@ const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STA
 });
 const calendar = openCalendarIntegration(process.env, layout);
 const sonos = openSonosRoute(process.env);
-const homeAssistant = openHomeAssistantRoute(process.env);
+const homeAssistant = openHomeAssistantRoute(process.env, fetch, layout.deliveries);
 const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
 const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast);
 const briefing = openBriefingRoute(process.env);

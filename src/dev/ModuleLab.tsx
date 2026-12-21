@@ -166,6 +166,7 @@ const { regionalPreferences } = defaultConfiguration;
 export function ModuleLab() {
   const [preview, setPreview] = useState<Preview>('weather');
   const [scenario, setScenario] = useState('typical');
+  const [packageWaiting, setPackageWaiting] = useState(false);
   const [previewWidth, setPreviewWidth] = useState('620');
   const [todaySettings, setTodaySettings] = useState(defaultTodaySettings);
   const [board, setBoard] = useState<BoardSettings>({ message: defaultBoardMessage, style: 'felt' });
@@ -249,6 +250,8 @@ export function ModuleLab() {
           <TodaySettingsFields value={todaySettings} onChange={setTodaySettings} />
         </Panel>
       ) : null}
+      {moduleId === 'home' && <label><input type="checkbox" checked={packageWaiting}
+        onChange={event => setPackageWaiting(event.target.checked)} /> Package waiting</label>}
       {moduleId === 'sonos' && <section aria-labelledby="lab-sonos-app">
         <h2 id="lab-sonos-app">Full Sonos player</h2>
         <Sonos state={previewSonos} {...sonosControls} favorites={scenario === 'favorites' ? favoriteControls : undefined} />
@@ -264,6 +267,10 @@ export function ModuleLab() {
                   <div className="module-content"><div>
                     <DashboardModuleView id={moduleId} size={size} preferences={regionalPreferences}
                       data={moduleId === 'sonos' ? { sonos: previewSonos } : data} moduleSettings={{ agenda: todaySettings, sonos: { layout: sonosLayout } }}
+                      frontDoor={moduleId === 'home' && packageWaiting ? {
+                        status: { sensors: {}, delivery: { at: Date.UTC(2026, 11, 6, 17, 34), image: false } },
+                        open: () => setPackageWaiting(false),
+                      } : undefined}
                       sonosControls={moduleId === 'sonos' ? sonosControls : undefined}
                       sonosFavorites={sonos?.status === 'ready' && sonos.transport === 'STOPPED' ? favoriteControls : undefined} />
                   </div></div>

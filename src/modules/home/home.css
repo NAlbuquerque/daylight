@@ -386,13 +386,11 @@
   overflow-wrap: anywhere;
 }
 
-.home-front-door.ui-button { display: inline-flex; align-items: center; gap: 8px; margin-block-end: 16px; }
-.home-front-door svg { flex: none; }
 .front-door-view { width: min(960px, calc(100% - 24px)); padding: 16px; }
 .front-door-view::backdrop { background: var(--scrim); }
 .front-door-view :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .front-door-view h2 { margin: 0; font-size: var(--type-section-title); }
-.front-door-view :is(img, video) { display: block; width: 100%; max-height: 72dvh; aspect-ratio: 16 / 9; object-fit: contain; background: var(--surface-muted); margin-block: 10px; }
+
 
 .front-door-actions { display: flex; flex: none; align-items: center; gap: 8px; }
 .front-door-actions .ui-button { --button-size: 48px; }
@@ -407,9 +405,164 @@
   margin: 0;
   border-radius: 0;
 }
-.front-door-view[data-maximized="true"] :is(img, video) {
+.front-door-view[data-maximized="true"] .door-stage {
   flex: 1 1 0;
   min-height: 0;
   max-height: none;
   aspect-ratio: auto;
+}
+
+.door-main div span {
+  color: var(--text-muted);
+  font-size: var(--type-supporting);
+}
+.indoor-home-app > header { align-items: center; }
+.home-device-heading, .door-main, .door-delivery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.home-device-heading { margin: 24px 0 12px; justify-content: space-between; }
+.home-device-heading h2, .door-panel h2 { margin: 0; }
+.home-device-panel h2 { font-size: var(--type-module-title); }
+.home-device-row > div svg { color: var(--accent); }
+.home-device-row strong { font-size: var(--type-module-title); }
+.door-panel { padding: clamp(14px, 3vw, 26px); margin-bottom: 16px; }
+.door-main div { display: grid; gap: 4px; flex: 1 1 auto; }
+.door-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.door-main [data-online="true"]::before {
+  content: "";
+  display: inline-block;
+  width: .58em;
+  height: .58em;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: light-dark(#197443, #5cdc9d);
+}
+.door-main .ui-button, .door-delivery .ui-button, .door-delivery strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+.door-main .ui-button { padding-inline: 22px; }
+.door-sensors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 20px 0 0;
+  list-style: none;
+}
+.door-sensors li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 3px 12px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+  padding: 14px;
+  font-size: var(--type-supporting);
+  color: var(--text-muted);
+}
+.door-sensors svg { grid-row: span 2; }
+.door-sensors strong { color: var(--text); font-size: var(--type-list); font-weight: 600; }
+.door-sensors [data-active="true"] { background: var(--accent-soft); color: var(--accent); }
+.door-sensors [data-active="true"] strong { color: inherit; }
+.door-delivery, .indoor-home .ui-button.home-package {
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface));
+  color: var(--orange);
+}
+.door-delivery { margin-top: 16px; padding: 14px; border-radius: 16px; }
+.door-delivery > div { flex: 1 1 auto; display: grid; justify-items: start; gap: 5px; }
+.door-delivery small { color: var(--text-muted); font-size: var(--type-supporting); }
+.door-delivery .delivery-photo { border: 0; padding: 0; border-radius: 10px; overflow: hidden; }
+.delivery-thumbnail { border-radius: 10px; width: 72px; height: 86px; object-fit: cover; object-position: bottom; }
+.indoor-home .ui-button.home-package {
+  position: relative;
+  z-index: 2;
+  border: none;
+  display: flex;
+  gap: 6px;
+  padding: 0 10px;
+  align-items: center;
+  font-size: var(--type-supporting);
+  font-weight: 600;
+  min-width: 44px;
+}
+.home-package img { width: 34px; height: 38px; object-fit: cover; border-radius: 8px; }
+.home-package time { font-variant-numeric: tabular-nums; }
+@container (max-width: 365px) { .home-package :is(time,img) { display: none; } }
+@container (max-width: 225px) { .home-package span { display: none; } }
+.door-stage {
+  position: relative;
+  height: min(70dvh, 110vw);
+  background: var(--surface-muted);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-block: 12px;
+}
+.door-stage :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.door-connecting { position: absolute; inset: 0; margin: auto; color: var(--text-muted); }
+.door-stage img { background: var(--surface-muted); }
+.door-stage span {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 7px 12px;
+  font-size: var(--type-supporting);
+  background: var(--overlay);
+  border-radius: var(--radius-pill);
+}
+.door-stage [data-live="true"]::before { content: "● "; color: var(--pink); }
+.front-door-view { max-height: 96dvh; overflow: auto; }
+@media (max-width: 520px) {
+  .door-main .ui-button, .door-delivery .ui-button:not(.delivery-photo) { width: 100%; }
+  .door-sensors { grid-template-columns: 1fr 1fr; }
+  .door-sensors li { display: flex; flex-direction: column; padding: 10px 4px; }
+  .door-icon { width: 50px; height: 50px; border-radius: 16px; }
+  .door-delivery strong { text-align: left; }
+}
+
+.home-device-panel { container-type: inline-size; }
+.home-device-panel ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 8px; }
+.home-device-panel .home-device-row {
+  background: var(--surface-muted);
+  border: none;
+  border-radius: 14px;
+  padding: 14px;
+}
+.home-device-panel .home-device-row:has(strong) { grid-template-columns: 1fr; gap: 10px; align-content: space-between; }
+.home-device-panel .home-device-row > div { color: var(--text-muted); }
+.home-device-panel .home-device-row strong { font-size: var(--type-section-title); letter-spacing: -.025em; }
+.home-package span { color: inherit; }
+
+@container (max-height: 245px) {
+  .wall-preview .module.indoor-home:has(.home-package) { padding: 8px; }
+  .indoor-home:has(.home-package) .home-thermostat { --thermostat-dial-size: 56px; padding: 6px; gap: 3px; }
+  .indoor-home:has(.home-package) .home-thermostat-runtime { display: none; }
+  .indoor-home:has(.home-package) .home-thermostat-chart { --plot-height: 44px; }
+  .indoor-home:has(.home-package) .home-thermostat-hours { display: none; }
+  .indoor-home:has(.home-package) .home-thermostat[data-history="true"] .home-thermostat-readings { grid-template-columns: 90px minmax(0, 1fr); }
+}
+@container (max-height: 245px) and (max-width: 369px) {
+  .indoor-home:has(.home-package) .indoor-home-summary[data-thermostat="true"]:has(.indoor-home-lights) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .indoor-home:has(.home-package) .indoor-home-summary[data-thermostat="true"] .indoor-home-lights { display: flex; }
+  .indoor-home:has(.home-package) .home-thermostat:has(+ .indoor-home-lights) .home-thermostat-header { display: none; }
+}
+@container (max-height: 245px) and (max-width: 225px) {
+  .indoor-home:has(.home-package) .home-thermostat[data-history="true"] .home-thermostat-readings { grid-template-columns: 1fr; }
+  .indoor-home:has(.home-package) .home-thermostat-trend { display: none; }
 }
