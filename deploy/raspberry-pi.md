@@ -36,6 +36,8 @@ Once the desktop logs in, the kiosk launcher waits for Daylight and opens `http:
 
 On the Pi touchscreen, open the App Tray and tap **Settings → Browser → Exit kiosk mode**. Daylight reopens in a regular Chromium window so you can use the desktop. In that window, use **Settings → Browser → Enter kiosk mode** to go full screen again. Enter the edit PIN if prompted. After updating an existing installation to a release with this control, reboot the Pi or log out and back in once to start the updated launcher.
 
+**Settings → Sound & Bluetooth** on the wall and phone uses the desktop kiosk launcher. After upgrading, log out and back in once to load the new launcher. For existing installations, check that `wpctl` and `bluetoothctl` are installed (`sudo apt install wireplumber bluez`) and that the desktop uses PipeWire. Turn on Bluetooth and pair new devices in Raspberry Pi OS. Daylight can reconnect paired devices and control the default output. If sound stays on HDMI, select the speaker as the default output on the desktop.
+
 If you already have a release archive containing `deploy/setup-pi.sh`, you can run it against that archive:
 
 ```sh

@@ -84,11 +84,11 @@ apply_rotation() {
 mode=kiosk
 crashed=0
 heartbeat() {
-  local reply connector target seconds previous report=$display
+  local reply job command connector target seconds previous report=$display
   requested=$mode
   if [[ $display == ready ]]; then report="ready&output=$output&rotation=$rotation"; fi
   if ! reply=$(curl --fail --silent --max-time 1 --request POST --header 'X-Daylight-Launcher: 1' \
-      "$base_url/api/kiosk?mode=$mode&watch=1&crashed=$crashed&display=$report"); then
+      "$base_url/api/kiosk?mode=$mode&watch=1&crashed=$crashed&audio=1&display=$report"); then
     if [[ $rollback && $SECONDS -ge $deadline ]]; then
       read_display
       apply_rotation "$rollback" "$prior_rotation"
@@ -96,6 +96,16 @@ heartbeat() {
     return 0
   fi
   crashed=0
+  if [[ $reply == *$'\n'* ]]; then
+    read -r job command <<< "${reply#*$'\n'}"
+    if [[ $job =~ ^[a-f0-9-]{36}$ ]]; then
+      (
+        result=$(/opt/daylight/node/bin/node /opt/daylight/app/server/audioDesktop.mjs "$command") || exit 1
+        curl --fail --silent --max-time 2 --header 'X-Daylight-Launcher: 1' \
+          --data-binary "$result" "$base_url/api/wall-audio?result=$job" >/dev/null
+      ) 9>&- &
+    fi
+  fi
   read -r requested connector target seconds previous <<< "$reply"
   if [[ $connector == auto || $connector == probe || -z $connector ]]; then
     if [[ $rollback ]]; then

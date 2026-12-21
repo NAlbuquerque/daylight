@@ -5,12 +5,18 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
+import { openWallAudio } from './wallAudio.ts';
 import { openKioskRoute } from './kiosk.ts';
 
 it('switches the launched browser in both directions and restricts who can switch it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'daylight-kiosk-'));
   const health = { check: vi.fn(() => false), report: vi.fn(() => true) };
-  const server = createServer(openKioskRoute((request) => request.headers.cookie === 'admin=test', undefined, health)).listen(0, '127.0.0.1');
+  const audio = openWallAudio(request => request.headers.cookie === 'admin=test');
+  const kiosk = openKioskRoute(request => request.headers.cookie === 'admin=test', undefined, health, audio.take);
+  const server = createServer((request, response) => {
+    if (request.url?.startsWith('/api/wall-audio?')) return void audio.handle(request, response);
+    kiosk(request, response);
+  }).listen(0, '127.0.0.1');
   let launcher: ReturnType<typeof spawn> | undefined;
   try {
     await once(server, 'listening');
@@ -46,7 +52,15 @@ trap 'exit 0' HUP TERM
 printf '%s\\n' "$*" >> "$TEST_CHROMIUM_LOG"
 while :; do /bin/sleep 0.05; done
 `, { mode: 0o755 });
-    const script = readFileSync('deploy/daylight-kiosk', 'utf8').replace('http://127.0.0.1:4173', origin);
+    writeFileSync(join(dir, 'wpctl'), `#!/bin/sh
+case "$1" in
+  set-volume) echo "$3" > "$TEST_CHROMIUM_LOG.level" ;;
+  get-volume) echo "Volume: 0.37 [MUTED]" ;;
+esac
+`, { mode: 0o755 });
+    writeFileSync(join(dir, 'bluetoothctl'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    const script = readFileSync('deploy/daylight-kiosk', 'utf8').replace('http://127.0.0.1:4173', origin)
+      .replace('/opt/daylight/node/bin/node /opt/daylight/app/server/audioDesktop.mjs', `"${process.execPath}" server/audioDesktop.ts`);
     launcher = spawn('bash', ['-c', script], {
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, XDG_CONFIG_HOME: dir, TEST_CHROMIUM_LOG: log },
       stdio: ['ignore', 'ignore', 'inherit'],
@@ -60,6 +74,14 @@ while :; do /bin/sleep 0.05; done
       }, { timeout: 2000 });
     }
 
+    await checkLaunch('kiosk', 1);
+    const adjust = (command: string, headers: Record<string, string> = authorized) =>
+      fetch(origin + '/api/wall-audio?command=' + encodeURIComponent(command), { method: 'POST', headers });
+    expect((await adjust('read', { Origin: origin })).status).toBe(401);
+    expect((await adjust('mute', { ...authorized, Origin: 'http://other.test' })).status).toBe(403);
+    expect((await adjust('volume=101')).status).toBe(400);
+    expect(await (await adjust('volume=37')).json()).toEqual({ audio: { volume: 37, muted: true } });
+    expect(readFileSync(log + '.level', 'utf8').trim()).toBe('37%');
     await checkLaunch('kiosk', 1);
     expect((await change('window')).status).toBe(202);
     await checkLaunch('window', 2);

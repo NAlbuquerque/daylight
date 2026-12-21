@@ -1,3 +1,4 @@
+import { onThisDevice } from './device-access.ts';
 import { openBriefingRoute } from './briefing.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -14,6 +15,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { handlesCalendar, openCalendarIntegration } from './calendar/settings.ts';
 import { openLayout } from './layout.ts';
+import { openWallAudio } from './wallAudio.ts';
 import { openKioskRoute } from './kiosk.ts';
 import { openWeatherRoute } from './weather.ts';
 
@@ -30,8 +32,9 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
 // Read once at startup. The updater swaps the application directory before restarting us.
 const wallScript = /src="(\/assets\/[^"]+\.js)"/.exec(readFileSync(join(dist, 'index.html'), 'utf8'))?.[1];
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
+const wallAudio = openWallAudio((request) => pin ? layout.unlocked(request) : onThisDevice(request));
 const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request), layout.reportDisplay,
-  openWallHealth(layout.activity.logger('system').log));
+  openWallHealth(layout.activity.logger('system').log), wallAudio.take);
 const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked, {
   activity: layout.activity,
   restart: process.env.INVOCATION_ID ? restartService : undefined,
@@ -69,6 +72,7 @@ const server = createServer((request, response) => {
     return void appUpdate.handle(request, response);
   }
   if (path === '/api/wall-video') return void wallVideo(request, response);
+  if (path === '/api/wall-audio') return void wallAudio.handle(request, response);
   if (path === '/api/kiosk') return void kiosk(request, response);
   if (path === '/api/ui-config') return uiConfig(request, response);
   if (path === '/api/briefing') return void briefing(request, response);

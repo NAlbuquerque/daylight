@@ -21,6 +21,10 @@ try {
   await mkdir(unpacked);
   run('tar', ['-xzf', archive, '-C', unpacked]);
   run(process.execPath, ['--check', join(unpacked, 'server/cast-worker.ts')]);
+  const audioProbe = spawnSync(process.execPath, [join(unpacked, 'server/audioDesktop.mjs'), 'read'],
+    { env: { PATH: temporary }, encoding: 'utf8' });
+  assert.equal(audioProbe.status, 0, audioProbe.stderr);
+  assert.deepEqual(JSON.parse(audioProbe.stdout), {});
   for (const template of ['app-desc.xml', 'device-desc.xml']) {
     assert.ok((await stat(join(unpacked, 'server/xml', template))).isFile());
   }

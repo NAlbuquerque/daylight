@@ -5,11 +5,12 @@ import { AboutDaylight } from './AboutDaylight';
 import { Skeleton } from '../ui/Skeleton';
 import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
+import { WallAudioControl } from './WallAudioControl';
 import { OrientationControl } from './OrientationControl';
 import { ShutdownControl } from './ShutdownControl';
 import { AppLock, ReleaseControls } from './AdminSettings';
 import type { AdminControls } from './useAdminAccess';
-import { AppWindow, Bell, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Power, RotateCw, Server, Settings, Shield, Smartphone, Video } from 'lucide-react';
+import { AppWindow, Bell, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Power, RotateCw, Server, Settings, Shield, Volume2, Smartphone, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
@@ -33,6 +34,7 @@ const groups = [
   { label: 'Wall', items: [
     { id: 'appearance', label: 'Appearance', title: 'Appearance', Icon: Monitor },
     { id: 'orientation', label: 'Wall display', title: 'Wall display', Icon: RotateCw },
+    { id: 'audio', label: 'Sound & Bluetooth', title: 'Sound & Bluetooth', Icon: Volume2 },
     { id: 'screen-saver', label: 'Screen saver', title: 'Screen saver', Icon: Moon },
     { id: 'browser', label: 'Browser', title: 'Browser', Icon: AppWindow },
   ] },
@@ -164,6 +166,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
               {open && page === 'orientation' && <div className="system-settings-rows">
                 <OrientationControl admin={admin} />
               </div>}
+              {open && page === 'audio' && <WallAudioControl admin={admin} />}
               {open && page === 'browser' && <div className="admin-settings">
                 <KioskControl admin={admin} />
                 <Button onClick={() => window.location.reload()}>Reload browser</Button>

@@ -7,7 +7,7 @@ const launcherTimeout = 8000;
 const switchTimeout = 12000;
 
 export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean, reportDisplay?: (params: URLSearchParams) => string,
-  health?: ReturnType<typeof openWallHealth>) {
+  health?: ReturnType<typeof openWallHealth>, takeAudio?: () => string) {
   let launcher: { mode: BrowserMode; seen: number } | undefined;
   let pending: { mode: BrowserMode; expires: number } | undefined;
 
@@ -40,7 +40,7 @@ export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean,
       if (pending?.mode === mode) pending = undefined;
       const display = params.has('display') && reportDisplay ? ' ' + reportDisplay(params) : '';
       return response.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })
-        .end((restart ? 'restart' : pending?.mode ?? mode) + display);
+        .end((restart ? 'restart' : pending?.mode ?? mode) + display + (params.get('audio') === '1' ? takeAudio?.() ?? '' : ''));
     }
 
     if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });

@@ -51,6 +51,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'With a wired MPU-6050, the Pi helper can switch the display between portrait and landscape. Choose Automatic and remove any display lock, then follow Optional MPU-6050 automatic rotation in the Raspberry Pi setup guide to calibrate and start the helper.',
   },
   {
+    id: 'wall-audio',
+    title: 'Adjust sound and reconnect Bluetooth',
+    summary: 'On the wall or phone, open Settings → Sound & Bluetooth. Drag the slider or tap Mute to adjust the Pi’s default output. Sonos and video player volume are separate.\nWake a paired device and tap Reconnect beside its name. Tap Refresh to check the connection and volume after switching outputs. Pair new devices on the Pi desktop.',
+  },
+  {
     id: 'kiosk-mode',
     title: 'Exit or enter kiosk mode',
     summary: 'On the Pi, open Settings → Browser. Tap Exit kiosk mode to reopen Daylight in a regular Chromium window. Return to Browser and tap Enter kiosk mode to go full screen. If the launcher is unavailable after an update, log out of the Pi desktop and back in.',

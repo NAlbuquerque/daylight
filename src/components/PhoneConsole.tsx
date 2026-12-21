@@ -3,7 +3,7 @@ import { Skeleton } from '../ui/Skeleton';
 import { AboutDaylight } from './AboutDaylight';
 import {
   Activity, Bell, ChevronLeft, ChevronRight, CloudDownload, Cpu, Globe, Images, Info, LayoutGrid,
-  List, Lock, Monitor, Moon, Plug, Power, RotateCw, Server, SlidersHorizontal, Smartphone, Tv, Users,
+  List, Lock, Monitor, Moon, Plug, Power, RotateCw, Server, SlidersHorizontal, Smartphone, Tv, Volume2, Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
@@ -17,6 +17,7 @@ import { ScreenSaverSettings } from './ScreenSaverSettings';
 import { FamilyProfiles } from './FamilyProfiles';
 import { CalendarSettings } from './CalendarSettings';
 import { ServerSetup } from './ServerSetup';
+import { WallAudioControl } from './WallAudioControl';
 import { OrientationControl } from './OrientationControl';
 import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
 import { useAdminAccess, type AdminControls } from './useAdminAccess';
@@ -45,6 +46,7 @@ const settingsGroups = [
   ] },
   { label: 'Wall', items: [
     { id: 'display', label: 'Wall display', Icon: Monitor },
+    { id: 'audio', label: 'Sound & Bluetooth', Icon: Volume2 },
     { id: 'saver', label: 'Screen saver', Icon: Moon },
     { id: 'photos', label: 'Photos', Icon: Images },
   ] },
@@ -272,6 +274,10 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
       {topic === 'display' && <Panel as="section" className="phone-console-panel">
         <h2>Wall display</h2>
         <OrientationControl admin={admin} />
+      </Panel>}
+      {topic === 'audio' && <Panel as="section" className="phone-console-panel">
+        <h2>Sound &amp; Bluetooth</h2>
+        <WallAudioControl admin={admin} />
       </Panel>}
       {topic === 'photos' && <Panel as="section" className="phone-console-panel">
         <h2>Photos</h2>

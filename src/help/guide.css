@@ -190,3 +190,12 @@
 }
 .cast-settings .ui-field { min-width: 0; flex: 1 1 12em; }
 .cast-settings .ui-button { justify-self: start; }
+.wall-audio-device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}

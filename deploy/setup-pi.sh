@@ -53,7 +53,7 @@ if grep -aq 'raspberrypi,5-model-b' /proc/device-tree/compatible; then
     packages+=(raspi-utils-core)
   fi
 fi
-if "$kiosk"; then packages+=(chromium wlr-randr); fi
+if "$kiosk"; then packages+=(chromium wlr-randr wireplumber bluez); fi
 if ! dpkg -s "${packages[@]}" > "$staging/packages" 2>/dev/null ||
     [[ $(grep -c '^Status: install ok installed$' "$staging/packages") != "${#packages[@]}" ]]; then
   sudo apt-get update

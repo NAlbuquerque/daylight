@@ -16,6 +16,9 @@ esac
   --banner:js='import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' \
   --outfile="$staging/server/start.ts"
 
+./node_modules/.bin/esbuild server/audioDesktop.ts --bundle --platform=node --format=esm \
+  --target=node24 --outfile="$staging/server/audioDesktop.mjs"
+
 # peer-dial loads its XML templates relative to its lib directory.
 mkdir -p "$staging/server/lib"
 cp -R node_modules/@patrickkfkan/peer-dial/xml "$staging/server/"
