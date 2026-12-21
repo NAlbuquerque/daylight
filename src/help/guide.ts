@@ -23,7 +23,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'administration',
     title: 'Unlock and update Daylight',
-    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → App lock.\nOn the wall, open Settings → About to find Help, the installed version, and software updates. On your phone, open Overview. Under Software update, tap Check for updates. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nTo refresh the current page, open Settings → Browser → Reload browser.',
+    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → App lock.\nFind Help at the top of Settings on the wall. About shows the current version and credits. For updates, open Settings → Software update on the wall or Overview → Software update on your phone. Tap Check for updates. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nTo refresh the current page, open Settings → Browser → Reload browser.',
   },
   {
     id: 'wall-recovery',
@@ -58,7 +58,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'screen-saver',
     title: 'Set up the wall screen saver',
-    summary: 'Open System Settings → Screen saver on the wall, or Settings in the phone console. Turn it on, choose an inactivity delay, then choose a Style. Clock & upcoming events shows the time, date, and up to three upcoming events from visible calendars through the next seven days. Event titles appear only on the wall.\nFor Letter Board, choose Current board or select Presets and check the boards you want. Removing the last selected preset in Letter Board restores Current board.\nSelect two or more presets to see Board rotation. Under On each start, choose Next in order or Random board. Under Change board, choose how often to cycle through boards in order, or choose Never to keep the first board on screen.\nUnder Screen protection, the board shifts slightly every minute by default. Turn on Photo breaks to run the Photos screen saver for 5 minutes after every 30 minutes of boards. Breaks use the same photos, shuffle setting, and clock as Photos.\nChoose Photos under Style and open Photo library to add up to 100 JPEG, PNG, WebP, or HEIC/HEIF images or try the six included sample photos. Photos upload to the Pi as soon as you select them. iPhone HEIC photos are converted to JPEG in your browser.\nTurn on Show clock and date to display them over the photos. The clock switches between the top and bottom every five minutes. Shuffle photos creates a new order each time the screen saver starts and uses that order until you dismiss it. Photos rotate in place. Between layouts, the screen fades to black and switches to a new set of photos when enough are available. One landscape photo can span both columns. Photos crop to fill their tiles. With at least six photos and one landscape, the saver opens with six tiles and cycles through the layouts.\nFor photo breaks, switch back to Letter Board after configuring Photos. Choose Preview Screen Saver to see your choices, then tap Apply to save settings or photo removals.\nTap anywhere to close a preview or return to your wall app. The inactivity timer starts again automatically. The Pi’s display power controls operate independently.',
+    summary: 'Open System Settings → Screen saver on the wall, or Settings → Screen saver in the phone console. Turn it on, choose an inactivity delay, then choose a Style. Clock & upcoming events shows the time, date, and up to three upcoming events from visible calendars through the next seven days. Event titles appear only on the wall.\nFor Letter Board, choose Current board or select Presets and check the boards you want. Removing the last selected preset in Letter Board restores Current board.\nSelect two or more presets to see Board rotation. Under On each start, choose Next in order or Random board. Under Change board, choose how often to cycle through boards in order, or choose Never to keep the first board on screen.\nUnder Screen protection, the board shifts slightly every minute by default. Turn on Photo breaks to run the Photos screen saver for 5 minutes after every 30 minutes of boards. Breaks use the same photos, shuffle setting, and clock as Photos.\nChoose Photos under Style and open Photo library to add up to 100 JPEG, PNG, WebP, or HEIC/HEIF images or try the six included sample photos. Photos upload to the Pi as soon as you select them. iPhone HEIC photos are converted to JPEG in your browser.\nTurn on Show clock and date to display them over the photos. The clock switches between the top and bottom every five minutes. Shuffle photos creates a new order each time the screen saver starts and uses that order until you dismiss it. Photos rotate in place. Between layouts, the screen fades to black and switches to a new set of photos when enough are available. One landscape photo can span both columns. Photos crop to fill their tiles. With at least six photos and one landscape, the saver opens with six tiles and cycles through the layouts.\nFor photo breaks, switch back to Letter Board after configuring Photos. Choose Preview Screen Saver to see your choices, then tap Apply to save settings or photo removals.\nTap anywhere to close a preview or return to your wall app. The inactivity timer starts again automatically. The Pi’s display power controls operate independently.',
   },
   {
     id: 'presence-display',
@@ -88,7 +88,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'photos',
     title: 'Photos',
-    summary: 'Open Apps → Photos. On the same network, scan the + tile with your phone and choose one or more photos. You can also upload from Settings in the phone console.\nTap a photo to fit it on a black screen. Tap again to return. The trash icon moves photos to Removed, where you can restore them. The optional dashboard card shows the latest photo.',
+    summary: 'Open Apps → Photos. On the same network, scan the + tile with your phone and choose one or more photos. You can also upload from Settings → Photos in the phone console.\nTap a photo to fit it on a black screen. Tap again to return. The trash icon moves photos to Removed, where you can restore them. The optional dashboard card shows the latest photo.',
   },
   {
     id: 'tic-tac-toe',
@@ -103,7 +103,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'batocera',
     title: 'Launch Games on a USB drive',
-    summary: 'Open the App Tray and tap Games when the Batocera SSD is connected. Confirm Launch Games and enter the edit PIN if asked. Daylight and the phone console go offline during play. Quit the game, then choose Restart System in Batocera to return to Daylight.',
+    summary: 'Open the App Tray and tap Games when the Batocera SSD is connected. On your phone, open Overview → Raspberry Pi → Games. Confirm Launch Games and enter the edit PIN if asked. Daylight and the phone console go offline during play. Quit the game, then choose Restart System in Batocera to return to Daylight.',
   },
   {
     id: 'boxing',
@@ -148,7 +148,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'family-profiles',
     title: 'Family profiles',
-    summary: 'In the phone console, open Settings → Family and tap Add person. Enter a name and the email used for calendar invitations. Choose a photo, drag to center the face, adjust Zoom, and tap Use photo. Tap Apply to save. Only the cropped thumbnail is saved. Choose the original photo again to change the crop.\nMatching invitees appear beside events as photos or initials. Tap an event to see their names.',
+    summary: 'In the phone console, open Settings → Family. Tap a name to edit that person or tap Add person. Enter a name and the email used for calendar invitations. Choose a photo, drag to center the face, adjust Zoom, and tap Use photo. Tap Apply to save. Only the cropped thumbnail is saved. Choose the original photo again to change the crop.\nMatching invitees appear beside events as photos or initials. Tap an event to see their names.',
   },
   {
     id: 'today-settings',
@@ -228,17 +228,17 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'pi-shutdown',
     title: 'Reboot or shut down the Raspberry Pi',
-    summary: 'On the wall, open Settings → Raspberry Pi. On your phone, open Overview → Raspberry Pi. Choose Reboot Pi to restart the whole device. Confirm and enter your PIN if prompted. Wait for the console to reconnect.\nRestart Daylight restarts only the app service. To switch off the Pi completely, choose Shut down Pi and confirm. Use the Pi’s power button to turn it back on.',
+    summary: 'On the wall, open Settings → Raspberry Pi. On your phone, open Overview → Raspberry Pi. Choose Reboot Pi to restart the whole device. Confirm and enter your PIN if prompted. Wait for the console to reconnect.\nOverview → Daylight service → Restart Daylight restarts only the app service. To switch off the Pi completely, choose Shut down Pi and confirm. Use the Pi’s power button to turn it back on.',
   },
   {
     id: 'phone-console',
     title: 'Manage Daylight from your phone',
-    summary: 'On the wall, open Settings → Phone console. Scan the QR code with a phone on the same network and enter your edit PIN to open the console. Use the bottom tabs to check status, change settings, review activity, or control video.\nIn Settings → This phone, choose System, Light, or Dark. Tap Add to Home Screen for installation options. Use HTTPS for full app installation. Arrange dashboard cards on the wall.',
+    summary: 'On the wall, open Settings → Phone console. Scan the QR code with a phone on the same network and enter your edit PIN to open the console. In Overview, check system status or open Software update, Daylight service, Raspberry Pi, or About. In Settings, choose a topic. Integrations shows configured services like Gemini and the Batocera drive status.\nIn Settings → This phone, choose System, Light, or Dark. Tap Add to Home Screen for installation options. Use HTTPS for full app installation. Arrange dashboard cards on the wall.',
   },
   {
     id: 'regional-settings',
     title: 'Regional settings',
-    summary: 'In phone console Settings, tap °F or °C and 12 hr or 24 hr, then choose your time zone and tap Save settings.',
+    summary: 'In the phone console, open Settings → Regional settings. Tap °F or °C and 12 hr or 24 hr, then choose your time zone and tap Save settings.',
   },
   {
     id: 'demo-modules',

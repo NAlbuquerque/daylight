@@ -269,13 +269,13 @@
   gap: 12px;
   min-width: 0;
 }
-.calendar-manager header, .calendar-manager label, .family-editor header {
+.calendar-manager header, .calendar-manager label {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: var(--touch-target);
 }
-.calendar-manager header, .family-editor header, .calendar-manager label:has(select) {
+.calendar-manager header, .calendar-manager label:has(select) {
   flex-wrap: wrap;
   justify-content: space-between;
 }
@@ -289,6 +289,16 @@
 .calendar-manager fieldset div { padding-inline-start: 16px; }
 .calendar-manager p, .family-editor p { color: var(--text-muted); font-size: var(--type-supporting); }
 .calendar-manager .ui-select, .calendar-manager select { max-width: 100%; }
+.family-editor { gap: 4px; }
+.family-editor > p { margin-bottom: 8px; }
+.family-editor .phone-console-actions {
+  position: sticky;
+  bottom: var(--phone-nav-space);
+  background: var(--surface);
+  border-top: 1px solid var(--line-subtle);
+  padding-block: 10px;
+}
+.family-editor :is(input, button) { scroll-margin-block-end: 84px; }
 .family-editor label { display: grid; grid-template-columns: 4em minmax(0, 1fr); margin-block: 6px; }
 .family-editor input { width: 100%; min-width: 0; }
 .profile-crop[open] {
@@ -312,3 +322,23 @@
 .profile-crop input { flex: 1; min-width: 0; height: var(--touch-target); accent-color: var(--accent-fill); }
 .profile-crop output { font-variant-numeric: tabular-nums; }
 .profile-crop .phone-console-actions { justify-content: end; }
+
+.phone-topic-menu { gap: 0; padding-block: 12px 6px; }
+.phone-topic-menu h2 { color: var(--text-muted); font-size: var(--type-supporting); padding-block: 4px 8px; }
+.phone-topic-menu > .ui-button, .family-toggle.ui-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 12px;
+  padding: 10px 0;
+  text-align: start;
+  border-radius: 0;
+  color: var(--text);
+  min-height: max(52px, var(--touch-target));
+}
+.phone-topic-menu > .ui-button + .ui-button { border-top: 1px solid var(--line-subtle); }
+.phone-topic-menu svg:first-child { color: var(--accent); flex: none; }
+.phone-topic-menu svg:last-child, .family-toggle > svg { margin-inline-start: auto; flex: none; color: var(--text-muted); }
+.phone-topic-back.ui-button { display: inline-flex; align-items: center; gap: 4px; justify-self: start; }
+.family-toggle .family-faces, .family-toggle .family-person { min-width: 0; }

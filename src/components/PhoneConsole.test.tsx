@@ -13,6 +13,8 @@ it.each(['shutdown', 'reboot', 'games'])('requires a PIN and explicit %s confirm
   Reflect.set(HTMLDialogElement.prototype, 'close', function (this: HTMLDialogElement) { this.open = false; });
   const fetcher = vi.fn<typeof fetch>(async (url, options) => {
     switch (url) {
+      case '/api/ui-config':
+        return Response.json({ setup: [{ label: 'Gemini', value: 'Configured' }] });
       case '/api/family':
         return Response.json({ revision: 1, profiles: [] });
       case '/api/calendar-settings':
@@ -22,7 +24,7 @@ it.each(['shutdown', 'reboot', 'games'])('requires a PIN and explicit %s confirm
       case '/api/access':
         return Response.json({ configured: true, unlocked: options?.method === 'PUT' });
       case '/api/system?view=manage':
-        return Response.json({ startedAt: Date.now(), gamingDrive: 'ready', restartEnabled: true, shutdownEnabled: true, rebootEnabled: true, shutdownPending: false });
+        return Response.json({ startedAt: Date.now(), version: 'v1.2.3', gamingDrive: 'ready', restartEnabled: true, shutdownEnabled: true, rebootEnabled: true, shutdownPending: false });
       case '/api/update':
         return Response.json({ available: false });
       case '/api/wall-video?view=remote':
@@ -58,6 +60,16 @@ it.each(['shutdown', 'reboot', 'games'])('requires a PIN and explicit %s confirm
     await act(async () => { button('Unlock')?.closest('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     expect(fetcher).toHaveBeenCalledWith('/api/access', expect.objectContaining({ body: JSON.stringify({ action: 'unlock', pin: '012345' }) }));
     expect(container.querySelector('nav')).not.toBeNull();
+    expect(button(buttonLabel)).toBeUndefined();
+    await act(async () => { button('About')!.click(); });
+    expect(container.textContent).toContain('Version 1.2.3');
+    expect(fetcher.mock.calls.some(([url]) => url === '/api/update')).toBe(false);
+    await act(async () => { button('Back to Overview')!.click(); });
+    await act(async () => { button('Software update')!.click(); });
+    expect(container.textContent).toContain('Installed version 1.2.3');
+    expect(button('Check for updates')).toBeDefined();
+    await act(async () => { button('Overview')!.click(); });
+    await act(async () => { button('Raspberry Pi')!.click(); });
     await act(async () => { button(buttonLabel)?.click(); });
     expect(container.textContent).toContain(action === 'games' ? 'Restart System' : action === 'reboot' ? 'The Raspberry Pi will restart' : 'Use the Pi’s power button');
     expect(fetcher.mock.calls.some(([url]) => url === '/api/' + action)).toBe(false);
@@ -68,12 +80,25 @@ it.each(['shutdown', 'reboot', 'games'])('requires a PIN and explicit %s confirm
     expect(fetcher).toHaveBeenCalledWith('/api/' + action, expect.objectContaining({ method: 'POST' }));
     expect(container.textContent).toContain(action === 'games' ? 'Games requested' : action === 'reboot' ? 'Reboot requested' : 'Shutdown requested');
     await act(async () => { button('Settings')?.click(); });
+    expect(fetcher.mock.calls.some(([url]) => url === '/api/family')).toBe(false);
+    await act(async () => { button('Family')!.click(); });
     expect(container.querySelector('#family-heading')?.textContent).toBe('Family');
     await act(async () => { button('Add person')!.click(); });
     expect(container.querySelector('.family-editor input[type=email]')).not.toBeNull();
+    await act(async () => { button('Add person')!.click(); });
+    expect(container.querySelectorAll('.family-editor fieldset')).toHaveLength(2);
+    expect(container.querySelectorAll('.family-editor input[type=email]')).toHaveLength(1);
+    const toggles = container.querySelectorAll<HTMLButtonElement>('.family-toggle');
+    await act(async () => toggles[0].click());
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('true');
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
     expect(fetcher.mock.calls.some(([url]) => url === '/api/calendar-settings')).toBe(false);
     await act(async () => { button('Discard')!.click(); });
     expect(container.querySelector('.family-editor fieldset')).toBeNull();
+    await act(async () => { button('Back to Settings')!.click(); });
+    await act(async () => { button('Integrations')!.click(); });
+    expect(container.textContent).toContain('GeminiConfigured');
+    expect(container.textContent).toContain('BatoceraDrive connected');
     await act(async () => { button('Find calendars')?.click(); });
     const picker = container.querySelector('.calendar-manager')!;
     await act(async () => { picker.querySelector<HTMLInputElement>('[aria-label="Connect Mela"]')!.click(); });
@@ -118,6 +143,7 @@ it('keeps appearance local and offers the browser install prompt once', async ()
     await act(async () => { window.dispatchEvent(event); });
     expect(event.defaultPrevented).toBe(true);
     await click('Settings');
+    await click('This phone');
     await click('Dark');
     expect(document.documentElement.dataset.appearance).toBe('dark');
     expect(localStorage.getItem('home-calendar.appearance')).toBe('dark');

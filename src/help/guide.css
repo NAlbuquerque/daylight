@@ -152,14 +152,14 @@
 .orientation-control > .ui-button { justify-self: start; }
 .orientation-control > div { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.about-settings { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.update-settings { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .daylight-about {
   display: grid;
   justify-items: center;
   gap: 8px;
   width: 100%;
   padding: clamp(12px, 4dvh, 48px) 0 20px;
-  border-bottom: 1px solid var(--line-subtle);
+  text-align: center;
   color: var(--text-muted);
   font-size: var(--type-list);
 }

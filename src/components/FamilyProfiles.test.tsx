@@ -22,6 +22,8 @@ it('saves only the thumbnail from the preview after zooming and repositioning', 
   const button = (label: string) => [...host.querySelectorAll('button')].find(b => b.textContent === label)!;
   try {
     await act(async () => root.render(<FamilyProfiles setUnlocked={vi.fn()} />));
+    expect(host.querySelector('input[type=file]')).toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!.click());
     const file = host.querySelector('input[type=file]')!;
     Object.defineProperty(file, 'files', { value: [new File(['test'], 'face.jpg')] });
     await act(async () => { file.dispatchEvent(new Event('change', { bubbles: true })); });

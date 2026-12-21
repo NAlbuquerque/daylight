@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { onThisDevice } from './device-access.ts';
 import { readArrangeHoldMs } from '../src/domain/uiConfig.ts';
-import { homeAssistantConfigured } from './home-assistant.ts';
+import { homeAssistantSetup } from './home-assistant.ts';
 import { readWeatherLocation } from './weather.ts';
 
 export function openUiConfigRoute(env: Record<string, string | undefined>, readInterfaces = networkInterfaces,
@@ -16,11 +16,16 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
   const location = readWeatherLocation(env);
   const arrangeHoldMs = readArrangeHoldMs(env.HOMECALENDAR_ARRANGE_HOLD_MS);
   const status = (configured: unknown) => configured ? 'Configured' : 'Not configured';
+  const home = homeAssistantSetup(env);
   const setup = [
     { label: 'Weather location', value: location ? location.label || `${location.latitude}, ${location.longitude}` : 'Not configured' },
     { label: 'iCloud Calendar', value: status(env.HOMECALENDAR_ICLOUD_ACCOUNT && env.HOMECALENDAR_ICLOUD_APP_PASSWORD) },
     { label: 'Travel estimates', value: status(env.HOMECALENDAR_GOOGLE_MAPS_KEY && env.HOMECALENDAR_TRAVEL_ORIGIN) },
-    { label: 'Home Assistant', value: status(homeAssistantConfigured(env)) },
+    { label: 'Home Assistant', value: status(home.configured) },
+    { label: 'Front door camera', value: status(home.camera) },
+    { label: 'Doorbell', value: status(home.doorbell) },
+    { label: 'Gemini', value: status(env.HOMECALENDAR_GEMINI_API_KEY?.trim()) },
+    { label: 'MusicBrainz', value: status(env.HOMECALENDAR_SONOS_IP?.trim() && env.HOMECALENDAR_MUSICBRAINZ_CONTACT?.trim()) },
     { label: 'Sonos', value: status(env.HOMECALENDAR_SONOS_IP) },
     { label: 'Edit PIN', value: status(env.HOMECALENDAR_PIN) },
     { label: 'Arrange hold delay', value: `${arrangeHoldMs} ms` },

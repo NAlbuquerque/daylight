@@ -1,6 +1,7 @@
 import type { ClockAgenda } from './clockAgenda';
 import { CastSettings } from './CastSettings';
-import { version } from '../../package.json';
+import { useWallSystem } from './useWallSystem';
+import { AboutDaylight } from './AboutDaylight';
 import { Skeleton } from '../ui/Skeleton';
 import { KioskControl } from './KioskControl';
 import { PhoneConsoleAccess } from './PhoneConsoleAccess';
@@ -8,7 +9,7 @@ import { OrientationControl } from './OrientationControl';
 import { ShutdownControl } from './ShutdownControl';
 import { AppLock, ReleaseControls } from './AdminSettings';
 import type { AdminControls } from './useAdminAccess';
-import { AppWindow, Bell, CalendarDays, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Power, RotateCw, Server, Settings, Shield, Smartphone, Video } from 'lucide-react';
+import { AppWindow, Bell, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Power, RotateCw, Server, Settings, Shield, Smartphone, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences } from '../domain/dashboard';
@@ -52,6 +53,7 @@ const groups = [
   { label: 'System', items: [
     { id: 'setup', label: 'Server Setup', title: 'Server Setup', Icon: Server },
     { id: 'power', label: 'Raspberry Pi', title: 'Raspberry Pi', Icon: Power },
+    { id: 'update', label: 'Software update', title: 'Software update', Icon: CloudDownload },
     { id: 'about', label: 'About', title: 'About', Icon: Info },
   ] },
 ] as const;
@@ -89,6 +91,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
 }) {
   const [page, setPage] = useState<SettingsPage>('appearance');
   const [updating, setUpdating] = useState(false);
+  const system = useWallSystem(open && (page === 'setup' || page === 'about'));
   const idPrefix = useId();
   const { calendar, settings: todaySettings } = agenda;
   const calendars = calendar.data.status === 'demo' ? undefined : calendar.calendars;
@@ -119,6 +122,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
       <header className="system-settings-header">
         <Settings className="system-settings-cog" size={24} aria-hidden="true" />
         <h2 id="system-settings-title">System Settings</h2>
+        <HelpGuide />
         <form method="dialog"><DialogCloseButton /></form>
       </header>
       <div className="system-settings-layout">
@@ -155,7 +159,8 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
               {open && page === 'screen-saver' && <div className="system-settings-rows">
                 <ScreenSaverSettings agenda={agenda} admin={admin} />
               </div>}
-              {page === 'setup' && <ServerSetup />}
+              {open && page === 'setup' && <ServerSetup system={system} />}
+              {page === 'about' && <AboutDaylight installedVersion={system?.version} />}
               {open && page === 'orientation' && <div className="system-settings-rows">
                 <OrientationControl admin={admin} />
               </div>}
@@ -201,17 +206,9 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
               </div>}
             </>}
             {/* Keep the same update check active for the Pi power controls. */}
-            {id === 'about' && open && (page === 'about' || page === 'power' || updating) && (
-              <div className="admin-settings about-settings">
-                <ReleaseControls admin={admin} onUpdateBusyChange={setUpdating} header={(current) => <>
-                  <div className="daylight-about">
-                    <img src="/assets/horizon.svg" alt="" />
-                    <strong>Daylight</strong>
-                    <span>Version {current?.replace(/^v/, '') || version}</span>
-                    <HelpGuide />
-                  </div>
-                  <h4>Software update</h4>
-                </>} />
+            {id === 'update' && open && (page === 'update' || page === 'power' || updating) && (
+              <div className="admin-settings update-settings">
+                <ReleaseControls admin={admin} onUpdateBusyChange={setUpdating} />
               </div>
             )}
           </section>

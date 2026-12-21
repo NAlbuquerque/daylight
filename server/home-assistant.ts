@@ -31,8 +31,9 @@ function readConfig(env: Environment) {
   }
 }
 
-export function homeAssistantConfigured(env: Environment) {
-  return !!readConfig(env);
+export function homeAssistantSetup(env: Environment) {
+  const config = readConfig(env);
+  return { configured: !!config, camera: !!config?.cameraId, doorbell: !!config?.cameraId && !!config.bellId };
 }
 
 function object(value: unknown): Record<string, unknown> {

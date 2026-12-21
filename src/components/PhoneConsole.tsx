@@ -1,6 +1,10 @@
 import { HelpGuide } from '../help/HelpGuide';
 import { Skeleton } from '../ui/Skeleton';
-import { Activity, Bell, List, Lock, RotateCw, LayoutGrid, Cpu, CloudDownload, Power, Server, SlidersHorizontal, Tv } from 'lucide-react';
+import { AboutDaylight } from './AboutDaylight';
+import {
+  Activity, Bell, ChevronLeft, ChevronRight, CloudDownload, Cpu, Globe, Images, Info, LayoutGrid,
+  List, Lock, Monitor, Moon, Plug, Power, RotateCw, Server, SlidersHorizontal, Smartphone, Tv, Users,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
@@ -27,6 +31,30 @@ const pages = [
   { id: 'activity', label: 'Activity', Icon: Activity },
   { id: 'video', label: 'Video', Icon: Tv },
 ] as const;
+const overviewTopics = [
+  { id: 'update', label: 'Software update', Icon: CloudDownload },
+  { id: 'service', label: 'Daylight service', Icon: Server },
+  { id: 'power', label: 'Raspberry Pi', Icon: Power },
+  { id: 'about', label: 'About', Icon: Info },
+] as const;
+const settingsGroups = [
+  { label: 'Personal', items: [
+    { id: 'phone', label: 'This phone', Icon: Smartphone },
+    { id: 'family', label: 'Family', Icon: Users },
+    { id: 'regional', label: 'Regional settings', Icon: Globe },
+  ] },
+  { label: 'Wall', items: [
+    { id: 'display', label: 'Wall display', Icon: Monitor },
+    { id: 'saver', label: 'Screen saver', Icon: Moon },
+    { id: 'photos', label: 'Photos', Icon: Images },
+  ] },
+  { label: 'System', items: [
+    { id: 'integrations', label: 'Integrations', Icon: Plug },
+  ] },
+] as const;
+type TopicItem = typeof overviewTopics[number] | typeof settingsGroups[number]['items'][number];
+type Topic = TopicItem['id'];
+
 const activityViews = [
   { value: 'log', label: 'General log', icon: <List size={19} /> },
   { value: 'events', label: 'Events', icon: <Bell size={19} /> },
@@ -84,6 +112,7 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
   setUnlocked: (unlocked: boolean) => void;
 }) {
   const [page, setPage] = useState<(typeof pages)[number]['id']>('overview');
+  const [topic, setTopic] = useState<Topic>();
   const [system, setSystem] = useState<SystemInfo>();
   const powerPending = system?.shutdownPending || system?.rebootPending;
   const [connected, setConnected] = useState<boolean>();
@@ -126,6 +155,24 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [restart, setUnlocked]);
 
+  function navigate(next: typeof page, detail?: Topic) {
+    setPage(next);
+    setTopic(detail);
+    setConfirmRestart(false);
+    document.scrollingElement?.scrollTo(0, 0);
+  }
+
+  function topicMenu(label: string, items: readonly TopicItem[]) {
+    return <Panel as="section" className="phone-console-panel phone-topic-menu" key={label}>
+      <h2>{label}</h2>
+      {items.map(({ id, label, Icon }) => (
+        <Button key={id} variant="quiet" onClick={() => navigate(page, id)}>
+          <Icon size={20} aria-hidden="true" />{label}<ChevronRight size={18} aria-hidden="true" />
+        </Button>
+      ))}
+    </Panel>;
+  }
+
   async function requestRestart() {
     if (sendingRestart || restart || updating || !system) return;
     setSendingRestart(true);
@@ -156,13 +203,16 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
       <nav className="phone-console-nav" aria-label="System console">
         {pages.map(({ id, label, Icon }) => (
           <Button key={id} variant={page === id ? 'soft' : 'quiet'} aria-current={page === id ? 'page' : undefined}
-            onClick={() => { setPage(id); document.scrollingElement?.scrollTo(0, 0); }}>
+            onClick={() => navigate(id)}>
             <Icon size={22} aria-hidden="true" /> {label}
           </Button>
         ))}
       </nav>
 
-      {page === 'overview' && <>
+      {topic && <Button className="phone-topic-back" variant="quiet" autoFocus onClick={() => navigate(page)}>
+        <ChevronLeft size={20} aria-hidden="true" />Back to {page === 'overview' ? 'Overview' : 'Settings'}
+      </Button>}
+      {page === 'overview' && !topic && <>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-status-heading">
           <header>
             <h2 id="system-status-heading"><Cpu aria-hidden="true" />System status</h2>
@@ -178,58 +228,64 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
             {system?.residentBytes !== undefined && <div><dt>Service memory</dt><dd>{Math.round(system.residentBytes / 1024 ** 2)} MiB</dd></div>}
           </dl>}
         </Panel>
+        {topicMenu('System', overviewTopics)}
+      </>}
+      {topic === 'about' && <Panel as="section" className="phone-console-panel">
+        <h2>About</h2>
+        <AboutDaylight installedVersion={system?.version} />
+      </Panel>}
+      {(topic === 'update' || topic === 'service' || topic === 'power' || updating) && <div hidden={topic !== 'update'}>
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-software-heading">
           <h2 id="system-software-heading"><CloudDownload aria-hidden="true" />Software update</h2>
-          <ReleaseControls admin={admin} restarting={sendingRestart || !!restart || powerPending} onUpdateBusyChange={setUpdating} />
+          <ReleaseControls admin={admin} installedVersion={system?.version} restarting={sendingRestart || !!restart || powerPending} onUpdateBusyChange={setUpdating} />
         </Panel>
-        <Panel as="section" className="phone-console-panel" aria-labelledby="system-service-heading">
-          <h2 id="system-service-heading"><Server aria-hidden="true" />Daylight service</h2>
-          {confirmRestart ? <div className="phone-console-actions">
-            <p>The wall display will briefly disconnect.</p>
-            <Button disabled={sendingRestart} onClick={() => setConfirmRestart(false)}>Cancel</Button>
-            <Button variant="primary" disabled={sendingRestart || !connected || updating || powerPending}
-              onClick={() => admin.authorize(() => void requestRestart())}>Confirm restart</Button>
-          </div> : <Button disabled={!system?.restartEnabled || !connected || !!restart || updating || powerPending}
-            onClick={() => { setConfirmRestart(true); setRestartStatus(''); }}>
-            <RotateCw size={18} aria-hidden="true" /> Restart Daylight
-          </Button>}
-          {system && !system.restartEnabled && <p>Restart is available on a packaged Pi installation.</p>}
-          {(restart || restartStatus) && <p role="status">{restart ? 'Waiting for Daylight to reconnect…' : restartStatus}</p>}
-        </Panel>
-        <Panel as="section" className="phone-console-panel" aria-labelledby="system-power-heading">
-          <h2 id="system-power-heading"><Power aria-hidden="true" />Raspberry Pi</h2>
-          <ShutdownControl admin={admin} disabled={!connected || sendingRestart || !!restart || updating} phoneStatus={{ system, connected }} />
-        </Panel>
-      </>}
+      </div>}
+      {topic === 'service' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-service-heading">
+        <h2 id="system-service-heading"><Server aria-hidden="true" />Daylight service</h2>
+        {confirmRestart ? <div className="phone-console-actions">
+          <p>The wall display will briefly disconnect.</p>
+          <Button disabled={sendingRestart} onClick={() => setConfirmRestart(false)}>Cancel</Button>
+          <Button variant="primary" disabled={sendingRestart || !connected || updating || powerPending}
+            onClick={() => admin.authorize(() => void requestRestart())}>Confirm restart</Button>
+        </div> : <Button disabled={!system?.restartEnabled || !connected || !!restart || updating || powerPending}
+          onClick={() => { setConfirmRestart(true); setRestartStatus(''); }}>
+          <RotateCw size={18} aria-hidden="true" /> Restart Daylight
+        </Button>}
+        {system && !system.restartEnabled && <p>Restart is available on a packaged Pi installation.</p>}
+        {(restart || restartStatus) && <p role="status">{restart ? 'Waiting for Daylight to reconnect…' : restartStatus}</p>}
+      </Panel>}
+      {topic === 'power' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-power-heading">
+        <h2 id="system-power-heading"><Power aria-hidden="true" />Raspberry Pi</h2>
+        <ShutdownControl admin={admin} disabled={!connected || sendingRestart || !!restart || updating} phoneStatus={{ system, connected }} />
+      </Panel>}
 
-      {page === 'configuration' && <>
-        <PhonePreferences {...installation} />
-        <Panel as="section" className="phone-console-panel" aria-labelledby="family-heading">
-          <h2 id="family-heading">Family</h2>
-          <FamilyProfiles setUnlocked={setUnlocked} />
-        </Panel>
-        <Panel as="section" className="phone-console-panel" aria-labelledby="system-regional-heading">
-          <h2 id="system-regional-heading">Regional settings</h2>
-          <SystemPreferences admin={admin} />
-        </Panel>
-        <Panel as="section" className="phone-console-panel">
-          <h2>Wall display</h2>
-          <OrientationControl admin={admin} />
-        </Panel>
-        <Panel as="section" className="phone-console-panel">
-          <h2>Photos</h2>
-          <PhotoUpload />
-        </Panel>
-        <Panel as="section" className="phone-console-panel" aria-labelledby="system-screen-saver-heading">
-          <h2 id="system-screen-saver-heading">Screen saver</h2>
-          <ScreenSaverSettings admin={admin} />
-        </Panel>
-        <Panel as="section" className="phone-console-panel" aria-labelledby="system-setup-heading">
-          <h2 id="system-setup-heading">Integrations</h2>
-          <CalendarSettings admin={admin} />
-          <ServerSetup />
-        </Panel>
-      </>}
+      {page === 'configuration' && !topic && settingsGroups.map(({ label, items }) => topicMenu(label, items))}
+      {topic === 'phone' && <PhonePreferences {...installation} />}
+      {topic === 'family' && <Panel as="section" className="phone-console-panel" aria-labelledby="family-heading">
+        <h2 id="family-heading">Family</h2>
+        <FamilyProfiles setUnlocked={setUnlocked} />
+      </Panel>}
+      {topic === 'regional' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-regional-heading">
+        <h2 id="system-regional-heading">Regional settings</h2>
+        <SystemPreferences admin={admin} />
+      </Panel>}
+      {topic === 'display' && <Panel as="section" className="phone-console-panel">
+        <h2>Wall display</h2>
+        <OrientationControl admin={admin} />
+      </Panel>}
+      {topic === 'photos' && <Panel as="section" className="phone-console-panel">
+        <h2>Photos</h2>
+        <PhotoUpload />
+      </Panel>}
+      {topic === 'saver' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-screen-saver-heading">
+        <h2 id="system-screen-saver-heading">Screen saver</h2>
+        <ScreenSaverSettings admin={admin} />
+      </Panel>}
+      {topic === 'integrations' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-setup-heading">
+        <h2 id="system-setup-heading">Integrations</h2>
+        <CalendarSettings admin={admin} />
+        <ServerSetup phone system={connected === false ? null : system} />
+      </Panel>}
 
       {page === 'activity' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-activity-heading">
         <h2 id="system-activity-heading">Activity</h2>

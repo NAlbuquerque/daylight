@@ -147,7 +147,7 @@ The white Output LED can stay lit even when the sensor reports zero duty cycle. 
 
 ### Update from Daylight
 
-After running the Pi installer, open **Settings → About** on the wall or **Overview** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service. Open **Release history** to browse all published notes after installation. The wall reloads after a phone update once editing and dialogs are closed. For a wall still running an older browser bundle, tap **Settings → Browser → Reload browser** once.
+After running the Pi installer, open **Settings → Software update** on the wall or **Overview → Software update** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service. Open **Release history** to browse all published notes after installation. The wall reloads after a phone update once editing and dialogs are closed. For a wall still running an older browser bundle, tap **Settings → Browser → Reload browser** once.
 
 ### Optional Apple Family Calendar
 
@@ -190,14 +190,14 @@ Use a Raspberry Pi 5 with Daylight on microSD, an edit PIN and a trusted USB SSD
 
 1. Flash the [Batocera Raspberry Pi 5 image](https://www.batocera.org/download?group=raspberry-pi) to the SSD. Flashing erases the selected disk. Keep the original FAT boot partition labeled `BATOCERA`. With the Pi powered off, remove the SD card and boot the SSD alone to finish setup. Test the controller, display orientation and audio in Batocera.
 2. Shut down, reinstall the microSD and leave the SSD connected. Confirm that Daylight boots normally. Run the updated Pi installer once to install the Games service and tools. The in-app updater alone cannot install them.
-3. Open the App Tray → **Games** or the phone console → **Overview** → **Games**. Confirm **Launch Games** and unlock if prompted. The service checks the Pi 5 boot files and requests USB first with SD fallback for one reboot. Keep only the gaming SSD attached as USB storage because firmware selects a boot medium, not a specific disk.
+3. Open the App Tray → **Games** or the phone console → **Overview → Raspberry Pi → Games**. Confirm **Launch Games** and unlock if prompted. The service checks the Pi 5 boot files and requests USB first with SD fallback for one reboot. Keep only the gaming SSD attached as USB storage because firmware selects a boot medium, not a specific disk.
 4. Daylight, the phone console and wall alerts are offline while playing. Quit the game and choose **Restart System** in Batocera. Verify Daylight returns with the SSD still connected. Shut down before unplugging the SSD.
 
 Reopen the tray after connecting a drive. Check the drive status under power controls or run `/usr/local/sbin/daylight-games --status` without sudo. If launch fails, check `journalctl -u daylight-games -b`. The firmware fallback only handles bootloader failures. If Batocera hangs, power down, disconnect the SSD and start from microSD.
 
 ## Reboot or shut down the Raspberry Pi
 
-On the wall, open **Settings → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Choose **Reboot Pi** to restart the entire device and wait for it to reconnect. **Restart Daylight** in the phone console restarts only the app service. To power off, tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.
+On the wall, open **Settings → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Choose **Reboot Pi** to restart the entire device and wait for it to reconnect. **Overview → Daylight service → Restart Daylight** in the phone console restarts only the app service. To power off, tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.
 
 For an existing installation, run the latest Pi installer once to install and enable the systemd reboot and shutdown units. The in-app updater alone cannot install these units. The installer preserves the Daylight database and settings. If a power request fails, check `journalctl -u daylight-reboot -u daylight-shutdown -b` on the Pi.
 

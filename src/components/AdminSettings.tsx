@@ -1,5 +1,6 @@
+import { version } from '../../package.json';
 import { Skeleton } from '../ui/Skeleton';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
 import { ReleaseHistory, ReleaseNotes } from './ReleaseHistory';
@@ -15,9 +16,9 @@ type UpdateInfo = {
   releaseNotes?: string;
 };
 
-export function ReleaseControls({ admin, header, restarting = false, onUpdateBusyChange }: {
+export function ReleaseControls({ admin, installedVersion, restarting = false, onUpdateBusyChange }: {
   admin: AdminControls;
-  header?: (current?: string) => ReactNode;
+  installedVersion?: string;
   restarting?: boolean;
   onUpdateBusyChange?: (busy: boolean) => void;
 }) {
@@ -96,7 +97,7 @@ export function ReleaseControls({ admin, header, restarting = false, onUpdateBus
   }
 
   return <>
-    {header?.(info?.current)}
+    <p>Installed version <strong>{(info?.current || installedVersion || version).replace(/^v/, '')}</strong></p>
     {!info && checking ? <Skeleton label="Checking for updates" /> : info?.latest && <p>Latest release {info.latest}</p>}
     {(info || !checking) && <p role="status">{installing ? info?.updating ? info.status : 'Installing the update. Daylight may restart.' : error || info?.error || info?.status
       || (info?.available ? 'An update is available.' : info?.latest ? 'Daylight is up to date.' : 'Release information unavailable.')}</p>}
