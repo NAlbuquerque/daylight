@@ -55,6 +55,7 @@ dialog.ui-panel.sleeve-view:modal {
   --gold: #f0c786;
   --cream: #fff5df;
   --teal: #173d3a;
+  --header-ink: #123431;
   --rule: #beb49e;
   --paper: #f7eedc;
   color-scheme: dark;
@@ -63,11 +64,10 @@ dialog.ui-panel.sleeve-view:modal {
   width: min(95vi, 1160px);
   max-width: none;
   max-height: none;
-  overflow: visible;
+  overflow: hidden;
   margin: auto;
   border: none;
-  border-radius: 0;
-  box-shadow: none;
+  box-shadow: 0 16px 70px #0007;
   overflow-wrap: anywhere;
   text-align: left;
 }
@@ -76,10 +76,9 @@ dialog.ui-panel.sleeve-view:modal {
   max-height: 95dvh;
   overflow: auto;
   overscroll-behavior: contain;
-  border-radius: 6px;
-  background: var(--paper);
+  /* Match the sticky header behind the antialiased top corners. */
+  background: linear-gradient(var(--header-ink) var(--touch-target), var(--paper) 0);
   color: #222620;
-  box-shadow: 0 16px 70px #0007;
 }
 .sleeve-paper :is(h2, h3, p, dl, dd) { margin: 0; }
 .sleeve-paper :is(header, header span, .ui-button, .sleeve-tools) {
@@ -95,7 +94,7 @@ dialog.ui-panel.sleeve-view:modal {
   border-bottom: 1px solid #ffffff26;
   justify-content: space-between;
   color: var(--cream);
-  background: #123431;
+  background: var(--header-ink);
 }
 .sleeve-paper header span {
   font: bold italic var(--type-section-title)/1 Georgia, serif;
