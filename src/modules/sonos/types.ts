@@ -39,8 +39,21 @@ export interface SonosPlaybackContext {
   quality?: 'Lossless';
 }
 
-export type SleeveArt = { front?: string; back?: string; label?: string };
-export type RecordingNotes = { article?: string; note?: string; year?: string; musician?: string; instrument?: string };
+export type SleeveArt = { format?: 'Vinyl' | 'CD' | 'Cassette'; front?: string; back?: string; label?: string };
+export type SleeveFact = { topic: 'Artist' | 'Charts' | 'Behind the music'; text: string; article: string };
+export type RecordingNotes = {
+  facts?: SleeveFact[];
+  moreAvailable?: boolean;
+  credits?: string[];
+  additionalCredits?: string[];
+  dates?: { role: 'Recorded' | 'Produced'; begin: string; end?: string }[];
+  released?: string;
+  article?: string;
+  note?: string;
+  year?: string;
+  musician?: string;
+  instrument?: string;
+};
 
 export type SonosState =
   | { status: 'disabled' | 'unavailable' }

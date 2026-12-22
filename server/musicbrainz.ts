@@ -17,10 +17,13 @@ type Relation = {
   type: string;
   artist?: Artist;
   attributes?: string[];
+  begin?: string;
+  end?: string;
   work?: { relations?: Relation[] };
   place?: { name: string };
 };
 
+const datePattern = /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/;
 const list = new Intl.ListFormat('en-US');
 function credits(relations: Relation[], artist: string): RecordingNotes {
   // A medley can link to several works with different writers.
@@ -45,10 +48,39 @@ function credits(relations: Relation[], artist: string): RecordingNotes {
     players.set(id, player);
   }
 
-  const studio = relations.find(r => r.type === 'recorded at' && r.place?.name)?.place?.name;
-  const producer = relations.find(r => r.type === 'producer' && !r.attributes?.length && r.artist?.name)?.artist?.name;
+  const studios = new Set(relations.filter(r => r.type === 'recorded at').flatMap(r => r.place?.name || []));
+  const producers = new Set(relations.filter(r => r.type === 'producer' && !r.attributes?.length)
+    .flatMap(r => r.artist?.name || []));
   const ranked = [...players].sort(([a, x], [b, y]) =>
     Number(writers.has(b)) - Number(writers.has(a)) || y.instruments.size - x.instruments.size);
+  function instruments(player: { instruments: Set<string> }) {
+    return list.format([...player.instruments].slice(0, 3));
+  }
+
+  function withCredits(primary: RecordingNotes, featuredId?: string): RecordingNotes {
+    const performers = ranked.filter(([id]) => id !== featuredId);
+    const credits = performers.slice(0, 3)
+      .map(([, player]) => `${player.name} — ${instruments(player)}`);
+    if (producers.size) credits.push(`Produced by ${list.format(producers)}`);
+    if (studios.size) credits.push(`Recorded at ${list.format(studios)}`);
+    const additional = new Set(performers.slice(3).map(([, player]) => `${player.name} — ${list.format(player.instruments)}`));
+    if (writers.size && !primary.note) additional.add(`Writing credits — ${list.format(writers.values())}`);
+    const dates: NonNullable<RecordingNotes['dates']> = [];
+    for (const r of relations) {
+      if (r.artist?.name && ['vocal', 'engineer', 'mix', 'mastering', 'arranger', 'recording', 'conductor'].includes(r.type)) {
+        const role = r.type === 'vocal' ? 'vocals' : r.type === 'recording' ? 'recording engineer' : r.type;
+        additional.add(`${r.artist.name} — ${[...(r.attributes ?? []), role].join(' ')}`);
+      }
+      // Only date the session explicitly attached to the studio or producer.
+      if (!r.begin || !datePattern.test(r.begin) || !['recorded at', 'producer'].includes(r.type)) continue;
+      const role = r.type === 'producer' ? 'Produced' : 'Recorded';
+      const end = r.end && r.end > r.begin && datePattern.test(r.end) ? r.end : undefined;
+      if (!dates.some(d => d.role === role && d.begin === r.begin && d.end === end)) dates.push({ role, begin: r.begin, end });
+    }
+    return { ...primary, ...(credits.length && { credits }), ...(dates.length && { dates }),
+      ...(additional.size && { additionalCredits: [...additional] }) };
+  }
+
   if (writers.size && writers.size <= 3) {
     const roles = new Set(writing.map(r => r.type));
     const subject = roles.has('writer') || (roles.has('composer') && roles.has('lyricist')) ? 'the song'
@@ -58,17 +90,14 @@ function credits(relations: Relation[], artist: string): RecordingNotes {
       const others = [...writers].filter(([key]) => key !== id).map(([, name]) => name);
       const action = others.length ? `co-wrote ${subject} with ${list.format(others)}` : `wrote ${subject}`;
       const note = `${player.name} ${action} and played ${list.format(player.instruments)} on this recording.`;
-      if (note.length <= 150) return { note };
+      if (note.length <= 150) return withCredits({ note }, id);
     }
     const note = `${list.format(writers.values())} wrote ${subject}.`;
-    if (note.length <= 150) return { note };
+    if (note.length <= 150) return withCredits({ note });
   }
-  const player = ranked.find(([, p]) => normalized(p.name) !== normalized(artist))?.[1] ?? ranked[0]?.[1];
-  if (player) return { musician: player.name, instrument: list.format([...player.instruments].slice(0, 3)) };
-  if (producer && studio) return { note: `${producer} produced this track. It was recorded at ${studio}.` };
-  if (studio) return { note: `The sessions for this track took place at ${studio}.` };
-  if (producer) return { note: `${producer} produced this recording.` };
-  return {};
+  const player = ranked.find(([, p]) => normalized(p.name) !== normalized(artist)) ?? ranked[0];
+  if (player) return withCredits({ musician: player[1].name, instrument: instruments(player[1]) }, player[0]);
+  return withCredits({});
 }
 
 const normalized = (value: string) => value.normalize('NFKC').toLowerCase().trim();
@@ -128,9 +157,9 @@ export function musicBrainzReader(contact: string, request = fetch) {
 
 export type MusicBrainzReader = ReturnType<typeof musicBrainzReader>;
 
-export async function vinylReleases({ artist, album }: Track, read: MusicBrainzReader) {
+export async function sleeveReleases({ artist, album }: Track, read: MusicBrainzReader, format: 'vinyl' | 'CD' | 'Cassette') {
   const title = albumName(album, artist);
-  const query = `release:${quoted(title)} AND artist:${quoted(artist)} AND format:vinyl`;
+  const query = `release:${quoted(title)} AND artist:${quoted(artist)} AND format:${format === 'vinyl' ? '*Vinyl' : format}`;
   type Release = {
     id: string; title: string; status?: string; date?: string;
     'artist-credit'?: Recording['artist-credit']; media?: { format?: string }[];
@@ -139,7 +168,7 @@ export async function vinylReleases({ artist, album }: Track, read: MusicBrainzR
   return releases.filter(r => /^[a-f0-9-]{36}$/.test(r.id) && r.status === 'Official'
     && normalized(albumName(r.title, artist)) === normalized(title)
     && normalized(r['artist-credit']?.map(c => (c.name ?? c.artist?.name ?? '') + (c.joinphrase ?? '')).join('') ?? '') === normalized(artist)
-    && r.media?.some(m => /vinyl/i.test(m.format ?? '')))
+    && r.media?.some(m => format === 'vinyl' ? /vinyl/i.test(m.format ?? '') : m.format === format))
     .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).map(r => r.id);
 }
 
@@ -153,9 +182,10 @@ export function musicBrainz(contact: string, request = fetch, read = musicBrainz
     if (result.count > result.recordings.length) return {};
     const recording = selectRecording(result.recordings, track);
     if (!recording || !/^[a-f0-9-]{36}$/.test(recording.id)) return {};
-    const year = recording['first-release-date']?.match(/^\d{4}/)?.[0];
+    const released = recording['first-release-date'];
+    const year = released?.match(/^\d{4}/)?.[0];
     const detail: { relations: Relation[] } = await read('recording/' + recording.id + '?inc=artist-rels+work-rels+work-level-rels+place-rels&fmt=json');
-    return { year, ...credits(detail.relations, artist) };
+    return { year, ...(released && released.length > 4 && datePattern.test(released) && { released }), ...credits(detail.relations, artist) };
   }
 
   return async (track: Track): Promise<RecordingNotes> => {

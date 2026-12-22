@@ -4,13 +4,15 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { useWallPageActive } from '../../lib/wallPageActivity';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
-import { sonosQueuePageSize, type SonosControls, type SonosState, type SonosQueue as Queue } from './types';
+import { sonosQueuePageSize, type RecordingNotes, type SonosControls, type SonosState, type SonosQueue as Queue } from './types';
 import { LinerNotes } from './LinerNotes';
 
 // The nearby page starts one track before the current one.
 const previewSize = 3;
 
-export function SonosQueue({ target, trackKey, track, pending, send }: Pick<SonosControls, 'pending' | 'send'> & {
+export function SonosQueue({ target, trackKey, track, notes, onDetails, pending, send }: Pick<SonosControls, 'pending' | 'send'> & {
+  notes?: RecordingNotes;
+  onDetails?: () => void;
   track?: Extract<SonosState, { status: 'ready' }>;
   target?: string;
   trackKey?: string;
@@ -33,7 +35,7 @@ export function SonosQueue({ target, trackKey, track, pending, send }: Pick<Sono
   const items = loaded?.tracks ?? [];
   const tracks = expanded ? items : items
     .filter(({ number }) => loaded?.shuffle || current === undefined || number > current).slice(0, previewSize);
-  const showNotes = track && (track.artist || track.playbackContext?.album || track.playbackContext?.playlist);
+  const showNotes = track && (track.title || track.artist || track.playbackContext?.album || track.playbackContext?.playlist);
 
   useEffect(() => {
     if (!active || !target || pending) return;
@@ -129,6 +131,6 @@ export function SonosQueue({ target, trackKey, track, pending, send }: Pick<Sono
         </div>
       </div>
     </Panel>}
-    {showNotes && <LinerNotes track={track} />}
+    {showNotes && <LinerNotes onDetails={onDetails} track={track} notes={notes} />}
   </div>;
 }

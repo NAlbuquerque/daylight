@@ -55,7 +55,7 @@
     0 7px 0 0 #4c695e, 1px 13px 14px #0009;
 }
 .sonos-vinyl-disc { position: absolute; inset: 0; }
-.sonos-player [data-parked="true"] .sonos-vinyl-disc { visibility: hidden; }
+.sonos-player [data-parked="true"] .sonos-vinyl-disc { display: none; }
 .sonos-player [data-parked="true"] .sonos-vinyl-platter::after,
 .sonos-vinyl-record::after {
   content: '';

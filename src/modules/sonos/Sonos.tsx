@@ -5,7 +5,8 @@ import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { Favorites } from './Favorites';
 import { GroupVolume } from './GroupVolume';
-import { Sleeve } from './Sleeve';
+import { Sleeve, SleeveDetails } from './Sleeve';
+import { useRecordingNotes } from './useRecordingNotes';
 import { useSleeve } from './useSleeve';
 import { SonosQueue } from './SonosQueue';
 import { SpeakerBadge } from './SpeakerIcon';
@@ -539,7 +540,9 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
 }) {
   const ready = state?.status === 'ready' ? state : undefined;
   const stopped = ready?.transport === 'STOPPED' || ready?.transport === 'NO_MEDIA_PRESENT';
-  const sleeve = useSleeve(showSleeves && !stopped ? ready : undefined);
+  const track = stopped ? undefined : ready;
+  const notes = useRecordingNotes(track);
+  const sleeve = useSleeve(track, notes, showSleeves);
   const [starting, setStarting] = useState<{ id: string; initial: SonosState | undefined; confirmed: boolean }>();
   const [startError, setStartError] = useState('');
   if (starting?.confirmed && state !== starting.initial && ready?.transport === 'PLAYING') setStarting(undefined);
@@ -579,7 +582,7 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
                   {error && <p className="sonos-app-error" role="alert">{error}</p>}
                 </div>
               </div>
-              <VinylCard deckOnly sleeve={sleeve} state={state} controls={{ pending, changingTrack, error, send }} />
+              <VinylCard deckOnly sleeve={showSleeves ? sleeve : undefined} state={state} controls={{ pending, changingTrack, error, send }} />
             </>}>
             {ready && <>
               <PlaybackControls state={ready} pending={pending} send={send} />
@@ -588,8 +591,9 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
           </SonosRooms>
         </section>
       </PlaybackClock>
+      {sleeve.prepare && track && <SleeveDetails key={sleeve.key ?? track.trackKey ?? track.title} sleeve={sleeve} track={track} />}
       <div className="sonos-app-grid">
-        <SonosQueue track={stopped ? undefined : ready} key={ready?.system?.selected ?? roomControls?.system?.selected} target={ready?.system?.selected}
+        <SonosQueue onDetails={sleeve.show} track={track} notes={notes} key={ready?.system?.selected ?? roomControls?.system?.selected} target={ready?.system?.selected}
           trackKey={ready?.trackKey} pending={pending} send={send} />
         {favorites && <Favorites crate list={favorites.list} library={favorites.library} pending={pending || !!starting} startingId={starting?.id} error={startError}
           onPlay={(favorite) => void playFavorite(favorite.id)} />}

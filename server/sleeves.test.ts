@@ -66,3 +66,44 @@ it('retries a provider failure and evicts old artwork at the storage limit', asy
   expect(cache.image(version, 'front')).toBeUndefined();
   expect(read).toHaveBeenCalledTimes(3);
 });
+
+it.each(['CD', 'Cassette'])('prefers a matching %s pair over an incomplete vinyl edition', async format => {
+  path = directory();
+  const read = vi.fn().mockResolvedValueOnce({ releases: [release] });
+  if (format === 'Cassette') read.mockResolvedValueOnce({ releases: [] });
+  read.mockResolvedValueOnce({ releases: [{ ...release, id: 'a'.repeat(36), media: [{ format }] }] });
+  scans.mockClear().mockResolvedValueOnce(Response.json({ images: [
+    { id: 7, front: true, approved: true, types: ['Front'] },
+  ] }));
+  cache = openSleeves(path, read, scans);
+  const result = await cache.lookup(track);
+  expect(result.format).toBe(format);
+  expect(result.back).toBeTruthy();
+  expect(result.label).toBeUndefined();
+  expect(read.mock.calls.map(([url]) => new URLSearchParams(url.split('?')[1]).get('query')?.split('format:')[1]))
+    .toEqual(format === 'CD' ? ['*Vinyl', 'CD'] : ['*Vinyl', 'CD', 'Cassette']);
+  expect(scans.mock.calls.slice(-2).every(([url]) => String(url).includes('a'.repeat(36)))).toBe(true);
+  expect(await cache.lookup(track)).toEqual(result);
+});
+
+it('refreshes a front-only sleeve after a day and preserves the cached front offline', async () => {
+  path = directory();
+  const read = vi.fn().mockResolvedValueOnce({ releases: [release] })
+    .mockResolvedValueOnce({ releases: [] }).mockResolvedValueOnce({ releases: [] })
+    .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ releases: [release] });
+  scans.mockClear().mockResolvedValueOnce(Response.json({ images: [
+    { id: 7, front: true, approved: true, types: ['Front'] },
+  ] }));
+  cache = openSleeves(path, read, scans);
+  const first = await cache.lookup(track);
+  expect(first.front).toBeTruthy();
+  expect(first.back).toBeUndefined();
+  expect(await cache.lookup(track)).toEqual(first);
+  expect(read).toHaveBeenCalledTimes(3);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 86_400_001);
+  try {
+    expect(await cache.lookup(track)).toEqual(first);
+    expect((await cache.lookup(track)).back).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(5);
+  } finally { clock.mockRestore(); }
+});

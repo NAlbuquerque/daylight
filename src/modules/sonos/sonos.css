@@ -83,7 +83,6 @@
   align-items: center;
   gap: 8px clamp(8px, 1.6vi, 20px);
   padding: 10px var(--wall-app-inset-right) 10px var(--wall-app-inset-left);
-  background: rgb(0 0 0 / 10%);
 }
 .sonos-player-controls > .sonos-playback { grid-area: playback; justify-self: end; }
 .sonos-player-controls .sonos-controls { gap: clamp(3px, 1.2vi, 16px); }
@@ -502,6 +501,7 @@ span.sonos-speaker-icon {
   grid-template-columns: minmax(0, 1fr);
 }
 .sonos-program .sonos-notes {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -512,8 +512,17 @@ span.sonos-speaker-icon {
   background: repeating-radial-gradient(circle at 107% -12%, transparent 0 9px, #ffffff0d 10px 11px, transparent 12px 15px),
     light-dark(#214a48, #193c3c);
 }
-.sonos-notes h2 { font-size: var(--type-supporting); letter-spacing: .12em; text-transform: uppercase; }
+.sonos-notes h2 { display: flex; justify-content: space-between; align-items: center; font-size: var(--type-supporting); letter-spacing: .12em; text-transform: uppercase; }
 .sonos-notes small { font-size: var(--type-supporting); color: #d0e2d9; }
+.sonos-notes ul {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-size: var(--type-supporting);
+  line-height: 1.35;
+}
 .sonos-notes .sonos-credit { font-size: var(--type-body); line-height: 1.32; }
 .sonos-notes p { font: 500 calc(var(--type-body) * 1.35)/1.19 Georgia, serif; margin-top: 5px; }
 @media (min-width: 760px) {

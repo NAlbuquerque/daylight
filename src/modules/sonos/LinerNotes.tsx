@@ -1,49 +1,32 @@
-import { useEffect, useState } from 'react';
-import { useWallPageActive } from '../../lib/wallPageActivity';
+import { ArrowUpRight } from 'lucide-react';
+import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
+import { recordingCredit } from './useRecordingNotes';
 import type { RecordingNotes, SonosState } from './types';
 
-export function LinerNotes({ track }: { track: Extract<SonosState, { status: 'ready' }> }) {
-  const active = useWallPageActive();
-  const key = track.notesAvailable ? track.trackKey : undefined;
-  const [result, setResult] = useState<{ key: string; notes: RecordingNotes }>();
-  useEffect(() => {
-    if (!active || !key) return;
-    const controller = new AbortController();
-    const url = '/api/sonos?' + new URLSearchParams({ notes: key });
-    let timer: ReturnType<typeof setTimeout>;
-    async function load(trackKey: string, retry: boolean) {
-      try {
-        const response = await fetch(url, {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(32_000)]),
-        });
-        if (response.status >= 500) throw new Error('Recording notes unavailable');
-        if (!response.ok) return;
-        const notes: RecordingNotes = await response.json();
-        if (!controller.signal.aborted) setResult({ key: trackKey, notes });
-      } catch {
-        if (retry && !controller.signal.aborted) timer = setTimeout(() => void load(trackKey, false), 15_000);
-      }
-    }
-    void load(key, true);
-    return () => { controller.abort(); clearTimeout(timer); };
-  }, [active, key]);
+type Props = { track: Extract<SonosState, { status: 'ready' }>; notes?: RecordingNotes };
 
-  const notes = result?.key === key ? result?.notes : undefined;
+export function LinerNotes({ track, notes, onDetails }: Props & { onDetails?: () => void }) {
+  const credit = recordingCredit(notes);
   const { album, playlist, quality, service, year } = track.playbackContext ?? {};
-  const credit = notes?.note ?? (notes?.musician && notes.instrument
-    ? `${notes.musician} plays ${notes.instrument} on this recording.` : undefined);
-  const source = [year, service, quality].filter(Boolean).join(' · ') || (album && (playlist || track.artist));
-  const attribution = notes?.article ? 'Gemini · Wikipedia'
-    : credit && notes?.year ? `First released in ${notes.year} · MusicBrainz`
-    : credit || notes?.year ? 'MusicBrainz' : source;
+  const details = [track.artist, album && year, playlist && playlist !== album && `Playlist · ${playlist}`]
+    .filter(Boolean).join(' · ');
+  const hasCredits = credit || notes?.credits?.length;
+  const attribution = [
+    notes?.year && hasCredits && `First released in ${notes.year}`,
+    notes?.article && 'Gemini · Wikipedia',
+  ].filter(Boolean).join(', ') || [service, quality].filter(Boolean).join(', ');
   return <Panel as="article" className="sonos-notes" aria-label="Liner notes">
-    <h2>Liner notes</h2>
-    <div>{credit ? <p className="sonos-credit">{credit}</p>
-      : notes?.year ? <p>{track.title} was first released in {notes.year}.</p>
-      : <><small>{album ? 'From the album' : playlist ? 'From the playlist' : 'Performed by'}</small>
-        <p>{album || playlist || track.artist}</p></>}
+    <h2>Liner notes {onDetails && <ArrowUpRight aria-hidden="true" />}</h2>
+    {onDetails && <Button variant="quiet" className="ui-module-trigger" aria-haspopup="dialog"
+      aria-label="Open album and song details" onClick={onDetails} />}
+    <div>
+      <p>{album || track.title}</p>
+      {details && <small>{details}</small>}
     </div>
-    <small title={notes?.article}>{attribution}</small>
+    {credit && <p className="sonos-credit">{credit}</p>}
+    {!!notes?.credits?.length && <ul>{notes.credits.map(line => <li key={line}>{line}</li>)}</ul>}
+    {!hasCredits && notes?.year && <p className="sonos-credit">{track.title} was first released in {notes.year}.</p>}
+    {attribution && <small title={notes?.article}>{attribution}</small>}
   </Panel>;
 }

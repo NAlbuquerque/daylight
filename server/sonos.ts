@@ -633,7 +633,7 @@ export function openSonosRoute(env: Record<string, string | undefined>) {
     if (request.method === 'GET' && query.has('notes')) {
       const track = sonos.recording(query.get('notes') ?? '');
       if (!notes || !track) return send(200, {});
-      try { return send(200, await notes(track)); }
+      try { return send(200, await notes(track, query.has('expanded'))); }
       catch { return send(503, { error: 'Recording notes unavailable.' }); }
     }
     if (request.method === 'GET' && query.has('queue')) {

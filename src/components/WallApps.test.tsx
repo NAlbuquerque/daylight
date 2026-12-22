@@ -2,7 +2,7 @@
 import { act, Profiler } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { onTestFinished, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appTransitions } from '../domain/wallAppearance';
 import { defaultConfiguration } from '../domain/dashboard';
 import { CalendarApp } from '../modules/calendar/CalendarApp';
@@ -13,7 +13,6 @@ import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { Weather } from '../modules/weather/Weather';
 import { TimeWeather } from '../modules/weather/TimeWeather';
 import { Sonos, SonosCard } from '../modules/sonos/Sonos';
-import { LinerNotes } from '../modules/sonos/LinerNotes';
 import { TensionSlider } from '../ui/TensionSlider';
 import { SonosQueue } from '../modules/sonos/SonosQueue';
 import { Favorites } from '../modules/sonos/Favorites';
@@ -503,11 +502,11 @@ it('parks a Vinyl arm on drop, pauses once, and lets it seek back onto the recor
 });
 
 it('uses local album details unless enabled, and drops credits when the next lookup fails', async () => {
-  const request = vi.fn().mockResolvedValueOnce(Response.json({ year: '1965', musician: 'Ron Carter', instrument: 'bass' }))
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ year: '1965', musician: 'Ron Carter', instrument: 'bass', credits: ['Produced by Teo Macero'] }))
     .mockResolvedValueOnce(new Response(null, { status: 503 }));
   vi.stubGlobal('fetch', request);
   const render = (trackKey: string, notesAvailable = false) => act(async () => {
-    root.render(<LinerNotes track={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Song', artist: 'Artist',
+    root.render(<Sonos pending={false} send={vi.fn()} error="" state={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Song', artist: 'Artist',
       playbackContext: { album: 'Album' }, trackKey, notesAvailable }} />);
   });
   await render('a');
@@ -515,7 +514,12 @@ it('uses local album details unless enabled, and drops credits when the next loo
   expect(request).not.toHaveBeenCalled();
   await render('a', true);
   expect(container.textContent).toContain('Ron Carter plays bass');
+  expect(container.textContent).toContain('Produced by Teo Macero');
+  expect(container.textContent).toContain('First released in 1965');
+  expect(container.querySelector('.sonos-notes')?.textContent).not.toContain('MusicBrainz');
+  expect(container.textContent).toContain('Album');
   await render('b', true);
+  expect(container.textContent).not.toContain('Produced by Teo Macero');
   expect(container.textContent).toContain('Album');
   expect(container.textContent).not.toContain('Ron Carter');
   expect(request).toHaveBeenCalledTimes(2);
@@ -525,7 +529,7 @@ it('labels generated liner notes separately from MusicBrainz credits', async () 
   const note = 'Stuart Matthewman plays tenor saxophone.';
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ note, article: 'Your Love Is King' })));
   await act(async () => {
-    root.render(<LinerNotes track={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Your Love Is King',
+    root.render(<Sonos pending={false} send={vi.fn()} error="" state={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Your Love Is King',
       artist: 'Sade', playbackContext: { album: 'The Best of Sade' }, trackKey: 'sade', notesAvailable: true }} />);
   });
   expect(container.textContent).toContain(note);
@@ -541,7 +545,7 @@ it('retries liner notes only for the current track and features a year without c
       .mockResolvedValueOnce(Response.json({ year: '1976' }));
     vi.stubGlobal('fetch', request);
     const render = (trackKey: string) => act(async () => {
-      root.render(<LinerNotes track={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Dancing Queen',
+      root.render(<Sonos pending={false} send={vi.fn()} error="" state={{ status: 'ready', rooms: [], transport: 'PLAYING', title: 'Dancing Queen',
         artist: 'ABBA', playbackContext: { album: 'Gold' }, trackKey, notesAvailable: true }} />);
     });
     await render('a');
@@ -1871,4 +1875,121 @@ it('draws and erases on the wall, preserving strokes across app switches and und
   expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 400, 600);
   click('Undo');
   expect(ctx.stroke).toHaveBeenCalledTimes(3);
+});
+
+it.each(['Pick up sleeve for Album', 'Open album and song details'])('shows artwork and notes together from %s', async (entry) => {
+  const original = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  onTestFinished(() => { HTMLDialogElement.prototype.showModal = original; });
+  const request = vi.fn(async (url: string) => {
+    if (url.includes('sleeve=')) return Response.json({ format: 'Cassette', front: '/front', back: '/back' });
+    if (url.includes('expanded=')) return Response.json({
+      facts: [{ topic: 'Charts', text: 'The single charted for 12 weeks.', article: 'Song' }],
+    });
+    return Response.json({ credits: ['Produced by Sam'], moreAvailable: true });
+  });
+  vi.stubGlobal('fetch', request);
+  await act(async () => root.render(<Sonos pending={false} send={vi.fn()} error="" state={{
+    status: 'ready', rooms: [], transport: 'PLAYING', artist: 'Singer', title: 'Song', playbackContext: { album: 'Album' },
+    trackKey: 'track', notesAvailable: true, sleeveAvailable: true,
+  }} />));
+  const click = async (label: string) => act(async () => {
+    const button = [...document.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') ?? b.textContent) === label);
+    button!.click();
+  });
+  const dialog = document.querySelector<HTMLDialogElement>('.sleeve-view')!;
+  expect(dialog.open).toBe(false);
+  expect(dialog.textContent).toContain('Produced by Sam');
+  expect(request).toHaveBeenCalledTimes(2);
+  await click(entry);
+  expect(document.querySelector('.sleeve-view[open]')).toBe(dialog);
+  expect(dialog.textContent).toContain('Cassette');
+  expect(dialog.querySelector('.sleeve-story > :last-child')?.tagName).toBe('FOOTER');
+  expect(dialog.querySelector('footer')?.textContent).toContain('Sonos, Cover Art Archive, MusicBrainz, Gemini, Wikipedia “Song”');
+  expect(dialog.querySelector('.sleeve-columns')?.textContent).not.toContain('Wikipedia');
+  await click('Show back');
+  await click('Zoom in');
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(dialog.textContent).toContain('Produced by Sam');
+  expect(dialog.textContent).toContain('12 weeks');
+  expect(dialog.querySelector('[data-zoom="true"] [data-back="true"]')).toBeTruthy();
+  dialog.close = () => { dialog.open = false; };
+  const dismiss = dialog.querySelector<HTMLButtonElement>('header .ui-dialog-close')!;
+  expect(dismiss.getAttribute('aria-label')).toBe('Close');
+  await act(async () => dismiss.click());
+  expect(dialog.open).toBe(false);
+  await click(entry);
+  expect(dialog.querySelector('[data-zoom="false"] [data-back="false"]')).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('opens song details from the notes card without a sleeve or album, then closes when stopped', async () => {
+  const original = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  onTestFinished(() => { HTMLDialogElement.prototype.showModal = original; });
+  const render = (transport: string) => act(async () => root.render(
+    <Sonos pending={false} send={vi.fn()} showSleeves={false} error="" state={{
+      status: 'ready', rooms: [], transport, artist: 'Singer', title: 'Song', playbackContext: { service: 'Radio' },
+    }} />,
+  ));
+  await render('PLAYING');
+  await act(async () => container.querySelector<HTMLButtonElement>('.sonos-notes button')!.click());
+  const dialog = document.querySelector('.sleeve-view')!;
+  expect(dialog.textContent).toContain('Singer');
+  expect(dialog.textContent).toContain('Song');
+  expect(dialog.textContent).toContain('Radio');
+  expect(dialog.querySelector('.sleeve-artwork')).toBeNull();
+  await render('STOPPED');
+  expect(document.querySelector('.sleeve-view')).toBeNull();
+});
+
+it('opens and closes details during slow lookups and reuses only completed stories for the same track', async () => {
+  const { showModal, close } = HTMLDialogElement.prototype;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  onTestFinished(() => { Object.assign(HTMLDialogElement.prototype, { showModal, close }); });
+
+  let resolveCredits!: (response: Response) => void;
+  const credits = new Promise<Response>(resolve => { resolveCredits = resolve; });
+  const reads: AbortSignal[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, { signal }: RequestInit) => {
+    if (url.includes('sleeve=')) return new Promise<Response>(() => {});
+    if (!url.includes('expanded=')) {
+      if (url.includes('notes=one')) return credits;
+      return Response.json({ moreAvailable: true });
+    }
+    reads.push(signal!);
+    if (reads.length === 2) return Response.json({ facts: [{ topic: 'Artist', text: 'First story', article: 'Singer' }] });
+    return new Promise<Response>(() => {});
+  }));
+  const render = (trackKey: string) => act(async () => root.render(
+    <Sonos pending={false} send={vi.fn()} error="" state={{
+      status: 'ready', rooms: [], transport: 'PLAYING', artist: 'Singer', title: trackKey, trackKey,
+      playbackContext: { album: 'Album' }, notesAvailable: true, sleeveAvailable: true,
+    }} />,
+  ));
+  const open = () => act(async () => container.querySelector<HTMLButtonElement>('.sonos-notes button')!.click());
+  const dismiss = () => act(async () => document.querySelector<HTMLButtonElement>('.sleeve-view header button')!.click());
+  const dialog = () => document.querySelector('dialog.sleeve-view[open]');
+  await render('one');
+  await open();
+  expect(dialog()?.textContent).toContain('Singer');
+  expect(dialog()?.querySelector('[aria-label="Loading recording credits"]')).toBeTruthy();
+  expect(dialog()?.querySelector('[aria-label="Loading album artwork"]')).toBeTruthy();
+  await act(async () => resolveCredits(Response.json({ moreAvailable: true, credits: ['Produced by Sam'] })));
+  expect(dialog()?.textContent).toContain('Produced by Sam');
+  expect(dialog()?.querySelector('[aria-label="Loading liner notes"]')).toBeTruthy();
+  await dismiss();
+  expect(dialog()).toBeNull();
+  expect(reads[0].aborted).toBe(true);
+  await open();
+  expect(dialog()?.textContent).toContain('First story');
+  await dismiss();
+  await open();
+  expect(dialog()?.textContent).toContain('First story');
+  expect(dialog()?.querySelector('[aria-label="Loading liner notes"]')).toBeNull();
+  expect(reads).toHaveLength(2);
+  await render('two');
+  expect(dialog()?.textContent).not.toContain('First story');
+  expect(reads).toHaveLength(3);
 });
