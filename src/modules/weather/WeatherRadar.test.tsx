@@ -44,3 +44,37 @@ it('opens the right forecast frame from an arrival time even when past radar is 
     vi.unstubAllGlobals();
   }
 });
+
+it('keeps the map and playback controls mounted while either timeline loads', async () => {
+  const now = Date.parse('2026-12-22T18:00Z');
+  const past = { status: 'ready', frames: [now - 600_000, now - 300_000] };
+  const forecast = { status: 'ready', frames: [now + 900_000, now + 1_800_000], run: now - 7_200_000 };
+  let respond: (response: Response) => void;
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(past))
+    .mockImplementation(() => new Promise(resolve => { respond = resolve; })));
+  vi.useFakeTimers();
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<WeatherRadar now={now} preferences={defaultConfiguration.regionalPreferences} />));
+    const map = container.querySelector('.weather-radar-map')!;
+    const slider = container.querySelector('input')!;
+    const buttons = container.querySelectorAll<HTMLButtonElement>('[aria-label="Radar timeline"] button');
+    for (const [button, data] of [[buttons[1], forecast], [buttons[0], past]] as const) {
+      act(() => button.click());
+      expect(container.querySelector('.weather-radar-map')).toBe(map);
+      expect(map.querySelector('[aria-label="Loading radar"]')).not.toBeNull();
+      expect(container.querySelector('input')).toBe(slider);
+      expect(slider.disabled).toBe(true);
+      await act(async () => respond(Response.json(data)));
+      expect(container.querySelector('.weather-radar-map')).toBe(map);
+      expect(slider.disabled).toBe(false);
+    }
+  } finally {
+    act(() => root.unmount());
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

@@ -49,7 +49,10 @@ export function wallWeather(scenario: WallScenarios['weather'], now: number, tim
       })),
     },
     alerts: scenario === 'alert' ? [{ id: 'sample-alert', event: 'Severe Thunderstorm Warning', severity: 'Severe',
-      headline: 'Sample warning for the preview area', instruction: 'Move indoors and stay away from windows.', endsAt: now + hour }] : [],
+      headline: 'Sample warning for the preview area', sender: 'NWS Preview', urgency: 'Immediate', response: 'Shelter',
+      sentAt: now - 5 * 60_000, onsetAt: now, eventEndsAt: now + hour, endsAt: now + hour,
+      description: '* WHAT...Strong thunderstorms with damaging wind gusts.\n\n* WHERE...Sample neighborhood.\n\n* IMPACTS...Trees and power lines may be damaged.',
+      instruction: 'Move indoors and stay away from windows.' }] : [],
   };
 }
 

@@ -17,6 +17,14 @@ export type WeatherAlert = {
   headline?: string;
   description?: string;
   instruction?: string;
+  sender?: string;
+  area?: string;
+  urgency?: string;
+  response?: string;
+  sentAt?: number;
+  onsetAt?: number;
+  eventEndsAt?: number;
+  // The bulletin can expire before the weather event starts.
   endsAt?: number;
 };
 

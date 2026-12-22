@@ -20,16 +20,20 @@ export function readWeatherAlerts(data: unknown, now = Date.now()) {
   if (!Array.isArray(features)) return undefined;
   const alerts = features.flatMap((feature): WeatherAlert[] => {
     const { id, properties } = weatherRecord(feature);
-    const { event, status, messageType, severity, headline, description, instruction, effective, expires, ends } = weatherRecord(properties);
+    const { event, status, messageType, severity, headline, description, instruction, effective, expires, ends,
+      senderName, areaDesc, sent, onset, urgency, response } = weatherRecord(properties);
     const eventName = optionalText(event);
     const effectiveAt = dateValue(effective);
-    const expirations = [dateValue(expires), dateValue(ends)].filter((time) => time !== undefined);
+    const eventEndsAt = dateValue(ends);
+    const expirations = [dateValue(expires), eventEndsAt].filter((time) => time !== undefined);
     const endsAt = expirations.length ? Math.min(...expirations) : undefined;
     if (typeof id !== 'string' || !eventName || status !== 'Actual' || messageType === 'Cancel'
       || (effectiveAt !== undefined && effectiveAt > now) || (endsAt !== undefined && endsAt <= now)) return [];
     return [{
       id, event: eventName, severity: severityOrder.find((value) => value === severity) ?? 'Unknown',
-      headline: optionalText(headline), description: optionalText(description), instruction: optionalText(instruction), endsAt,
+      headline: optionalText(headline), description: optionalText(description), instruction: optionalText(instruction),
+      sender: optionalText(senderName), area: optionalText(areaDesc), urgency: optionalText(urgency), response: optionalText(response),
+      sentAt: dateValue(sent), onsetAt: dateValue(onset), eventEndsAt, endsAt,
     }];
   });
   return [...new Map(alerts.map((alert) => [alert.id, alert])).values()]

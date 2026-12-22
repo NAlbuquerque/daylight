@@ -104,7 +104,10 @@ export function WeatherStationApp({ preferences: regional, data = sampleWeather,
     {ready ? <Panel as="section" className="weather-station-current" data-sky={night ? 'night' : ready.condition} aria-label="Current conditions">
       <div>
         <p>{formatClock(now, preferences).date}</p>
-        <div className="weather-station-temperature">{formatTemperature(ready.current, preferences)}<span>{preferences.temperatureUnit}</span></div>
+        <div className="weather-station-temperature">
+          {formatTemperature(ready.current, preferences)}
+          <span> {imperial ? 'Fahrenheit' : 'Celsius'}</span>
+        </div>
         <div className="weather-station-condition"><Icon aria-hidden="true" /> {condition?.label}</div>
         <dl>
           {station?.feelsLike !== undefined && <div><dt>Feels like</dt><dd>{formatTemperature(station.feelsLike, preferences)}</dd></div>}

@@ -20,3 +20,20 @@ it('shows active official alerts in severity order and excludes expired, future,
   ]);
   expect(readWeatherAlerts({}, now)).toBeUndefined();
 });
+
+it('retains the event window and issuing office separately from bulletin expiration', () => {
+  const sent = '2026-12-22T13:47:00-05:00';
+  const expires = '2026-12-23T04:00:00-05:00';
+  const onset = '2026-12-23T19:00:00-05:00';
+  const ends = '2026-12-25T07:00:00-05:00';
+  const feed = { features: [{ id: 'watch', properties: {
+    status: 'Actual', messageType: 'Update', event: 'Flood Watch', severity: 'Severe',
+    sent, effective: sent, expires, onset, ends, response: 'Prepare', urgency: 'Future',
+    senderName: 'NWS Mount Holly NJ', areaDesc: 'Middlesex; Mercer',
+  } }] };
+  expect(readWeatherAlerts(feed, Date.parse(sent))).toMatchObject([{
+    sentAt: Date.parse(sent), onsetAt: Date.parse(onset), eventEndsAt: Date.parse(ends), endsAt: Date.parse(expires),
+    response: 'Prepare', urgency: 'Future', sender: 'NWS Mount Holly NJ', area: 'Middlesex; Mercer',
+  }]);
+  expect(readWeatherAlerts(feed, Date.parse(expires))).toEqual([]);
+});

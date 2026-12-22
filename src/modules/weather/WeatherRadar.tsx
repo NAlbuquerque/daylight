@@ -135,8 +135,10 @@ export function WeatherRadar({ location, preferences, temperature, now, outlook,
   const arrival = upcoming?.find(step => wet(step.condition));
   const supported = catalog?.status !== 'unavailable';
   const shownTime = displayed ?? target;
+  const playable = frames !== undefined && frames.length > 1;
   const showArrival = arrival && !wet(current);
   const dry = !arrival && upcoming?.length === 48 && !wet(current);
+  const localCredit = showArrival || dry ? ' · Local forecast by Open-Meteo' : '';
   const content = <>
     {supported && <div className="weather-station-heading">
       <div className="weather-hourly-metrics" role="group" aria-label="Radar timeline">
@@ -156,59 +158,66 @@ export function WeatherRadar({ location, preferences, temperature, now, outlook,
       {weatherConditions[arrival.condition].label} possible here around {timestamp(arrival.time)}
       <ChevronRight size={18} aria-hidden="true" />
     </Button>}
-    {future && supported && dry &&
+    {supported && dry &&
       <p>Local forecast · No precipitation expected in the next 12 hours.</p>}
-    {catalog?.status === 'ready' ? <>
-      {stale && <p role="status">Radar may be out of date</p>}
-      <div className="weather-radar-map" role="img"
+    {supported ? <>
+      <div className="weather-radar-map" role="group" aria-busy={!catalog}
         aria-label={`${future ? 'Precipitation forecast' : 'Observed radar'} near ${location || 'the forecast location'}`}>
-        {!mapError && <img key={area} className="weather-basemap" src={radarUrl + 'basemap' + area} alt="" onError={() => setMapError(true)} />}
-        {displayed !== undefined && <img src={source + '&time=' + displayed} alt="" />}
-        {!mapError && <img key={'labels' + area} className="weather-basemap" src={radarUrl + 'labels' + area} alt="" />}
-        <span className="weather-radar-pin">{!future && temperature ? temperature : <MapPin size={20} aria-hidden="true" />}</span>
+        {!catalog && <Skeleton label="Loading radar" />}
+        {catalog?.status === 'offline' && <p role="status">
+          {future ? 'Precipitation forecast map currently unavailable.' : 'Radar currently unavailable.'}
+        </p>}
+        {frames && <>
+          {!mapError && <img key={area} className="weather-basemap" src={radarUrl + 'basemap' + area} alt="" onError={() => setMapError(true)} />}
+          {displayed !== undefined && <img src={source + '&time=' + displayed} alt="" />}
+          {!mapError && <img key={'labels' + area} className="weather-basemap" src={radarUrl + 'labels' + area} alt="" />}
+          <span className="weather-radar-pin">{!future && temperature ? temperature : <MapPin size={20} aria-hidden="true" />}</span>
+          {stale && <small className="weather-radar-stale" role="status">Radar may be out of date</small>}
+        </>}
       </div>
-      {future ? <div className="weather-precipitation-key">
-        <span>Rain</span><span>Snow</span><span>Freezing rain</span><span>Sleet</span>
-      </div> : <div className="weather-legend">Weak <i /> Strong</div>}
+      <div className="weather-radar-slot">
+        <div className="weather-precipitation-key" aria-hidden={!future}>
+          <span>Rain</span><span>Snow</span><span>Freezing rain</span><span>Sleet</span>
+        </div>
+        <div className="weather-legend" aria-hidden={future}>Weak <i /> Strong</div>
+      </div>
       <div className="weather-radar-readout">
         {shownTime !== undefined && <time dateTime={new Date(shownTime).toISOString()}>
           {future ? 'Forecast' : 'Observed'} · {timestamp(shownTime)}
         </time>}
-        {imageError ? <div className="weather-station-heading">
+        {frames && (imageError ? <div className="weather-station-heading">
           <p role="status">The selected frame is unavailable.</p>
           <Button variant="quiet" onClick={() => setRetry(count => count + 1)}>Retry frame</Button>
         </div> : displayed === undefined ? <Skeleton label="Loading radar image" rows={1} />
-          : !future && frame?.echoes === false ? <small>No echoes in this frame</small> : null}
+          : future && run ? <small>Model run · {timestamp(run)}</small>
+          : frame?.echoes === false ? <small>No echoes in this frame</small> : null)}
         {mapError && <p role="status">Radar basemap unavailable.</p>}
       </div>
       <div className="weather-radar-controls">
-        {frames && frames.length > 1 && <>
-          <Button onClick={() => {
-            if (playing) setPlaying(false);
-            else {
-              if (!future || target === latest) setSelected(frames[0]);
-              setPlaying(true);
-            }
-          }}>{playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-            {playing ? 'Pause' : 'Play'}
-          </Button>
-          <input type="range" min="0" max={frames.length - 1} value={target === undefined ? 0 : frames.indexOf(target)}
-            aria-label={future ? 'Forecast time' : 'Radar time'} aria-valuetext={target === undefined ? undefined : timestamp(target)}
-            onChange={(event) => { setPlaying(false); setImageError(false); setSelected(frames[Number(event.currentTarget.value)]); }} />
-          <Button variant="quiet" onClick={() => switchPeriod(future)}>{future ? 'Start' : 'Latest'}</Button>
-        </>}
+        <Button disabled={!playable} onClick={() => {
+          if (playing) setPlaying(false);
+          else {
+            if (!future || target === latest) setSelected(frames?.[0]);
+            setPlaying(true);
+          }
+        }}>{playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+          {playing ? 'Pause' : 'Play'}
+        </Button>
+        <input type="range" disabled={!playable} min="0" max={playable ? frames.length - 1 : 1}
+          value={target === undefined || !frames ? 0 : frames.indexOf(target)}
+          aria-label={future ? 'Forecast time' : 'Radar time'} aria-valuetext={target === undefined ? undefined : timestamp(target)}
+          onChange={(event) => { setPlaying(false); setImageError(false); setSelected(frames?.[Number(event.currentTarget.value)]); }} />
+        <Button variant="quiet" disabled={!playable} onClick={() => switchPeriod(future)}>{future ? 'Start' : 'Latest'}</Button>
       </div>
-      <small>
-        {future && run ? `HRRR map · ${timestamp(run)} run · NOAA / Iowa State IEM` : 'NOAA / NWS'} · Natural Earth
-        {(showArrival || (future && dry)) && ' · Local forecast by Open-Meteo'}
-      </small>
-    </> : !catalog ? <Skeleton label="Loading radar" /> : <p role="status">{!supported
-      ? 'Radar is available for configured locations in the contiguous United States.'
-      : future ? 'Precipitation forecast map currently unavailable.' : 'Radar currently unavailable.'}</p>}
+      <div className="weather-radar-slot">
+        <small aria-hidden={future}>NOAA / NWS · Natural Earth{localCredit}</small>
+        <small aria-hidden={!future}>HRRR map · NOAA / Iowa State IEM · Natural Earth{localCredit}</small>
+      </div>
+    </> : <p role="status">Radar is available for configured locations in the contiguous United States.</p>}
   </>;
   return <Panel as="section" className="weather-station-panel weather-radar" aria-label="Radar">
     <header className="weather-station-heading"><h2>Radar</h2>
-      {catalog?.status === 'ready' && <Button shape="circle" variant="quiet" aria-label="Expand radar" onClick={() => changeView(true)}><Expand /></Button>}
+      {supported && <Button disabled={!frames} shape="circle" variant="quiet" aria-label="Expand radar" onClick={() => changeView(true)}><Expand /></Button>}
     </header>
     {expanded ? <WeatherSheet label="Radar" fullscreen onClose={() => changeView(false)}>{content}</WeatherSheet> : content}
   </Panel>;

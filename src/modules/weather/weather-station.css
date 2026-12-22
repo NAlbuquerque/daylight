@@ -62,13 +62,13 @@
   line-height: 1.02;
   letter-spacing: -.08em;
 }
+/* Keep the unit available to screen readers. */
 .weather-station-temperature span {
-  display: inline-block;
-  vertical-align: top;
-  margin: .28em 0 0 .08em;
-  color: var(--station-blue);
-  font-size: .36em;
-  letter-spacing: -.035em;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .weather-station-condition { font-size: var(--type-section-title); font-weight: var(--type-heading-weight); letter-spacing: -.02em; }
 .weather-station-condition svg { flex: none; width: clamp(21px, 4vw, 38px); height: auto; color: var(--station-blue); }
@@ -147,7 +147,7 @@
 .weather-radar-controls .ui-button { display: inline-flex; align-items: center; gap: 5px; min-height: var(--touch-target); }
 
 .weather-station-alerts { display: grid; gap: 8px; }
-.weather-alert-badge, .weather-station-alerts details {
+.weather-alert-badge, .weather-station-alerts > .weather-alert {
   --alert-surface: light-dark(#fff2db, #382b20);
   --alert-edge: light-dark(#e2b677, #85603a);
   --alert-text: light-dark(#703d13, #ffd09b);
@@ -155,18 +155,60 @@
   background: var(--alert-surface);
   border: 1px solid var(--alert-edge);
 }
-:is(.weather-alert-badge, .weather-station-alerts details):is([data-severity="Severe"], [data-severity="Extreme"]) {
+:is(.weather-alert-badge, .weather-station-alerts > .weather-alert):is([data-severity="Severe"], [data-severity="Extreme"]) {
   --alert-surface: light-dark(#ffebeb, #45272b);
   --alert-edge: light-dark(#df9b9c, #975057);
   --alert-text: light-dark(#842e35, #ffbfc4);
 }
-.weather-station-alerts details { border-radius: 14px; }
-.weather-station-alerts summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; cursor: pointer; list-style: none; padding: 12px; }
+.weather-alert { border-radius: 16px; overflow-wrap: anywhere; }
+.weather-station-alerts summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch-target);
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
 .weather-station-alerts summary::-webkit-details-marker { display: none; }
-.weather-station-alerts summary small { display: block; }
-.weather-station-alerts details[open] summary > svg:last-child { rotate: 180deg; }
-.weather-alert-details { display: grid; gap: 8px; padding: 0 12px 12px; overflow-wrap: anywhere; }
-.weather-alert-details p { white-space: pre-line; }
+.weather-station-alerts summary svg { flex: none; }
+.weather-station-alerts details[open] > summary > svg:last-child { rotate: 180deg; }
+.weather-alert > summary { padding: 14px clamp(12px, 2vw, 24px); }
+.weather-alert > summary > span { flex: 1; }
+.weather-alert-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.weather-alert-title small {
+  font-size: var(--type-supporting);
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: var(--radius-pill);
+  padding: 2px 10px;
+}
+.weather-alert-timing { display: block; margin-top: 4px; font-size: var(--type-list); }
+.weather-alert-details {
+  background: var(--station-panel);
+  border-radius: 0 0 15px 15px;
+  border-top: 1px solid var(--alert-edge);
+  padding-inline: clamp(14px, 2.5vw, 32px);
+  color: var(--station-text);
+  line-height: 1.5;
+}
+.weather-alert-details > * { padding-block: 16px; }
+.weather-alert-details > * + * { border-top: 1px solid var(--station-line); }
+.weather-alert-details h3 { font: inherit; font-weight: var(--type-heading-weight); margin: 0; }
+.weather-alert-details p + p, .weather-alert-disclosure[open] > p:first-of-type { margin-top: .65em; }
+.weather-alert-action, .weather-alert-details footer { display: flex; gap: 6px 16px; align-items: center; flex-wrap: wrap; }
+.weather-alert-action h3 { display: flex; gap: 8px; align-items: center; color: var(--alert-text); }
+.weather-alert-action strong { font-size: var(--type-list); color: var(--station-muted); }
+.weather-alert-action > div { flex-basis: 100%; }
+.weather-alert-section { display: grid; gap: 4px 20px; }
+@media (min-width: 800px) {
+  .weather-alert-section { grid-template-columns: minmax(9em, 18%) minmax(0, 1fr); }
+}
+.weather-alert-details footer { justify-content: space-between; color: var(--station-muted); font-size: var(--type-list); }
+.weather-alert-disclosure { padding-block: 6px; }
+.weather-alert-disclosure[open] { padding-bottom: 18px; }
+.weather-alert-disclosure summary { color: var(--station-blue); font-weight: 600; }
+.weather-alert-original { white-space: pre-wrap; font-size: var(--type-list); }
 .weather-alert-badge { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 6px; border-radius: 8px; font-size: var(--type-supporting); line-height: 1.2; }
 .weather-alert-badge svg { flex: none; }
 .weather-alert-badge span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -362,3 +404,33 @@
 .weather-precipitation-key span:nth-child(2)::before { background: #278bb0; }
 .weather-precipitation-key span:nth-child(3)::before { background: #ec6745; }
 .weather-precipitation-key span:nth-child(4)::before { background: #8461ae; }
+
+/* Let the taller legend and source line size both timelines, including at large text sizes. */
+.weather-radar-slot { display: grid; align-items: center; }
+.weather-radar-slot > * { grid-area: 1 / 1; }
+.weather-radar-slot > [aria-hidden="true"] { visibility: hidden; }
+.weather-radar-map > :is(.ui-skeleton, p) {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 80%;
+  height: fit-content;
+  text-align: center;
+  color: var(--station-muted);
+}
+.weather-radar-stale {
+  position: absolute;
+  inset: auto auto 8px 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--station-panel);
+}
+
+.weather-radar, .weather-sheet[data-fullscreen="true"] > div { container-type: inline-size; }
+@container (width < 21em) {
+  .weather-radar-readout {
+    min-height: calc(2lh + 6px);
+    align-content: start;
+  }
+  .weather-radar-readout time { width: 100%; }
+}
