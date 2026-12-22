@@ -1,0 +1,112 @@
+---
+import Layout from '../Layout.astro';
+import { Image } from 'astro:assets';
+import { ArrowRight, ChevronDown, Cpu, Monitor, Smartphone, HardDrive } from '@lucide/astro';
+import { tour } from '../tour';
+const hardware = [
+  [
+    Cpu,
+    'Raspberry Pi 5',
+    'The Pi runs Daylight and stores your layout and settings at home. Add a compatible power supply.',
+  ],
+  [
+    Monitor,
+    'Portrait touchscreen',
+    'Connect HDMI for video and USB for touch. Daylight is designed around a 24.5-inch, 1440 × 2560 display.',
+  ],
+  [
+    HardDrive,
+    'microSD card',
+    'Install Raspberry Pi OS (64-bit) with Desktop. Have a keyboard handy for first boot.',
+  ],
+  [
+    Smartphone,
+    'Phone on home Wi-Fi',
+    'For remote management, scan the wall’s QR code with a phone on the same network. Enter your edit PIN to open the console.',
+  ],
+] as const;
+---
+
+<Layout
+  title="Daylight — A family dashboard for Raspberry Pi"
+  description="Build a shared touchscreen for your family calendar, weather, meals, music and home controls with Daylight and Raspberry Pi 5."
+>
+  <section class="sky">
+    <div class="wrap hero">
+      <div>
+        <h1>
+          Your family’s day,
+          <br />
+          at a glance.
+        </h1>
+        <p>
+          Daylight turns a Raspberry Pi and a touchscreen into a shared home for your calendar, weather, meals
+          and music.
+        </p>
+        <div class="actions">
+          <a class="button" href="#features">
+            Explore features <ArrowRight size={19} />
+          </a>
+          <a class="button secondary" href="#hardware">
+            What you’ll need
+          </a>
+        </div>
+      </div>
+      <Image
+        class="device"
+        src={tour[0].image}
+        alt={tour[0].alt}
+        quality={92}
+        loading="eager"
+        fetchpriority="high"
+      />
+    </div>
+  </section>
+  <section id="features" class="wrap block">
+    <h2>Life on the wall</h2>
+    <div class="tour">
+      {tour.map(({ name, icon: Icon, text, image, alt, id }, i) => (
+        <details name="tour" open={i === 0}>
+          <summary>
+            <Icon /> {name} <ChevronDown size={20} />
+          </summary>
+          <p>{text}</p>
+          <a href={'/help/#' + id}>
+            Read the guide <ArrowRight size={16} />
+          </a>
+          <a class="preview" href={image.src} aria-label={'Enlarge ' + name}>
+            <Image src={image} alt={alt} width={800} />
+          </a>
+        </details>
+      ))}
+    </div>
+  </section>
+  <section id="hardware">
+    <div class="wrap block">
+      <h2>What you’ll need</h2>
+      <p>
+        Daylight is software you install on your own hardware. Connected services like Sonos and Home
+        Assistant are optional.
+      </p>
+      <div class="kit">
+        {hardware.map(([Icon, title, text]) => (
+          <article>
+            <Icon size={30} />
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </article>
+        ))}
+      </div>
+      <a class="button" href="/help/#setup">
+        Set up Daylight <ArrowRight size={18} />
+      </a>
+    </div>
+  </section>
+</Layout>
+<script>
+  for (const summary of document.querySelectorAll('.tour summary')) {
+    summary.addEventListener('click', (event) => {
+      if (summary.parentElement?.hasAttribute('open')) event.preventDefault();
+    });
+  }
+</script>

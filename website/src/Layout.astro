@@ -1,0 +1,43 @@
+---
+import { ArrowUpRight } from '@lucide/astro';
+import './site.css';
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" href="/horizon.svg" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <a href="/" class="brand">
+          <img src="/horizon.svg" width="38" height="38" alt="" />
+          Daylight
+        </a>
+        <a href="/#features">Features</a>
+        <a href="/#hardware">Hardware</a>
+        <a href="/help/">Help</a>
+        <a class="button" href="/help/#setup">
+          Get started <ArrowUpRight size={18} />
+        </a>
+      </nav>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="/">
+        <img src="/horizon.svg" width="30" height="30" alt="" />
+        Daylight
+      </a>
+      <a href="/#hardware">Hardware</a>
+      <a href="/help/">Help guide</a>
+    </footer>
+  </body>
+</html>
