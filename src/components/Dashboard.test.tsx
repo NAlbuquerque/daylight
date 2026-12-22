@@ -269,7 +269,10 @@ it('prepares the briefing before a tap and shows hourly details without another 
     act(() => action('Summary').click());
     expect(host.querySelector('.briefing-body')?.textContent).toContain('Puddle patrol');
     act(() => action('Hourly weather').click());
-    expect(host.querySelector('dialog')?.textContent).toContain('90% chance');
+    const card = host.querySelector('.briefing-hours li[aria-current="time"]');
+    expect(card?.querySelector('time')?.textContent).toBeTruthy();
+    expect(card?.querySelector('[aria-label="90% chance of precipitation"]')?.textContent).toBe('90%');
+    expect(card?.querySelector('strong')).toBeNull();
     act(() => action('Weather').click());
     expect(openWeather).toHaveBeenCalledOnce();
     expect(request).toHaveBeenCalledTimes(2);

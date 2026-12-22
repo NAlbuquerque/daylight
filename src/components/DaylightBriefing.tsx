@@ -1,5 +1,7 @@
-import { Bell, CalendarDays, CloudSun, PartyPopper, TriangleAlert, Umbrella, Utensils } from 'lucide-react';
+import { Bell, CalendarDays, CloudSun, Droplet, PartyPopper, TriangleAlert, Umbrella, Utensils } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import type { BriefingHour } from '../agent/briefing';
+import { ConditionIcon } from '../modules/weather/ConditionIcon';
 import type { BriefingTip } from '../agent/tips';
 import { DialogPanel } from '../ui/Panel';
 import { Button, DialogCloseButton } from '../ui/Controls';
@@ -10,13 +12,32 @@ const icons = { plan: CalendarDays, meal: Utensils, rain: Umbrella, weather: Clo
 interface Props {
   bubble: HTMLButtonElement;
   lines: string[];
-  hourly: string[];
+  hourly: BriefingHour[];
   summary?: BriefingTip[];
   preparedAt?: string;
   preparing: boolean;
   onOpenCalendar?: () => void;
   onOpenWeather?: () => void;
   onClose: () => void;
+}
+
+function HourlyForecast({ hourly }: Pick<Props, 'hourly'>) {
+  return <ol className="briefing-hours" aria-label="Hourly forecast">
+    {hourly.map(hour => (
+      <li key={hour.time} aria-current={hour.current ? 'time' : undefined}>
+        <time dateTime={new Date(hour.time).toISOString()}>{hour.label}</time>
+        <ConditionIcon condition={hour.condition} night={hour.night} />
+        {hour.temperature && <strong>{hour.temperature}</strong>}
+        {hour.precipitation !== undefined && (
+          <span role="img" aria-label={hour.precipitation + '% chance of precipitation'}>
+            <Droplet size="1em" fill="currentColor" aria-hidden="true" />
+            {hour.precipitation}%
+            <i style={{ width: hour.precipitation + '%' }} />
+          </span>
+        )}
+      </li>
+    ))}
+  </ol>;
 }
 
 function animateBubble(panel: HTMLDialogElement, closing = false) {
@@ -86,13 +107,13 @@ export function DaylightBriefing({ bubble, lines, hourly, summary, preparedAt, p
       </form>
       <div className="briefing-body" aria-live="polite" key={view}>
         {preparing && !hours && <p>Preparing your summary…</p>}
-        {tips ? <ul className="briefing-tips">{tips.map(({ topic, title, text }, index) => {
+        {hours ? <HourlyForecast hourly={hourly} /> : tips ? <ul className="briefing-tips">{tips.map(({ topic, title, text }, index) => {
           const Icon = icons[topic];
           return <li key={index} data-topic={topic}>
             <span aria-hidden="true"><Icon size={24} /></span>
             <div><strong>{title}</strong><p>{text}</p></div>
           </li>;
-        })}</ul> : lines.length > 1 ? <ul>{(hours ? hourly : lines.slice(1)).map((line, index) => <li key={index}>{line}</li>)}</ul>
+        })}</ul> : lines.length > 1 ? <ul>{lines.slice(1).map((line, index) => <li key={index}>{line}</li>)}</ul>
           : <p>No updates yet today.</p>}
       </div>
       <div className="briefing-actions">

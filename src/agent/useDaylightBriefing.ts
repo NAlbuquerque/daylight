@@ -16,7 +16,7 @@ export function useDaylightBriefing(time: Date, sources: BriefingSources, active
   const key = active && enabled && lines.length > 1 ? revision : '';
   // A delayed refresh needs the latest details without restarting on every weather poll.
   const details = useRef<string[]>([]);
-  useEffect(() => { details.current = [...lines, ...hourly]; }, [lines, hourly]);
+  useEffect(() => { details.current = [...lines, ...hourly.map(hour => hour.line)]; }, [lines, hourly]);
 
   useEffect(() => {
     if (!active) return;

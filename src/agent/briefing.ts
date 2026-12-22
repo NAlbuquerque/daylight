@@ -2,7 +2,7 @@ import { Temporal } from 'temporal-polyfill';
 import type { RegionalPreferences } from '../domain/dashboard';
 import { formatTemperature, formatTime } from '../lib/format';
 import { mealSlots, type MealPlan } from '../modules/meals/plan';
-import { weatherConditions, type WeatherData } from '../modules/weather/forecast';
+import { weatherConditions, type HourlyWeather, type WeatherData } from '../modules/weather/forecast';
 import { calendarPreference, type CalendarSnapshot } from '../modules/today/events';
 import type { TodaySettings } from '../modules/today/settings';
 
@@ -13,6 +13,13 @@ export interface BriefingSources {
   weather?: WeatherData;
   meals?: MealPlan;
   countdowns?: { deadline: number; event: { title: string } }[];
+}
+
+export interface BriefingHour extends Pick<HourlyWeather, 'time' | 'condition' | 'night' | 'precipitation'> {
+  label: string;
+  temperature?: string;
+  current: boolean;
+  line: string;
 }
 
 function title(text: string) {
@@ -31,7 +38,7 @@ export function todayBriefing(now: Date, { preferences, settings, calendar, weat
   const changes: string[] = [];
   const heading = new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'full' }).format(now);
   const lines = [heading + ' · ' + formatTime(now, preferences)];
-  const hourly: string[] = [];
+  const hourly: BriefingHour[] = [];
   if (!weather?.alertsUnavailable) {
     for (const alert of weather?.alerts?.filter(a => !a.endsAt || a.endsAt > now.getTime()).slice(0, 5) ?? []) {
       const warning = `Weather alert · ${title(alert.event)} (${alert.severity})`;
@@ -50,11 +57,13 @@ export function todayBriefing(now: Date, { preferences, settings, calendar, weat
       (day.low === undefined ? '' : `, low ${temp(day.low)}`));
     for (const hour of weather.station?.hourly ?? []) {
       if (hour.time + 3_600_000 <= now.getTime() || hour.time >= end) continue;
-      const details = [
-        hour.temperature === undefined ? '' : temp(hour.temperature),
-        hour.precipitation === undefined ? '' : hour.precipitation + '% chance of precipitation',
-      ].filter(Boolean);
-      if (details.length) hourly.push([formatTime(new Date(hour.time), preferences), ...details].join(' · '));
+      const { time, condition, night, precipitation } = hour;
+      if (hour.temperature === undefined && precipitation === undefined) continue;
+      const label = formatTime(new Date(time), preferences);
+      const temperature = hour.temperature === undefined ? undefined : temp(hour.temperature);
+      const chance = precipitation === undefined ? undefined : precipitation + '% chance of precipitation';
+      hourly.push({ time, condition, night, precipitation, label, temperature, current: time <= now.getTime(),
+        line: [label, temperature, chance].filter(Boolean).join(' · ') });
     }
     if (weather.rainExpectedBy && weather.rainExpectedBy > now.getTime() && weather.rainExpectedBy < end) {
       lines.push('Rain expected by ' + formatTime(new Date(weather.rainExpectedBy), preferences));

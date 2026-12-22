@@ -29,7 +29,8 @@ it('uses the wall date and only shares relevant, fresh fields', () => {
   expect(text).toContain('86°F');
   expect(text).not.toMatch(/private|stale|hidden|tomorrow/);
   expect(hourly).toHaveLength(1);
-  expect(hourly[0]).toContain('80%');
+  expect(hourly[0]).toMatchObject({ precipitation: 80, current: true, temperature: undefined });
+  expect(hourly[0].line).toContain('80% chance of precipitation');
 });
 
 it('omits stale sources and keeps the same revision between minute ticks', () => {

@@ -3,8 +3,8 @@ import type { RegionalPreferences } from '../../domain/dashboard';
 import { formatTemperature, formatTime, formatWind } from '../../lib/format';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
-import { Moon, Sun } from 'lucide-react';
-import { weatherConditions, type ForecastDay, type HourlyWeather } from './forecast';
+import { ConditionIcon } from './ConditionIcon';
+import type { ForecastDay, HourlyWeather } from './forecast';
 
 const metrics = [
   { id: 'temperature', label: 'Temperature' },
@@ -15,13 +15,6 @@ const metrics = [
   { id: 'uvIndex', label: 'UV' },
 ] as const;
 type Metric = typeof metrics[number]['id'];
-
-export function ConditionIcon({ condition, night }: Pick<HourlyWeather, 'condition' | 'night'>) {
-  if (!condition) return null;
-  const Icon = weatherConditions[condition].Icon ?? (night ? Moon : Sun);
-  return <Icon className="weather-symbol" data-kind={night && condition === 'sunny' ? 'night' : condition}
-    role="img" aria-label={night && condition === 'sunny' ? 'Clear' : weatherConditions[condition].label} />;
-}
 
 export function HourlyWeatherChart({ hours, preferences, day }: {
   hours: HourlyWeather[]; preferences: RegionalPreferences; day?: ForecastDay;

@@ -168,7 +168,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'dashboard-pet',
     title: 'Dashboard pet',
-    summary: 'The pet floats in the bottom right as you scroll the dashboard. Tap it to make it jump. Tap the speech bubble for a few tips about today. Choose Details or Hourly weather to see more. Automatic summaries refresh at 6 AM, noon, 4 PM and 8 PM when enabled. Changes to plans, meals or weather hazards can refresh the summary sooner. It looks around and bobs along to music. It follows visible modules. Weather alerts come first, followed by Leave now reminders, countdowns within the hour, and celebrations. During the day it also notices rain and Sonos playback. The nearest Countdown event sets its hat. It gets sleepy at 9 PM and sleeps from 10 PM to 7 AM.',
+    summary: 'The pet floats in the bottom right as you scroll the dashboard. Tap it to make it jump. Tap the speech bubble for a few tips about today. Choose Details for the full briefing. Tap Hourly weather to compare conditions, temperatures, and precipitation chances for the rest of today. Automatic summaries refresh at 6 AM, noon, 4 PM and 8 PM when enabled. Changes to plans, meals or weather hazards can refresh the summary sooner. It looks around and bobs along to music. It follows visible modules. Weather alerts come first, followed by Leave now reminders, countdowns within the hour, and celebrations. During the day it also notices rain and Sonos playback. The nearest Countdown event sets its hat. It gets sleepy at 9 PM and sleeps from 10 PM to 7 AM.',
   },
   {
     id: 'next-up',

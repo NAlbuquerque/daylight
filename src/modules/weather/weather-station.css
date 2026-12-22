@@ -205,10 +205,6 @@
 .weather-station-current[data-sky="sunny"] { --sky: light-dark(#fff4ce, #524233); }
 .weather-station-current:is([data-sky="storm"], [data-sky="rain"]) { --sky: light-dark(#c2d6f0, #374361); }
 .weather-station-current[data-sky="night"] { --sky: light-dark(#ccd2f1, #151c37); }
-.weather-symbol { color: var(--station-blue); width: 1.45em; height: 1.45em; vertical-align: middle; }
-.weather-symbol[data-kind="sunny"] { color: light-dark(#cf8100, #ffcb50); fill: #ffc857; }
-.weather-symbol[data-kind="cloudy"] { color: var(--station-muted); }
-.weather-symbol[data-kind="storm"] { color: light-dark(#7657af, #c8afff); }
 .weather-station-panel { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .weather-strip {
   display: grid;

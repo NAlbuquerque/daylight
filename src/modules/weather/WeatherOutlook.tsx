@@ -5,7 +5,8 @@ import { formatTemperature, formatTime, formatWind } from '../../lib/format';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { type ForecastDay, weatherConditions } from './forecast';
-import { ConditionIcon, HourlyWeatherChart } from './HourlyWeatherChart';
+import { ConditionIcon } from './ConditionIcon';
+import { HourlyWeatherChart } from './HourlyWeatherChart';
 import { WeatherSheet } from './WeatherSheet';
 
 function temperatureColor(value: number) {

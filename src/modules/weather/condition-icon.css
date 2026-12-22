@@ -1,0 +1,4 @@
+.weather-symbol { color: var(--station-blue, var(--accent)); width: 1.45em; height: 1.45em; vertical-align: middle; }
+.weather-symbol[data-kind="sunny"] { color: light-dark(#cf8100, #ffcb50); fill: #ffc857; }
+.weather-symbol[data-kind="cloudy"] { color: var(--station-muted, var(--text-muted)); }
+.weather-symbol[data-kind="storm"] { color: light-dark(#7657af, #c8afff); }
