@@ -527,9 +527,9 @@ span.sonos-speaker-icon {
 .sonos-notes p { font: 500 calc(var(--type-body) * 1.35)/1.19 Georgia, serif; margin-top: 5px; }
 @media (min-width: 760px) {
   .sonos-program:has(.sonos-queue[data-expanded="false"] + .sonos-notes) {
-    grid-template-columns: minmax(0, 1fr) clamp(290px, 32vi, 420px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .sonos-queue[data-expanded="false"] + .sonos-notes { aspect-ratio: 1; width: 100%; align-self: center; }
+  .sonos-queue[data-expanded="false"] .sonos-queue-heading { display: grid; gap: 2px; }
 }
 .sonos-queue {
   grid-template-rows: auto 1fr;
@@ -551,7 +551,11 @@ span.sonos-speaker-icon {
 .sonos-queue-actions .ui-button[data-shape="circle"] { justify-content: center; }
 .sonos-queue-actions [aria-expanded="true"] svg { rotate: 180deg; }
 .sonos-queue-pages { justify-content: flex-end; margin-block-end: 8px; }
-.sonos-queue[data-expanded="false"] .sonos-queue-body { min-block-size: calc(var(--sonos-queue-row-size) * 3 + 4px); }
+/* Let the notes set extra height without the preview rows resizing their own container. */
+.sonos-queue[data-expanded="false"] .sonos-queue-body {
+  contain: size;
+  min-block-size: calc((var(--sonos-queue-row-size) + 2px) * var(--queue-rows) - 2px);
+}
 .sonos-queue-tracks { display: flow-root; }
 .sonos-queue-list {
   display: grid;

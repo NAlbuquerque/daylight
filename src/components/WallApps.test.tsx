@@ -675,8 +675,8 @@ it('follows the playing queue track across pages and lets the user return after 
   await render('track-38');
   expect(page()).toBe(39);
   expect(playing()).toBeUndefined();
-  expect(container.textContent).toContain('Track 41');
-  expect(container.querySelectorAll('ol li')).toHaveLength(3);
+  expect(container.textContent).toContain('Track 43');
+  expect(container.querySelectorAll('ol li')).toHaveLength(5);
   expect(container.textContent).toContain('Track 38 of 75');
 
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-expanded="false"]')!.click());
@@ -698,7 +698,7 @@ it('follows the playing queue track across pages and lets the user return after 
   expect(playing()).toContain('Track 65');
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-expanded="true"]')!.click());
   expect(page()).toBe(66);
-  expect(container.querySelectorAll('ol li')).toHaveLength(3);
+  expect(container.querySelectorAll('ol li')).toHaveLength(5);
   current = 75;
   await render('track-75');
   expect(container.textContent).toContain('End of queue.');
