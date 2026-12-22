@@ -34,7 +34,7 @@ export function HomeCard({ door, preferences, snapshot, settings, controls, onOp
         {delivery ? <Button className="home-package" onClick={door?.open} aria-label="Package at the front door. Open camera">
           {delivery.image && <img alt="" src={deliveryImage(delivery.at)} />}
           <Package size={22} aria-hidden="true" /><span>{door?.status.offline ? 'Last known' : 'Package'} <time>{formatTime(new Date(delivery.at), preferences)}</time></span>
-        </Button> : <h2>Climate &amp; lights</h2>}
+        </Button> : <h2>{snapshot?.status === 'ready' && !snapshot.lights.length ? 'Climate' : 'Climate & lights'}</h2>}
         {onOpen && <Button id={openId} className="indoor-home-open" shape="circle" variant="quiet" aria-label="Open Home app"
           inert={!showOpen} onClick={() => { setShowOpen(false); onOpen(); }}>
           <ArrowUpRight size={18} aria-hidden="true" />

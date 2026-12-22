@@ -95,10 +95,7 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
         { id: 'climate.hall', name: 'Hallway Nest', kind: 'thermostat', room: 'Hallway', value: 20.6, target: 21.1, mode: 'heating' },
         { id: 'sensor.hall_humidity', name: 'Hall humidity', kind: 'humidity', value: 46 },
       ],
-      lights: [
-        { id: 'light.living_room', name: 'Living room', on: true },
-        { id: 'light.kitchen', name: 'Kitchen', on: false },
-      ],
+      lights: [],
     }, thermostatHistory: {
       end: Date.parse('2026-12-05T10:00:00-05:00'),
       activity: [

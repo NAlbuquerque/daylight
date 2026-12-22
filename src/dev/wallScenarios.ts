@@ -1,7 +1,7 @@
 export const wallScenarios = {
   weather: { clear: 'Clear', rain: 'Rain', snow: 'Snow', alert: 'Severe weather alert', stale: 'Stale forecast', offline: 'Offline' },
   calendar: { everyday: 'Everyday', family: 'Family profiles', busy: 'Busy and overlapping', long: 'Long event title', travel: 'Upcoming trip', alerts: 'Reminders due now', empty: 'Empty', partial: 'One calendar unavailable', offline: 'Offline' },
-  home: { ready: 'Thermostat and lights', offline: 'Offline', off: 'Unconfigured' },
+  home: { ready: 'Thermostat', package: 'Package delivered', offline: 'Offline', off: 'Unconfigured' },
   sonos: { playing: 'Playing', playlist: 'Playlist · every 12 seconds', paused: 'Paused', offline: 'Offline', off: 'Unconfigured' },
   network: { instant: 'Instant', slow: 'Slow (1.5 seconds)' },
 } as const;

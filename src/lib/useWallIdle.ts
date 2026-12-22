@@ -2,13 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 
 const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'click'] as const;
 
-export function useWallIdle(delayMs: number | undefined) {
+export function useWallIdle(delayMs: number | undefined, wakeUntil?: number) {
   const [idleDelay, setIdleDelay] = useState<number>();
   const dismiss = useCallback(() => setIdleDelay(undefined), []);
   const active = delayMs !== undefined && idleDelay === delayMs;
 
   useEffect(() => {
     if (delayMs === undefined) return;
+    if (active && wakeUntil !== undefined && wakeUntil > Date.now()) {
+      dismiss();
+      return;
+    }
     const delay = delayMs;
     let deadline = 0;
     let timer: number | undefined;
@@ -57,7 +61,7 @@ export function useWallIdle(delayMs: number | undefined) {
       for (const event of activityEvents) document.removeEventListener(event, noteActivity, true);
       window.clearTimeout(timer);
     };
-  }, [active, delayMs]);
+  }, [active, delayMs, dismiss, wakeUntil]);
 
   // A delay change or disabling the feature also ends an active session.
   if (idleDelay !== undefined && idleDelay !== delayMs) setIdleDelay(undefined);

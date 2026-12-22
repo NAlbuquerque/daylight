@@ -56,7 +56,7 @@ async function saveLayout(change: LayoutChange) {
   return { ok: response.ok, status: response.status, latest, error: result.error };
 }
 
-export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
+export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; mockDeliveryAt?: number } = {}) {
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const [wallOverlays, setWallOverlays] = useState<HTMLDivElement | null>(null);
   const [cached] = useState(() => mockWall ? defaultConfiguration : loadConfiguration());
@@ -127,10 +127,14 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
     : baseConfiguration;
   const moduleSettings = { ...(saved?.configuration ?? cached).moduleSettings, ...settingsDraft?.changes };
   const needsSettingsPin = !!saved?.requiresPin && !unlocked;
-  const frontDoor = useFrontDoor(!mockWall);
+  const frontDoor = useFrontDoor(!mockWall, mockDeliveryAt);
   const applied = saved?.configuration ?? cached;
   const screenSaver = applied.screenSaver;
-  const idle = useWallIdle(!mockWall && onWall && screenSaver?.enabled ? screenSaver.delayMinutes * 60_000 : undefined);
+  const deliveryNotice = frontDoor.status.delivery?.notice;
+  const idle = useWallIdle(
+    !mockWall && onWall && screenSaver?.enabled ? screenSaver.delayMinutes * 60_000 : undefined,
+    deliveryNotice && deliveryNotice + 10_000,
+  );
   const wallVisible = !idle.active;
   const weather = useWeather(wallVisible);
   const homeVisible = wallVisible && (wallApp === 'home' || (wallApp === 'dashboard'
@@ -430,7 +434,7 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
   return (
     <>
       {!mockWall && <WallVideo blocked={settingsOpen || !!frontDoor.view} onOpen={idle.dismiss} />}
-      {frontDoor.view && <FrontDoor ringing={frontDoor.view.ringing} onClose={frontDoor.close}>
+      {frontDoor.view && <FrontDoor mock={mockWall} ringing={frontDoor.view.ringing} onClose={frontDoor.close}>
         {frontDoor.status.delivery && <DeliveryPanel delivery={frontDoor.status.delivery} preferences={applied.regionalPreferences}
           collect={frontDoor.collect} failed={frontDoor.failed} offline={frontDoor.status.offline} />}
       </FrontDoor>}

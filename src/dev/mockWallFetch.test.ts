@@ -20,14 +20,17 @@ test('combines validated scenarios and keeps API reads inside the mock wall', as
   expect(await (await mock('/src/main.tsx')).text()).toBe('asset');
 });
 
-test('mock light, playback, and layout edits stay in one preview session', async () => {
+test.each(['ready', 'package'] as const)('shows climate without light controls in the %s preview', async (home) => {
+  const mock = createMockWallFetch({ ...defaultWallScenarios, home }, origin, vi.fn());
+  expect(await (await mock('/api/home-assistant')).json()).toMatchObject({
+    status: 'ready', readings: expect.arrayContaining([expect.objectContaining({ kind: 'thermostat' })]), lights: [],
+  });
+});
+
+test('mock playback and layout edits stay in one preview session', async () => {
   const forward = vi.fn();
   const mock = createMockWallFetch(defaultWallScenarios, origin, forward);
   const other = createMockWallFetch(defaultWallScenarios, origin, forward);
-  const light = '/api/home-assistant?action=off&light=light.kitchen';
-  expect((await mock(light, { method: 'POST' })).ok).toBe(true);
-  expect(await (await mock(light)).json()).toMatchObject({ lights: [{ on: false }, { on: false }] });
-  expect(await (await other(light)).json()).toMatchObject({ lights: [{ on: true }, { on: false }] });
   expect((await mock('/api/sonos?action=Pause', { method: 'POST' })).status).toBe(204);
   expect(await (await mock('/api/sonos')).json()).toMatchObject({ transport: 'PAUSED_PLAYBACK' });
   expect(await (await other('/api/sonos')).json()).toMatchObject({ transport: 'PLAYING' });

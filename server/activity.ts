@@ -38,14 +38,14 @@ export function openActivity(database: DatabaseSync) {
 
   function logger(source: ActivitySource) {
     return {
-      log(level: LogLevel, message: string) {
-        insertLog.run(source, message, level, Date.now());
+      log(level: LogLevel, message: string, createdAt = Date.now()) {
+        insertLog.run(source, message, level, createdAt);
         trimLogs.run();
       },
-      push(message: string, lifetime: EventLifetime, conditionKey?: string) {
+      push(message: string, lifetime: EventLifetime, conditionKey?: string, createdAt = Date.now()) {
         const now = Date.now();
         prune.run(now);
-        insertEvent.run(source, message, lifetime, now, lifetime === 'momentary' ? now + 60_000 : null, conditionKey ?? null);
+        insertEvent.run(source, message, lifetime, createdAt, lifetime === 'momentary' ? now + 60_000 : null, conditionKey ?? null);
       },
       resolve(conditionKey: string) {
         resolveEvent.run(Date.now(), source, conditionKey);

@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { EventEmitter } from 'node:events';
 import type { ServerResponse } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
+import { openActivity } from './activity';
 import { cameraStills, doorMonitor, openDeliveries } from './front-door';
 
 const connection = { base: 'http://home.test', token: 'test', cameraId: 'camera.door' };
@@ -69,6 +70,7 @@ it('shares one HA subscription, holds delivery across the falling edge and clear
     change('doorbell_pushed', 'on', at);
     expect(clients[0].write).toHaveBeenCalledWith(expect.stringContaining('event: ring'));
     change('package_delivered', 'on', at);
+    change('package_retrieved', 'on', at + 1);
     change('package_delivered', 'off', at + 10);
     await Promise.resolve();
     expect(store.current(connection.cameraId)).toEqual({ at, image: true });
@@ -78,8 +80,48 @@ it('shares one HA subscription, holds delivery across the falling edge and clear
     change('package_retrieved', 'on', at + 100);
     expect(store.current(connection.cameraId)).toBeNull();
     expect(store.photo(connection.cameraId, at)).toBeUndefined();
+
+    // An initial state can arrive during a delivery before Recorder has it.
+    socket.emit({ a: { [prefix + 'package_delivered']: { s: 'on', lc: (at + 200) / 1000 } } });
+    await Promise.resolve();
+    expect(store.current(connection.cameraId)?.at).toBe(at + 200);
+    expect(clients[0].write).toHaveBeenCalledWith(expect.stringContaining('"notice":' + (at + 200)));
+    expect(still).toHaveBeenCalledTimes(2);
   } finally {
     clients.forEach(client => client.emit('close'));
+    db.close();
+  }
+});
+
+it('logs accepted changes once and keeps the Home event separate from collection', () => {
+  const db = new DatabaseSync(':memory:');
+  const activity = openActivity(db);
+  const store = openDeliveries(db, activity);
+  const camera = connection.cameraId;
+  try {
+    store.event(camera, 1000, true);
+    store.event(camera, 1000, true);
+    store.event(camera, 1001, false);
+    expect(activity.snapshot().events).toMatchObject([{ source: 'home', createdAt: 1000, dismissedAt: null }]);
+    activity.dismiss(activity.snapshot().events[0].id);
+    expect(store.current(camera)?.at).toBe(1000);
+    expect(store.collect(camera, 1000)).toBe(true);
+    expect(store.collect(camera, 1000)).toBe(false);
+    store.event(camera, 1000, true);
+    expect(store.current(camera)).toBeNull();
+    store.event(camera, 2000, true);
+    store.event(camera, 3000, false);
+    expect(activity.snapshot().events.every(event => event.dismissedAt)).toBe(true);
+    expect(activity.snapshot().logs).toMatchObject([
+      { message: 'Package retrieved from the front door.', createdAt: 3000 },
+      { message: 'Package delivered at the front door.', createdAt: 2000 },
+      { message: 'Package marked collected.' },
+      { message: 'Package delivered at the front door.', createdAt: 1000 },
+    ]);
+    store.event(camera, 4001, false);
+    store.event(camera, 4000, true);
+    expect(store.current(camera)?.at).toBe(4000);
+  } finally {
     db.close();
   }
 });

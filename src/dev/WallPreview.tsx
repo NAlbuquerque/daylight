@@ -183,6 +183,9 @@ export function WallPreview() {
                   </label>
                 ))}
               </div>
+              {preview.scenarios.home === 'package' && <Button onClick={() => updatePreview(true, preview.scenarios)}>
+                Replay delivery
+              </Button>}
               <p>Edits stay in this preview and reset when scenarios change.</p>
               <Button variant="quiet" onClick={() => updatePreview(true, defaultWallScenarios)}>Reset mock data</Button>
             </>}

@@ -4,9 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 
 const endpoint = '/api/home-assistant';
 
-export function useFrontDoor(active: boolean) {
+export function useFrontDoor(active: boolean, mockDeliveryAt?: number) {
   const [config, setConfig] = useState<{ enabled: boolean; doorbell: boolean }>();
-  const [status, setStatus] = useState<DoorStatus>({ sensors: {} });
+  const [status, setStatus] = useState<DoorStatus>(() => ({
+    sensors: {},
+    delivery: !active && mockDeliveryAt ? { at: mockDeliveryAt, notice: mockDeliveryAt, image: false } : undefined,
+  }));
   const [error, setError] = useState<number>();
   const [view, setView] = useState<{ ringing: boolean }>();
   useEffect(() => {
@@ -54,9 +57,9 @@ export function useFrontDoor(active: boolean) {
     if (!at) return;
     setError(undefined);
     try {
-      await collectDelivery(at);
+      if (active) await collectDelivery(at);
       setStatus(current => current.delivery?.at === at ? { ...current, delivery: null } : current);
     } catch { setError(at); }
   };
-  return { view, status, collect, failed: !!at && error === at, open: config?.enabled ? open : undefined, close: () => setView(undefined) };
+  return { view, status, collect, failed: !!at && error === at, open: config?.enabled || (!active && mockDeliveryAt) ? open : undefined, close: () => setView(undefined) };
 }

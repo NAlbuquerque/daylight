@@ -55,8 +55,9 @@ if (import.meta.env.DEV && view === 'modules') {
 } else if (import.meta.env.DEV && query.get('mock-wall') === '1' && window.parent !== window) {
   void Promise.all([import('./App'), import('./dev/mockWallFetch'), import('./dev/wallScenarios')]).then(
     ([{ App }, { createMockWallFetch }, { readWallScenarios }]) => {
-      window.fetch = createMockWallFetch(readWallScenarios(query), window.location.origin, window.fetch.bind(window));
-      root.render(<StrictMode><App mockWall /></StrictMode>);
+      const scenarios = readWallScenarios(query);
+      window.fetch = createMockWallFetch(scenarios, window.location.origin, window.fetch.bind(window));
+      root.render(<StrictMode><App mockWall mockDeliveryAt={scenarios.home === 'package' ? Date.now() : undefined} /></StrictMode>);
     },
   );
 } else {

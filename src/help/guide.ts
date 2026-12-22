@@ -198,12 +198,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'indoor-home',
     title: 'Indoor climate & lights',
-    summary: 'Tap Apps → Home to see your dashboard climate reading and selected light controls under At a glance. Browse all connected devices by room or type below. Tap the Climate & lights tile to reveal its Home shortcut. In Settings, choose Indoor climate & lights to pick a dashboard climate reading and the lights to control together. A thermostat shows its indoor temperature, setpoint, and eight-hour history. Colored bars show when Home Assistant recorded heating and cooling within the last eight hours. Below the graph, see when the latest run began and how long it lasted. Drag across the graph to inspect an earlier run, or turn off Show eight-hour temperature graph in Settings. Selections save automatically.',
+    summary: 'Tap Apps → Home to see your dashboard climate reading and selected light controls under At a glance. Browse all connected devices by room or type below. Tap the Climate tile to reveal its Home shortcut. When lights are connected, the tile is called Climate & lights. In Settings, choose Indoor climate & lights to pick a dashboard climate reading and the lights to control together. A thermostat shows its indoor temperature, setpoint, and eight-hour history. Colored bars show when Home Assistant recorded heating and cooling within the last eight hours. Below the graph, see when the latest run began and how long it lasted. Drag across the graph to inspect an earlier run, or turn off Show eight-hour temperature graph in Settings. Selections save automatically.',
   },
   {
     id: 'front-door',
     title: 'Front-door camera',
-    summary: 'In Home, tap Watch live or maximize the camera to fill the screen. A configured doorbell opens the camera for 30 seconds. Available detection sensors show what’s happening at the door. A package alert opens the camera when tapped. The amber package button stays on the dashboard tile until pickup. If a pickup is missed, tap Mark collected in Home or the camera window to clear the alert and photo.',
+    summary: 'In Home, tap Watch live or maximize the camera to fill the screen. A configured doorbell opens the camera for 30 seconds. Available detection sensors show what’s happening at the door. A delivery dismisses the screen saver and shows a ten-second alert. Tap the alert to open the camera. The amber package button stays on the dashboard tile until pickup. If a pickup is missed, tap Mark collected in Home or the camera window to clear the alert and photo. In the phone console, Activity shows delivery and pickup times. Dismissing an event leaves the package on the wall.',
   },
   {
     id: 'sonos',

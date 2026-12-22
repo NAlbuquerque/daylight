@@ -348,7 +348,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
 
   return {
     snapshot,
-    deliveries: openDeliveries(database),
+    deliveries: openDeliveries(database, activity),
     cast: castPreferences(database),
     reportDisplay: orientation.report,
     activity,

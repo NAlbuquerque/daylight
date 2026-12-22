@@ -10,7 +10,7 @@ const endpoint = '/api/home-assistant';
 const stallTimeout = 6500;
 const reconnectDelay = 5000;
 
-export function FrontDoor({ ringing, onClose, children }: { ringing: boolean; onClose: () => void; children?: ReactNode }) {
+export function FrontDoor({ ringing, onClose, children, mock = false }: { mock?: boolean; ringing: boolean; onClose: () => void; children?: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const retryCount = useRef(0);
@@ -122,10 +122,10 @@ export function FrontDoor({ ringing, onClose, children }: { ringing: boolean; on
       </div>
     </header>
     <div className="door-stage">
-      <video ref={video} aria-label="Front-door live camera" autoPlay muted playsInline />
+      {!mock && <video ref={video} aria-label="Front-door live camera" autoPlay muted playsInline />}
       {!playing && <Video className="door-connecting" aria-hidden="true" size={60} />}
-      {!playing && <img key={preview} alt="" src={preview} onError={event => { event.currentTarget.hidden = true; }} />}
-      <span role="status" data-live={playing}>{playing ? 'Live' : mode === 'rtc' && !retryCount.current ? 'Connecting…' : 'Reconnecting…'}</span>
+      {!mock && !playing && <img key={preview} alt="" src={preview} onError={event => { event.currentTarget.hidden = true; }} />}
+      <span role="status" data-live={playing}>{mock ? 'Mock camera' : playing ? 'Live' : mode === 'rtc' && !retryCount.current ? 'Connecting…' : 'Reconnecting…'}</span>
     </div>
     {mode !== 'rtc' && !playing && <footer>
       <span>Live video interrupted</span>

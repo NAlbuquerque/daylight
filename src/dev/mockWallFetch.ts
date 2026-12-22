@@ -61,10 +61,7 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
       { id: 'climate.hall', name: 'Hallway thermostat', room: 'Hallway', kind: 'thermostat', value: 20.6, target: 21.1, mode: 'heating' },
       { id: 'sensor.humidity', name: 'Humidity', room: 'Office', kind: 'humidity', value: 46 },
     ],
-    lights: [
-      { id: 'light.kitchen', name: 'Kitchen lights', room: 'Kitchen', on: true },
-      { id: 'light.porch', name: 'Front porch', room: 'Entry', on: false },
-    ],
+    lights: [],
   };
   let shuffle = false;
   const sonos: Extract<SonosState, { status: 'ready' }> = {
@@ -127,17 +124,13 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
       }
       case '/api/home-assistant': {
         if (query.has('camera-config')) return Response.json({ enabled: false, doorbell: false });
-        if (scenarios.home !== 'ready') return Response.json({ status: scenarios.home === 'off' ? 'unconfigured' : 'offline' }, { status: writing ? 503 : 200 });
+        if (scenarios.home === 'offline' || scenarios.home === 'off') return Response.json({ status: scenarios.home === 'off' ? 'unconfigured' : 'offline' }, { status: writing ? 503 : 200 });
         if (query.has('thermostat-history')) {
           return Response.json({ end: now, temperatures: Array.from({ length: 33 }, (_, index) => 20 + 0.6 * Math.sin(index / 4)),
             activity: [{ action: 'heating', start: now - 2.1 * hour, end: now - 1.3 * hour }],
           } satisfies ThermostatHistory);
         }
-        if (request.method === 'POST') {
-          for (const light of home.lights) {
-            if (query.getAll('light').includes(light.id)) light.on = query.get('action') === 'on';
-          }
-        }
+        if (writing) return new Response(null, { status: 404 });
         return Response.json(home);
       }
       case '/api/sonos': {

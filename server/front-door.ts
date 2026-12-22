@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { ModuleActivity } from './activity.ts';
 import type { DatabaseSync } from 'node:sqlite';
 
 type Connection = { base: string; token: string; cameraId?: string };
@@ -31,7 +32,25 @@ export function cameraStills(connection: Connection, provider: typeof fetch) {
   return () => pending ??= load().finally(() => { pending = undefined; });
 }
 
-export function openDeliveries(database: DatabaseSync) {
+// Starling can report both edges in one update, a fraction of a millisecond
+// apart. Give delivery priority within 5 ms, even across separate WS frames.
+// Only delivery timestamps are exposed as photo IDs or collection tokens.
+function eventOrder(at: number, waiting: boolean) {
+  return waiting ? at : at - 5;
+}
+
+export function openDeliveries(database: DatabaseSync, activity?: ModuleActivity) {
+  const logger = activity?.logger('home');
+  function report(message: string, waiting: boolean, at: number) {
+    if (!logger) return;
+    try {
+      logger.log('info', message, at);
+      logger.resolve('front-door-package');
+      if (waiting) logger.push(message, 'permanent', 'front-door-package', at);
+    } catch {
+      console.error('Daylight could not record package activity.');
+    }
+  }
   database.exec('CREATE TABLE IF NOT EXISTS front_door (id INTEGER PRIMARY KEY CHECK(id=1), camera TEXT, changed INTEGER, waiting INTEGER, photo BLOB, mime TEXT)');
   const read = database.prepare('SELECT changed, waiting, photo IS NOT NULL AS image FROM front_door WHERE camera=?');
   const record = database.prepare(`INSERT INTO front_door VALUES(1,?,?,?,NULL,NULL)
@@ -43,11 +62,15 @@ export function openDeliveries(database: DatabaseSync) {
       return row?.waiting ? { at: Number(row.changed), image: !!row.image } : null;
     },
     event(camera: string, at: number, delivered: boolean) {
-      return Number.isFinite(at) && !!record.run(camera, at, Number(delivered)).changes;
+      if (!Number.isFinite(at) || !record.run(camera, eventOrder(at, delivered), Number(delivered)).changes) return false;
+      report(delivered ? 'Package delivered at the front door.' : 'Package retrieved from the front door.', delivered, at);
+      return true;
     },
     collect(camera: string, at: number) {
-      return !!database.prepare('UPDATE front_door SET waiting=0, photo=NULL, mime=NULL WHERE camera=? AND changed=? AND waiting=1')
+      const collected = database.prepare('UPDATE front_door SET waiting=0, photo=NULL, mime=NULL WHERE camera=? AND changed=? AND waiting=1')
         .run(camera, at).changes;
+      if (collected) report('Package marked collected.', false, Date.now());
+      return !!collected;
     },
     save(camera: string, at: number, bytes: Buffer, type: string) {
       return !!database.prepare('UPDATE front_door SET photo=?, mime=? WHERE camera=? AND changed=? AND waiting=1 AND photo IS NULL')
@@ -133,7 +156,7 @@ export function doorMonitor(connection: Connection, bell: string, store: Store |
   }
   function record(at: number, waiting: boolean, live: boolean) {
     if (!store?.event(camera, at, waiting)) return;
-    notice = waiting && live ? Date.now() : undefined;
+    notice = waiting && (live || Date.now() - at < 10_000) ? (live ? Date.now() : at) : undefined;
     capture = undefined;
     update();
     if (!waiting || Date.now() - at > 60_000) return;
@@ -150,7 +173,8 @@ export function doorMonitor(connection: Connection, bell: string, store: Store |
       + '?no_attributes&filter_entity_id=' + delivered + ',' + retrieved);
     const rows = (await response.json() as { entity_id: string; state: string; last_changed: string }[][]).flat()
       .filter(row => row.state === 'on' && [delivered, retrieved].includes(row.entity_id) && Date.parse(row.last_changed) > since)
-      .sort((a, b) => Date.parse(b.last_changed) - Date.parse(a.last_changed));
+      .sort((a, b) => eventOrder(Date.parse(b.last_changed), b.entity_id === delivered)
+        - eventOrder(Date.parse(a.last_changed), a.entity_id === delivered));
     if (rows.length) record(Date.parse(rows[0].last_changed), rows[0].entity_id === delivered, false);
   }
   function connect() {
@@ -208,8 +232,13 @@ export function doorMonitor(connection: Connection, bell: string, store: Store |
             if (r?.includes(name)) delete states[key];
           }
           for (const name of [delivered, retrieved]) {
-            const value = c?.[name]?.['+'];
-            if (value?.s === 'on') record(Math.floor((value.lc ?? value.lu ?? Date.now() / 1000) * 1000), name === delivered, true);
+            const change = c?.[name]?.['+'];
+            const value = change ?? a?.[name];
+            if (value?.s !== 'on') continue;
+            const seconds = value.lc ?? value.lu;
+            if (!change && !Number.isFinite(seconds)) continue;
+            const at = Number.isFinite(seconds) ? Math.floor(seconds * 1000) : Date.now();
+            if (change || Date.now() - at < 60_000) record(at, name === delivered, !!change);
           }
         }
         update();
