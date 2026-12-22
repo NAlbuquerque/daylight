@@ -10,7 +10,8 @@ import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
 import { SettingChoices } from '../ui/SettingChoices';
 import { ActivityList } from './ActivityList';
-import { ReleaseControls } from './AdminSettings';
+import { ReleaseControls, UpdateBadge } from './AdminSettings';
+import { useSoftwareUpdate } from './useSoftwareUpdate';
 import { AdminUnlockDialog } from './AdminUnlockDialog';
 import { SystemPreferences } from './SystemPreferences';
 import { ScreenSaverSettings } from './ScreenSaverSettings';
@@ -122,7 +123,8 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
   const [sendingRestart, setSendingRestart] = useState(false);
   const [restart, setRestart] = useState<{ previousStart: number; deadline: number }>();
   const [restartStatus, setRestartStatus] = useState('');
-  const [updating, setUpdating] = useState(false);
+  const update = useSoftwareUpdate(page === 'overview' && topic !== 'about', admin);
+  const updating = update.busy;
   const [activityMode, setActivityMode] = useState<'events' | 'log'>('log');
 
   useEffect(() => {
@@ -169,7 +171,9 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
       <h2>{label}</h2>
       {items.map(({ id, label, Icon }) => (
         <Button key={id} variant="quiet" onClick={() => navigate(page, id)}>
-          <Icon size={20} aria-hidden="true" />{label}<ChevronRight size={18} aria-hidden="true" />
+          <Icon size={20} aria-hidden="true" />{label}
+          {id === 'update' && update.available && <UpdateBadge />}
+          <ChevronRight size={18} aria-hidden="true" />
         </Button>
       ))}
     </Panel>;
@@ -236,12 +240,10 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
         <h2>About</h2>
         <AboutDaylight installedVersion={system?.version} />
       </Panel>}
-      {(topic === 'update' || topic === 'service' || topic === 'power' || updating) && <div hidden={topic !== 'update'}>
-        <Panel as="section" className="phone-console-panel" aria-labelledby="system-software-heading">
-          <h2 id="system-software-heading"><CloudDownload aria-hidden="true" />Software update</h2>
-          <ReleaseControls admin={admin} installedVersion={system?.version} restarting={sendingRestart || !!restart || powerPending} onUpdateBusyChange={setUpdating} />
-        </Panel>
-      </div>}
+      {topic === 'update' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-software-heading">
+        <h2 id="system-software-heading"><CloudDownload aria-hidden="true" />Software update</h2>
+        <ReleaseControls admin={admin} installedVersion={system?.version} restarting={sendingRestart || !!restart || powerPending} update={update} />
+      </Panel>}
       {topic === 'service' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-service-heading">
         <h2 id="system-service-heading"><Server aria-hidden="true" />Daylight service</h2>
         {confirmRestart ? <div className="phone-console-actions">

@@ -26,7 +26,7 @@ it.each(['shutdown', 'reboot', 'games'])('requires a PIN and explicit %s confirm
       case '/api/system?view=manage':
         return Response.json({ startedAt: Date.now(), version: 'v1.2.3', gamingDrive: 'ready', restartEnabled: true, shutdownEnabled: true, rebootEnabled: true, shutdownPending: false });
       case '/api/update':
-        return Response.json({ available: false });
+        return Response.json({ current: 'v1.2.3', available: true, enabled: true, latest: 'v1.2.6' });
       case '/api/wall-video?view=remote':
         return options?.method === 'POST' ? Response.json({ accepted: true }, { status: 202 }) : Response.json({
           connected: true, playbackId: 'active-video', videoId: 'M7lc1UVf-VE', title: 'YouTube Player Demo',
@@ -61,13 +61,20 @@ it.each(['shutdown', 'reboot', 'games'])('requires a PIN and explicit %s confirm
     expect(fetcher).toHaveBeenCalledWith('/api/access', expect.objectContaining({ body: JSON.stringify({ action: 'unlock', pin: '012345' }) }));
     expect(container.querySelector('nav')).not.toBeNull();
     expect(button(buttonLabel)).toBeUndefined();
+    const updateChecks = () => fetcher.mock.calls.filter(([url]) => url === '/api/update').length;
+    const menuChecks = updateChecks();
+    const updateItem = container.querySelector('.update-badge')?.closest('button');
+    expect(updateItem?.textContent).toContain('Software update');
+    expect(updateItem?.textContent).toContain('New');
+    await act(async () => { updateItem!.click(); });
+    expect(container.textContent).toContain('Running nowv1.2.3');
+    expect(container.textContent).toContain('Update availablev1.2.6');
+    expect(button('Update to v1.2.6')).toBeDefined();
+    expect(updateChecks()).toBe(menuChecks);
+    expect(button('Check for updates')).toBeDefined();
+    await act(async () => { button('Back to Overview')!.click(); });
     await act(async () => { button('About')!.click(); });
     expect(container.textContent).toContain('Version 1.2.3');
-    expect(fetcher.mock.calls.some(([url]) => url === '/api/update')).toBe(false);
-    await act(async () => { button('Back to Overview')!.click(); });
-    await act(async () => { button('Software update')!.click(); });
-    expect(container.textContent).toContain('Installed version 1.2.3');
-    expect(button('Check for updates')).toBeDefined();
     await act(async () => { button('Overview')!.click(); });
     await act(async () => { button('Raspberry Pi')!.click(); });
     await act(async () => { button(buttonLabel)?.click(); });

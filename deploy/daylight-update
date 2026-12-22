@@ -5,26 +5,51 @@ root=/opt/daylight
 state=/var/lib/daylight-updater
 trigger=/var/lib/daylight/update-request
 [[ -f $trigger ]] || exit 0
-staging=$(mktemp -d "$root/.update.XXXXXX")
-status() { printf '%s\n' "$1" > "$state/status"; }
+staging=
+stage="preparing the update"
+status() {
+  printf '%s\n' "$1"
+  printf '%s\n' "$1" > "$state/status.tmp" && mv -f "$state/status.tmp" "$state/status"
+}
+step() {
+  stage=$2
+  status "Step $1 of 8: ${stage}…"
+}
 cleanup() {
-  local result=$?
+  local result=$? outcome="The previous version was kept." reason="exit $?"
+  set +e
   if (( result )); then
-    if [[ -d $staging/previous ]]; then
-      if [[ -d $root/app ]]; then mv "$root/app" "$staging/failed"; fi
-      mv "$staging/previous" "$root/app"
-      systemctl reset-failed daylight || true
-      systemctl restart daylight || true
+    case $result in
+      6) reason="host lookup failed";;
+      22) reason="HTTP ${http:-error}";;
+      28) reason="request timed out";;
+      60) reason="certificate verification failed";;
+      143) reason="updater stopped";;
+    esac
+    if [[ -n $staging && -d $staging/previous ]]; then
+      status "Restoring the previous version…"
+      if { [[ ! -d $root/app ]] || mv "$root/app" "$staging/failed"; } &&
+          mv "$staging/previous" "$root/app"; then
+        systemctl reset-failed daylight
+        outcome="The previous version was restored."
+        systemctl restart daylight || outcome="The previous version was restored but could not restart."
+      else
+        outcome="Could not restore the previous version. Check the Pi service log."
+      fi
     fi
-    status 'Update failed. The previous version was kept.'
+    status "Update failed while $stage ($reason). $outcome"
   fi
   rm -f -- "$trigger"
-  rm -rf -- "$staging"
+  if [[ -n $staging && ( $result == 0 || ! -d $staging/previous ) ]]; then rm -rf -- "$staging"; fi
+  exit "$result"
 }
 trap cleanup EXIT
-status 'Installing update…'
-
-curl -fsSL --max-time 20 https://api.github.com/repos/NAlbuquerque/daylight/releases/latest > "$staging/release.json"
+trap 'exit 143' TERM
+staging=$(mktemp -d "$root/.update.XXXXXX")
+step 1 "checking GitHub for the latest release"
+http=$(curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' \
+  "https://api.github.com/repos/NAlbuquerque/daylight/releases/latest?refresh=$(date +%s)" -w '%{http_code}' -o "$staging/release.json")
+stage="validating the release metadata"
 release=$("$root/node/bin/node" --input-type=module -e '
  import { readFileSync } from "node:fs";
  const { tag_name, assets } = JSON.parse(readFileSync(process.argv[1], "utf8"));
@@ -35,18 +60,25 @@ release=$("$root/node/bin/node" --input-type=module -e '
 read -r tag digest <<< "$release"
 current=$(cat "$root/app/deploy/release-version")
 if [[ $current == "$tag" || $(printf '%s\n' "$current" "$tag" | sort -V | tail -n 1) != "$tag" ]]; then
-  status 'Daylight is up to date.'
+  status "Update skipped. Installed $current. GitHub reported $tag."
   exit 0
 fi
-curl -fsSL --max-time 40 "https://github.com/NAlbuquerque/daylight/releases/download/$tag/daylight.tar.gz" -o "$staging/release.tar.gz"
+step 2 "downloading $tag to replace $current"
+http=$(curl -fsSL --max-time 40 "https://github.com/NAlbuquerque/daylight/releases/download/$tag/daylight.tar.gz" -w '%{http_code}' -o "$staging/release.tar.gz")
+step 3 "verifying the checksum for $tag"
 printf '%s  %s\n' "$digest" "$staging/release.tar.gz" | sha256sum -c -
+step 4 "unpacking and checking $tag"
 install -d "$staging/next"
 tar -xzf "$staging/release.tar.gz" --no-same-owner -C "$staging/next"
 [[ $(cat "$staging/next/deploy/release-version") == "$tag" ]]
 [[ -f $staging/next/server/start.ts && -f $staging/next/dist/index.html ]]
+step 5 "installing $tag"
 mv "$root/app" "$staging/previous"
 mv "$staging/next" "$root/app"
+step 6 "restarting Daylight"
 systemctl restart daylight
-curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 3 http://127.0.0.1:4173/api/layout >/dev/null
+step 7 "checking that $tag starts"
+http=$(curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 3 http://127.0.0.1:4173/api/layout -w '%{http_code}' -o /dev/null)
+step 8 "updating the kiosk launcher"
 install -m 755 "$root/app/deploy/daylight-kiosk" /usr/local/bin/daylight-kiosk
 status "Updated to $tag."

@@ -8,7 +8,8 @@ import { PhoneConsoleAccess } from './PhoneConsoleAccess';
 import { WallAudioControl } from './WallAudioControl';
 import { OrientationControl } from './OrientationControl';
 import { ShutdownControl } from './ShutdownControl';
-import { AppLock, ReleaseControls } from './AdminSettings';
+import { AppLock, ReleaseControls, UpdateBadge } from './AdminSettings';
+import { useSoftwareUpdate } from './useSoftwareUpdate';
 import type { AdminControls } from './useAdminAccess';
 import { AppWindow, Bell, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Power, RotateCw, Server, Settings, Shield, Volume2, Smartphone, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
@@ -91,7 +92,8 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
   savingSettings?: boolean;
 }) {
   const [page, setPage] = useState<SettingsPage>('appearance');
-  const [updating, setUpdating] = useState(false);
+  const update = useSoftwareUpdate(open, admin);
+  const updating = update.busy;
   const system = useWallSystem(open && (page === 'setup' || page === 'about'));
   const idPrefix = useId();
   const { calendar, settings: todaySettings } = agenda;
@@ -131,7 +133,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
           <Select aria-label="Settings topic" value={page} onChange={(event) => setPage(event.target.value as SettingsPage)}>
             {groups.map(({ label, items }) => (
               <optgroup key={label} label={label}>
-                {items.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                {items.map(({ id, label }) => <option key={id} value={id}>{label}{id === 'update' && update.available ? ' (New)' : ''}</option>)}
               </optgroup>
             ))}
           </Select>
@@ -146,6 +148,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
                     aria-selected={page === id} aria-controls={`${idPrefix}-panel-${id}`}
                     tabIndex={page === id ? 0 : -1} onClick={() => setPage(id)}>
                     <Icon size={19} aria-hidden="true" /> <span title={itemLabel}>{itemLabel}</span>
+                    {id === 'update' && update.available && <UpdateBadge />}
                   </Button>
                 ))}
               </div>
@@ -210,10 +213,9 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
                   options={trayPositions} onChange={onTrayEdgeChange} />}
               </div>}
             </>}
-            {/* Keep the same update check active for the Pi power controls. */}
-            {id === 'update' && open && (page === 'update' || page === 'power' || updating) && (
+            {id === 'update' && open && page === 'update' && (
               <div className="admin-settings update-settings">
-                <ReleaseControls admin={admin} onUpdateBusyChange={setUpdating} />
+                <ReleaseControls admin={admin} update={update} />
               </div>
             )}
           </section>

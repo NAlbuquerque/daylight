@@ -149,7 +149,9 @@ The white Output LED can stay lit even when the sensor reports zero duty cycle. 
 
 ### Update from Daylight
 
-After running the Pi installer, open **Settings → Software update** on the wall or **Overview → Software update** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. The installer is required once to enable the update service. Open **Release history** to browse all published notes after installation. The wall reloads after a phone update once editing and dialogs are closed. For a wall still running an older browser bundle, tap **Settings → Browser → Reload browser** once.
+After running the Pi installer, open **Settings → Software update** on the wall or **Overview → Software update** in the phone console to check GitHub for a newer release. When an update is available, open **What’s new** to read the release notes before installing. A configured edit PIN is required to install updates. Daylight verifies the release archive against GitHub’s SHA-256 digest, restarts the service, and keeps the previous app version if the new one fails to start. Run the current Pi installer once to enable the update service or upgrade an existing helper to show installation stages. In-app updates leave the system helper in place. Open **Release history** to browse all published notes after installation. The wall reloads after a phone update once editing and dialogs are closed. For a wall still running an older browser bundle, tap **Settings → Browser → Reload browser** once.
+
+Check **Activity → General log** for failed release checks, the failed installation stage, and the rollback result. For the full command output, including failures on older installations, run `sudo journalctl -u daylight-update -u daylight -n 100 --no-pager` on the Pi.
 
 ### Optional Apple Family Calendar
 

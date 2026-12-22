@@ -89,7 +89,7 @@ test('SD-card listing uses external disks and refuses a partition argument', () 
   }
 });
 
-for (const scenario of ['success', 'health failure', 'digest mismatch']) {
+for (const scenario of ['success', 'already current', 'health failure', 'digest mismatch', 'GitHub error']) {
   test(`Pi update helper handles ${scenario}`, () => {
     const dir = mkdtempSync(join(tmpdir(), 'daylight-updater-test-'));
     const root = join(dir, 'root');
@@ -107,7 +107,8 @@ for (const scenario of ['success', 'health failure', 'digest mismatch']) {
         mkdirSync(path, { recursive: true });
       }
       symlinkSync(process.execPath, join(root, 'node/bin/node'));
-      writeFileSync(installedVersion, 'v0.1.3\n');
+      const current = scenario === 'already current' ? 'v0.1.4' : 'v0.1.1';
+      writeFileSync(installedVersion, current + '\n');
       writeFileSync(trigger, '');
       writeFileSync(join(app, 'deploy/release-version'), 'v0.1.4\n');
       writeFileSync(join(app, 'deploy/daylight-kiosk'), 'new launcher');
@@ -122,8 +123,13 @@ for (const scenario of ['success', 'health failure', 'digest mismatch']) {
       }));
       writeFileSync(join(tools, 'curl'), `#!/bin/bash
 case "$*" in
-  *api.github.com*) cat "$TEST_META";;
-  *github.com*) cp "$TEST_ARCHIVE" "\${@: -1}";;
+  *api.github.com*)
+    [[ "$*" == *"releases/latest?refresh="* ]] || exit 1
+    if [[ $TEST_SCENARIO == "GitHub error" ]]; then echo 503; exit 22; fi
+    cp "$TEST_META" "\${@: -1}";;
+  *github.com*)
+    [[ "$*" == *"download/v0.1.4/daylight.tar.gz"* ]] || exit 1
+    cp "$TEST_ARCHIVE" "\${@: -1}";;
   *) [[ $TEST_HEALTH == yes ]];;
 esac
 `);
@@ -138,15 +144,26 @@ esac
         .replace('trigger=/var/lib/daylight/update-request', `trigger="${trigger}"`)
         .replace('/usr/local/bin/daylight-kiosk', `"${launcher}"`));
       const result = run('bash', [helper], {
-        ...process.env, PATH: `${tools}:${process.env.PATH}`, TEST_META: metadata, TEST_ARCHIVE: archive,
+        ...process.env, PATH: `${tools}:${process.env.PATH}`, TEST_META: metadata, TEST_SCENARIO: scenario, TEST_ARCHIVE: archive,
         TEST_HEALTH: scenario === 'success' ? 'yes' : 'no', TEST_SYSTEM_CALLS: systemCalls,
       });
-      assert.equal(result.status === 0, scenario === 'success', result.stderr);
-      assert.equal(readFileSync(installedVersion, 'utf8').trim(), scenario === 'success' ? 'v0.1.4' : 'v0.1.3');
+      const skipped = scenario === 'already current';
+      assert.equal(result.status === 0, scenario === 'success' || skipped, result.stderr);
+      assert.equal(readFileSync(installedVersion, 'utf8').trim(), scenario === 'success' ? 'v0.1.4' : current);
       assert.throws(() => readFileSync(trigger), { code: 'ENOENT' });
       const status = readFileSync(join(state, 'status'), 'utf8');
+      if (skipped) {
+        assert.equal(status.trim(), 'Update skipped. Installed v0.1.4. GitHub reported v0.1.4.');
+        assert.equal(readFileSync(systemCalls, 'utf8'), '');
+        return;
+      }
       assert.match(status, scenario === 'success' ? /^Updated to v0\.1\.4/ : /^Update failed/);
-      if (scenario === 'digest mismatch') assert.equal(readFileSync(systemCalls, 'utf8'), '');
+      assert.match(result.stdout, /Step 1 of 8: checking GitHub/);
+      if (scenario === 'success') assert.match(result.stdout, /Step 8 of 8/);
+      if (scenario === 'health failure') assert.match(status, /checking that v0.1.4 starts.*previous version was restored/);
+      if (scenario === 'GitHub error') assert.match(status, /checking GitHub.*HTTP 503/);
+      if (scenario === 'digest mismatch') assert.match(status, /verifying the checksum.*previous version was kept/);
+      if (scenario === 'digest mismatch' || scenario === 'GitHub error') assert.equal(readFileSync(systemCalls, 'utf8'), '');
       else assert.match(readFileSync(systemCalls, 'utf8'), /restart daylight/);
     } finally {
       rmSync(dir, { recursive: true, force: true });

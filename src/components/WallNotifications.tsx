@@ -82,6 +82,7 @@ function useTrackNotice(state?: SonosState) {
   useEffect(() => {
     if (state?.status !== 'ready') {
       previous.current = undefined;
+      setNotice(undefined);
       return;
     }
     if (state.transport !== 'PLAYING' || !state.title) return;
@@ -217,6 +218,7 @@ export function WallNotifications(props: Sources) {
   const exiting = new Set<string>();
   if (window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
     retained.forEach((notice, index) => {
+      if (!props.sonos && notice.id.startsWith('track-')) return;
       if (!active.some(({ id }) => notice.id === id)) {
         exiting.add(notice.id);
         rows.splice(index, 0, notice);

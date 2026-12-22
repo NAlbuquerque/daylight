@@ -59,6 +59,16 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
       { source: 'system', level: 'info', message: 'Daylight is up to date.' },
     ]);
     expect(await (await fetch(endpoint)).json()).toMatchObject({ status: 'Installing update…' });
+    const progress = 'Step 2 of 8: downloading v0.1.4…';
+    writeFileSync(join(dir, 'status'), progress);
+    expect(await (await fetch(endpoint)).json()).toMatchObject({ updating: true, status: progress });
+    const earlier = new Date(Date.now() - 185_000);
+    utimesSync(trigger, earlier, earlier);
+    for (let read = 0; read < 2; read++) {
+      expect(await (await fetch(endpoint)).json()).toMatchObject({ elapsedSeconds: expect.any(Number), stalled: true });
+    }
+    rmSync(trigger);
+    writeFileSync(join(dir, 'status'), 'Update failed while downloading v0.1.4 (HTTP 503). The previous version was kept.');
     expect(requestProvider).toHaveBeenCalledTimes(1);
     requestProvider.mockResolvedValueOnce(Response.json({
       tag_name: 'v0.1.5', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'b'.repeat(64) }],
@@ -75,6 +85,16 @@ it('queues one verified GitHub update from the same origin after unlocking, incl
     const unverified = await (await fetch(endpoint + '?refresh=1')).json();
     expect(unverified).toMatchObject({ available: false });
     expect(unverified).not.toHaveProperty('releaseNotes');
+    expect(unverified).toMatchObject({ error: expect.stringContaining('checksum') });
+    requestProvider.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    const failed = await (await fetch(endpoint + '?refresh=1')).json();
+    expect(failed).toMatchObject({ error: 'GitHub returned HTTP 403.', checkedAt: expect.any(Number) });
+    expect(activity.snapshot().logs.filter(({ level }) => level === 'error')).toMatchObject([
+      { message: 'Update check failed. GitHub returned HTTP 403.' },
+      { message: expect.stringContaining('checksum') },
+      { message: expect.stringContaining('downloading v0.1.4 (HTTP 503)') },
+      { message: expect.stringContaining('3 minutes') },
+    ]);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     database.close();
@@ -240,11 +260,16 @@ it('records updater outcomes with their original timestamps and deduplicates the
     restarted.syncUpdateResult();
     expect(restarted.activity.snapshot().logs).toHaveLength(2);
 
+    const skipped = 'Update skipped. Installed v0.1.4. GitHub reported v0.1.4.';
+    writeFileSync(statusPath, skipped);
+    restarted.syncUpdateResult();
+    expect(restarted.activity.snapshot().logs[0]).toMatchObject({ level: 'info', message: skipped });
+
     const failure = 'Update failed. The previous version was kept.';
     writeFileSync(statusPath, failure + '\n');
     restarted.syncUpdateResult();
     restarted.syncUpdateResult();
-    expect(restarted.activity.snapshot().logs).toHaveLength(3);
+    expect(restarted.activity.snapshot().logs).toHaveLength(4);
     expect(restarted.activity.snapshot().logs[0]).toMatchObject({ source: 'system', level: 'error', message: failure });
   } finally {
     database.close();

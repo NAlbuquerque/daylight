@@ -13,7 +13,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'wall-notifications',
     title: 'Dismiss wall notifications',
-    summary: 'Calendar reminders appear in the upper right across wall apps. Daylight checks selected calendars for the first display or sound alert on each event today and over the next seven days. All-day reminders stay through the last day. Timed reminders stay until the event ends.\nWith travel estimates enabled, Time to leave appears at the departure time shown on the Calendar tile. Swipe a notification left or right, or tap × to dismiss it. Dismissed reminders stay hidden on this wall after a reload.\nWhen Sonos changes tracks, the title and available cover art appear for six seconds.',
+    summary: 'Calendar reminders appear in the upper right across wall apps. Daylight checks selected calendars for the first display or sound alert on each event today and over the next seven days. All-day reminders stay through the last day. Timed reminders stay until the event ends.\nWith travel estimates enabled, Time to leave appears at the departure time shown on the Calendar tile. Swipe a notification left or right, or tap × to dismiss it. Dismissed reminders stay hidden on this wall after a reload.\nWhen Sonos changes tracks, the title and available cover art appear for six seconds unless the Sonos app is open.',
   },
   {
     id: 'scroll-panels',
@@ -23,7 +23,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'administration',
     title: 'Unlock and update Daylight',
-    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → App lock.\nFind Help at the top of Settings on the wall. About shows the current version and credits. For updates, open Settings → Software update on the wall or Overview → Software update on your phone. Tap Check for updates. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nTo refresh the current page, open Settings → Browser → Reload browser.',
+    summary: 'Enter your edit PIN the first time an admin action needs it. Daylight stays unlocked on that browser until you lock it in Settings → App lock.\nFind Help at the top of Settings on the wall. About shows the current version and credits. For updates, open Settings → Software update on the wall or Overview → Software update on your phone. A New badge beside Software update means a newer version is available. Compare Running now with Update available, or tap Check for updates to refresh. You can go straight to the latest release, even if you missed several versions. When an update is available, open What’s new to read its release notes before installing from the wall or phone console.\nOpen Release history to read the installed version’s notes or choose a previous release.\nAfter a phone update, the wall reloads when you finish editing and close any open dialogs.\nTo refresh the current page, open Settings → Browser → Reload browser.',
   },
   {
     id: 'wall-recovery',
@@ -38,7 +38,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'update-troubleshooting',
     title: 'If the wall still shows the old version',
-    summary: 'Check Installed version in the phone console. If the update failed, look under Activity → General log for the result. The Pi keeps the previous version if the new one fails to start.\nIf the installed version is correct, finish any open edits and close the wall settings. For an older wall browser, use Settings → Browser → Reload browser. This refreshes just that screen.',
+    summary: 'Check Running now in Software update. Software update shows installation progress and reconnects during a restart. Look under Activity → General log for failed checks and installation results. Older Pi updaters show only a general result. The Pi keeps the previous version if the new one fails to start.\nIf the installed version is correct, finish any open edits and close the wall settings. For an older wall browser, use Settings → Browser → Reload browser. This refreshes just that screen.',
   },
   {
     id: 'display-orientation',

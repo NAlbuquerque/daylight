@@ -69,6 +69,25 @@ it('announces only new playing tracks and does not extend the toast on refresh',
   expect(host.textContent).toBe('');
 });
 
+it('clears track alerts in Sonos and resumes on the next change without hiding reminders', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  function render(title?: string) {
+    act(() => root.render(<WallNotifications {...props} calendar={reminder} sonos={title ? {
+      status: 'ready', title, transport: 'PLAYING', artist: 'Artist', rooms: [],
+    } : undefined} />));
+  }
+  render('First');
+  render('Second');
+  expect(host.textContent).toContain('Second');
+  render();
+  expect(host.textContent).not.toContain('Now playing');
+  expect(host.textContent).toContain('Recycling');
+  render('Third');
+  expect(host.textContent).not.toContain('Now playing');
+  render('Fourth');
+  expect(host.textContent).toContain('Fourth');
+});
+
 function gesture(card: HTMLElement, x: number, y: number, cancel = false) {
   card.setPointerCapture = vi.fn();
   function send(type: string, clientX: number, clientY: number) {

@@ -453,8 +453,8 @@ export function App({ mockWall = false }: { mockWall?: boolean } = {}) {
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
       {wallVisible && !draft && !settingsOpen && !frontDoor.view && saved &&
-        <WallNotifications delivery={frontDoor.status.delivery} onCamera={frontDoor.open} persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences} sonos={sonos.state}
-          travel={travel} travelEnabled={travelEnabled} />}
+        <WallNotifications delivery={frontDoor.status.delivery} onCamera={frontDoor.open} persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences}
+          sonos={wallApp === 'sonos' ? undefined : sonos.state} travel={travel} travelEnabled={travelEnabled} />}
       <WallApps admin={mockWall || draft ? undefined : admin} transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} trayEdge={trayEdge} overlayRef={setWallOverlays}
         persistTrayOrder={!mockWall} paused={!wallVisible}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}

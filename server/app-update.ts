@@ -1,4 +1,4 @@
-import { closeSync, existsSync, fstatSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { createReleaseHistory } from './release-history.ts';
@@ -35,7 +35,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
   const history = createReleaseHistory(requestProvider);
   const current = read(join(root, 'deploy/release-version'));
   const trigger = stateDirectory && join(stateDirectory, 'update-request');
-  let latest: { tag?: string; notes?: string; expires: number } | undefined;
+  let latest: { tag?: string; notes?: string; error?: string; checkedAt: number; expires: number } | undefined;
   let pending: Promise<void> | undefined;
   const startedAt = Math.round(Date.now() - process.uptime() * 1000);
   const restartEnabled = !!restart && !!current && !!stateDirectory;
@@ -54,6 +54,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
   const logger = activity?.logger('system');
   let restartQueued = false;
   let syncedResult: string | undefined;
+  let reportedStall: number | undefined;
 
   function log(level: 'info' | 'error', message: string) {
     try {
@@ -77,8 +78,9 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       const { mtimeNs } = fstatSync(file, { bigint: true });
       const message = readFileSync(file, 'utf8').trim();
       if (fstatSync(file, { bigint: true }).mtimeNs !== mtimeNs) return;
-      const failed = message === 'Update failed. The previous version was kept.';
-      if (failed || message === 'Daylight is up to date.' || /^Updated to v\d+\.\d+\.\d+\.$/.test(message)) {
+      const failed = message.startsWith('Update failed');
+      const skipped = message.startsWith('Update skipped.');
+      if (failed || skipped || message === 'Daylight is up to date.' || /^Updated to v\d+\.\d+\.\d+\.$/.test(message)) {
         const key = `${mtimeNs}:${message}`;
         if (key === syncedResult) return;
         activity.recordUpdateResult(key, failed ? 'error' : 'info', message, Number(mtimeNs / 1_000_000n));
@@ -99,8 +101,9 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
   async function refresh(force: boolean) {
     let tag: string | undefined;
     let notes: string | undefined;
+    let error: string | undefined;
     try {
-      const url = force ? `${latestUrl}?refresh=${Date.now()}` : latestUrl;
+      const url = `${latestUrl}?refresh=${Date.now()}`;
       const response = await requestProvider(url, {
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Daylight', 'Cache-Control': 'no-cache' },
         signal: AbortSignal.timeout(5000),
@@ -112,10 +115,20 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
         )) {
           tag = release.tag_name;
           if (typeof release.body === 'string') notes = release.body.trim() || undefined;
+        } else {
+          error = 'The latest GitHub release is missing a valid version, archive, or checksum.';
         }
+      } else {
+        error = `GitHub returned HTTP ${response.status}.`;
       }
-    } catch { /* Settings can still show the installed version. */ }
-    latest = { tag, notes, expires: Date.now() + (tag ? 5 * 60_000 : 45_000) };
+    } catch (cause) {
+      error = cause instanceof Error && cause.name === 'TimeoutError' ? 'GitHub did not respond within 5 seconds.'
+        : cause instanceof SyntaxError ? 'GitHub returned invalid release data.'
+        : 'Could not reach GitHub. Check the Pi’s internet connection.';
+    }
+    if (error && (force || latest?.error !== error)) log('error', `Update check failed. ${error}`);
+    const checkedAt = Date.now();
+    latest = { tag, notes, error, checkedAt, expires: checkedAt + (tag ? 5 * 60_000 : 45_000) };
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse) {
@@ -200,6 +213,22 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       if (!enabled) return send(503, { error: 'Run the Pi installer to enable updates from Settings.' });
     } else if (request.method !== 'GET') return send(405, { error: 'Method unavailable.' });
     const force = request.method === 'GET' && params.get('refresh') === '1';
+    // Progress must remain available during a restart even if GitHub is offline.
+    const queued = request.method === 'GET' && !force && enabled
+      ? statSync(trigger, { throwIfNoEntry: false }) : undefined;
+    if (queued) {
+      const elapsedSeconds = Math.max(0, Math.floor((Date.now() - queued.mtimeMs) / 1000));
+      const stalled = elapsedSeconds >= 180;
+      if (stalled && reportedStall !== queued.mtimeMs) {
+        log('error', 'No update result after 3 minutes. Check the daylight-update service log on the Pi.');
+        reportedStall = queued.mtimeMs;
+      }
+      const progress = read(statusPath);
+      return send(200, {
+        current, enabled, updating: true, available: false, elapsedSeconds, stalled,
+        status: /^(Step \d+ of \d+: |Restoring )/.test(progress) ? progress : 'Installing update…',
+      });
+    }
     if (force || !latest || latest.expires <= Date.now()) {
       await (pending ??= refresh(force).finally(() => { pending = undefined; }));
     }
@@ -209,6 +238,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       if (rebootPending()) return send(409, { error: 'The Raspberry Pi is rebooting.' });
       if (shutdownPending()) return send(409, { error: 'The Raspberry Pi is shutting down.' });
       if (restartQueued) return send(409, { error: 'Daylight is restarting. Try again when it is back online.' });
+      if (latest?.error) return send(503, { error: latest.error });
       if (!available || !trigger) return send(409, { error: 'No newer verified release is available.' });
       if (existsSync(trigger)) return send(202, { status: 'Installing update…' });
       // Preserve the previous result before the updater can replace the status file.
@@ -229,7 +259,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     return send(200, {
       current: current || undefined, latest: tag, available, enabled, updating, status,
       releaseNotes: available ? latest?.notes : undefined,
-      error: tag ? undefined : 'GitHub release information is unavailable.',
+      checkedAt: latest?.checkedAt, error: latest?.error,
     });
   }
 
