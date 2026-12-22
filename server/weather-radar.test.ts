@@ -30,11 +30,23 @@ it('only proxies known radar frames for the configured map extent', async () => 
     expect(await (await fetch(path + 'frames')).json()).toEqual({ status: 'ready', frames: [time] });
     expect((await fetch(path + 'image&time=' + (time - 1000))).status).toBe(404);
     expect((await fetch(path + 'image&time=' + time)).headers.get('content-type')).toBe('image/png');
-    expect((await fetch(path + 'basemap')).headers.get('content-type')).toBe('image/png');
+    const local = await fetch(path + 'basemap');
+    expect(local.headers.get('content-type')).toBe('image/svg+xml');
+    expect(await local.text()).toContain('<path');
+    expect(await (await fetch(path + 'labels')).text()).toContain('Trenton');
+    expect(provider).toHaveBeenCalledTimes(2);
+    const regional = await fetch(path + 'basemap&zoom=regional&view=portrait');
+    expect(await regional.text()).toContain('viewBox="0 0 800 900"');
+    await fetch(path + 'image&zoom=regional&view=portrait&time=' + time);
+    expect(provider).toHaveBeenCalledTimes(3);
     const radarParams = new URL(String(provider.mock.calls[1][0])).searchParams;
-    const baseParams = new URL(String(provider.mock.calls[2][0])).searchParams;
+    const regionalParams = new URL(String(provider.mock.calls[2][0])).searchParams;
     expect(radarParams.get('mosaicRule')).toContain('"lockRasterIds":[42]');
-    expect(radarParams.get('bbox')).toBe(baseParams.get('bbox'));
+    expect(regionalParams.get('size')).toBe('800,900');
+    expect(radarParams.get('size')).toBe('800,450');
+    const [west, south, east, north] = regionalParams.get('bbox')!.split(',').map(Number);
+    expect(east - west).toBeCloseTo(960000);
+    expect(north - south).toBeCloseTo(1080000);
     expect(radarParams.get('imageSR')).toBe('3857');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));

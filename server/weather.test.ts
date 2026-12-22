@@ -56,8 +56,11 @@ it('keeps the current condition and exposes rain in the next 15-minute forecast'
   expect(readForecast({ current, daily, minutely_15 })).toMatchObject({
     status: 'ready', condition: 'cloudy', rainExpectedBy: (time + 900) * 1000,
   });
-  expect(readForecast({ current, daily, minutely_15: { ...minutely_15, weather_code: [61, 3, 3, 61] } }))
-    .not.toHaveProperty('rainExpectedBy');
+  const later = readForecast({ current, daily, minutely_15: { ...minutely_15, weather_code: [61, 3, 3, 61] } });
+  expect(later).not.toHaveProperty('rainExpectedBy');
+  expect(later).toMatchObject({ station: { precipitationOutlook: [
+    { time: (time + 900) * 1000, condition: 'cloudy' }, { time: (time + 1800) * 1000, condition: 'rain' },
+  ] } });
   expect(readForecast({ current: { ...current, weather_code: 61 }, daily, minutely_15 }))
     .not.toHaveProperty('rainExpectedBy');
 });
@@ -88,4 +91,28 @@ it('retries an unavailable first forecast without repeating the alerts request',
     vi.useRealTimers();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+});
+
+it('groups the ten-day outlook by local date across DST without extending the dashboard week', () => {
+  const start = Date.parse('2026-03-08T00:00:00-05:00') / 1000;
+  const times = Array.from({ length: 239 }, (_, i) => start + i * 3600);
+  const forecast = readForecast({
+    timezone: 'America/New_York', utc_offset_seconds: -18000,
+    current: { time: times[10], temperature_2m: 8, weather_code: 0 },
+    daily: {
+      time: Array.from({ length: 10 }, (_, i) => start + i * 86400),
+      weather_code: Array(10).fill(61), temperature_2m_min: Array(10).fill(4), temperature_2m_max: Array(10).fill(12),
+      precipitation_probability_max: [85], precipitation_sum: [6.2], uv_index_max: [3],
+    },
+    hourly: { time: times, is_day: [0], weather_code: [61], apparent_temperature: [3], relative_humidity_2m: [98] },
+  });
+  if (forecast.status !== 'ready') throw Error('Expected a forecast');
+  expect(forecast.week).toHaveLength(7);
+  expect(forecast.outlook).toHaveLength(10);
+  expect(forecast.outlook?.[0]).toMatchObject({ probability: 85, amount: 6.2, uvIndex: 3 });
+  expect(forecast.outlook?.[0].hours).toHaveLength(23);
+  expect(forecast.outlook?.[0].hours[0]).toMatchObject({ night: true, condition: 'rain', feelsLike: 3, humidity: 98 });
+  expect(forecast.outlook?.[1].hours[0].time).toBe(times[23] * 1000);
+  expect(forecast.outlook?.[9].hours).toHaveLength(24);
+  expect(forecast.station?.hourly[0].time).toBe(times[10] * 1000);
 });

@@ -1,8 +1,10 @@
 import type { ServerResponse } from 'node:http';
 import { weatherRecord as record } from './weather-alerts.ts';
+import { openPrecipitationMaps } from './weather-precipitation.ts';
+import { radarMap } from './radar-map.ts';
 
 const radarService = 'https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity_time/ImageServer';
-const basemapService = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/export';
+
 const hour = 60 * 60_000;
 const refreshMs = 5 * 60_000;
 
@@ -21,20 +23,18 @@ export function readRadarFrames(data: unknown, now = Date.now()): RadarFrame[] {
   return [...new Map(frames.filter(({ time }) => time >= latest - hour).map((frame) => [frame.time, frame])).values()].slice(-14);
 }
 
-function exportParams({ latitude, longitude }: Coordinates) {
+function extent({ latitude, longitude }: Coordinates, regional: boolean, height: number) {
   const radius = 6378137;
   const toRadians = Math.PI / 180;
   const x = radius * longitude * toRadians;
   const y = radius * Math.log(Math.tan(Math.PI / 4 + latitude * toRadians / 2));
-  const halfWidth = 140_000;
-  const halfHeight = 78_750;
-  return new URLSearchParams({
-    bbox: [x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight].join(','),
-    bboxSR: '3857', imageSR: '3857', size: '800,450', transparent: 'true', format: 'png32', f: 'image',
-  });
+  const halfWidth = regional ? 480_000 : 140_000;
+  const halfHeight = halfWidth * height / 800;
+  return [x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight];
 }
 
 export function openWeatherRadar(location: Coordinates | null, requestProvider: typeof fetch) {
+  const precipitation = openPrecipitationMaps(requestProvider);
   const supported = location && location.latitude >= 24 && location.latitude <= 50
     && location.longitude >= -125 && location.longitude <= -66;
   let cache: { frames: RadarFrame[]; expires: number } | undefined;
@@ -68,37 +68,58 @@ export function openWeatherRadar(location: Coordinates | null, requestProvider: 
     }
     const action = query.get('radar');
     if (!supported || !location) {
-      if (action === 'frames') send({ status: 'unavailable' });
+      if (action === 'frames' || action === 'forecast') send({ status: 'unavailable' });
       else response.writeHead(404).end();
       return;
     }
+    if (action === 'forecast') return send(await precipitation.frames());
     if (action === 'frames') {
       const frames = await getFrames();
       send({ status: frames.length ? 'ready' : 'offline', frames: frames.map(({ time }) => time) });
       return;
     }
-    const params = exportParams(location);
-    let url = basemapService;
+    const height = query.get('view') === 'portrait' ? 900 : 450;
+    const bounds = extent(location, query.get('zoom') === 'regional', height);
+    if (action === 'basemap' || action === 'labels') {
+      response.writeHead(200, {
+        'Content-Type': 'image/svg+xml', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'", 'Cache-Control': 'private, max-age=43200',
+      }).end(radarMap(bounds, action === 'labels'));
+      return;
+    }
+    if (action === 'prediction') {
+      const time = Number(query.get('time'));
+      const run = Number(query.get('run'));
+      const image = await precipitation.image(time, run, bounds, height);
+      if (image) {
+        response.writeHead(200, {
+          'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=1800',
+        }).end(image);
+      } else response.writeHead(503, { 'Cache-Control': 'no-store' }).end();
+      return;
+    }
+    const params = new URLSearchParams({
+      bbox: bounds.join(','), bboxSR: '3857', imageSR: '3857', size: `800,${height}`, transparent: 'true', format: 'png32', f: 'image',
+    });
     if (action === 'image' && /^\d{13}$/.test(query.get('time') ?? '')) {
       const time = Number(query.get('time'));
       const frame = cache?.frames.find((item) => item.time === time) ??
         (await getFrames()).find((item) => item.time === time);
       if (!frame || frame.time < Date.now() - 2 * hour) return void response.writeHead(404).end();
-      url = radarService + '/exportImage';
       params.set('mosaicRule', JSON.stringify({ mosaicMethod: 'esriMosaicLockRaster', lockRasterIds: [frame.id] }));
-    } else if (action !== 'basemap') {
+    } else {
       response.writeHead(404).end();
       return;
     }
     try {
-      const source = await requestProvider(`${url}?${params}`, {
+      const source = await requestProvider(`${radarService}/exportImage?${params}`, {
         signal: AbortSignal.timeout(8000), redirect: 'error',
       });
       if (source.ok && source.headers.get('content-type')?.startsWith('image/png')) {
         const image = Buffer.from(await source.arrayBuffer());
         response.writeHead(200, {
           'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff',
-          'Cache-Control': action === 'basemap' ? 'private, max-age=43200' : 'private, max-age=3600',
+          'Cache-Control': 'private, max-age=3600',
         }).end(image);
         return;
       }

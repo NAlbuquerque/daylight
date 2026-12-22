@@ -22,13 +22,32 @@ export type WeatherAlert = {
 
 export type HourlyWeather = {
   time: number;
+  condition?: DailyForecast['condition'];
+  night?: boolean;
+  feelsLike?: number;
+  humidity?: number;
+  uvIndex?: number;
+  gusts?: number;
   temperature?: number;
   precipitation?: number;
   wind?: number;
   snowfall?: number;
 };
 
+export type ForecastDay = DailyForecast & {
+  date: string;
+  hours: HourlyWeather[];
+  sunrise?: number;
+  sunset?: number;
+  uvIndex?: number;
+  probability?: number;
+  amount?: number;
+};
+
+export type PrecipitationStep = { time: number; condition: DailyForecast['condition'] };
+
 export type WeatherStation = {
+  precipitationOutlook?: PrecipitationStep[];
   feelsLike?: number;
   humidity?: number;
   dewPoint?: number;
@@ -45,7 +64,7 @@ export type WeatherStation = {
 };
 
 export type WeatherData = (
-  | { status: 'ready'; condition: keyof typeof weatherConditions; current: number; high: number; low?: number; tomorrow?: DailyForecast; week?: readonly DailyForecast[]; station?: WeatherStation; rainExpectedBy?: number }
+  | { status: 'ready'; condition: keyof typeof weatherConditions; current: number; high: number; low?: number; tomorrow?: DailyForecast; week?: readonly DailyForecast[]; outlook?: ForecastDay[]; forecastZone?: string; station?: WeatherStation; rainExpectedBy?: number }
   | { status: 'offline' | 'loading' }
 ) & {
   location?: string;

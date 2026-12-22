@@ -140,9 +140,11 @@ HOMECALENDAR_WEATHER_LONGITUDE=-74.33
 HOMECALENDAR_WEATHER_LOCATION="Old Bridge, NJ 08857"
 ```
 
-Restart Daylight and confirm the location under **Settings → Server Setup**. Daylight fetches current conditions and a seven-day forecast from [Open-Meteo](https://open-meteo.com/). The free noncommercial service requires no API key. If the service is unavailable, the clock and dashboard continue to work.
+Restart Daylight and confirm the location under **Settings → Server Setup**. Daylight fetches current conditions and a 10-day forecast from [Open-Meteo](https://open-meteo.com/). The free noncommercial service requires no API key. If the service is unavailable, the clock and dashboard continue to work.
 
-The full Weather view shows hourly temperature, precipitation chance, and wind, plus station readings, daylight, and daily ranges. In the contiguous United States, play or scrub the last hour of NOAA radar. Active National Weather Service alerts for the configured location appear in the full view and on the Weather and Time & Weather tiles. Current or forecast snow adds flurries to the full Weather view. Reduced-motion mode shows stationary flakes.
+The full Weather view shows the next 12 hours, station readings, daylight, and up to 10 forecast days. Tap a day for details, swipe to change dates, or drag across the chart to inspect an hour. In the contiguous United States, Radar shows **Past hour** for NOAA observations and **Next 12 hours** for simulated precipitation in 15-minute steps. Tap a precipitation arrival time to jump to that forecast frame. Play or scrub either timeline, switch between local and regional views, or expand the map.
+
+The Pi draws the basemap locally using bundled Natural Earth data. Opening the forecast map requests [NOAA HRRR imagery from Iowa State’s IEM](https://mesonet.agron.iastate.edu/GIS/model.phtml) for the displayed area. No API key is needed. The local arrival estimate uses the separate Open-Meteo forecast for the configured point and can differ from the map. Active National Weather Service alerts for the configured location appear in the full view and on the Weather and Time & Weather tiles. Current or forecast snow adds flurries to the full Weather view. Reduced-motion mode shows stationary flakes.
 
 ### HTTPS for the phone console
 

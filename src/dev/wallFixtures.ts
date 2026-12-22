@@ -15,17 +15,35 @@ export function wallWeather(scenario: WallScenarios['weather'], now: number, tim
   const condition = scenario === 'alert' ? 'storm' : wet ? 'rain' : snow ? 'snow' : 'sunny';
   const current = snow ? -3 : wet ? 11 : 18;
   const day = { condition, high: current + 3, low: current - 5 } as const;
+  const week = [day, ...(sampleWeather.status === 'ready' ? sampleWeather.week?.slice(1) ?? [] : [])];
+  const outlook = [...week, ...week.slice(1, 4)].map((forecast, index) => {
+    const local = date.add({ days: index });
+    const midnight = local.toZonedDateTime(timeZone);
+    const rainy = ['rain', 'storm', 'snow'].includes(forecast.condition);
+    const uvIndex = rainy ? 2 : 5;
+    const hours = Array.from({ length: midnight.hoursInDay }, (_, i) => {
+      const time = midnight.add({ hours: i });
+      const light = Math.max(0, Math.sin((time.hour - 7) * Math.PI / 11));
+      const temperature = Math.round((forecast.low ?? 0) + (forecast.high - (forecast.low ?? 0)) * light);
+      return { time: time.epochMilliseconds, temperature, condition: forecast.condition, night: !light,
+        feelsLike: temperature - 2, humidity: Math.round(85 - 35 * light), wind: 12 + i % 6, gusts: 22 + i % 6,
+        precipitation: Math.round((rainy ? 40 : 5) + light * (rainy ? 50 : 10)), uvIndex: Math.round(light * uvIndex) };
+    });
+    return { ...forecast, hours, date: local.toString(), uvIndex, probability: rainy ? 90 : 15, amount: rainy ? 8 : 0,
+      sunrise: local.toZonedDateTime({ timeZone, plainTime: '07:10' }).epochMilliseconds,
+      sunset: local.toZonedDateTime({ timeZone, plainTime: '17:15' }).epochMilliseconds };
+  });
+  const upcoming = outlook.slice(0, 2).flatMap(day => day.hours).filter(hour => hour.time + 3_600_000 > now);
   return {
-    ...day, status: 'ready', current, location: 'Sample neighborhood', forecastStale: scenario === 'stale',
-    week: [day, ...(sampleWeather.status === 'ready' ? sampleWeather.week?.slice(1) ?? [] : [])]
-      .map((forecast, index) => ({ ...forecast, date: date.add({ days: index }).toString() })),
+    outlook, ...day, status: 'ready', current, location: 'Sample neighborhood', forecastStale: scenario === 'stale',
+    week: week.map((forecast, index) => ({ ...forecast, date: date.add({ days: index }).toString() })),
     station: {
       feelsLike: current - 2, humidity: wet ? 89 : 57, dewPoint: current - 5, pressure: 1018,
       visibility: wet ? 4300 : 16000, wind: wet ? 26 : 12, direction: 315, gusts: wet ? 49 : 19, uvIndex: wet ? 2 : 5,
       sunrise: date.toZonedDateTime({ timeZone, plainTime: '07:10' }).epochMilliseconds,
       sunset: date.toZonedDateTime({ timeZone, plainTime: '17:15' }).epochMilliseconds,
       hourly: Array.from({ length: 12 }, (_, index) => ({
-        time: now + index * hour, temperature: current + Math.round(3 * Math.sin(index / 3)),
+        time: now + index * hour, condition, night: upcoming[index]?.night, temperature: current + Math.round(3 * Math.sin(index / 3)),
         precipitation: wet || snow ? 65 + (index % 4) * 10 : 5 + (index % 3) * 5,
         wind: 10 + (index % 4) * 3, snowfall: snow ? 0.6 + (index % 3) * 0.3 : undefined,
       })),

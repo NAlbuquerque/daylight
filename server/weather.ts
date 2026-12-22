@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { DailyForecast, HourlyWeather, WeatherAlert, WeatherData, WeatherStation } from '../src/modules/weather/forecast.ts';
+import type { DailyForecast, ForecastDay, HourlyWeather, PrecipitationStep, WeatherAlert, WeatherData, WeatherStation } from '../src/modules/weather/forecast.ts';
 import { readWeatherAlerts, weatherRecord as record } from './weather-alerts.ts';
 import { openWeatherRadar } from './weather-radar.ts';
 
@@ -27,21 +27,33 @@ function at(value: unknown, index: number) {
   return Array.isArray(value) ? value[index] as unknown : undefined;
 }
 
-function readStation(current: Record<string, unknown>, daily: Record<string, unknown>, hourly: Record<string, unknown>): WeatherStation | undefined {
-  const now = epoch(current.time);
-  if (now === undefined) return undefined;
-  const next12: HourlyWeather[] = [];
+function readHours(hourly: Record<string, unknown>) {
+  const hours: HourlyWeather[] = [];
   const times = Array.isArray(hourly.time) ? hourly.time : [];
   for (const [index, value] of times.entries()) {
     const time = epoch(value);
-    if (time === undefined || time < Math.floor(now / 3_600_000) * 3_600_000 || time > now + 12 * 3_600_000) continue;
-    next12.push({
+    if (time === undefined || !Number.isFinite(new Date(time).getTime())) continue;
+    const daylight = number(at(hourly.is_day, index));
+    hours.push({
       time, temperature: number(at(hourly.temperature_2m, index)),
       precipitation: number(at(hourly.precipitation_probability, index)),
       wind: number(at(hourly.wind_speed_10m, index)),
       snowfall: number(at(hourly.snowfall, index)),
+      gusts: number(at(hourly.wind_gusts_10m, index)),
+      feelsLike: number(at(hourly.apparent_temperature, index)),
+      humidity: number(at(hourly.relative_humidity_2m, index)),
+      uvIndex: number(at(hourly.uv_index, index)),
+      condition: condition(at(hourly.weather_code, index)),
+      night: daylight === undefined ? undefined : daylight === 0,
     });
   }
+  return hours;
+}
+
+function readStation(current: Record<string, unknown>, daily: Record<string, unknown>, hours: HourlyWeather[]): WeatherStation | undefined {
+  const now = epoch(current.time);
+  if (now === undefined) return undefined;
+  const next12 = hours.filter(({ time }) => time >= Math.floor(now / 3_600_000) * 3_600_000 && time <= now + 12 * 3_600_000);
   return {
     feelsLike: number(current.apparent_temperature), humidity: number(current.relative_humidity_2m),
     dewPoint: number(current.dew_point_2m), pressure: number(current.pressure_msl), visibility: number(current.visibility),
@@ -52,42 +64,64 @@ function readStation(current: Record<string, unknown>, daily: Record<string, unk
 }
 
 export function readForecast(value: unknown): WeatherData {
-  const { current, daily, hourly, minutely_15: minutely, utc_offset_seconds: offset } = record(value);
+  const { current, daily, hourly, timezone, minutely_15: minutely, utc_offset_seconds: offset } = record(value);
   const { temperature_2m: temperature, weather_code: currentCode } = record(current);
   const { time: dailyTimes, weather_code: codes, temperature_2m_max: highs, temperature_2m_min: lows } = record(daily);
   const currentCondition = condition(currentCode);
   if (!currentCondition || typeof temperature !== 'number' || !Number.isFinite(temperature)
     || !Array.isArray(codes) || !Array.isArray(highs) || !Array.isArray(lows)) return offline;
   const week: DailyForecast[] = [];
-  for (let index = 0; index < 7; index++) {
+  const outlook: ForecastDay[] = [];
+  const hours = readHours(record(hourly));
+  const fields = record(daily);
+  const forecastZone = typeof timezone === 'string' ? timezone : undefined;
+  // Group by the location's actual civil day, including 23- and 25-hour days.
+  const localDate = forecastZone && new Intl.DateTimeFormat('sv-SE', { timeZone: forecastZone });
+  const byDate = new Map<string, HourlyWeather[]>();
+  for (const hour of hours) {
+    const key = localDate ? localDate.format(hour.time) : new Date(hour.time + (number(offset) ?? 0) * 1000).toISOString().slice(0, 10);
+    if (!byDate.has(key)) byDate.set(key, []);
+    byDate.get(key)!.push(hour);
+  }
+  for (let index = 0; index < 10; index++) {
     const dailyCondition = condition(codes[index]);
     const high: unknown = highs[index];
     const low: unknown = lows[index];
     if (!dailyCondition || typeof high !== 'number' || typeof low !== 'number'
-      || !Number.isFinite(high) || !Number.isFinite(low)) return offline;
+      || !Number.isFinite(high) || !Number.isFinite(low)) {
+      if (index < 7) return offline;
+      break;
+    }
     // Open-Meteo uses the response's UTC offset for daily boundaries.
     const dayStart = epoch(at(dailyTimes, index));
     const localDay = dayStart === undefined ? undefined : new Date(dayStart + (number(offset) ?? 0) * 1000);
     const date = localDay && Number.isFinite(localDay.getTime()) ? localDay.toISOString().slice(0, 10) : undefined;
-    week.push({ condition: dailyCondition, high, low, ...(date && { date }) });
+    if (index < 7) week.push({ condition: dailyCondition, high, low, ...(date && { date }) });
+    if (date) outlook.push({
+      date, condition: dailyCondition, high, low, hours: byDate.get(date) ?? [],
+      sunrise: epoch(at(fields.sunrise, index)), sunset: epoch(at(fields.sunset, index)),
+      uvIndex: number(at(fields.uv_index_max, index)), amount: number(at(fields.precipitation_sum, index)),
+      probability: number(at(fields.precipitation_probability_max, index)),
+    });
   }
-  const station = readStation(record(current), record(daily), record(hourly));
+  const station = readStation(record(current), fields, hours);
   const now = epoch(record(current).time);
   const { time: times, weather_code: nearTermCodes } = record(minutely);
-  let rainExpectedBy: number | undefined;
-  if (now !== undefined && Array.isArray(times) && (currentCondition === 'cloudy' || currentCondition === 'sunny')) {
+  const precipitationOutlook: PrecipitationStep[] = [];
+  if (now !== undefined && Array.isArray(times)) {
     for (const [index, timestamp] of times.entries()) {
       const time = epoch(timestamp);
-      if (time === undefined || time <= now || time > now + refreshMs) continue;
       const predicted = condition(at(nearTermCodes, index));
-      if (predicted === 'rain' || predicted === 'storm') {
-        rainExpectedBy = time;
-        break;
-      }
+      if (time !== undefined && time > now && predicted) precipitationOutlook.push({ time, condition: predicted });
     }
   }
+  if (station && precipitationOutlook.length) station.precipitationOutlook = precipitationOutlook;
+  // Keep the dashboard's Rain soon indicator limited to the next quarter hour.
+  const rainExpectedBy = now !== undefined && (currentCondition === 'cloudy' || currentCondition === 'sunny')
+    ? precipitationOutlook.find(step => step.time <= now + refreshMs && (step.condition === 'rain' || step.condition === 'storm'))?.time
+    : undefined;
   return { status: 'ready', current: temperature, condition: currentCondition,
-    high: week[0].high, low: week[0].low, tomorrow: week[1], week, ...(station && { station }), ...(rainExpectedBy !== undefined && { rainExpectedBy }) };
+    high: week[0].high, low: week[0].low, tomorrow: week[1], week, outlook, forecastZone, ...(station && { station }), ...(rainExpectedBy !== undefined && { rainExpectedBy }) };
 }
 
 export function readWeatherLocation(env: Record<string, string | undefined>) {
@@ -109,11 +143,11 @@ export function openWeatherRoute(env: Record<string, string | undefined>, reques
   async function refreshForecast(): Promise<WeatherData> {
     if (!location) return offline;
     const params = new URLSearchParams({
-      latitude: String(location.latitude), longitude: String(location.longitude), timezone: 'auto', timeformat: 'unixtime', forecast_days: '7',
+      latitude: String(location.latitude), longitude: String(location.longitude), timezone: 'auto', timeformat: 'unixtime', forecast_days: '10',
       current: 'temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,dew_point_2m,pressure_msl,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
-      hourly: 'temperature_2m,precipitation_probability,wind_speed_10m,snowfall',
-      minutely_15: 'weather_code', forecast_minutely_15: '2',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,snowfall_sum',
+      hourly: 'temperature_2m,precipitation_probability,wind_speed_10m,snowfall,weather_code,is_day,relative_humidity_2m,apparent_temperature,wind_gusts_10m,uv_index',
+      minutely_15: 'weather_code', forecast_minutely_15: '50',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,snowfall_sum,precipitation_sum,precipitation_probability_max',
     });
     let data: WeatherData = offline;
     try {

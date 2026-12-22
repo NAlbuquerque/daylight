@@ -53,3 +53,9 @@ export function weatherHandoff(date: Date, timeZone: string) {
   const minute = Number(parts.find(({ type }) => type === 'minute')?.value);
   return Math.max(0, Math.min(1, ((hour - 17) * 60 + minute) / (5 * 60)));
 }
+
+export function formatWind(kmh: number, preferences: RegionalPreferences) {
+  const imperial = preferences.temperatureUnit === 'F';
+  const value = Math.round(imperial ? kmh / 1.609344 : kmh);
+  return `${new Intl.NumberFormat(preferences.locale).format(value)} ${imperial ? 'mph' : 'km/h'}`;
+}
