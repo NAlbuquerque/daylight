@@ -114,6 +114,12 @@ if [[ -f $app/deploy/daylight-reboot.path ]]; then
 fi
 if [[ -f $app/deploy/daylight-games.path ]] && grep -aq 'raspberrypi,5-model-b' /proc/device-tree/compatible; then
   sudo install -m 755 "$app/deploy/daylight-games" /usr/local/sbin/daylight-games
+  if [[ -f $app/deploy/DAYLIGHT ]]; then
+    sudo install -m 755 "$app/deploy/DAYLIGHT" /usr/local/sbin/DAYLIGHT
+    if ask 'Install direct play on the connected trusted Batocera SSD? Requires writable SHARE'; then
+      sudo /usr/local/sbin/daylight-games --install-player || printf 'Direct play setup failed. Check the SHARE mount and retry with sudo /usr/local/sbin/daylight-games --install-player.\n' >&2
+    fi
+  fi
   sudo install -m 644 "$app/deploy/daylight-games.path" "$app/deploy/daylight-games.service" /etc/systemd/system/
 fi
 sudo systemctl daemon-reload

@@ -56,13 +56,14 @@ export function ShutdownControl({ admin, disabled, phoneStatus, closeGames }: {
   const gaming = system?.gamesPending || accepted?.action === 'games';
   const rebooting = gaming || system?.rebootPending || accepted?.action === 'reboot';
 
-  async function requestPower(action: PowerAction) {
+  async function requestPower(action: PowerAction, favorite?: string) {
     setSending(true);
     setError('');
     setAccepted(undefined);
     try {
-      const response = await fetch('/api/' + action, { method: 'POST', signal: AbortSignal.timeout(5000) });
-      if (response.status === 401) { admin.authorize(() => void requestPower(action), true); return; }
+      const query = favorite ? '?favorite=' + encodeURIComponent(favorite) : '';
+      const response = await fetch('/api/' + action + query, { method: 'POST', signal: AbortSignal.timeout(favorite ? 16000 : 5000) });
+      if (response.status === 401) { admin.authorize(() => void requestPower(action, favorite), true); return; }
       const result = await response.json() as { startedAt: number; error?: string };
       if (!response.ok) throw new Error(result.error || `Could not request ${action}.`);
       setConfirm(undefined);
@@ -87,7 +88,8 @@ export function ShutdownControl({ admin, disabled, phoneStatus, closeGames }: {
   const ready = system.gamingDrive === 'ready';
   const enabled = system.shutdownEnabled || system.rebootEnabled || ready;
   return <>
-    {confirm === 'games' && ready && <GamesPreview />}
+    {confirm === 'games' && ready && <GamesPreview disabled={!!blocked || !admin.configured}
+      onPlay={id => admin.authorize(() => void requestPower('games', id))} />}
     {system.gamingDrive && <p role="status">{{
       ready: 'Batocera gaming drive connected.',
       missing: 'No Batocera USB drive detected.',
@@ -122,7 +124,7 @@ export function ShutdownControl({ admin, disabled, phoneStatus, closeGames }: {
       : rebooting ? 'Reboot requested. Waiting for the Pi to reconnect…'
       : 'Shutdown requested. Use the Pi’s power button to turn it back on.'}</p>}
     {checkedAfterRequest && rebooting && !pending && !failed && <p role="status">The Pi is back online.</p>}
-    {failed && gaming && <p role="alert">Games did not start. Check the SSD, SD-first boot order and daylight-games service log.</p>}
+    {failed && gaming && <p role="alert">Games did not start. Check the SSD, writable SHARE for direct play, SD-first boot order and daylight-games service log.</p>}
     {(error || (failed && !gaming)) && <p role="alert">{error || 'The Pi is still online. Check the power service log or try again.'}</p>}
   </>;
 }

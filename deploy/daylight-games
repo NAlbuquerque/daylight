@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
 """Inspect a stock Pi 5 Batocera SSD. Only the systemd service can arm a reboot."""
+import http.client
 import hashlib
 import json
 import os
@@ -9,6 +10,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
+import time
 
 
 def run(*args):
@@ -39,11 +42,6 @@ def connected_disks():
     disks = json.loads(run("/usr/bin/lsblk", "--json", "--paths", "--output",
                            "NAME,TYPE,TRAN,LABEL,FSTYPE,MOUNTPOINTS"))
     return disks["blockdevices"]
-
-
-def inspect():
-    disks = connected_disks()
-    return select_drive(disks) if disks else ("unsupported", None)
 
 
 def library_mount(disks):
@@ -98,7 +96,128 @@ def artwork_path(system, raw):
         return None
 
 
-def library_counts(mount):
+
+REQUEST = ".daylight-play"
+READY = ".daylight-ready"
+TRIGGER = Path("/run/daylight-shutdown/games-request")
+
+
+def writable_share(mount):
+    return mount and not (os.statvfs(mount).f_flag & os.ST_RDONLY)
+
+
+def installed(mount):
+    return bool(mount and all(
+        path.is_file() and not path.is_symlink() for path in (
+            mount / READY, mount / "system/services/DAYLIGHT", mount / "system/daylight-play.py")))
+
+
+def install_player(mount, source):
+    if not writable_share(mount) or (mount / "roms").is_symlink() or not (mount / "roms").is_dir():
+        raise RuntimeError("Mount the trusted Batocera SHARE partition read-write first")
+    system = mount / "system"
+    services = system / "services"
+    if system.is_symlink() or not system.is_dir() or services.is_symlink():
+        raise RuntimeError("Expected standard Batocera system and services directories")
+    services.mkdir(exist_ok=True)
+    for src, dest in ((source, system / "daylight-play.py"), (source.with_name("DAYLIGHT"), services / "DAYLIGHT")):
+        content = src.read_bytes()
+        signature = b"".join(content.splitlines(keepends=True)[:2])
+        if dest.is_symlink() or (dest.exists() and (not dest.is_file() or dest.stat().st_size > 100000
+                or not dest.read_bytes().startswith(signature))):
+            raise RuntimeError("Refusing to replace unrelated file: " + str(dest))
+        with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as temp:
+            temp.write(content)
+            os.fchmod(temp.fileno(), 0o755)
+        os.replace(temp.name, dest)
+    for name in (REQUEST, READY):
+        (mount / name).unlink(missing_ok=True)
+
+
+def read_request(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as file:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Invalid request file")
+        value = file.read(25)
+    if value and not re.fullmatch(b"[0-9a-f]{24}", value):
+        raise ValueError("Invalid favorite ID")
+    return value
+
+
+def boot_request(partition, mount, game_id):
+    pending = mount / REQUEST if mount else None
+    if game_id and (not writable_share(mount) or not installed(mount)):
+        raise RuntimeError("Direct play is not configured")
+    if pending and writable_share(mount) and (pending.exists() or pending.is_symlink()):
+        pending.unlink()
+    try:
+        if game_id:
+            with pending.open("xb") as file:
+                file.write(game_id)
+                file.flush()
+                os.fsync(file.fileno())
+            os.sync()
+        launch(partition)
+    except Exception:
+        if game_id:
+            pending.unlink(missing_ok=True)
+        raise
+
+
+def play_once(mount):
+    # Readiness is recorded only when Batocera has actually run this service.
+    ready = mount / READY
+    if not ready.exists():
+        with ready.open("xb"):
+            pass
+    pending = mount / REQUEST
+    try:
+        info = pending.lstat()
+    except FileNotFoundError:
+        return
+    try:
+        game_id = read_request(pending)
+    finally:
+        pending.unlink(missing_ok=True)
+    os.sync()
+    # A Pi without a battery-backed RTC may still be synchronizing at startup.
+    for _ in range(30):
+        if time.time() >= info.st_mtime - 600:
+            break
+        time.sleep(1)
+    if not game_id or abs(time.time() - info.st_mtime) > 600:
+        print("Ignoring empty or expired launch request")
+        return
+    rom = library_counts(mount, game_id.decode())
+    if not isinstance(rom, Path):
+        print("Favorite unavailable")
+        return
+    for _ in range(60):
+        client = http.client.HTTPConnection("127.0.0.1", 1234, timeout=2)
+        try:
+            client.request("GET", "/systems")
+            response = client.getresponse()
+            if response.status == 200 and response.read(1024).strip() not in (b"", b"[]"):
+                break
+        except (OSError, http.client.HTTPException):
+            pass
+        finally:
+            client.close()
+        time.sleep(1)
+    else:
+        print("EmulationStation did not become ready")
+        return
+    # Never retry the POST, even if the response is lost.
+    client = http.client.HTTPConnection("127.0.0.1", 1234, timeout=10)
+    try:
+        client.request("POST", "/launch", str(rom).encode("utf-8"), {"Content-Type": "text/plain"})
+        print("EmulationStation launch response:", client.getresponse().status)
+    finally:
+        client.close()
+
+
+def library_counts(mount, target=None):
     # Batocera's EmulationStation indexes entries in per-system gamelist.xml.
     # Empty system folders, hidden games and duplicate entries are not counted.
     roms = mount / "roms"
@@ -155,10 +274,26 @@ def library_counts(mount):
                     if favorite and normalized not in favorite_paths:
                         favorite_paths.add(normalized)
                         favorite_count += 1
+                        game_id = hashlib.sha256((entry.name + "\0" + normalized).encode()).hexdigest()[:24]
+                        if target:
+                            if game_id != target:
+                                continue
+                            relative = Path(path)
+                            if relative.is_absolute():
+                                try:
+                                    relative = relative.relative_to(Path("/userdata/roms") / entry.name)
+                                except ValueError:
+                                    return None
+                            candidate = system_dir / relative
+                            if (".." in relative.parts or candidate.is_symlink() or not candidate.is_file()
+                                    or candidate.resolve() != candidate.absolute()
+                                    or candidate.suffix.lower() in (".sh", ".py", ".exe", ".desktop", ".bat", ".cmd")):
+                                return None
+                            return candidate
                         if len(favorites) < 120:
                             art = artwork_path(system_dir, game.findtext("image") or game.findtext("thumbnail"))
                             favorites.append({
-                                "id": hashlib.sha256((entry.name + "\0" + normalized).encode()).hexdigest()[:24],
+                                "id": game_id,
                                 "name": ((game.findtext("name") or "").strip() or Path(normalized).stem)[:160],
                                 "system": entry.name[:80],
                                 "artwork": art,
@@ -166,7 +301,7 @@ def library_counts(mount):
                             if art and system_art is None:
                                 system_art = art
                     raw_art = game.findtext("image") or game.findtext("thumbnail")
-                    if system_art is None and raw_art and art_attempts < 16:
+                    if not target and system_art is None and raw_art and art_attempts < 16:
                         art_attempts += 1
                         system_art = artwork_path(system_dir, raw_art)
                 lists += 1
@@ -177,7 +312,7 @@ def library_counts(mount):
                                         "games": len(paths), "artwork": system_art})
             except (OSError, ET.ParseError):
                 partial = True
-    if not lists:
+    if target or not lists:
         return None
     favorites.sort(key=lambda game: game["name"].casefold())
     system_list.sort(key=lambda system: system["name"].casefold())
@@ -209,17 +344,28 @@ def launch(partition):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--consume"]:
+        play_once(Path("/userdata"))
+        sys.exit(0)
+    if sys.argv[1:] == ["--install-player"]:
+        install_player(library_mount(connected_disks()), Path(__file__).resolve())
+        print("In Batocera enable DAYLIGHT under System Settings > Services, then start the service or boot Batocera again.")
+        sys.exit(0)
     if sys.argv[1:] == ["--library"]:
         mount = library_mount(connected_disks())
         try:
-            print(json.dumps(library_counts(mount) if mount else None))
+            result = library_counts(mount) if mount else None
+            if result:
+                result["directPlay"] = installed(mount) and Path("/usr/local/sbin/DAYLIGHT").is_file()
+            print(json.dumps(result))
         except OSError:
             print("null")
         sys.exit(0)
-    status, device = inspect()
+    disks = connected_disks()
+    status, device = select_drive(disks) if disks else ("unsupported", None)
     if sys.argv[1:] == ["--status"]:
         print(status)
     elif sys.argv[1:] == ["--launch"] and device:
-        launch(device)
+        boot_request(device, library_mount(disks), read_request(TRIGGER))
     else:
         sys.exit("Cannot launch Batocera: " + status)

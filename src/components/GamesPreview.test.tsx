@@ -57,3 +57,24 @@ it('renders artwork tiles and filters favorites by system without triggering a r
     vi.unstubAllGlobals();
   }
 });
+
+it('confirms a specific favorite before requesting direct play', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const onPlay = vi.fn();
+  vi.stubGlobal('fetch', async () => Response.json({ library: {
+    systems: 1, games: 1, partial: false, directPlay: true,
+    favorites: [{ id: 'abc', name: 'Star Patrol', system: 'nes' }],
+  } }));
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<GamesPreview onPlay={onPlay} />));
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Play Star Patrol"]')!.click());
+    expect(onPlay).not.toHaveBeenCalled();
+    await act(async () => container.querySelector<HTMLButtonElement>('.games-selection button')!.click());
+    expect(onPlay).toHaveBeenCalledWith('abc');
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

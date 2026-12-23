@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync, utimesSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -283,4 +285,33 @@ it('records updater outcomes with their original timestamps and deduplicates the
     database.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+it('requires authorization and a current favorite before writing the one-time games request', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'direct-play-'));
+  try {
+    mkdirSync(join(root, 'deploy'));
+    writeFileSync(join(root, 'deploy/release-version'), 'v0.1.76');
+    const id = 'a'.repeat(24);
+    const inspectGamesLibrary = vi.fn(async () => ({
+      directPlay: true, systems: 1, games: 1, partial: false, favorites: [{ id, name: 'One', system: 'nes' }],
+    }));
+    const route = openAppUpdate(root, root, request => request.headers.cookie === 'admin', {
+      gamesDirectory: root, inspectGames: async () => 'ready', inspectGamesLibrary,
+    });
+    async function post(favorite: string, cookie = 'admin') {
+      const request = { method: 'POST', url: '/api/games?favorite=' + favorite,
+        headers: { cookie, host: 'localhost', origin: 'http://localhost' } } as IncomingMessage;
+      const response = { writeHead: vi.fn().mockReturnThis(), end: vi.fn() };
+      await route.handle(request, response as unknown as ServerResponse);
+      return response.writeHead.mock.calls[0][0];
+    }
+    expect(await post(id, '')).toBe(401);
+    expect(await post('../bad')).toBe(400);
+    expect(inspectGamesLibrary).not.toHaveBeenCalled();
+    expect(await post('b'.repeat(24))).toBe(409);
+    expect(await post(id)).toBe(202);
+    expect(readFileSync(join(root, 'games-request'), 'utf8')).toBe(id);
+    expect(await post(id)).toBe(409);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

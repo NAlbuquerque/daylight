@@ -207,14 +207,25 @@ Reopen the tray after connecting a drive. Check the drive status under power con
 
 The Games confirmation screen shows the systems and visible game entries in saved EmulationStation game lists (`roms/*/gamelist.xml`) on the SSD's `SHARE` partition. It checks when opened and once per minute while visible. Unscraped or unindexed games may be absent; empty systems and hidden entries do not count. Update game lists and scrape games in Batocera to improve coverage. The launch works without these counts.
 
-Daylight never mounts or writes to the SSD itself. The SHARE partition must already be mounted at a location readable by the Daylight service. For the default ext4 partition, use a read-only mount with journal replay disabled:
+Browsing the library works with a read-only SSD. The SHARE partition must already be mounted at a location readable by the Daylight service. For the default ext4 partition, use a read-only mount with journal replay disabled:
 
 1. Run `lsblk -o NAME,LABEL,FSTYPE,UUID,MOUNTPOINTS` and identify the **SHARE** partition on the same USB SSD as BATOCERA. If already mounted by the desktop, unmount it safely first.
 2. Run `sudo mkdir -p /mnt/daylight-batocera`, then `sudo mount -t ext4 -o ro,noload,nosuid,nodev,noexec /dev/disk/by-uuid/<SHARE-UUID> /mnt/daylight-batocera` (replace the placeholder with the actual UUID).
 3. To mount it again on subsequent Daylight boots, optionally add `UUID=<SHARE-UUID> /mnt/daylight-batocera ext4 ro,noload,nosuid,nodev,noexec,nofail,x-systemd.device-timeout=3s 0 0` to `/etc/fstab` after confirming the manual mount works. For other filesystems, use their appropriate read-only mount options.
 
-The launcher also shows up to 120 saved favorites and system tiles, using scraped raster art from each system’s ROM folder when present. The service reads only game-list metadata and referenced artwork; it does not read ROM contents, saves or credentials. Direct game launching requires a separate Batocera boot handoff and is not configured by these steps. If the share is inaccessible or has no saved game lists, the confirmation shows “Library counts unavailable.”
+The launcher also shows up to 120 saved favorites and system tiles, using scraped raster art from each system’s ROM folder when present. The service reads only game-list metadata and referenced artwork; it does not read ROM contents, saves or credentials. For direct play, complete the additional steps below. If the share is inaccessible or has no saved game lists, the confirmation shows “Library counts unavailable.”
 
+
+### Direct play from Favorites
+
+Use a trusted Batocera v38+ SSD with its local ext4 SHARE, Python 3 and EmulationStation’s local web service. Keep public web access off. If you already use Batocera’s “Launch this game at startup” option, turn it off first.
+
+1. Back up SHARE. On Raspberry Pi OS, identify the SHARE UUID as above. Direct play needs a writable mount on every boot. For the ext4 example above replace `ro,noload` with `rw` in the existing fstab entry, keeping `nosuid,nodev,noexec,nofail,x-systemd.device-timeout=3s`. Do not add a second entry. Reboot and check `findmnt /mnt/daylight-batocera` shows the intended device and `rw`. Keep the BATOCERA boot partition unchanged.
+2. Run the Pi installer containing this feature. Answer yes to **Install direct play**. This copies the helper to `/userdata/system/daylight-play.py` and installs `/userdata/system/services/DAYLIGHT`. If the updated Pi helper is already installed, retry with `sudo /usr/local/sbin/daylight-games --install-player`. The in-app updater alone cannot install the privileged Pi helper.
+3. Choose **Launch Games**. In Batocera select **System Settings → Services → DAYLIGHT** and enable it. Start it with `batocera-services start DAYLIGHT` from a Batocera terminal or restart into Daylight and use **Launch Games** again. The first service start creates a readiness marker on SHARE. Restart System to return to Daylight.
+4. Tap a favorite, confirm **Play** with the game title and enter the edit PIN if prompted. The wall and phone console disconnect during play. The Pi writes a one-time favorite ID to `.daylight-play` on SHARE. Batocera clears it before attempting the launch and looks up the visible favorite in its saved lists. Only regular local ROM files are supported. Exit the game normally to return to EmulationStation.
+
+A missing ROM, expired request (10 minutes), or unavailable frontend leaves Batocera at its menu. Check both system clocks, `journalctl -u daylight-games -b` on the Pi and `/userdata/system/logs/daylight-play.log` in Batocera. If you disable the service, remove `.daylight-ready` and any `.daylight-play` from SHARE before reverting to read-only mounting. The readiness marker records a previous service start and cannot detect a subsequent manual disable.
 
 ## Reboot or shut down the Raspberry Pi
 

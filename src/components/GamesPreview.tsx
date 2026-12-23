@@ -7,7 +7,7 @@ type Tile = { id: string; name: string; image?: string };
 type Favorite = Tile & { system: string };
 type GameSystem = Tile & { games: number };
 type Library = {
-  systems: number; games: number; partial: boolean;
+  directPlay?: boolean; systems: number; games: number; partial: boolean;
   favorites?: Favorite[]; favoriteCount?: number; systemList?: GameSystem[];
 };
 const tilePage = 6;
@@ -21,11 +21,14 @@ function TileArtwork({ tile, system = false }: { tile: Tile; system?: boolean })
   </span>;
 }
 
-function GameLibrary({ library }: { library: Library }) {
+type PlayProps = { onPlay?: (id: string) => void; disabled?: boolean };
+
+function GameLibrary({ library, onPlay, disabled }: { library: Library } & PlayProps) {
   const [system, setSystem] = useState<string>();
   const [favoriteLimit, setFavoriteLimit] = useState(tilePage);
   const [systemLimit, setSystemLimit] = useState(tilePage);
-  const [selected, setSelected] = useState<Favorite>();
+  const [selection, setSelected] = useState<Favorite>();
+  const selected = library.favorites?.find(game => game.id === selection?.id);
   const systems = library.systemList ?? [];
   const favorites = (library.favorites ?? []).filter(game => !system || game.system === system);
   const systemName = (id: string) => systems.find(item => item.id === id)?.name ?? id.toUpperCase();
@@ -34,6 +37,14 @@ function GameLibrary({ library }: { library: Library }) {
     setFavoriteLimit(tilePage);
     setSelected(undefined);
   }
+  if (selected) return <div className="games-selection">
+    <strong>{selected.name} · {systemName(selected.system)}</strong>
+    {library.directPlay && onPlay ? <>
+      <p>Restart the Pi and play this favorite? Daylight and the phone console will go offline.</p>
+      <Button variant="primary" disabled={disabled} onClick={() => onPlay(selected.id)}>Play {selected.name}</Button>
+    </> : <p>Direct play requires a writable SHARE partition and the DAYLIGHT service. See the Pi setup guide.</p>}
+    <Button variant="quiet" disabled={disabled} onClick={() => setSelected(undefined)}>Back to favorites</Button>
+  </div>;
   return <>
     <div className="games-library-heading">
       <h3><Star size={19} aria-hidden="true" /> Favorites{system ? ' · ' + systemName(system) : ''}</h3>
@@ -42,7 +53,7 @@ function GameLibrary({ library }: { library: Library }) {
     {favorites.length ? <div className="games-tile-grid">
       {favorites.slice(0, favoriteLimit).map(game => <article className="games-tile" key={game.id}>
         <Button variant="quiet" className="games-tile-image" aria-label={'Play ' + game.name}
-          aria-pressed={selected?.id === game.id} onClick={() => setSelected(game)}>
+          onClick={() => setSelected(game)}>
           <TileArtwork tile={game} />
           <span className="games-tile-play"><Play size={25} fill="currentColor" aria-hidden="true" /></span>
         </Button>
@@ -50,11 +61,6 @@ function GameLibrary({ library }: { library: Library }) {
         <span className="games-tile-description">{systemName(game.system)}</span>
       </article>)}
     </div> : <p className="games-empty">{system ? 'No saved favorites for this system.' : 'No saved favorites found.'}</p>}
-    {selected && <div className="games-selection" role="status">
-      <strong>{selected.name}</strong>
-      <p>Direct play requires the Batocera startup handoff. Use Launch Games to open Batocera normally.</p>
-      <Button variant="quiet" onClick={() => setSelected(undefined)}>Dismiss</Button>
-    </div>}
     {favorites.length > favoriteLimit && <Button className="games-more" variant="quiet" onClick={() => setFavoriteLimit(limit => limit + tilePage)}>Show more favorites</Button>}
     {(library.favoriteCount ?? 0) > (library.favorites?.length ?? 0) && <small className="games-empty">Showing up to 120 saved favorites.</small>}
     <div className="games-library-heading">
@@ -75,7 +81,7 @@ function GameLibrary({ library }: { library: Library }) {
   </>;
 }
 
-export function GamesPreview() {
+export function GamesPreview(props: PlayProps = {}) {
   const [library, setLibrary] = useState<Library | null>();
   const [logoSource, setLogoSource] = useState<string | undefined>('/assets/batocera-logo.png');
   useEffect(() => {
@@ -120,7 +126,7 @@ export function GamesPreview() {
           <small>{library.partial ? 'Partial game list' : 'From saved game lists'} · excludes hidden games</small>
         </> : <p>{library === undefined ? 'Reading game library…' : 'Library counts unavailable'}</p>}
       </div>
-      {library && <GameLibrary library={library} />}
+      {library && <GameLibrary library={library} {...props} />}
     </div>
   </section>;
 }

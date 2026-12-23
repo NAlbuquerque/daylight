@@ -10,7 +10,7 @@ export function createGamesLaunchFetch(library: string | null): typeof fetch {
     });
     if (url.pathname === '/api/games-library') return Response.json({
       library: library === 'unavailable' ? null : {
-        systems: 3, games: 12584, favoriteCount: 6, partial: library === 'partial',
+        directPlay: true, systems: 3, games: 12584, favoriteCount: 6, partial: library === 'partial',
         favorites: [
           { id: 'jungle', name: 'Jungle Quest', system: 'snes', image: '/assets/arcade-preview-jungle.jpg' },
           { id: 'fighting', name: 'Nebula Assault', system: 'arcade', image: '/assets/arcade-preview-space.jpg' },

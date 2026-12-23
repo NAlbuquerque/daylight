@@ -53,18 +53,21 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     return driveRead;
   }
   const artwork = createGamesArtwork();
-  let libraryRead: Promise<unknown> | undefined;
+  let libraryRead: ReturnType<typeof scanLibrary> | undefined;
+  async function scanLibrary() {
+    const value = await inspectGamesLibrary?.();
+    if (!value || typeof value !== 'object') { artwork.clear(); return null; }
+    const raw = value as Record<string, unknown>;
+    const { systems, games, partial } = raw;
+    if (typeof systems !== 'number' || typeof games !== 'number' ||
+        !Number.isSafeInteger(systems) || !Number.isSafeInteger(games) ||
+        systems < 0 || games < systems || typeof partial !== 'boolean') { artwork.clear(); return null; }
+    return { systems, games, partial, directPlay: raw.directPlay === true || undefined, ...artwork.catalog(raw) };
+  }
   function gamingLibrary() {
     if (!gamesTrigger || !inspectGamesLibrary) return null;
     // Read only when a launcher is visible; simultaneous clients share the scan.
-    libraryRead ??= inspectGamesLibrary().then(value => {
-      if (!value || typeof value !== 'object') { artwork.clear(); return null; }
-      const { systems, games, partial } = value as Record<string, unknown>;
-      if (typeof systems !== 'number' || typeof games !== 'number' ||
-          !Number.isSafeInteger(systems) || !Number.isSafeInteger(games) ||
-          systems < 0 || games < systems || typeof partial !== 'boolean') { artwork.clear(); return null; }
-      return { systems, games, partial, ...artwork.catalog(value as Record<string, unknown>) };
-    }).catch(() => { artwork.clear(); return null; }).finally(() => { libraryRead = undefined; });
+    libraryRead ??= scanLibrary().catch(() => { artwork.clear(); return null; }).finally(() => { libraryRead = undefined; });
     return libraryRead;
   }
   const shutdownPending = () => !!shutdownTrigger && existsSync(shutdownTrigger);
@@ -218,10 +221,20 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       if (action === 'games' && await gamingDrive() !== 'ready') {
         return send(409, { error: 'Connect only the Batocera SSD and try again.' });
       }
+      const favorite = params.get('favorite');
+      if (favorite !== null) {
+        if (action !== 'games' || !/^[a-f0-9]{24}$/.test(favorite) || params.getAll('favorite').length !== 1) {
+          return send(400, { error: 'Invalid favorite.' });
+        }
+        const library = await gamingLibrary();
+        if (!library?.directPlay || !library.favorites?.some(game => game.id === favorite)) {
+          return send(409, { error: 'Favorite unavailable. Check the drive and direct play setup.' });
+        }
+      }
       if (rebootPending() || shutdownPending()) return send(409, { error: 'A power request is already pending.' });
       if (restartQueued || (trigger && existsSync(trigger))) return send(409, { error: 'Wait until Daylight finishes restarting or updating.' });
       try {
-        writeFileSync(powerTrigger, '', { flag: 'wx', mode: 0o600 });
+        writeFileSync(powerTrigger, favorite ?? '', { flag: 'wx', mode: 0o600 });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'EEXIST') return send(409, { error: 'A power request is already pending.' });
         log('error', `Could not request Raspberry Pi ${action}.`);

@@ -1,0 +1,8 @@
+#!/bin/bash
+# Batocera user service. Never hold up frontend startup.
+case "$1" in
+  start) /usr/bin/python3 -I /userdata/system/daylight-play.py --consume >>/userdata/system/logs/daylight-play.log 2>&1 & ;;
+  stop) ;;
+  restart) "$0" start ;;
+esac
+exit 0

@@ -1,3 +1,4 @@
+import os
 import runpy
 import subprocess
 from pathlib import Path
@@ -67,6 +68,56 @@ class GamesTest(unittest.TestCase):
             (roms / "arcade" / "gamelist.xml").symlink_to(roms / "nes" / "gamelist.xml")
             result = helper["library_counts"](mount)
             self.assertEqual((result["systems"], result["games"], result["partial"]), (1, 1, True))
+
+    def test_direct_play(self):
+        with TemporaryDirectory() as directory, patch("os.sync"), patch("http.client.HTTPConnection") as http:
+            root = Path(directory).resolve()
+            (root / "system").mkdir()
+            system = root / "roms" / "nes"
+            system.mkdir(parents=True)
+            rom = system / "Game (USA).zip"
+            rom.touch()
+            (system / "gamelist.xml").write_text(
+                "<gameList><game><path>./Game (USA).zip</path><favorite>true</favorite></game></gameList>")
+            game = helper["library_counts"](root)["favorites"][0]["id"].encode()
+            helper["install_player"](root, Path("deploy/daylight-games"))
+            self.assertFalse(helper["installed"](root))
+            helper["play_once"](root)
+            self.assertTrue(helper["installed"](root))
+            trigger = root / "trigger"
+            trigger.write_bytes(game)
+            pending = root / ".daylight-play"
+            with patch.dict(helper["boot_request"].__globals__, {"launch": lambda device: None}):
+                helper["boot_request"]("/dev/sda1", root, helper["read_request"](trigger))
+            self.assertEqual(pending.read_bytes(), game)
+            response = http.return_value.getresponse.return_value
+            response.status = 200
+            response.read.return_value = b'[{"name":"nes"}]'
+            helper["play_once"](root)
+            helper["play_once"](root)
+            self.assertFalse(pending.exists())
+            self.assertEqual(http.return_value.request.call_count, 2)
+            http.return_value.request.assert_called_with("POST", "/launch", str(rom).encode(),
+                                                        {"Content-Type": "text/plain"})
+            http.reset_mock()
+            pending.write_bytes(game)
+            os.utime(pending, (1, 1))
+            helper["play_once"](root)
+            rom.unlink()
+            pending.write_bytes(game)
+            helper["play_once"](root)
+            rom.symlink_to(trigger)
+            pending.write_bytes(game)
+            helper["play_once"](root)
+            http.assert_not_called()
+            pending.write_bytes(b"../bad")
+            with self.assertRaises(ValueError):
+                helper["play_once"](root)
+            self.assertFalse(pending.exists())
+            with patch("subprocess.check_output", side_effect=RuntimeError("failed")):
+                with self.assertRaises(RuntimeError):
+                    helper["boot_request"]("/dev/sda1", root, game)
+            self.assertFalse(pending.exists())
 
     def test_launch(self):
         for failure in ("order", "file", "firmware", "reboot", None):
