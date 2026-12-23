@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { deliveryImage } from '../modules/home/camera';
 import type { Delivery } from '../modules/home/types';
 import { type PointerEvent, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -24,6 +25,8 @@ interface Notice {
 }
 
 interface Sources {
+  overlayHost?: HTMLDialogElement | null;
+  durationMs?: number;
   persist?: boolean;
   delivery?: Delivery | null;
   onCamera?: () => void;
@@ -76,7 +79,7 @@ function calendarNotices({ calendar, preferences, travel, travelEnabled }: Omit<
   return notices;
 }
 
-function useTrackNotice(state?: SonosState) {
+function useTrackNotice(state: SonosState | undefined, durationMs = 6000) {
   const previous = useRef<{ room: string; key: string } | undefined>(undefined);
   const [notice, setNotice] = useState<Notice>();
   useEffect(() => {
@@ -97,8 +100,8 @@ function useTrackNotice(state?: SonosState) {
     if (last.key === key) return;
     const at = Date.now();
     setNotice({ id: 'track-' + at, label: 'Sonos · Now playing', title: state.title, icon: Music2,
-      artwork: state.artwork, detail: state.artist || state.rooms.join(', '), at, until: at + 6000 });
-  }, [state]);
+      artwork: state.artwork, detail: state.artist || state.rooms.join(', '), at, until: at + durationMs });
+  }, [state, durationMs]);
   return state?.status === 'ready' && state.transport === 'PLAYING' ? notice : undefined;
 }
 
@@ -168,7 +171,7 @@ function NoticeCard({ notice, exiting, dismiss, remove }: {
 }
 
 export function WallNotifications(props: Sources) {
-  const track = useTrackNotice(props.sonos);
+  const track = useTrackNotice(props.sonos, props.durationMs);
   const [history, setHistory] = useState<History>(() => props.persist === false ? {} : readHistory());
   const [, tick] = useReducer((n) => n + 1, 0);
   const now = Date.now();
@@ -179,9 +182,9 @@ export function WallNotifications(props: Sources) {
   const parcel = useMemo<Notice | undefined>(() => delivery?.notice ? {
     id: 'package-' + delivery.at, icon: Package, label: 'Front door', title: 'Package delivered',
     detail: formatTime(new Date(delivery.at), preferences) + ' · View camera',
-    at: delivery.notice, until: delivery.notice + 10_000, open: onCamera,
+    at: delivery.notice, until: delivery.notice + (props.durationMs ?? 10_000), open: onCamera,
     artwork: delivery.image ? deliveryImage(delivery.at) : undefined,
-  } : undefined, [delivery, onCamera, preferences]);
+  } : undefined, [delivery, onCamera, preferences, props.durationMs]);
   const notices = [...(parcel ? [parcel] : []), ...(track ? [track] : []), ...reminders];
   const active = notices.filter(({ id, at, until }) => !history[id]?.dismissed && at <= now && now < until);
   const next = notices.reduce((time, { at, until }) => Math.min(time,
@@ -229,9 +232,10 @@ export function WallNotifications(props: Sources) {
     setRetained(rows);
   }
 
-  return <aside className="wall-notifications" aria-label="Notifications" aria-live="polite" aria-relevant="additions">
+  const stack = <aside className="wall-notifications" aria-label="Notifications" aria-live="polite" aria-relevant="additions">
     {rows.map((notice) => <NoticeCard key={notice.id} notice={notice} exiting={exiting.has(notice.id)}
       dismiss={() => remember(notice.id, notice.until, true)}
       remove={() => setRetained((current) => current.filter(({ id }) => id !== notice.id))} />)}
   </aside>;
+  return props.overlayHost ? createPortal(stack, props.overlayHost) : stack;
 }

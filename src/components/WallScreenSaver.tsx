@@ -304,7 +304,10 @@ function SaverBoard(props: SaverProps) {
   </div>;
 }
 
-export function WallScreenSaver({ dismiss, ...props }: SaverProps & { dismiss: () => void }) {
+export function WallScreenSaver({ dismiss, onDialog, ...props }: SaverProps & {
+  dismiss: () => void;
+  onDialog?: (element: HTMLDialogElement | null) => void;
+}) {
   const { style, preview } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -312,8 +315,9 @@ export function WallScreenSaver({ dismiss, ...props }: SaverProps & { dismiss: (
     element?.showModal();
     // Reserve the dismiss button's focus cue for keyboard navigation.
     element?.focus({ preventScroll: true });
-    return () => element?.close();
-  }, []);
+    onDialog?.(element);
+    return () => { onDialog?.(null); element?.close(); };
+  }, [onDialog]);
 
   return <DialogPanel ref={dialog} data-maximized="true" className="wall-screen-saver" aria-label={preview ? 'Screen saver preview' : 'Screen saver'}
     onKeyDown={(event) => {

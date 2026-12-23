@@ -13,7 +13,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'wall-notifications',
     title: 'Dismiss wall notifications',
-    summary: 'Calendar reminders appear in the upper right across wall apps. Daylight checks selected calendars for the first display or sound alert on each event today and over the next seven days. All-day reminders stay through the last day. Timed reminders stay until the event ends.\nWith travel estimates enabled, Time to leave appears at the departure time shown on the Calendar tile. Swipe a notification left or right, or tap × to dismiss it. Dismissed reminders stay hidden on this wall after a reload.\nWhen Sonos changes tracks, the title and available cover art appear for six seconds unless the Sonos app is open.',
+    summary: 'Calendar reminders appear in the upper right across wall apps. Daylight checks selected calendars for the first display or sound alert on each event today and over the next seven days. All-day reminders stay through the last day. Timed reminders stay until the event ends.\nWith travel estimates enabled, Time to leave appears at the departure time shown on the Calendar tile. Swipe a notification left or right, or tap × to dismiss it. Dismissed reminders stay hidden on this wall after a reload.\nWhen Sonos changes tracks, the title and available cover art appear for six seconds by default unless the Sonos app is visible.\nIn Settings → Screen saver → Wall notifications, turn on Show notifications over the screen saver to see alerts without waking the wall. Choose a temporary notification duration for Sonos and deliveries across the wall. Calendar and departure reminders keep their usual deadlines.',
   },
   {
     id: 'scroll-panels',
@@ -208,7 +208,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'front-door',
     title: 'Front-door camera',
-    summary: 'In Home, tap Watch live or maximize the camera to fill the screen. A configured doorbell opens the camera for 30 seconds. Available detection sensors show what’s happening at the door. A delivery dismisses the screen saver and shows a ten-second alert. Tap the alert to open the camera. The amber package button stays on the dashboard tile until pickup. If a pickup is missed, tap Mark collected in Home or the camera window to clear the alert and photo. In the phone console, Activity shows delivery and pickup times. Dismissing an event leaves the package on the wall.',
+    summary: 'In Home, tap Watch live or maximize the camera to fill the screen. A configured doorbell opens the camera for 30 seconds. Available detection sensors show what’s happening at the door. By default, a delivery dismisses the screen saver and shows a ten-second alert. Tap the alert to open the camera. The amber package button stays on the dashboard tile until pickup. If a pickup is missed, tap Mark collected in Home or the camera window to clear the alert and photo. In the phone console, Activity shows delivery and pickup times. Dismissing an event leaves the package on the wall.',
   },
   {
     id: 'sonos',

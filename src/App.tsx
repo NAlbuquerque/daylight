@@ -59,6 +59,7 @@ async function saveLayout(change: LayoutChange) {
 
 export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; mockDeliveryAt?: number } = {}) {
   const settingsDialog = useRef<HTMLDialogElement>(null);
+  const [saverDialog, setSaverDialog] = useState<HTMLDialogElement | null>(null);
   const [wallOverlays, setWallOverlays] = useState<HTMLDivElement | null>(null);
   const [cached] = useState(() => mockWall ? defaultConfiguration : loadConfiguration());
   const [saved, setSaved] = useState<LayoutSnapshot | null>(null);
@@ -127,12 +128,14 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const frontDoor = useFrontDoor(!mockWall, mockDeliveryAt);
   const applied = saved?.configuration ?? cached;
   const screenSaver = applied.screenSaver;
+  const durationMs = typeof screenSaver?.notificationSeconds === 'number' ? screenSaver.notificationSeconds * 1000 : undefined;
   const deliveryNotice = frontDoor.status.delivery?.notice;
   const idle = useWallIdle(
     !mockWall && onWall && screenSaver?.enabled ? screenSaver.delayMinutes * 60_000 : undefined,
-    deliveryNotice && deliveryNotice + 10_000,
+    screenSaver?.showNotifications ? undefined : deliveryNotice && deliveryNotice + (durationMs ?? 10_000),
   );
   const wallVisible = !idle.active;
+  const notificationsVisible = wallVisible || !!screenSaver?.showNotifications;
   const weather = useWeather(wallVisible);
   const homeVisible = wallVisible && (wallApp === 'home' || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'home' && enabled)));
@@ -145,7 +148,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const thermostatHistory = useThermostatHistory(thermostatId, homeVisible);
   const showSonos = wallApp === 'sonos' || (wallApp === 'dashboard'
     && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled));
-  const player = useSonos(wallVisible && sonosEnabled, wallApp === 'sonos', showSonos);
+  const player = useSonos(notificationsVisible && sonosEnabled, wallVisible && wallApp === 'sonos', wallVisible && showSonos);
   const dashboardActive = !!saved && wallVisible && wallApp === 'dashboard';
   const showCountdown = !!saved && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
   const photosActive = wallVisible && wallApp === 'photos';
@@ -154,13 +157,13 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const latestPhoto = photos.library?.photos.at(-1);
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
-  const calendarActive = settingsOpen || (!!saved && (wallVisible || screenSaver?.style === 'clock'));
+  const calendarActive = settingsOpen || (!!saved && (notificationsVisible || screenSaver?.style === 'clock'));
   const { calendar: calendarSnapshot, countdown } = useCalendar(configuration.regionalPreferences.timeZone,
     calendarActive, dashboardActive && showCountdown, !!saved);
   const calendar = calendarSnapshot.data.status === 'demo' ? undefined : calendarSnapshot;
   const travelEnabled = configuration.moduleSettings.agenda.showTravelEstimates !== false
     && configuration.modules.some(({ id, enabled }) => id === 'agenda' && enabled);
-  const travelEvent = wallVisible && !draft && saved && calendar?.data.status === 'ready'
+  const travelEvent = notificationsVisible && !draft && saved && calendar?.data.status === 'ready'
     && travelEnabled && calendar.travelCalendars
     ? nextTravelEvent(visibleTodayEvents(calendar.data.events, configuration.moduleSettings.agenda, calendar.calendars),
       calendar.travelCalendars, Date.now())
@@ -449,9 +452,10 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
         onClose={closeSettings}
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
-      {wallVisible && !draft && !settingsOpen && !frontDoor.view && saved &&
-        <WallNotifications delivery={frontDoor.status.delivery} onCamera={frontDoor.open} persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences}
-          sonos={wallApp === 'sonos' ? undefined : sonos.state} travel={travel} travelEnabled={travelEnabled} />}
+      {notificationsVisible && !draft && !settingsOpen && !frontDoor.view && saved &&
+        <WallNotifications overlayHost={idle.active ? saverDialog : null} durationMs={durationMs}
+          delivery={frontDoor.status.delivery} onCamera={frontDoor.open} persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences}
+          sonos={wallVisible && wallApp === 'sonos' ? undefined : sonos.state} travel={travel} travelEnabled={travelEnabled} />}
       <WallApps admin={mockWall || draft ? undefined : admin} transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} overlayRef={setWallOverlays}
         tray={tray} paused={!wallVisible}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
@@ -463,7 +467,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
           thermostatHistory={thermostatHistory} controls={home} preferences={configuration.regionalPreferences} />}
         sonos={sonosEnabled ? <Sonos {...sonos} showSleeves={moduleSettings.sonos?.showSleeves} /> : undefined}
         status={showStatus && wallApp !== 'dashboard' && wallApp !== 'letter-board' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
-      {idle.active && screenSaver && <WallScreenSaver style={screenSaver.style} photoSources={screenSaver.photoIds.map(screenSaverPhotoUrl)}
+      {idle.active && screenSaver && <WallScreenSaver onDialog={setSaverDialog} style={screenSaver.style} photoSources={screenSaver.photoIds.map(screenSaverPhotoUrl)}
         board={applied.moduleSettings.letterBoard} boardSource={screenSaver.boardSource} protection={screenSaver.protection} shufflePhotos={screenSaver.shufflePhotos}
         preferences={applied.regionalPreferences} showClock={screenSaver.showClock}
         agenda={{ calendar: calendarSnapshot, settings: applied.moduleSettings.agenda }} dismiss={idle.dismiss} />}

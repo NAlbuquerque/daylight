@@ -1,5 +1,6 @@
 import { isPresetId, maxBoardPresets, type BoardSettings } from '../modules/letter-board/message.ts';
 
+export const notificationDurations = ['default', 2, 3, 5, 6, 8, 10, 15, 20, 30, 60] as const;
 export const screenSaverDelays = [5, 10, 15, 30, 45, 60, 120, 240, 480] as const;
 export const screenSaverStyles = ['letter-board', 'photos', 'clock'] as const;
 export const maxScreenSaverPhotos = 100;
@@ -26,6 +27,8 @@ export type ScreenSaverSettings = {
   protection?: BoardProtection;
   // Older layouts store "current", "random", or a single preset ID.
   boardSource?: string | BoardSelection;
+  showNotifications?: boolean;
+  notificationSeconds?: (typeof notificationDurations)[number];
   showClock?: boolean;
   shufflePhotos?: boolean;
 };
@@ -82,12 +85,14 @@ export function isScreenSaverPhotoId(value: unknown): value is string {
 
 export function isScreenSaverSettings(value: unknown): value is ScreenSaverSettings {
   if (!value || typeof value !== 'object') return false;
-  const { enabled, delayMinutes, style, photoIds, boardSource, protection, showClock, shufflePhotos } = value as Partial<ScreenSaverSettings>;
+  const { enabled, delayMinutes, style, photoIds, boardSource, protection, showClock, shufflePhotos, showNotifications, notificationSeconds } = value as Partial<ScreenSaverSettings>;
   return typeof enabled === 'boolean' && delayMinutes !== undefined && screenSaverDelays.includes(delayMinutes)
     && validBoardSource(boardSource)
     && (protection === undefined || (protection !== null && typeof protection === 'object'
       && typeof protection.pixelShift === 'boolean' && typeof protection.rotate === 'boolean'
       && typeof protection.photoBreaks === 'boolean' && boardRotationMinutes.includes(protection.intervalMinutes)))
+    && (showNotifications === undefined || typeof showNotifications === 'boolean')
+    && (notificationSeconds === undefined || notificationDurations.includes(notificationSeconds))
     && (showClock === undefined || typeof showClock === 'boolean')
     && (shufflePhotos === undefined || typeof shufflePhotos === 'boolean')
     && style !== undefined && screenSaverStyles.includes(style)

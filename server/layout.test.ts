@@ -255,11 +255,13 @@ it('saves screen saver settings and private photos together and rejects stale ch
     const access = await client.access({ action: 'unlock', pin: '123456' });
     const cookie = access.headers.get('set-cookie')!.split(';')[0];
     const protection = { pixelShift: false, rotate: true, intervalMinutes: 15, photoBreaks: true };
-    const settings = { enabled: true, style: 'photos', delayMinutes: 5, showClock: true, shufflePhotos: true, protection };
+    const settings = { enabled: true, style: 'photos', delayMinutes: 5, showClock: true, shufflePhotos: true, protection, showNotifications: true, notificationSeconds: 15 };
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9, 0xff, 0xd9]);
     const upload = new File([jpeg], 'test.jpg', { type: 'image/jpeg' });
     expect((await client.writeScreenSaver(0, settings, [upload])).status).toBe(401);
     expect((await client.writeScreenSaver(0, settings, [], cookie)).status).toBe(400);
+    expect((await client.writeScreenSaver(0, { ...settings, notificationSeconds: -1 }, [upload], cookie)).status).toBe(400);
+    expect((await client.writeScreenSaver(0, { ...settings, showNotifications: 1 }, [upload], cookie)).status).toBe(400);
     expect((await client.writeScreenSaver(0, { ...settings, delayMinutes: 3 }, [upload], cookie)).status).toBe(400);
     expect((await client.writeScreenSaver(0, { ...settings, showClock: 'yes' }, [upload], cookie)).status).toBe(400);
     expect((await client.writeScreenSaver(0, { ...settings, shufflePhotos: 'yes' }, [upload], cookie)).status).toBe(400);

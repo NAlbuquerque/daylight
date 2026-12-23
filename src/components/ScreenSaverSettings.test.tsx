@@ -32,6 +32,9 @@ it('offers rotation for multiple presets and saves start order separately from t
   try {
     await act(async () => root.render(<ScreenSaverSettings admin={{ configured: true, unlocked: true,
       authorize: (action) => action(), requestUnlock: vi.fn(), lock: vi.fn(), error: '' }} />));
+    const toggle = [...container.querySelectorAll('label')].find((el) => el.textContent?.includes('Show notifications'))!;
+    act(() => toggle.click());
+    choose('Temporary notification duration', '3');
     choose('Style', 'photos');
     expect(container.textContent).toContain('Photo library');
     expect(container.textContent).not.toContain('Screen protection');
@@ -60,6 +63,7 @@ it('offers rotation for multiple presets and saves start order separately from t
     const form = request.mock.calls[1][1]?.body as FormData;
     expect(form.get('revision')).toBe('4');
     expect(JSON.parse(String(form.get('settings')))).toMatchObject({
+      showNotifications: true, notificationSeconds: 3,
       boardSource: { presetIds: presets.map(({ id }) => id), randomize: true },
       protection: { ...defaultBoardProtection, rotate: false, intervalMinutes: 10 },
     });

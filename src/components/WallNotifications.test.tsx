@@ -53,6 +53,20 @@ it('retains a departure until the event ends even after route polling moves on',
   expect(host.textContent).toBe('');
 });
 
+it('keeps a track visible inside the saver dialog for the configured duration', () => {
+  const dialog = document.createElement('dialog');
+  const play = (title: string, overlayHost?: HTMLDialogElement) => act(() => root.render(
+    <WallNotifications {...props} overlayHost={overlayHost} durationMs={15_000}
+      sonos={{ status: 'ready', title, artist: 'Artist', transport: 'PLAYING', rooms: [] }} />));
+  play('First');
+  play('Second', dialog);
+  act(() => vi.advanceTimersByTime(14_999));
+  expect(dialog.textContent).toContain('Second');
+  expect(host.textContent).toBe('');
+  act(() => vi.advanceTimersByTime(1));
+  expect(dialog.textContent).toBe('');
+});
+
 it('announces only new playing tracks and does not extend the toast on refresh', () => {
   function play(title: string) {
     act(() => root.render(<WallNotifications {...props} sonos={{ status: 'ready', title,
@@ -146,6 +160,14 @@ it('animates automatic track expiry', () => {
   }
   act(() => vi.advanceTimersByTime(6000));
   finishExit();
+});
+
+it('allows a shorter delivery alert', () => {
+  const at = Date.now();
+  act(() => root.render(<WallNotifications {...props} durationMs={3000} delivery={{ at, notice: at, image: false }} />));
+  expect(host.textContent).toContain('Package delivered');
+  act(() => vi.advanceTimersByTime(3000));
+  expect(host.textContent).toBe('');
 });
 
 it('opens delivery alerts once, updates artwork without restarting the ten seconds and skips historical packages', () => {
