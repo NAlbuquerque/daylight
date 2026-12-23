@@ -1,7 +1,8 @@
 import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useState, type FormEvent } from 'react';
 import { isRegionalPreferences, type RegionalPreferences } from '../domain/dashboard';
-import { appTransitions, defaultAppTransition, isWallAppearance, textSizes, type WallAppearance } from '../domain/wallAppearance';
+import { appTransitions, defaultAccent, defaultAppTransition, isWallAppearance, textSizes, type WallAppearance } from '../domain/wallAppearance';
+import { AccentChoices } from '../ui/AccentChoices';
 import { WallThemeChoices } from '../ui/AppearanceControl';
 import { Button, Select } from '../ui/Controls';
 import { SettingChoices } from '../ui/SettingChoices';
@@ -107,6 +108,7 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
   return <form className="system-preferences" onSubmit={apply}>
     {displayOnly && <fieldset className="system-preferences-fields" disabled={busy}>
       <WallThemeChoices value={wallAppearance?.theme} onChange={(theme) => changeAppearance('theme', theme)} />
+      <AccentChoices value={wallAppearance?.accent ?? defaultAccent} onChange={(accent) => changeAppearance('accent', accent)} />
       <SettingChoices label="Wall text size" value={wallAppearance?.textSize ?? readTextSize()}
         options={textSizeOptions} onChange={(textSize) => changeAppearance('textSize', textSize)} />
       <SettingChoices label="App transition" value={wallAppearance?.appTransition ?? defaultAppTransition}

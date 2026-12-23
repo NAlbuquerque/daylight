@@ -1,6 +1,7 @@
 import { Download, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { readAppearance, saveAppearance } from '../ui/appearance';
+import { LocalAccentChoices } from '../ui/AccentChoices';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
 import { SettingChoices } from '../ui/SettingChoices';
@@ -47,6 +48,7 @@ export function PhonePreferences({ installed, install }: ReturnType<typeof usePh
     <h2 id="phone-heading"><Smartphone aria-hidden="true" />This phone</h2>
     <SettingChoices label="Appearance" value={theme} options={themes}
       onChange={(value) => { saveAppearance(value); setTheme(value); }} />
+    <LocalAccentChoices />
     {!installed && (install
       ? <Button variant="soft" onClick={install}><Download size={18} aria-hidden="true" />Add to Home Screen</Button>
       : <details>

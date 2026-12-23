@@ -6,13 +6,16 @@ import { defaultConfiguration } from '../domain/dashboard';
 import { SystemPreferences } from './SystemPreferences';
 
 it.each([
-  ['Large', 'extra-large'],
-  ['Extra Large', 'xx-large'],
-])('saves %s with the latest revision and restores the Pi choices on conflict', async (label, textSize) => {
+  ['Sage', 'accent', 'sage'],
+  ['Warm Gray', 'accent', 'warm-gray'],
+  ['Cool Gray', 'accent', 'cool-gray'],
+  ['Large', 'textSize', 'extra-large'],
+  ['Extra Large', 'textSize', 'xx-large'],
+])('saves %s with the latest revision and restores the Pi choices on conflict', async (label, key, value) => {
   const preferences = defaultConfiguration.regionalPreferences;
   const initial = { revision: 1, preferences, wallAppearance: { theme: 'light' } };
   const saved = { revision: 2, preferences, wallAppearance: { theme: 'dark' } };
-  const latest = { revision: 3, preferences, wallAppearance: { theme: 'light', textSize: 'large' } };
+  const latest = { revision: 3, preferences, wallAppearance: { theme: 'light', accent: 'rose', textSize: 'large' } };
   const request = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json(initial))
     .mockResolvedValueOnce(Response.json(saved))
@@ -29,6 +32,7 @@ it.each([
         authorize, lock: vi.fn(), error: '' }} />);
     });
     expect(container.textContent).not.toContain('Save settings');
+    expect(choice('Blue').getAttribute('aria-pressed')).toBe('true');
     act(() => choice('Dark').click());
     expect(request).toHaveBeenCalledTimes(1);
     expect(choice('Light').getAttribute('aria-pressed')).toBe('true');
@@ -38,9 +42,10 @@ it.each([
     authorize.mockImplementation((action) => action());
     await act(async () => choice(label).click());
     expect(JSON.parse(String(request.mock.calls[2][1]?.body))).toEqual({
-      revision: 2, wallAppearance: { theme: 'dark', textSize },
+      revision: 2, wallAppearance: { theme: 'dark', [key]: value },
     });
     expect(choice('Light').getAttribute('aria-pressed')).toBe('true');
+    expect(choice('Rose').getAttribute('aria-pressed')).toBe('true');
     expect(choice('Medium').getAttribute('aria-pressed')).toBe('true');
     expect(container.textContent).toContain('Settings changed.');
   } finally {

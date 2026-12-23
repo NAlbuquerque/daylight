@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { applyAppearance, readAppearance } from './ui/appearance';
+import { applyAccent, applyAppearance, readAccent, readAppearance } from './ui/appearance';
 import { applyTextSize, readTextSize, textSizeKey } from './ui/textSize';
 import { installDragScroll } from './ui/dragScroll';
 import { watchWall } from './lib/wallRecovery';
@@ -9,6 +9,7 @@ import './styles.css';
 
 installDragScroll(document);
 applyAppearance(readAppearance());
+applyAccent(readAccent());
 applyTextSize(readTextSize());
 const container = document.getElementById('root')!;
 const query = new URLSearchParams(window.location.search);

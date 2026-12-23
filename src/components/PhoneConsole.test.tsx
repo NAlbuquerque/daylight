@@ -151,6 +151,9 @@ it('keeps appearance local and offers the browser install prompt once', async ()
     expect(event.defaultPrevented).toBe(true);
     await click('Settings');
     await click('This phone');
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Lilac"]')!.click());
+    expect(document.documentElement.dataset.accent).toBe('lilac');
+    expect(localStorage.getItem('home-calendar.accent')).toBe('lilac');
     await click('Dark');
     expect(document.documentElement.dataset.appearance).toBe('dark');
     expect(localStorage.getItem('home-calendar.appearance')).toBe('dark');
@@ -164,6 +167,8 @@ it('keeps appearance local and offers the browser install prompt once', async ()
     expect(document.documentElement.dataset.appearance).toBe('system');
   } finally {
     act(() => root.unmount());
+    delete document.documentElement.dataset.accent;
+    localStorage.removeItem('home-calendar.accent');
     delete document.documentElement.dataset.appearance;
     localStorage.removeItem('home-calendar.appearance');
     vi.unstubAllGlobals();

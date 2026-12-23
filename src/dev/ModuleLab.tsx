@@ -3,6 +3,7 @@ import coast from '../assets/screen-saver/coast.jpg';
 import { mealFixtures } from '../modules/meals/fixtures';
 import { Sonos } from '../modules/sonos/Sonos';
 import type { SonosControls, SonosFavoriteControls, SonosLayout } from '../modules/sonos/types';
+import { LocalAccentChoices } from '../ui/AccentChoices';
 import { AppearanceControl } from '../ui/AppearanceControl';
 import { Select } from '../ui/Controls';
 import { Workspace } from './Workspace';
@@ -247,6 +248,7 @@ export function ModuleLab() {
         {moduleId === 'home' && <label><input type="checkbox" checked={packageWaiting}
           onChange={event => setPackageWaiting(event.target.checked)} /> Package waiting</label>}
         <AppearanceControl />
+        <LocalAccentChoices />
         <p>Sample edits stay in this preview.</p>
       </section>
     </>}>

@@ -193,7 +193,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'appearance',
     title: 'Appearance',
-    summary: 'On the wall, open Settings → Appearance to choose Light or Dark and set the wall text size to Small, Medium, Large, or Extra Large. Choose Scale and Fade, Fade, or Instant for app switching. Appearance changes save automatically.',
+    summary: 'On the wall, open Settings → Appearance to choose Light or Dark, pick an accent color (Blue, Sage, Apricot, Lilac, Rose, Aqua, Warm Gray, or Cool Gray), and set the wall text size to Small, Medium, Large, or Extra Large. Choose Scale and Fade, Fade, or Instant for app switching. Appearance changes save automatically.',
   },
   {
     id: 'weather-app',
@@ -243,7 +243,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'phone-console',
     title: 'Manage Daylight from your phone',
-    summary: 'On the wall, open Settings → Phone console. Scan the QR code with a phone on the same network and enter your edit PIN to open the console. In Overview, check system status or open Software update, Daylight service, Raspberry Pi, or About. In Settings, choose a topic. Integrations shows configured services like Gemini and the Batocera drive status.\nIn Settings → This phone, choose System, Light, or Dark. Tap Add to Home Screen for installation options. Use HTTPS for full app installation. Arrange dashboard cards on the wall.',
+    summary: 'On the wall, open Settings → Phone console. Scan the QR code with a phone on the same network and enter your edit PIN to open the console. In Overview, check system status or open Software update, Daylight service, Raspberry Pi, or About. In Settings, choose a topic. Integrations shows configured services like Gemini and the Batocera drive status.\nIn Settings → This phone, choose System, Light, or Dark and pick an accent color for this browser. Tap Add to Home Screen for installation options. Use HTTPS for full app installation. Arrange dashboard cards on the wall.',
   },
   {
     id: 'regional-settings',

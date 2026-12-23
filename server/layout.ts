@@ -291,11 +291,11 @@ export function openLayout(dataDirectory: string, pin?: string) {
       if (payload.wallAppearance !== undefined) {
         if (!onThisDevice(request)) return send(403, { error: 'Change appearance directly on the wall.' });
         if (!isWallAppearance(payload.wallAppearance)) return send(400, { error: 'The wall appearance settings are invalid.' });
-        const { theme, textSize, appTransition } = payload.wallAppearance;
+        const { theme, accent, textSize, appTransition } = payload.wallAppearance;
         if (revision === previousRevision && theme !== previous.wallAppearance?.theme && theme !== 'light' && theme !== 'dark') {
           return send(400, { error: 'Choose Light or Dark for the wall theme.' });
         }
-        next.wallAppearance = theme || textSize || appTransition ? { theme, textSize, appTransition } : undefined;
+        next.wallAppearance = theme || accent || textSize || appTransition ? { theme, accent, textSize, appTransition } : undefined;
       }
       if (payload.preferences === undefined && payload.wallAppearance === undefined) return send(400, { error: 'No system preferences were supplied.' });
       configuration = next;
@@ -305,6 +305,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
       return send(400, { error: 'The layout has invalid settings.' });
     }
     const appearanceChanged = previous.wallAppearance?.theme !== configuration.wallAppearance?.theme
+      || previous.wallAppearance?.accent !== configuration.wallAppearance?.accent
       || previous.wallAppearance?.textSize !== configuration.wallAppearance?.textSize
       || previous.wallAppearance?.appTransition !== configuration.wallAppearance?.appTransition;
     if (!preferencesRequest && appearanceChanged && revision === previousRevision) {

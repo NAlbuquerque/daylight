@@ -23,7 +23,7 @@ import { SystemSettings } from './components/SystemSettings';
 import { AdminUnlockDialog } from './components/AdminUnlockDialog';
 import { useAdminAccess } from './components/useAdminAccess';
 import { Button } from './ui/Controls';
-import { appearanceKey, applyAppearance, readAppearance } from './ui/appearance';
+import { appearanceKey, applyAccent, applyAppearance, readAppearance } from './ui/appearance';
 import { applyTextSize, readTextSize, textSizeKey } from './ui/textSize';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Dashboard } from './components/Dashboard';
@@ -238,6 +238,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const wallAppearance = (saved?.configuration ?? cached).wallAppearance;
   useEffect(() => {
     function apply() {
+      applyAccent(wallAppearance?.accent);
       applyAppearance(wallAppearance?.theme ?? readAppearance());
       applyTextSize(wallAppearance?.textSize ?? readTextSize());
     }
@@ -247,7 +248,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
     apply();
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, [wallAppearance?.theme, wallAppearance?.textSize]);
+  }, [wallAppearance?.accent, wallAppearance?.theme, wallAppearance?.textSize]);
 
   function edit(next: DashboardConfiguration, baseRevision?: number) {
     if (saving || !saved) return;
