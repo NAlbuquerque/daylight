@@ -46,6 +46,11 @@ const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STA
     const { stdout } = await promisify(execFile)('/usr/local/sbin/daylight-games', ['--status'], { timeout: 3000 });
     return stdout.trim();
   },
+  inspectGamesLibrary: async () => {
+    const { stdout } = await promisify(execFile)('/usr/bin/python3',
+      ['-I', join(import.meta.dirname, '../deploy/daylight-games'), '--library'], { timeout: 8000 });
+    return JSON.parse(stdout);
+  },
   rebootDirectory: process.platform === 'linux' && process.env.INVOCATION_ID &&
     existsSync('/etc/systemd/system/multi-user.target.wants/daylight-reboot.path')
     ? process.env.RUNTIME_DIRECTORY : undefined,
@@ -70,7 +75,7 @@ const assetTypes: Record<string, string> = {
 };
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
-  if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/games' || path === '/api/releases' || path === '/api/system') {
+  if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/games' || path === '/api/games-library' || path === '/api/games-artwork' || path === '/api/releases' || path === '/api/system') {
     return void appUpdate.handle(request, response);
   }
   if (path === '/api/wall-video') return void wallVideo(request, response);

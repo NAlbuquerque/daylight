@@ -31,7 +31,7 @@ export function GamesLauncher({ admin, active, initiallyOpen = false }: { admin:
       <span>Games</span>
     </Button>}
     {open && createPortal(
-      <DialogPanel ref={dialog} className="wall-app-picker" aria-labelledby="games-title" onClose={() => setOpen(false)}>
+      <DialogPanel ref={dialog} className="wall-app-picker games-launch-dialog" aria-labelledby="games-title" onClose={() => setOpen(false)}>
         <header>
           <h2 id="games-title">Launch Games?</h2>
           <form method="dialog"><DialogCloseButton /></form>

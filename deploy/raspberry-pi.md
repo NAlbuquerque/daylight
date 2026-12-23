@@ -203,6 +203,19 @@ Use a Raspberry Pi 5 with Daylight on microSD, an edit PIN and a trusted USB SSD
 
 Reopen the tray after connecting a drive. Check the drive status under power controls or run `/usr/local/sbin/daylight-games --status` without sudo. If launch fails, check `journalctl -u daylight-games -b`. The firmware fallback only handles bootloader failures. If Batocera hangs, power down, disconnect the SSD and start from microSD.
 
+### Optional game library counts
+
+The Games confirmation screen shows the systems and visible game entries in saved EmulationStation game lists (`roms/*/gamelist.xml`) on the SSD's `SHARE` partition. It checks when opened and once per minute while visible. Unscraped or unindexed games may be absent; empty systems and hidden entries do not count. Update game lists and scrape games in Batocera to improve coverage. The launch works without these counts.
+
+Daylight never mounts or writes to the SSD itself. The SHARE partition must already be mounted at a location readable by the Daylight service. For the default ext4 partition, use a read-only mount with journal replay disabled:
+
+1. Run `lsblk -o NAME,LABEL,FSTYPE,UUID,MOUNTPOINTS` and identify the **SHARE** partition on the same USB SSD as BATOCERA. If already mounted by the desktop, unmount it safely first.
+2. Run `sudo mkdir -p /mnt/daylight-batocera`, then `sudo mount -t ext4 -o ro,noload,nosuid,nodev,noexec /dev/disk/by-uuid/<SHARE-UUID> /mnt/daylight-batocera` (replace the placeholder with the actual UUID).
+3. To mount it again on subsequent Daylight boots, optionally add `UUID=<SHARE-UUID> /mnt/daylight-batocera ext4 ro,noload,nosuid,nodev,noexec,nofail,x-systemd.device-timeout=3s 0 0` to `/etc/fstab` after confirming the manual mount works. For other filesystems, use their appropriate read-only mount options.
+
+The launcher also shows up to 120 saved favorites and system tiles, using scraped raster art from each system’s ROM folder when present. The service reads only game-list metadata and referenced artwork; it does not read ROM contents, saves or credentials. Direct game launching requires a separate Batocera boot handoff and is not configured by these steps. If the share is inaccessible or has no saved game lists, the confirmation shows “Library counts unavailable.”
+
+
 ## Reboot or shut down the Raspberry Pi
 
 On the wall, open **Settings → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Choose **Reboot Pi** to restart the entire device and wait for it to reconnect. **Overview → Daylight service → Restart Daylight** in the phone console restarts only the app service. To power off, tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.

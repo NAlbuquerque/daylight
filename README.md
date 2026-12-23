@@ -28,7 +28,7 @@ Choose **Wall preview** (`?view=wall-preview`) to test the full wall. Drag the d
 
 In **Mock data**, select **Calendar → Reminders due now** and **Sonos → Playlist · every 12 seconds** to preview wall notifications. Reload to replay dismissed mock reminders. Mix weather, calendar, Home Assistant, and Sonos scenarios on the interactive wall. Use **Response speed** to see loading states, or choose options like **Severe weather alert**, **Busy and overlapping**, and **Offline** to exercise specific states. The preview URL keeps the selected scenarios. Mock light, playback, and layout changes apply within the current preview and reset when you change a scenario or select **Reset mock data**. **Live data** reconnects the preview to the development server. Mock data is available only in Vite development.
 
-Choose **Games** (`?view=games-preview`) to preview the Batocera launch dialog with sample library counts and no connected SSD. Use **Game library** to switch between Complete, Partial, and Unavailable. Direct links with `&library=unavailable` or `&library=partial` also work. Power requests are blocked in this development-only preview.
+Choose **Games** (`?view=games-preview`) to preview the Batocera launch dialog with sample library counts and no connected SSD. Use **Game library** to switch between Complete, Partial, and Unavailable. Direct links with `&library=unavailable` or `&library=partial` also work. Power requests are blocked in this development-only preview. To bundle the official logo for offline use, save the [Batocera joystick triangle PNG](https://raw.githubusercontent.com/Hew-ux/batocera-assets/main/logos/joystick-triangle.png) as `public/assets/batocera-logo.png` before building.
 
 ## Run on the Pi and manage it from your phone
 

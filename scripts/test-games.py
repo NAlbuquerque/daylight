@@ -1,5 +1,7 @@
 import runpy
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -19,6 +21,52 @@ class GamesTest(unittest.TestCase):
         self.assertEqual(select_drive([usb]), ("unsupported", None))
         part["label"] = "OTHER"
         self.assertEqual(select_drive([sd, usb]), ("missing", None))
+
+    def test_library_mount_belongs_to_gaming_drive(self):
+        sd = dict(name="/dev/mmcblk0", type="disk", tran="mmc", children=[dict(mountpoints=["/"])])
+        boot = dict(name="/dev/sda1", label="BATOCERA", fstype="vfat")
+        share = dict(name="/dev/sda2", label="SHARE", fstype="ext4", mountpoints=["/mnt/games"])
+        usb = dict(name="/dev/sda", type="disk", tran="usb", children=[boot, share])
+        self.assertEqual(helper["library_mount"]([sd, usb]), Path("/mnt/games"))
+        self.assertIsNone(helper["library_mount"]([sd, usb, usb]))
+        share["mountpoints"] = [None]
+        self.assertIsNone(helper["library_mount"]([sd, usb]))
+
+    def test_library_counts(self):
+        with TemporaryDirectory() as directory:
+            mount = Path(directory).resolve()
+            roms = mount / "roms"
+            roms.mkdir()
+            self.assertIsNone(helper["library_counts"](mount))
+            for system in ("nes", "arcade", "empty", "unindexed"):
+                (roms / system).mkdir()
+            (roms / "nes" / "images").mkdir()
+            image = roms / "nes" / "images" / "one.png"
+            image.write_bytes(b"preview")
+            (roms / "nes" / "gamelist.xml").write_text(
+                "<gameList><game><path>./one.zip</path><name>One</name><favorite>true</favorite>"
+                "<image>./images/one.png</image></game><game><path>one.zip</path><favorite>true</favorite></game>"
+                "<game><path>two.zip</path><hidden>true</hidden></game></gameList>")
+            (roms / "arcade" / "gamelist.xml").write_text(
+                "<gameList><game><path>one.zip</path></game><game><path>two.zip</path></game></gameList>")
+            (roms / "empty" / "gamelist.xml").write_text("<gameList/>")
+            result = helper["library_counts"](mount)
+            self.assertEqual((result["systems"], result["games"], result["partial"]), (2, 3, False))
+            self.assertEqual(result["favoriteCount"], 1)
+            self.assertEqual(result["favorites"][0]["name"], "One")
+            self.assertEqual(result["favorites"][0]["system"], "nes")
+            self.assertEqual(result["favorites"][0]["artwork"]["path"], str(image))
+            self.assertIsNone(helper["artwork_path"](roms / "nes", "../arcade/one.png"))
+            self.assertIsNone(helper["artwork_path"](roms / "nes", "/etc/passwd"))
+            (roms / "nes" / "images" / "link.png").symlink_to(image)
+            self.assertIsNone(helper["artwork_path"](roms / "nes", "images/link.png"))
+            (roms / "arcade" / "gamelist.xml").write_text("<broken>")
+            result = helper["library_counts"](mount)
+            self.assertEqual((result["systems"], result["games"], result["partial"]), (1, 1, True))
+            (roms / "arcade" / "gamelist.xml").unlink()
+            (roms / "arcade" / "gamelist.xml").symlink_to(roms / "nes" / "gamelist.xml")
+            result = helper["library_counts"](mount)
+            self.assertEqual((result["systems"], result["games"], result["partial"]), (1, 1, True))
 
     def test_launch(self):
         for failure in ("order", "file", "firmware", "reboot", None):

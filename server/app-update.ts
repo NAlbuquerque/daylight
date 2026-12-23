@@ -1,6 +1,7 @@
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { createGamesArtwork } from './games-artwork.ts';
 import { createReleaseHistory } from './release-history.ts';
 import type { ModuleActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
@@ -25,11 +26,12 @@ function read(path: string) {
 
 export function openAppUpdate(root: string, stateDirectory: string | undefined, unlocked: (request: IncomingMessage) => boolean, {
   requestProvider = fetch, servicePath = '/etc/systemd/system/daylight-update.path', statusPath = '/var/lib/daylight-updater/status',
-  restart, shutdownDirectory, rebootDirectory, gamesDirectory, inspectGames, activity,
+  restart, shutdownDirectory, rebootDirectory, gamesDirectory, inspectGames, inspectGamesLibrary, activity,
 }: {
   requestProvider?: typeof fetch; servicePath?: string; statusPath?: string; restart?: () => void; shutdownDirectory?: string; rebootDirectory?: string;
   gamesDirectory?: string;
   inspectGames?: () => Promise<string>;
+  inspectGamesLibrary?: () => Promise<unknown>;
   activity?: Pick<ModuleActivity, 'logger' | 'recordUpdateResult'>;
 } = {}) {
   const history = createReleaseHistory(requestProvider);
@@ -49,6 +51,21 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     if (!gamesTrigger || !inspectGames) return;
     driveRead ??= inspectGames().catch(() => 'error').finally(() => { driveRead = undefined; });
     return driveRead;
+  }
+  const artwork = createGamesArtwork();
+  let libraryRead: Promise<unknown> | undefined;
+  function gamingLibrary() {
+    if (!gamesTrigger || !inspectGamesLibrary) return null;
+    // Read only when a launcher is visible; simultaneous clients share the scan.
+    libraryRead ??= inspectGamesLibrary().then(value => {
+      if (!value || typeof value !== 'object') { artwork.clear(); return null; }
+      const { systems, games, partial } = value as Record<string, unknown>;
+      if (typeof systems !== 'number' || typeof games !== 'number' ||
+          !Number.isSafeInteger(systems) || !Number.isSafeInteger(games) ||
+          systems < 0 || games < systems || typeof partial !== 'boolean') { artwork.clear(); return null; }
+      return { systems, games, partial, ...artwork.catalog(value as Record<string, unknown>) };
+    }).catch(() => { artwork.clear(); return null; }).finally(() => { libraryRead = undefined; });
+    return libraryRead;
   }
   const shutdownPending = () => !!shutdownTrigger && existsSync(shutdownTrigger);
   const logger = activity?.logger('system');
@@ -137,7 +154,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
     }
     const [path, query] = request.url?.split('?') ?? [];
     const params = new URLSearchParams(query);
-    if (request.method === 'GET' && (path === '/api/system' || path === '/api/update' || path === '/api/releases') &&
+    if (request.method === 'GET' && (path === '/api/system' || path === '/api/games-library' || path === '/api/games-artwork' || path === '/api/update' || path === '/api/releases') &&
         (params.get('view') === 'manage' || !onThisDevice(request)) && !unlocked(request)) {
       return send(401, { error: 'Unlock Daylight to continue.' });
     }
@@ -150,6 +167,14 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
       } catch {
         return send(503, { error: 'Could not load release history from GitHub.' });
       }
+    }
+    if (path === '/api/games-artwork') {
+      if (request.method !== 'GET') return send(405, { error: 'Method unavailable.' });
+      return artwork.serve(params.get('id') ?? '', response);
+    }
+    if (path === '/api/games-library') {
+      if (request.method !== 'GET') return send(405, { error: 'Method unavailable.' });
+      return send(200, { library: await gamingLibrary() });
     }
     if (path === '/api/system') {
       if (request.method !== 'GET') return send(405, { error: 'Method unavailable.' });

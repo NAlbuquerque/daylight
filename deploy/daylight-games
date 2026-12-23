@@ -1,6 +1,10 @@
 #!/usr/bin/python3 -I
 """Inspect a stock Pi 5 Batocera SSD. Only the systemd service can arm a reboot."""
+import hashlib
 import json
+import os
+import stat
+import xml.etree.ElementTree as ET
 from pathlib import Path
 import re
 import subprocess
@@ -29,12 +33,156 @@ def select_drive(disks):
     return "ready", parts[0]["name"]
 
 
-def inspect():
+def connected_disks():
     if b"raspberrypi,5-model-b" not in Path("/proc/device-tree/compatible").read_bytes().split(b"\0"):
-        return "unsupported", None
+        return []
     disks = json.loads(run("/usr/bin/lsblk", "--json", "--paths", "--output",
                            "NAME,TYPE,TRAN,LABEL,FSTYPE,MOUNTPOINTS"))
-    return select_drive(disks["blockdevices"])
+    return disks["blockdevices"]
+
+
+def inspect():
+    disks = connected_disks()
+    return select_drive(disks) if disks else ("unsupported", None)
+
+
+def library_mount(disks):
+    status, boot = select_drive(disks)
+    if status != "ready":
+        return None
+    for disk in disks:
+        parts = disk.get("children", [])
+        if not parts or parts[0].get("name") != boot:
+            continue
+        for part in parts[1:]:
+            if (part.get("label") or "").upper() == "SHARE":
+                for mount in part.get("mountpoints") or []:
+                    if mount and Path(mount).is_absolute() and mount != "/":
+                        return Path(mount)
+    return None
+
+
+SYSTEM_NAMES = {
+    "nes": "Nintendo Entertainment System", "snes": "Super Nintendo", "n64": "Nintendo 64",
+    "gb": "Game Boy", "gbc": "Game Boy Color", "gba": "Game Boy Advance",
+    "megadrive": "Sega Genesis", "mastersystem": "Sega Master System", "dreamcast": "Dreamcast",
+    "saturn": "Sega Saturn", "psx": "PlayStation", "ps2": "PlayStation 2", "psp": "PSP",
+    "arcade": "Arcade", "mame": "MAME", "fbneo": "FinalBurn Neo", "neogeo": "Neo Geo",
+    "gamecube": "GameCube", "wii": "Wii", "atari2600": "Atari 2600", "pcengine": "PC Engine",
+}
+
+
+def artwork_path(system, raw):
+    # Only scraped raster media inside this system's ROM folder. Never follow
+    # symlinks or expose paths outside the connected SHARE partition.
+    raw = (raw or "").strip()
+    if not raw or len(raw) > 1024:
+        return None
+    path = Path(raw)
+    if path.is_absolute():
+        try:
+            path = path.relative_to(Path("/userdata/roms") / system.name)
+        except ValueError:
+            return None
+    if ".." in path.parts or path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+        return None
+    candidate = system / path
+    try:
+        if candidate.resolve(strict=True) != candidate.absolute() or not candidate.is_file():
+            return None
+        info = candidate.stat()
+        if not 0 < info.st_size <= 2 * 1024 * 1024:
+            return None
+        return {"path": str(candidate.absolute()), "device": info.st_dev}
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
+def library_counts(mount):
+    # Batocera's EmulationStation indexes entries in per-system gamelist.xml.
+    # Empty system folders, hidden games and duplicate entries are not counted.
+    roms = mount / "roms"
+    if roms.is_symlink() or not roms.is_dir():
+        return None
+    systems = games = lists = 0
+    partial = False
+    remaining = 64 * 1024 * 1024
+    favorites = []
+    system_list = []
+    favorite_count = 0
+    with os.scandir(roms) as entries:
+        for index, entry in enumerate(entries):
+            if index >= 512 or remaining <= 0:
+                partial = True
+                break
+            if not entry.is_dir(follow_symlinks=False):
+                continue
+            try:
+                fd = os.open(Path(entry.path) / "gamelist.xml", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except FileNotFoundError:
+                continue
+            except OSError:
+                partial = True
+                continue
+            try:
+                with os.fdopen(fd, "rb") as file:
+                    size = os.fstat(file.fileno())
+                    if not stat.S_ISREG(size.st_mode) or size.st_size > min(remaining, 16 * 1024 * 1024):
+                        partial = True
+                        continue
+                    data = file.read(size.st_size + 1)
+                    remaining -= len(data)
+                if b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+                    partial = True
+                    continue
+                root = ET.fromstring(data)
+                if root.tag != "gameList":
+                    partial = True
+                    continue
+                paths = set()
+                favorite_paths = set()
+                system_name = SYSTEM_NAMES.get(entry.name, entry.name.replace("_", " ").upper())
+                system_art = None
+                art_attempts = 0
+                system_dir = Path(entry.path)
+                for game in root.findall("game"):
+                    path = (game.findtext("path") or "").strip()
+                    if not path or (game.findtext("hidden") or "").strip().lower() == "true":
+                        continue
+                    normalized = os.path.normpath(path)
+                    paths.add(normalized)
+                    favorite = (game.findtext("favorite") or "").strip().lower() == "true"
+                    if favorite and normalized not in favorite_paths:
+                        favorite_paths.add(normalized)
+                        favorite_count += 1
+                        if len(favorites) < 120:
+                            art = artwork_path(system_dir, game.findtext("image") or game.findtext("thumbnail"))
+                            favorites.append({
+                                "id": hashlib.sha256((entry.name + "\0" + normalized).encode()).hexdigest()[:24],
+                                "name": ((game.findtext("name") or "").strip() or Path(normalized).stem)[:160],
+                                "system": entry.name[:80],
+                                "artwork": art,
+                            })
+                            if art and system_art is None:
+                                system_art = art
+                    raw_art = game.findtext("image") or game.findtext("thumbnail")
+                    if system_art is None and raw_art and art_attempts < 16:
+                        art_attempts += 1
+                        system_art = artwork_path(system_dir, raw_art)
+                lists += 1
+                if paths:
+                    systems += 1
+                    games += len(paths)
+                    system_list.append({"id": entry.name[:80], "name": system_name[:160],
+                                        "games": len(paths), "artwork": system_art})
+            except (OSError, ET.ParseError):
+                partial = True
+    if not lists:
+        return None
+    favorites.sort(key=lambda game: game["name"].casefold())
+    system_list.sort(key=lambda system: system["name"].casefold())
+    return {"systems": systems, "games": games, "partial": partial, "favorites": favorites,
+            "favoriteCount": favorite_count, "systemList": system_list}
 
 
 def set_order(order):
@@ -61,6 +209,13 @@ def launch(partition):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--library"]:
+        mount = library_mount(connected_disks())
+        try:
+            print(json.dumps(library_counts(mount) if mount else None))
+        except OSError:
+            print("null")
+        sys.exit(0)
     status, device = inspect()
     if sys.argv[1:] == ["--status"]:
         print(status)

@@ -163,6 +163,7 @@ it.each(['shutdown', 'reboot', 'games'])('only queues Pi %s for an unlocked same
   const dir = mkdtempSync(join(tmpdir(), 'daylight-shutdown-route-'));
   const runtime = join(dir, 'run');
   const inspectGames = vi.fn(async () => 'ready');
+  const inspectGamesLibrary = vi.fn(async () => ({ systems: 12, games: 345, partial: false }));
   const powerTrigger = join(runtime, action + '-request');
   const updateTrigger = join(dir, 'update-request');
   mkdirSync(runtime);
@@ -173,7 +174,7 @@ it.each(['shutdown', 'reboot', 'games'])('only queues Pi %s for an unlocked same
   const activity = openActivity(database);
   const { handle } = openAppUpdate(dir, dir, (request) => request.headers.cookie === 'admin=test', {
     activity,
-    restart: vi.fn(), shutdownDirectory: runtime, rebootDirectory: runtime, gamesDirectory: runtime, inspectGames, servicePath: release,
+    restart: vi.fn(), shutdownDirectory: runtime, rebootDirectory: runtime, gamesDirectory: runtime, inspectGames, inspectGamesLibrary, servicePath: release,
     requestProvider: vi.fn(async () => Response.json({
       tag_name: 'v0.1.10', assets: [{ name: 'daylight.tar.gz', digest: 'sha256:' + 'a'.repeat(64) }],
     })),
@@ -193,6 +194,13 @@ it.each(['shutdown', 'reboot', 'games'])('only queues Pi %s for an unlocked same
     expect((await post(action, { ...headers, Origin: 'https://unrelated.test' })).status).toBe(403);
     if (action === 'games') {
       expect(await system()).toMatchObject({ gamingDrive: 'ready' });
+      const library = () => fetch(`${origin}/api/games-library`, { headers }).then(response => response.json());
+      expect(inspectGamesLibrary).not.toHaveBeenCalled();
+      expect((await fetch(`${origin}/api/games-library`, { headers: { ...headers, Cookie: '' } })).status).toBe(401);
+      expect(await library()).toEqual({ library: { systems: 12, games: 345, partial: false } });
+      inspectGamesLibrary.mockRejectedValueOnce(new Error('read failed'));
+      expect(await library()).toEqual({ library: null });
+      expect(await library()).toEqual({ library: { systems: 12, games: 345, partial: false } });
       inspectGames.mockResolvedValueOnce('missing').mockRejectedValueOnce(new Error('lsblk failed'));
       expect((await post(action)).status).toBe(409);
       expect((await post(action)).status).toBe(409);

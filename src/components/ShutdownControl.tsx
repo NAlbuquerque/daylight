@@ -1,5 +1,6 @@
 import { Gamepad2, Power, RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { GamesPreview } from './GamesPreview';
 import { Button } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
 
@@ -86,6 +87,7 @@ export function ShutdownControl({ admin, disabled, phoneStatus, closeGames }: {
   const ready = system.gamingDrive === 'ready';
   const enabled = system.shutdownEnabled || system.rebootEnabled || ready;
   return <>
+    {confirm === 'games' && ready && <GamesPreview />}
     {system.gamingDrive && <p role="status">{{
       ready: 'Batocera gaming drive connected.',
       missing: 'No Batocera USB drive detected.',

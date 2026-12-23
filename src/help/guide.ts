@@ -108,7 +108,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'batocera',
     title: 'Launch Games on a USB drive',
-    summary: 'Open the App Tray and tap Games when the Batocera SSD is connected. On your phone, open Overview → Raspberry Pi → Games. Confirm Launch Games and enter the edit PIN if asked. Daylight and the phone console go offline during play. Quit the game, then choose Restart System in Batocera to return to Daylight.',
+    summary: 'Open the App Tray and tap Games when the Batocera SSD is connected. On your phone, open Overview → Raspberry Pi → Games. The launch screen shows indexed systems, games, favorites, and saved artwork if the SSD’s SHARE partition is readable. Tap a system to filter favorites. Confirm Launch Games and enter the edit PIN if asked. Daylight and the phone console go offline during play. Quit the game, then choose Restart System in Batocera to return to Daylight.',
   },
   {
     id: 'boxing',
