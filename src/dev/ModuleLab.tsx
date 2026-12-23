@@ -5,7 +5,7 @@ import { Sonos } from '../modules/sonos/Sonos';
 import type { SonosControls, SonosFavoriteControls, SonosLayout } from '../modules/sonos/types';
 import { AppearanceControl } from '../ui/AppearanceControl';
 import { Select } from '../ui/Controls';
-import { Panel } from '../ui/Panel';
+import { Workspace } from './Workspace';
 import { useState } from 'react';
 import { DashboardModuleView, type DashboardModuleData } from '../components/DashboardModuleView';
 import { ModuleGrid, ModuleSlot } from '../components/ModuleLayout';
@@ -207,12 +207,8 @@ export function ModuleLab() {
   };
 
   return (
-    <main className="module-lab">
-      <header className="module-lab-header">
-        <div><h1>Module lab</h1><p>Preview dashboard modules and the portrait letter board.</p></div>
-        <div className="editor-utilities"><AppearanceControl /><a href="?view=wall-preview">Wall preview</a><a href="/">Open dashboard</a></div>
-      </header>
-      <div className="module-lab-controls">
+    <Workspace controls={<>
+      <section className="dev-section dev-fields">
         <label>Module
           <Select value={preview} onChange={(event) => {
             setPreview(event.currentTarget.value as Preview);
@@ -241,54 +237,61 @@ export function ModuleLab() {
             <option value="vinyl">Vinyl</option>
           </Select>
         </label>}
-      </div>
+      </section>
       {moduleId === 'agenda' ? (
-        <Panel className="module-lab-settings">
+        <section className="dev-section">
           <TodaySettingsFields value={todaySettings} onChange={setTodaySettings} />
-        </Panel>
+        </section>
       ) : null}
-      {moduleId === 'home' && <label><input type="checkbox" checked={packageWaiting}
-        onChange={event => setPackageWaiting(event.target.checked)} /> Package waiting</label>}
-      {moduleId === 'sonos' && <section aria-labelledby="lab-sonos-app">
-        <h2 id="lab-sonos-app">Full Sonos player</h2>
-        <Sonos state={previewSonos} {...sonosControls} favorites={scenario === 'favorites' ? favoriteControls : undefined} />
-      </section>}
-      {moduleId ? (
-      <div className="module-lab-previews" data-preview-width={previewWidth}>
-        {moduleSizes.map((size) => (
-          <section key={size} aria-labelledby={`lab-${size}`}>
-            <h2 id={`lab-${size}`}>{sizeLabels[size]}</h2>
-            <div className="wall-preview module-lab-stage">
-              <ModuleGrid>
-                <ModuleSlot size={size}>
-                  <div className="module-content"><div>
-                    <DashboardModuleView id={moduleId} size={size} preferences={regionalPreferences}
-                      data={moduleId === 'sonos' ? { sonos: previewSonos } : data} moduleSettings={{ agenda: todaySettings, sonos: { layout: sonosLayout } }}
-                      frontDoor={moduleId === 'home' && packageWaiting ? {
-                        status: { sensors: {}, delivery: { at: Date.UTC(2026, 11, 6, 17, 34), image: false } },
-                        open: () => setPackageWaiting(false),
-                      } : undefined}
-                      sonosControls={moduleId === 'sonos' ? sonosControls : undefined}
-                      sonosFavorites={sonos?.status === 'ready' && sonos.transport === 'STOPPED' ? favoriteControls : undefined} />
-                  </div></div>
-                </ModuleSlot>
-                {size === 'tall' ? neighbors.map((id) => (
-                  <ModuleSlot size="small" key={id}>
-                    <div className="module-content" inert>
-                      <div><DashboardModuleView id={id} size="small" preferences={regionalPreferences} data={fixtures[id].typical.data} /></div>
-                    </div>
+      <section className="dev-section">
+        {moduleId === 'home' && <label><input type="checkbox" checked={packageWaiting}
+          onChange={event => setPackageWaiting(event.target.checked)} /> Package waiting</label>}
+        <AppearanceControl />
+        <p>Sample edits stay in this preview.</p>
+      </section>
+    </>}>
+      <div className="module-lab">
+        {moduleId === 'sonos' && <section aria-labelledby="lab-sonos-app">
+          <h2 id="lab-sonos-app">Full Sonos player</h2>
+          <Sonos state={previewSonos} {...sonosControls} favorites={scenario === 'favorites' ? favoriteControls : undefined} />
+        </section>}
+        {moduleId ? (
+        <div className="module-lab-previews" data-preview-width={previewWidth}>
+          {moduleSizes.map((size) => (
+            <section key={size} aria-labelledby={`lab-${size}`}>
+              <h2 id={`lab-${size}`}>{sizeLabels[size]}</h2>
+              <div className="wall-preview module-lab-stage">
+                <ModuleGrid>
+                  <ModuleSlot size={size}>
+                    <div className="module-content"><div>
+                      <DashboardModuleView id={moduleId} size={size} preferences={regionalPreferences}
+                        data={moduleId === 'sonos' ? { sonos: previewSonos } : data} moduleSettings={{ agenda: todaySettings, sonos: { layout: sonosLayout } }}
+                        frontDoor={moduleId === 'home' && packageWaiting ? {
+                          status: { sensors: {}, delivery: { at: Date.UTC(2026, 11, 6, 17, 34), image: false } },
+                          open: () => setPackageWaiting(false),
+                        } : undefined}
+                        sonosControls={moduleId === 'sonos' ? sonosControls : undefined}
+                        sonosFavorites={sonos?.status === 'ready' && sonos.transport === 'STOPPED' ? favoriteControls : undefined} />
+                    </div></div>
                   </ModuleSlot>
-                )) : null}
-              </ModuleGrid>
-            </div>
-          </section>
-        ))}
-      </div>
-      ) : (
-        <div className="module-lab-previews module-lab-board" data-preview-width={previewWidth}>
-          <LetterBoard as="section" settings={board} canEdit onChange={setBoard} />
+                  {size === 'tall' ? neighbors.map((id) => (
+                    <ModuleSlot size="small" key={id}>
+                      <div className="module-content" inert>
+                        <div><DashboardModuleView id={id} size="small" preferences={regionalPreferences} data={fixtures[id].typical.data} /></div>
+                      </div>
+                    </ModuleSlot>
+                  )) : null}
+                </ModuleGrid>
+              </div>
+            </section>
+          ))}
         </div>
-      )}
-    </main>
+        ) : (
+          <div className="module-lab-previews module-lab-board" data-preview-width={previewWidth}>
+            <LetterBoard as="section" settings={board} canEdit onChange={setBoard} />
+          </div>
+        )}
+      </div>
+    </Workspace>
   );
 }

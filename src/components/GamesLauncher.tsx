@@ -6,9 +6,9 @@ import { DialogPanel } from '../ui/Panel';
 import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
 import type { AdminControls } from './useAdminAccess';
 
-export function GamesLauncher({ admin, active }: { admin: AdminControls; active: boolean }) {
+export function GamesLauncher({ admin, active, initiallyOpen = false }: { admin: AdminControls; active: boolean; initiallyOpen?: boolean }) {
   const [ready, setReady] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {

@@ -248,6 +248,6 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'demo-modules',
     title: 'Demo modules',
-    summary: 'The Calendar tile shows samples until iCloud is configured. The Module Lab uses sample weather.',
+    summary: 'The Calendar tile shows samples until iCloud is configured. In development, open Dev tools → Module lab to try sample weather and compare module sizes.',
   },
 ];

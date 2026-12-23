@@ -21,16 +21,19 @@ const root = createRoot(container, recovery ? {
     recovery('render', error);
   },
 } : undefined);
-if (import.meta.env.DEV && view === 'modules') {
+if (import.meta.env.DEV && view === 'games-preview' && query.has('frame') && window.parent !== window) {
+  void Promise.all([import('./dev/GamesLaunchPreview'), import('./dev/gamesLaunchFixture')]).then(
+    ([{ GamesLaunchPreview }, { createGamesLaunchFetch }]) => {
+      window.fetch = createGamesLaunchFetch(query.get('library'));
+      root.render(<StrictMode><GamesLaunchPreview /></StrictMode>);
+    },
+  );
+} else if (import.meta.env.DEV && (view === 'dev' || view === 'modules' || view === 'wall-preview' || view === 'games-preview')) {
   window.addEventListener('storage', ({ key }) => {
     if (key === textSizeKey || key === null) applyTextSize(readTextSize());
   });
-  void import('./dev/ModuleLab').then(({ ModuleLab }) => {
-    root.render(<StrictMode><ModuleLab /></StrictMode>);
-  });
-} else if (import.meta.env.DEV && view === 'wall-preview') {
-  void import('./dev/WallPreview').then(({ WallPreview }) => {
-    root.render(<StrictMode><WallPreview /></StrictMode>);
+  void import('./dev/DevTools').then(({ DevTools }) => {
+    root.render(<StrictMode><DevTools view={view === 'dev' ? 'wall-preview' : view} /></StrictMode>);
   });
 } else if (view === 'touch') {
   void import('./components/TouchTest').then(({ TouchTest }) => {

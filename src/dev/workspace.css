@@ -1,0 +1,95 @@
+.dev-workspace { display: flex; min-height: 0; }
+.dev-stage { flex: 1; min-width: 0; overflow: auto; }
+.dev-rail {
+  --touch-target: 44px;
+  --radius-pill: 6px;
+  --type-list: 14px;
+  --type-control: 13px;
+  --type-supporting: 12px;
+  font-size: var(--type-control);
+  line-height: 1.4;
+}
+
+.dev-workspace[data-resizing="true"],
+.dev-divider {
+  cursor: col-resize;
+}
+
+.dev-workspace[data-resizing="true"] iframe { pointer-events: none; }
+
+.dev-divider {
+  display: grid;
+  place-items: center;
+  flex: 0 0 14px;
+  touch-action: none;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border-inline-start: 1px solid var(--line-subtle);
+}
+
+.dev-divider:is(:hover, :focus-visible),
+.dev-workspace[data-resizing="true"] .dev-divider {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dev-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 48px;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.dev-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 16px;
+}
+
+.dev-rail[data-open="false"] .dev-header { justify-content: center; padding-inline: 0; }
+.dev-header h2 { margin: 0; font-size: 16px; font-weight: var(--type-heading-weight); }
+.dev-header .ui-button { color: var(--text-muted); }
+
+.dev-tools {
+  min-height: 0;
+  overflow: auto;
+  border-block-start: 1px solid var(--line-subtle);
+  scrollbar-width: thin;
+}
+
+.dev-section {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-block-end: 1px solid var(--line-subtle);
+}
+
+.dev-section h2 { margin: 0; font-size: var(--type-control); font-weight: var(--type-heading-weight); }
+.dev-rail p { margin: 0; color: var(--text-muted); font-size: var(--type-supporting); }
+.dev-rail .ui-button { padding-inline: 8px; }
+.dev-rail .ui-button[data-shape="circle"] { padding: 0; }
+.dev-section > .ui-button { justify-self: start; }
+.dev-rail .ui-field { border-radius: var(--radius-pill); }
+.dev-fields { display: grid; gap: 8px; }
+.dev-fields > label { display: grid; gap: 4px; font-size: var(--type-supporting); }
+.dev-divider:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (max-width: 599px) {
+  .dev-workspace { position: relative; }
+  .dev-stage { margin-right: 48px; }
+  .dev-divider { display: none; }
+  .dev-rail {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 1;
+  }
+  .dev-rail[data-open="true"] {
+    min-width: min(100%, 304px);
+    box-shadow: -8px 0 24px var(--shadow);
+  }
+}
