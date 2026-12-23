@@ -1,0 +1,117 @@
+#!/bin/sh
+# Optional Batocera service, independent of the direct-play service.
+# Adjust these values for the display and sensor mount.
+output=HDMI-A-1
+portrait=90
+landscape=normal
+portrait_axis=-y
+landscape_axis=-x
+address=0x68
+
+helper=/userdata/system/services/BATOCERA_AUTO_ROTATE
+pidfile=/var/run/batocera-auto-rotate.pid
+export XDG_RUNTIME_DIR=/var/run WAYLAND_DISPLAY=wayland-0
+
+running() {
+    [ -f "$pidfile" ] && read -r pid < "$pidfile" || return 1
+    case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+    [ -r "/proc/$pid/cmdline" ] &&
+        tr '\000' '\n' < "/proc/$pid/cmdline" | grep -Fxq "$helper"
+}
+
+# Keep Python in this file so Batocera only needs one service installed.
+monitor() {
+    exec /usr/bin/python3 -I - "$helper" "$1" "$output" "$portrait" "$landscape" \
+        "$portrait_axis" "$landscape_axis" "$address" <<'PYTHON'
+import fcntl
+import struct
+import subprocess
+import sys
+import time
+
+AXES = ("x", "y", "z")
+STABLE_SAMPLES = 4
+
+
+def read_acceleration(bus):
+    if bus.write(bytes([0x3B])) != 1:
+        raise OSError("Incomplete register selection")
+    data = bus.read(6)
+    if len(data) != 6:
+        raise OSError("Incomplete accelerometer reading")
+    return struct.unpack(">hhh", data)
+
+
+def upright_axis(acceleration):
+    strongest, second, _ = sorted(zip(AXES, acceleration), key=lambda axis: abs(axis[1]), reverse=True)
+    axis, value = strongest
+    if abs(value) > 10000 and abs(value) > 1.5 * abs(second[1]):
+        return ("+" if value > 0 else "-") + axis
+
+
+def monitor(bus, output, transforms, read_axes):
+    candidate = applied = None
+    samples = 0
+    while True:
+        try:
+            acceleration = read_acceleration(bus)
+        except OSError as error:
+            print(f"Could not read the MPU-6050: {error}", file=sys.stderr)
+            candidate, samples = None, 0
+            time.sleep(1)
+            continue
+
+        if read_axes:
+            x, y, z = acceleration
+            print(f"X={x:+6d}  Y={y:+6d}  Z={z:+6d}", flush=True)
+        else:
+            target = transforms.get(upright_axis(acceleration))
+            samples = min(samples + 1, STABLE_SAMPLES) if target == candidate else 1
+            candidate = target
+            if target is not None and target != applied and samples == STABLE_SAMPLES:
+                try:
+                    subprocess.run(["wlr-randr", "--output", output, "--transform", target],
+                                   check=True, timeout=3)
+                except (OSError, subprocess.SubprocessError) as error:
+                    print(f"Could not rotate {output}: {error}", file=sys.stderr)
+                    samples = 0
+                else:
+                    applied = target
+        time.sleep(0.25)
+
+
+def main():
+    _, service, mode, output, portrait, landscape, portrait_axis, landscape_axis, address = sys.argv
+    transforms = {portrait_axis: portrait, landscape_axis: landscape}
+    with open("/dev/i2c-1", "r+b", buffering=0) as bus:
+        fcntl.ioctl(bus, 0x0703, int(address, 16))  # I2C_SLAVE
+        for register in (0x6B, 0x1C):  # Wake MPU-6050 and select ±2 g.
+            if bus.write(bytes([register, 0])) != 2:
+                raise OSError("Incomplete MPU-6050 initialization")
+        time.sleep(0.1)
+        monitor(bus, output, transforms, mode == "read-axes")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
+PYTHON
+}
+
+case "$1" in
+    read-axes) monitor read-axes ;;
+    start)
+        if running; then exit 0; fi
+        monitor start > /userdata/system/logs/batocera-auto-rotate.log 2>&1 &
+        echo "$!" > "$pidfile"
+        ;;
+    stop)
+        if running; then kill "$pid"; fi
+        rm -f "$pidfile"
+        ;;
+    restart) "$0" stop && "$0" start ;;
+    status) running ;;
+    *) exit 1 ;;
+esac

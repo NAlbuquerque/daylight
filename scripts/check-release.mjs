@@ -28,7 +28,7 @@ try {
   for (const template of ['app-desc.xml', 'device-desc.xml']) {
     assert.ok((await stat(join(unpacked, 'server/xml', template))).isFile());
   }
-  for (const helper of ['DAYLIGHT', 'daylight-games', 'daylight-presence', 'daylight-auto-rotate']) {
+  for (const helper of ['DAYLIGHT', 'BATOCERA_AUTO_ROTATE', 'daylight-games', 'daylight-presence', 'daylight-auto-rotate']) {
     const entry = await stat(join(unpacked, 'deploy', helper));
     assert.ok(entry.isFile() && (entry.mode & 0o111), `Expected packaged executable ${helper}`);
   }

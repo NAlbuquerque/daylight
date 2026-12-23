@@ -241,3 +241,32 @@ test('Batocera drive selection, one-time reboot and failure recovery', () => {
   const result = run('python3', ['scripts/test-games.py']);
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('Batocera rotation filters motion and switches both ways without restarting', () => {
+  const shell = run('sh', ['-n', 'deploy/BATOCERA_AUTO_ROTATE']);
+  assert.equal(shell.status, 0, shell.stderr);
+  const result = run('python3', ['-c', `
+import struct
+from pathlib import Path
+from unittest.mock import patch, Mock, call
+mod = {'__name__': 'rotation'}
+source = Path('deploy/BATOCERA_AUTO_ROTATE').read_text().split("<<'PYTHON'")[1].split("PYTHON")[0]
+exec(source, mod)
+portrait = struct.pack('>hhh', 0, -16000, 0)
+landscape = struct.pack('>hhh', -16000, 0, 0)
+bus = Mock()
+bus.write.return_value = 1
+bus.read.side_effect = ([portrait]*3 + [bytes(6)] + [landscape]*6
+                                     + [portrait]*4 + [landscape]*4)
+with patch('time.sleep'), patch('subprocess.run') as rotate:
+    try:
+        mod['monitor'](bus, 'HDMI-A-1', {'-y': '90', '-x': 'normal'}, False)
+    except StopIteration:
+        pass
+    assert rotate.call_args_list == [
+        call(['wlr-randr', '--output', 'HDMI-A-1', '--transform', value], check=True, timeout=3)
+        for value in ('normal', '90', 'normal')]
+bus.write.assert_called_with(bytes([0x3B]))
+`]);
+  assert.equal(result.status, 0, result.stderr);
+});

@@ -227,6 +227,22 @@ Use a trusted Batocera v38+ SSD with its local ext4 SHARE, Python 3 and Emulatio
 
 A missing ROM, expired request (10 minutes), or unavailable frontend leaves Batocera at its menu. Check both system clocks, `journalctl -u daylight-games -b` on the Pi and `/userdata/system/logs/daylight-play.log` in Batocera. If you disable the service, remove `.daylight-ready` and any `.daylight-play` from SHARE before reverting to read-only mounting. The readiness marker records a previous service start and cannot detect a subsequent manual disable.
 
+### Live rotation in Batocera (optional)
+
+Use a Pi 5 Batocera image with labwc, Python 3, i2c-dev and wlr-randr. This service runs independently of direct play. It changes the Wayland output while the menu or a game is running. It never restarts a game. Some fullscreen emulators may ignore changes or need reopening to resize.
+
+1. With Raspberry Pi OS running and the trusted Batocera SHARE mounted read-write at `/mnt/daylight-batocera` as described above, install the single Batocera service. Back up any previous calibration in BATOCERA_AUTO_ROTATE before replacing it.
+
+   ```sh
+   cd /opt/daylight/app/deploy
+   sudo install -D -m 755 BATOCERA_AUTO_ROTATE /mnt/daylight-batocera/system/services/BATOCERA_AUTO_ROTATE
+   ```
+
+2. Boot Batocera. In its terminal, run `ls /dev/i2c-1` and `XDG_RUNTIME_DIR=/var/run WAYLAND_DISPLAY=wayland-0 wlr-randr`. Confirm the connector name. If the bus is missing, enable `dtparam=i2c_arm=on` in the Batocera boot partition's Pi configuration and reboot. Try `modprobe i2c-dev` if needed. If either check still fails, leave the service disabled.
+3. Run `/userdata/system/services/BATOCERA_AUTO_ROTATE read-axes` and turn the display both ways. Stop with Ctrl+C. Edit the settings at the top of `/userdata/system/services/BATOCERA_AUTO_ROTATE` to match the sensor readings and display connector, including any `address=0x69` override. Defaults are HDMI-A-1, portrait 90° on -y and landscape normal on -x.
+4. Enable **System Settings → Services → BATOCERA_AUTO_ROTATE** and run `batocera-services start BATOCERA_AUTO_ROTATE`. Turn the screen and hold still for one second. Check both directions in the menu, during gameplay and after exiting. Check the aspect ratio and touch mapping separately. For errors see `/userdata/system/logs/batocera-auto-rotate.log`.
+5. To revert, stop the service with `batocera-services stop BATOCERA_AUTO_ROTATE`, disable it in Services and reboot to restore Batocera's saved orientation.
+
 ## Reboot or shut down the Raspberry Pi
 
 On the wall, open **Settings → Raspberry Pi**. On a phone, open **Overview → Raspberry Pi**. Choose **Reboot Pi** to restart the entire device and wait for it to reconnect. **Overview → Daylight service → Restart Daylight** in the phone console restarts only the app service. To power off, tap **Shut down Pi**, confirm, and enter the edit PIN if prompted. The Pi powers off. Use its power button to turn it back on.
