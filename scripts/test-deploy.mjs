@@ -270,3 +270,36 @@ bus.write.assert_called_with(bytes([0x3B]))
 `]);
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('Batocera installer adds a writable automount only on first opt-in', () => {
+  const setup = readFileSync('deploy/setup-pi.sh', 'utf8');
+  const configure = setup.slice(setup.indexOf('configure_games_mount()'), setup.indexOf('kiosk=false'));
+  for (const [entries, consent, writes] of [
+    ['/dev/sda2 /mnt/custom', 'yes', false],
+    ['/dev/sdb2 /mnt/batocera', 'yes', false],
+    ['/dev/mmcblk0p2 /', 'no', false],
+    ['/dev/mmcblk0p2 /', 'yes', true],
+  ]) {
+    const result = run('bash', ['-ec', `
+      ${configure.replaceAll('/mnt/batocera', '/nonexistent/daylight-test-mount')}
+      ask() { [[ $consent == yes ]]; }
+      readlink() { echo /dev/sda2; }
+      sudo() {
+        case "$1" in
+          */daylight-games) echo /dev/sda2 ;;
+          blkid) echo 00000000-1111-2222-3333-444444444444 ;;
+          findmnt) echo "$mock_entries" ;;
+          tee) cat >&2 ;;
+          mkdir|systemctl) echo "$@" >&2 ;;
+          *) return 1 ;;
+        esac
+      }
+      configure_games_mount
+    `], { ...process.env, mock_entries: entries.replace('/mnt/batocera', '/nonexistent/daylight-test-mount'), consent });
+    assert.equal(result.status, 0, result.stderr);
+    if (writes) {
+      assert.match(result.stderr, /ext4 rw,nofail,nosuid,nodev,noexec,x-systemd.automount/);
+      assert.match(result.stderr, /systemctl start mnt-batocera.automount/);
+    } else assert.equal(result.stderr, '');
+  }
+});

@@ -33,6 +33,19 @@ class GamesTest(unittest.TestCase):
         share["mountpoints"] = [None]
         self.assertIsNone(helper["library_mount"]([sd, usb]))
 
+        locate = helper["library_mount"]
+        with patch.dict(locate.__globals__, {
+            "run": lambda *args: '{"filesystems":[{"target":"/mnt/batocera"}]}',
+            "connected_disks": lambda: [sd, usb],
+        }), patch.object(Path, "lstat") as access:
+            self.assertIsNone(locate([sd, usb], activate=True))
+            access.assert_called_once()
+            def mounted():
+                share["mountpoints"] = ["/mnt/batocera"]
+                return [sd, usb]
+            with patch.dict(locate.__globals__, {"connected_disks": mounted}):
+                self.assertEqual(locate([sd, usb], activate=True), Path("/mnt/batocera"))
+
     def test_library_counts(self):
         with TemporaryDirectory() as directory:
             mount = Path(directory).resolve()
@@ -83,6 +96,8 @@ class GamesTest(unittest.TestCase):
             helper["install_player"](root, Path("deploy/daylight-games"))
             self.assertFalse(helper["installed"](root))
             helper["play_once"](root)
+            self.assertTrue(helper["installed"](root))
+            helper["install_player"](root, Path("deploy/daylight-games"))
             self.assertTrue(helper["installed"](root))
             trigger = root / "trigger"
             trigger.write_bytes(game)

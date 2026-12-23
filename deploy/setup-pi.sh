@@ -34,6 +34,30 @@ ask() {
   [[ $answer == [yY] || $answer == [yY][eE][sS] ]]
 }
 
+configure_games_mount() {
+  local device uuid target=/mnt/batocera entries
+  device=$(sudo /usr/local/sbin/daylight-games --unmounted-share) || return 1
+  [[ $device =~ ^/dev/sd[a-z]+[0-9]+$ ]] || return 0
+  uuid=$(sudo blkid -s UUID -o value "$device") || return 1
+  [[ $uuid =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]] || return 1
+  entries=$(sudo findmnt --fstab --evaluate -rn -o SOURCE,TARGET) || return 1
+  if awk -v dev="$device" -v dir="$target" '$1 == dev || $2 == dir {found=1} END {exit !found}' <<< "$entries"; then
+    return 0
+  fi
+  if [[ -e $target || -L $target ]]; then
+    printf 'Leaving existing %s unchanged. See the Pi guide for SHARE setup.\n' "$target"
+    return 0
+  fi
+  if ask "Add a writable automatic mount for trusted Batocera SHARE ($uuid) at $target in /etc/fstab?"; then
+    [[ $(sudo /usr/local/sbin/daylight-games --unmounted-share) == "$device" &&
+       $(readlink -f "/dev/disk/by-uuid/$uuid") == "$device" ]] || return 1
+    sudo mkdir "$target" || return 1
+    printf '\nUUID=%s %s ext4 rw,nofail,nosuid,nodev,noexec,x-systemd.automount,x-systemd.device-timeout=5s 0 0\n' "$uuid" "$target" |
+      sudo tee -a /etc/fstab >/dev/null || return 1
+    sudo systemctl daemon-reload && sudo systemctl start mnt-batocera.automount
+  fi
+}
+
 kiosk=false
 if ask 'Open Daylight in Chromium automatically after desktop login?'; then
   if ! command -v labwc >/dev/null || [[ ! -f /etc/lightdm/lightdm.conf ]]; then
@@ -116,6 +140,7 @@ if [[ -f $app/deploy/daylight-games.path ]] && grep -aq 'raspberrypi,5-model-b' 
   sudo install -m 755 "$app/deploy/daylight-games" /usr/local/sbin/daylight-games
   if [[ -f $app/deploy/DAYLIGHT ]]; then
     sudo install -m 755 "$app/deploy/DAYLIGHT" /usr/local/sbin/DAYLIGHT
+    configure_games_mount || printf 'Check the SHARE mount in /etc/fstab before using direct play.\n' >&2
     if ask 'Install direct play on the connected trusted Batocera SSD? Requires writable SHARE'; then
       sudo /usr/local/sbin/daylight-games --install-player || printf 'Direct play setup failed. Check the SHARE mount and retry with sudo /usr/local/sbin/daylight-games --install-player.\n' >&2
     fi

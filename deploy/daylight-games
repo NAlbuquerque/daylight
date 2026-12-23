@@ -44,7 +44,7 @@ def connected_disks():
     return disks["blockdevices"]
 
 
-def library_mount(disks):
+def share_partition(disks):
     status, boot = select_drive(disks)
     if status != "ready":
         return None
@@ -54,9 +54,30 @@ def library_mount(disks):
             continue
         for part in parts[1:]:
             if (part.get("label") or "").upper() == "SHARE":
-                for mount in part.get("mountpoints") or []:
-                    if mount and Path(mount).is_absolute() and mount != "/":
-                        return Path(mount)
+                return part
+    return None
+
+
+def library_mount(disks, *, activate=False):
+    part = share_partition(disks)
+    if not part:
+        return None
+    for mount in part.get("mountpoints") or []:
+        if mount and Path(mount).is_absolute() and mount != "/":
+            return Path(mount)
+    if activate:
+        # An idle systemd automount is invisible to lsblk until accessed.
+        try:
+            config = run("/usr/bin/findmnt", "--fstab", "--evaluate", "--source",
+                         part["name"], "-O", "x-systemd.automount", "-J", "-o", "TARGET")
+            for row in json.loads(config)["filesystems"]:
+                target = Path(row["target"])
+                if target.is_absolute() and target != Path("/"):
+                    (target / "roms").lstat()
+                    # Only trust the mount reported for the verified SSD.
+                    return library_mount(connected_disks())
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
     return None
 
 
@@ -120,18 +141,23 @@ def install_player(mount, source):
     if system.is_symlink() or not system.is_dir() or services.is_symlink():
         raise RuntimeError("Expected standard Batocera system and services directories")
     services.mkdir(exist_ok=True)
+    unchanged = installed(mount)
     for src, dest in ((source, system / "daylight-play.py"), (source.with_name("DAYLIGHT"), services / "DAYLIGHT")):
         content = src.read_bytes()
         signature = b"".join(content.splitlines(keepends=True)[:2])
         if dest.is_symlink() or (dest.exists() and (not dest.is_file() or dest.stat().st_size > 100000
                 or not dest.read_bytes().startswith(signature))):
             raise RuntimeError("Refusing to replace unrelated file: " + str(dest))
+        if dest.exists() and dest.read_bytes() == content and stat.S_IMODE(dest.stat().st_mode) == 0o755:
+            continue
+        unchanged = False
         with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as temp:
             temp.write(content)
             os.fchmod(temp.fileno(), 0o755)
         os.replace(temp.name, dest)
-    for name in (REQUEST, READY):
-        (mount / name).unlink(missing_ok=True)
+    (mount / REQUEST).unlink(missing_ok=True)
+    if not unchanged:
+        (mount / READY).unlink(missing_ok=True)
 
 
 def read_request(path):
@@ -347,12 +373,17 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--consume"]:
         play_once(Path("/userdata"))
         sys.exit(0)
+    if sys.argv[1:] == ["--unmounted-share"]:
+        part = share_partition(connected_disks())
+        if part and part.get("fstype") == "ext4" and not any(part.get("mountpoints") or []):
+            print(part["name"])
+        sys.exit(0)
     if sys.argv[1:] == ["--install-player"]:
-        install_player(library_mount(connected_disks()), Path(__file__).resolve())
+        install_player(library_mount(connected_disks(), activate=True), Path(__file__).resolve())
         print("In Batocera enable DAYLIGHT under System Settings > Services, then start the service or boot Batocera again.")
         sys.exit(0)
     if sys.argv[1:] == ["--library"]:
-        mount = library_mount(connected_disks())
+        mount = library_mount(connected_disks(), activate=True)
         try:
             result = library_counts(mount) if mount else None
             if result:
