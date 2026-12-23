@@ -1875,6 +1875,24 @@ it('draws and erases on the wall, preserving strokes across app switches and und
   expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 400, 600);
   click('Undo');
   expect(ctx.stroke).toHaveBeenCalledTimes(3);
+  click('Redo');
+  expect(ctx.stroke).toHaveBeenCalledTimes(3);
+  click('Undo');
+  click('Neon');
+  expect(ctx).toMatchObject({ strokeStyle: '#f5faff', shadowBlur: 10, lineWidth: 6 });
+  click('Line');
+  click('Bold');
+  click('Blue');
+  touch(board, 'pointerdown', 20, 40, 40);
+  touch(board, 'pointermove', 60, 90, 50);
+  expect(container.querySelector('.whiteboard-paper line')?.getAttribute('x2')).toBe('50');
+  ctx.lineTo.mockClear();
+  touch(board, 'pointerup', 100, 150, 60);
+  expect(ctx.lineTo).toHaveBeenCalledExactlyOnceWith(90, 130);
+  expect(ctx).toMatchObject({ strokeStyle: '#43deff', lineWidth: 14 });
+  expect(container.querySelector<HTMLButtonElement>('.whiteboard [aria-label="Redo"]')?.disabled).toBe(true);
+  click('Neon');
+  expect(ctx).toMatchObject({ strokeStyle: '#1661d1', shadowBlur: 0, lineWidth: 14 });
 });
 
 it.each(['Pick up sleeve for Album', 'Open album and song details'])('shows artwork and notes together from %s', async (entry) => {

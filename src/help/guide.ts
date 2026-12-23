@@ -133,7 +133,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'whiteboard',
     title: 'Draw on the Whiteboard',
-    summary: 'Open Apps → Whiteboard. Choose a color and draw with your finger. Drag the eraser over marks to remove them. Undo reverses the last stroke, erase, or clear.\nYour drawing stays while you switch apps and disappears when the wall reloads.',
+    summary: 'Open Apps → Whiteboard. Draw with Pen or drag from start to finish with Line. Tap a dot to change the stroke or eraser size. Neon switches to a black board and recolors your drawing. Tap it again to switch back. Undo and Redo work even after Clear.\nYour drawing stays while you switch apps and disappears when the wall reloads.',
   },
   {
     id: 'letter-board',
