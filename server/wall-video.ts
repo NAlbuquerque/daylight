@@ -1,3 +1,4 @@
+import { castLog } from './cast-log.ts';
 import { createCast, type castPreferences } from './cast.ts';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -20,7 +21,8 @@ function writeEvent(response: ServerResponse, value: unknown, name?: string) {
 }
 
 export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boolean, fetchMetadata = fetch,
-  preferences?: ReturnType<typeof castPreferences>, launch?: Parameters<typeof createCast>[3]) {
+  preferences?: ReturnType<typeof castPreferences>, launch?: Parameters<typeof createCast>[3],
+  log = castLog()) {
   const walls = new Map<string, Wall>();
 
   let casting: Wall | undefined;
@@ -35,19 +37,27 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
   const cast = preferences && createCast(preferences, (id, start) => {
     pending.clear();
     casting = currentWall();
-    if (casting) play(casting, id, start);
+    if (casting) {
+      log.start(start);
+      play(casting, id, start);
+    } else log.event('play requested without a wall', {}, true);
   }, (command) => {
-    if (!casting) return;
+    if (!casting) return log.command('receiver', command, 'ignored');
     // The phone can send controls before the iframe has loaded.
     if (command.action !== 'close' && casting.player && !('volume' in casting.player)) {
       const key = command.action === 'play' || command.action === 'pause' ? 'playback'
         : command.action === 'mute' || command.action === 'unmute' ? 'mute' : command.action;
+      log.command('receiver', command, 'queued');
       pending.set(key, command);
       return;
     }
+    log.command('receiver', command, 'sent');
     writeEvent(casting.response, { playbackId: casting.playbackId, command }, 'command');
-    if (command.action === 'close') casting = undefined;
-  }, launch);
+    if (command.action === 'close') {
+      log.stop('receiver closed playback');
+      casting = undefined;
+    }
+  }, launch, log);
 
   async function loadTitle(wall: Wall, id: string) {
     wall.metadataRequest?.abort();
@@ -110,6 +120,7 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
         clearInterval(heartbeat);
         wall.metadataRequest?.abort();
         walls.delete(receiver);
+        if (wall === casting) log.stop('wall stream disconnected', true);
         if (wall === casting || !currentWall()) {
           casting = undefined;
           cast?.sync(!!currentWall());
@@ -166,14 +177,20 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
       }
       const wall = walls.get(receiver);
       if (!wall || (wall.playbackId && wall.playbackId !== playbackId) || revision <= wall.revision) {
+        if (wall && wall === casting) log.event('stale wall report', { revision, lastRevision: wall.revision,
+          differentPlayback: wall.playbackId !== playbackId });
         return send(409, { error: 'This player status is out of date.' });
       }
       wall.playbackId = playbackId;
       wall.player = player;
       wall.revision = revision;
       if (wall === casting) {
+        log.report(player, revision);
         if (player && 'volume' in player) {
-          for (const command of pending.values()) writeEvent(wall.response, { playbackId, command }, 'command');
+          for (const command of pending.values()) {
+            log.command('receiver', command, 'flushed');
+            writeEvent(wall.response, { playbackId, command }, 'command');
+          }
           pending.clear();
         }
         cast?.report(player);
@@ -196,6 +213,7 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
       if (command.action !== 'close' && !('volume' in wall.player)) {
         return send(409, { error: 'Wait for the wall video to be ready and try again.' });
       }
+      if (wall === casting) log.command('remote', command, 'sent');
       writeEvent(wall.response, { playbackId: wall.playbackId, command }, 'command');
       return send(202, { accepted: true });
     }
@@ -206,6 +224,7 @@ export function openWallVideoRoute(unlocked: (request: IncomingMessage) => boole
     const wall = currentWall();
     if (!wall) return send(503, { error: 'Open Daylight on the Pi wall and try again.' });
     if (casting === wall) {
+      log.stop('replaced by a video link');
       casting = undefined;
       cast?.report(null);
     }

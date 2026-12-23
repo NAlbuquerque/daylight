@@ -1,3 +1,4 @@
+import { castLog, type ReceiverEvent } from './cast-log.ts';
 import { Worker } from 'node:worker_threads';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -22,13 +23,13 @@ export function castPreferences(db: DatabaseSync) {
   };
 }
 
-export type CastMessage = { ready: true } | { id: string; position: number } | { command: VideoCommand };
+export type CastMessage = { notify: number; position: number } | { event: ReceiverEvent } | { ready: true } | { id: string; position: number } | { command: VideoCommand };
 
 export function createCast(preferences: ReturnType<typeof castPreferences>,
   play: (id: string, position: number) => void, control: (command: VideoCommand) => void,
   launch = (name: string) => new Worker(join(import.meta.dirname, 'cast-worker.ts'), {
     workerData: name, env: {}, execArgv: [],
-  })) {
+  }), log = castLog()) {
   let worker: Worker | undefined;
   let status: CastSettings['status'] = preferences.read().enabled ? 'waiting' : 'off';
   const snapshot = () => ({ ...preferences.read(), status });
@@ -37,6 +38,7 @@ export function createCast(preferences: ReturnType<typeof castPreferences>,
   let delay = 15_000;
   function scheduleRetry() {
     status = 'failed';
+    log.event('receiver retry scheduled', { delayMs: delay });
     retry = setTimeout(() => sync(true), delay);
     delay = Math.min(delay * 2, 300_000);
   }
@@ -44,6 +46,7 @@ export function createCast(preferences: ReturnType<typeof castPreferences>,
   function sync(connected: boolean) {
     clearTimeout(retry);
     if (worker) {
+      log.event('stopping receiver', { connected });
       control({ action: 'close' });
       void worker.terminate();
       worker = undefined;
@@ -57,33 +60,48 @@ export function createCast(preferences: ReturnType<typeof castPreferences>,
     status = enabled ? 'starting' : 'off';
     if (!enabled) return;
     try {
+      log.event('starting receiver');
       const active = launch(name);
       worker = active;
-      const timeout = setTimeout(() => { void active.terminate(); }, 30_000);
+      const timeout = setTimeout(() => {
+        if (worker === active) log.event('receiver startup timed out', {}, true);
+        void active.terminate();
+      }, 30_000);
       active.on('message', (message: CastMessage) => {
         if (worker !== active) return;
-        if ('ready' in message) {
+        if ('notify' in message) {
+          log.event('receiver state notification', { status: message.notify, position: message.position });
+        } else if ('event' in message) {
+          const issue = !['sender connected', 'sender disconnected', 'advancing queue'].includes(message.event);
+          log.event(message.event, {}, issue);
+        } else if ('ready' in message) {
+          log.event('receiver ready');
           clearTimeout(timeout);
           delay = 15_000;
           status = 'ready';
         } else if ('id' in message) {
           if (typeof message.id === 'string' && isYouTubeVideoId(message.id) &&
             Number.isFinite(message.position) && message.position >= 0) play(message.id, message.position);
+          else log.event('invalid play request');
         } else {
           const command = parseVideoCommand(message.command);
           if (command) control(command);
         }
       });
-      function failed() {
+      function failed(code?: number) {
         clearTimeout(timeout);
         if (worker !== active) return;
+        log.event(code === undefined ? 'receiver worker error' : 'receiver exited', { code }, true);
         worker = undefined;
         scheduleRetry();
         control({ action: 'close' });
       }
-      active.on('error', failed);
+      active.on('error', () => failed());
       active.on('exit', failed);
-    } catch { scheduleRetry(); }
+    } catch {
+      log.event('receiver launch failed', {}, true);
+      scheduleRetry();
+    }
   }
   return {
     snapshot, sync,

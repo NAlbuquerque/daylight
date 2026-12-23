@@ -178,9 +178,13 @@ The phone console prompts for the edit PIN when the browser has no unlocked sess
 
 ## Cast from the YouTube app (experimental)
 
-Open **Settings → Video** on the Pi wall, enable **Allow YouTube casting**, choose a device name and apply with your edit PIN. Wait for the connection, then close Settings. On a phone on the same Wi-Fi, open YouTube, tap Cast and select **Daylight** (or your chosen name). Disconnect to return to the dashboard. Turn the switch off and apply to stop advertising the receiver.
+Open **Settings → Video** on the Pi wall, enable **Allow YouTube casting**, choose a device name and apply with your edit PIN. Wait for the connection, then close Settings. On a phone on the same Wi-Fi, open YouTube, tap Cast and select **Daylight** (or your chosen name). Playback continues if your phone loses its connection. Tap Disconnect in YouTube to return to the dashboard. Turn the switch off and apply to stop advertising the receiver.
 
 Casting is off by default. Enable it only on a trusted home network. The receiver listens on TCP 4174 on all interfaces and uses SSDP multicast on UDP 1900. Limit access to the trusted LAN and never forward those ports. Anyone with access can initiate playback without the edit PIN. The Pi keeps a connection to YouTube while the receiver is active. Its session credentials stay in memory.
+
+If playback stops or loses sync, check **Activity → General log** for YouTube Cast warnings. Repeated warnings of the same kind appear at most once a minute. On the Pi, run `sudo journalctl -u daylight -b --since "15 minutes ago" -o short-iso-precise --no-pager | grep -F '[cast]'` for the full timeline. Match the warning number to the journal's `session` field, which restarts with the service. Look for sender or wall disconnects, queued commands, position changes and receiver retries. Receiver notification codes are 1 playing, 2 paused, 3 loading and 4 stopped.
+
+A 10-second gap in wall reports while loading, buffering or playing triggers a warning. During continuous playback, `driftSeconds` compares position changes with elapsed time between reports at normal speed. A difference of 3 seconds or more flags a jump. Seeking on the wall or changing speed can also affect these readings. The Pi cannot measure the phone's displayed position directly. Logs omit video IDs, titles, sender names and credentials.
 
 This uses unofficial YouTube DIAL support and the same embedded player as the remote. Other Chromecast apps are unsupported. If discovery fails, check the phone’s local network permission, Wi-Fi client isolation and multicast settings. If startup fails, check internet access and port 4174, then select **Retry casting**. Use the link remote below if YouTube changes its protocol or discovery is unavailable.
 

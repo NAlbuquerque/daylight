@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { openWallHealth } from './wallHealth.ts';
 import { handlesPhotos } from './photos.ts';
 import { handlesScreenSaver } from './screen-saver.ts';
+import { castLog } from './cast-log.ts';
 import { openWallVideoRoute } from './wall-video.ts';
 import { openAppUpdate } from './app-update.ts';
 import { openHomeAssistantRoute } from './home-assistant.ts';
@@ -56,7 +57,8 @@ const calendar = openCalendarIntegration(process.env, layout);
 const sonos = openSonosRoute(process.env);
 const homeAssistant = openHomeAssistantRoute(process.env, fetch, layout.deliveries);
 const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
-const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast);
+const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast, undefined,
+  castLog((message) => layout.activity.logger('system').log('warning', message)));
 const briefing = openBriefingRoute(process.env);
 const weather = openWeatherRoute(process.env);
 const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png|jpg|webp|svg|mp3)$/;

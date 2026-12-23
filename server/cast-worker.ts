@@ -40,7 +40,10 @@ class WallPlayer extends Player {
   async doGetDuration() { return this.duration; }
 
   async update(player: VideoPlayerState | null) {
-    if (!player || player.status === 'unavailable') return this.notifyExternalStateChange(states.STOPPED);
+    if (!player || player.status === 'unavailable') {
+      send({ notify: states.STOPPED, position: this.position });
+      return this.notifyExternalStateChange(states.STOPPED);
+    }
     if (!('volume' in player)) return;
     const changed = this.volume.level !== player.volume || this.volume.muted !== player.muted ||
       this.duration !== player.duration || Math.abs(this.position - (player.position ?? 0)) > 6;
@@ -50,13 +53,17 @@ class WallPlayer extends Player {
     if (player.status === 'ended') {
       if (!this.ended) {
         this.ended = true;
+        send({ event: 'advancing queue' });
         await this.next();
       }
       return;
     }
     const status = player.status === 'paused' || player.status === 'autoplay-blocked' ? states.PAUSED
       : player.status === 'playing' ? states.PLAYING : states.LOADING;
-    if (changed || this.status !== status) await this.notifyExternalStateChange(status);
+    if (changed || this.status !== status) {
+      send({ notify: status, position: this.position });
+      await this.notifyExternalStateChange(status);
+    }
   }
 }
 
@@ -71,11 +78,30 @@ globalThis.fetch = castFetch(fetch);
 const player = new WallPlayer();
 const receiver = new Receiver(player, {
   device: { name: workerData, screenName: workerData },
-  dial: { port: 4174 }, dataStore: new SessionStore(), logLevel: 'none',
-  app: { enableAutoplayOnConnect: false },
+  dial: { port: 4174 }, dataStore: new SessionStore(), logLevel: 'error',
+  // The library catches outbound failures internally. Never forward its raw payloads.
+  logger: {
+    error(message: unknown) {
+      if (message === '[yt-cast-receiver] Caught error sending message:') send({ event: 'message delivery failed' });
+    },
+    warn() {}, info() {}, debug() {}, setLevel() {},
+  },
+  app: {
+    enableAutoplayOnConnect: false,
+    // The wall streams independently. Losing the phone should only remove its controls.
+    resetPlayerOnDisconnectPolicy: Constants.RESET_PLAYER_ON_DISCONNECT_POLICIES.ALL_EXPLICITLY_DISCONNECTED,
+  },
 });
-receiver.on('error', () => console.warn('YouTube casting encountered a connection error.'));
-receiver.on('terminate', () => process.exit(1));
-port.on('message', (playerState) => void player.update(playerState));
+receiver.on('senderConnect', () => send({ event: 'sender connected' }));
+receiver.on('senderDisconnect', (_, implicit) => send({ event: implicit ? 'sender lost' : 'sender disconnected' }));
+receiver.on('error', () => send({ event: 'connection error' }));
+receiver.on('terminate', () => {
+  send({ event: 'receiver terminated' });
+  process.exit(1);
+});
+port.on('message', (playerState) => void player.update(playerState).catch((error) => {
+  send({ event: 'state update failed' });
+  throw error;
+}));
 await receiver.start();
 send({ ready: true });
