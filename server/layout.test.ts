@@ -372,3 +372,33 @@ it('keeps Photos across restarts and grants QR visitors upload-only access', asy
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+it('protects whiteboard strokes, rejects stale saves and restores the board after restart', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-board-'));
+  let client = await startTestServer(directory);
+  const read = (headers = {}) => fetch(client.origin + '/api/whiteboard', { headers });
+  const write = (revision: number, board: object, headers = {}) => fetch(client.origin + '/api/whiteboard', {
+    method: 'PUT', headers: { Origin: client.origin, 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ revision, board }),
+  });
+  const board = { width: 400, height: 600, neon: null, strokes: [
+    { ink: 'Blue', width: 6, points: [{ x: 5, y: 12 }] }, { ink: null, width: 20, points: [{ x: 1, y: 2 }] },
+  ] };
+  try {
+    expect(await (await read()).json()).toEqual({ revision: 0, board: null });
+    const remote = { 'X-Forwarded-For': '192.168.1.10' };
+    expect((await read(remote)).status).toBe(401);
+    expect((await write(0, board, remote)).status).toBe(401);
+    expect((await write(0, { ...board, strokes: [{ points: [] }] })).status).toBe(400);
+    expect((await write(0, board)).status).toBe(204);
+    expect((await write(0, board)).status).toBe(409);
+    await client.close();
+    client = await startTestServer(directory);
+    expect(await (await read()).json()).toEqual({ revision: 1, board });
+    expect((await write(1, { ...board, strokes: [] })).status).toBe(204);
+    expect(await (await read()).json()).toEqual({ revision: 2, board: { ...board, strokes: [] } });
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

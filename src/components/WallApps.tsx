@@ -153,7 +153,7 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
     dashboard, 'letter-board': letterBoard, photos, weather, calendar, sonos, home,
     'tic-tac-toe': <TicTacToe onHelp={() => setGuide('tic-tac-toe')} />,
     'four-in-a-row': <FourInARow onHelp={() => setGuide('four-in-a-row')} />,
-    whiteboard: <Whiteboard />,
+    whiteboard: <Whiteboard admin={admin} />,
     boxing: <Boxing onHelp={() => setGuide('boxing')} />,
     plinko: <Plinko onHelp={() => setGuide('plinko')} />,
     shuffleboard: <Shuffleboard onHelp={() => setGuide('shuffleboard')} />,

@@ -138,7 +138,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'whiteboard',
     title: 'Draw on the Whiteboard',
-    summary: 'Open Apps → Whiteboard. Draw with Pen or drag from start to finish with Line. Tap a dot to change the stroke or eraser size. Neon switches to a black board and recolors your drawing. Tap it again to switch back. Undo and Redo work even after Clear.\nYour drawing stays while you switch apps and disappears when the wall reloads.',
+    summary: 'Open Apps → Whiteboard. Draw with Pen or drag from start to finish with Line. Choose one of four dots for pen or eraser size. The largest gives extra-bold strokes. A ring shows exactly where the eraser works. In landscape, tools move to the left. Rotating keeps your drawing upright and in proportion. Clear to start a full-size sheet in the new orientation. The board starts black in a dark theme and white in a light theme. Tap the moon or sun beside the pen colors to switch just the board. Your choice stays after a reload. You can undo a Clear until you reload.\nThe wall saves completed strokes automatically and restores your drawing after a reload. Tap Clear to sweep away the ink in a trail of colored dust. This clears the saved drawing. Tap Save to Photos to keep a separate picture, including the background.',
   },
   {
     id: 'letter-board',

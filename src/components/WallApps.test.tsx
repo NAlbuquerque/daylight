@@ -1906,18 +1906,98 @@ it.each([10, 15, 20, 25])('plays Plinko to %i points and keeps the target for a 
   }
 });
 
-it('draws and erases on the wall, preserving strokes across app switches and undoing a clear', () => {
+it('follows the wall theme until a board color is chosen and restores the choice on reload', async () => {
+  const rootElement = document.documentElement;
+  const original = rootElement.dataset.appearance;
+  onTestFinished(() => {
+    if (original === undefined) delete rootElement.dataset.appearance;
+    else rootElement.dataset.appearance = original;
+  });
+  rootElement.dataset.appearance = 'dark';
+  let snapshot = { revision: 0, board: null };
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      snapshot = JSON.parse(String(init.body));
+      return new Response(null, { status: 204 });
+    }
+    return Response.json(snapshot);
+  }));
+  const mode = () => container.querySelector<HTMLButtonElement>('.whiteboard-mode')!;
   renderApps('whiteboard', false);
+  await act(async () => {});
+  expect(mode().ariaPressed).toBe('true');
+  await act(async () => { rootElement.dataset.appearance = 'light'; });
+  expect(mode().ariaPressed).toBe('false');
+  await act(async () => mode().click());
+  expect(rootElement.dataset.appearance).toBe('light');
+  expect(snapshot.board).toMatchObject({ neon: true });
+  act(() => root.render(null));
+  renderApps('whiteboard', false);
+  await act(async () => {});
+  expect(mode().ariaPressed).toBe('true');
+  await act(async () => mode().click());
+  await act(async () => { rootElement.dataset.appearance = 'dark'; });
+  expect(mode().ariaPressed).toBe('false');
+});
+
+it('restores an editable neon board and saves a flattened copy to Photos', async () => {
+  const saved = { width: 400, height: 600, neon: true, strokes: [
+    { ink: 'Blue', width: 6, points: [{ x: 10, y: 15 }] },
+    { ink: null, width: 20, points: [{ x: 20, y: 25 }] },
+  ] };
+  const request = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/photos') return new Response(null, { status: 201 });
+    if (init?.method === 'PUT') return new Response(null, { status: 204 });
+    return Response.json({ revision: 4, board: saved });
+  });
+  vi.stubGlobal('fetch', request);
+  const ctx = { clearRect: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), fillRect: vi.fn(), drawImage: vi.fn() };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+  const jpeg = new Blob(['photo'], { type: 'image/jpeg' });
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(callback => callback(jpeg));
+  renderApps('whiteboard', false);
+  await act(async () => {});
+  const canvas = container.querySelector<HTMLCanvasElement>('.whiteboard canvas')!;
+  expect(canvas.width).toBe(400);
+  expect(ctx).toMatchObject({ globalCompositeOperation: 'destination-out' });
+  expect(ctx.arc).toHaveBeenCalledTimes(2);
+  canvas.parentElement!.style.backgroundColor = 'black';
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Save to Photos"]')!.click());
+  expect(ctx).toMatchObject({ fillStyle: 'rgb(0, 0, 0)' });
+  expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 400, 600);
+  expect(ctx.drawImage).toHaveBeenCalledWith(canvas, 0, 0, 400, 600);
+  expect(request).toHaveBeenCalledWith('/api/photos', expect.objectContaining({ method: 'POST', body: jpeg }));
+  expect(container.textContent).toContain('Saved to Photos');
+  await act(async () => container.querySelector<HTMLButtonElement>('.whiteboard [aria-label="Undo"]')!.click());
+  expect(JSON.parse(String(request.mock.calls.at(-1)?.[1]?.body))).toEqual({
+    revision: 4, board: { ...saved, strokes: saved.strokes.slice(0, 1) },
+  });
+});
+
+it('draws and erases on the wall, preserving strokes across app switches and undoing a clear', async () => {
+  const request = vi.fn(async (_url: string, init?: RequestInit) => init?.method === 'PUT'
+    ? new Response(null, { status: 204 }) : Response.json({ revision: 0, board: null }));
+  vi.stubGlobal('fetch', request);
+  renderApps('whiteboard', false);
+  await act(async () => {});
   const board = container.querySelector<HTMLCanvasElement>('.whiteboard canvas')!;
   const ctx = {
     beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
     arc: vi.fn(), fill: vi.fn(), clearRect: vi.fn(), globalCompositeOperation: '',
   };
+  let frame: FrameRequestCallback;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frame = callback; return 1; });
+  const effect = {
+    drawImage: vi.fn(), getImageData: () => ({ data: [22, 97, 209, 255] }),
+    clearRect: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(),
+    save: vi.fn(), translate: vi.fn(), rotate: vi.fn(), roundRect: vi.fn(), restore: vi.fn(),
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(effect as unknown as CanvasRenderingContext2D);
   Object.assign(board, {
     setPointerCapture: vi.fn(), getContext: () => ctx,
     getBoundingClientRect: () => new DOMRect(10, 20, 400, 600),
   });
-  Object.defineProperties(board, { clientWidth: { value: 400 }, clientHeight: { value: 600 } });
+  Object.defineProperties(board, { clientWidth: { value: 400, configurable: true }, clientHeight: { value: 600, configurable: true } });
   const click = (name: string) => act(() => {
     const button = Array.from(container.querySelectorAll<HTMLButtonElement>('.whiteboard button'))
       .find((item) => (item.ariaLabel ?? item.textContent?.trim()) === name)!;
@@ -1935,15 +2015,19 @@ it('draws and erases on the wall, preserving strokes across app switches and und
   renderApps('whiteboard', false);
   click('Eraser');
   touch(board, 'pointerdown', 40, 50, 20);
+  const ring = container.querySelector('.whiteboard-eraser')!;
+  expect(ring.getAttribute('transform')).toBe('translate(30 30) scale(22)');
   touch(board, 'pointerup', 40, 50, 30);
+  expect(ring.hasAttribute('transform')).toBe(false);
   expect(ctx.globalCompositeOperation).toBe('destination-out');
   expect(ctx.fill).toHaveBeenCalledTimes(2);
   click('Undo');
   expect(ctx.globalCompositeOperation).toBe('source-over');
   expect(ctx.stroke).toHaveBeenCalledTimes(2);
   click('Clear');
-  expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 400, 600);
+  expect(container.querySelector('.whiteboard-sweep')).not.toBeNull();
   click('Undo');
+  expect(container.querySelector('.whiteboard-sweep')).toBeNull();
   expect(ctx.stroke).toHaveBeenCalledTimes(3);
   click('Redo');
   expect(ctx.stroke).toHaveBeenCalledTimes(3);
@@ -1961,8 +2045,61 @@ it('draws and erases on the wall, preserving strokes across app switches and und
   expect(ctx.lineTo).toHaveBeenCalledExactlyOnceWith(90, 130);
   expect(ctx).toMatchObject({ strokeStyle: '#43deff', lineWidth: 14 });
   expect(container.querySelector<HTMLButtonElement>('.whiteboard [aria-label="Redo"]')?.disabled).toBe(true);
+  const palette = container.querySelector('.whiteboard-colors')!;
+  const mode = palette.querySelector('[aria-label="Neon"]')!;
+  expect(mode.getAttribute('aria-pressed')).toBe('true');
+  expect(mode.getAttribute('title')).toBe('Switch to light board');
   click('Neon');
+  expect(mode.getAttribute('aria-pressed')).toBe('false');
+  expect(palette.querySelector('[aria-label="Blue"]')?.getAttribute('aria-pressed')).toBe('true');
   expect(ctx).toMatchObject({ strokeStyle: '#1661d1', shadowBlur: 0, lineWidth: 14 });
+  await act(async () => {});
+  const last = JSON.parse(String(request.mock.calls.at(-1)?.[1]?.body));
+  expect(last.board).toMatchObject({ width: 400, height: 600, neon: false, strokes: [{ ink: 'Black' }, { ink: 'Blue' }] });
+  const paper = board.parentElement!;
+  expect(paper.style.aspectRatio).toBe('400 / 600');
+  board.getBoundingClientRect = () => new DOMRect(200, 0, 200, 300);
+  touch(board, 'pointerdown', 210, 20, 70);
+  touch(board, 'pointerup', 250, 75, 80);
+  expect(ctx.lineTo).toHaveBeenLastCalledWith(100, 150);
+  click('Clear');
+  await act(async () => {});
+  expect(JSON.parse(String(request.mock.calls.at(-1)?.[1]?.body)).board.strokes).toEqual([]);
+  expect(paper.style.aspectRatio).toBe('400 / 600');
+  ctx.clearRect.mockClear();
+  act(() => { frame(0); frame(200); frame(540); });
+  const [early, late] = effect.arc.mock.calls;
+  expect(early[2]).toBeLessThanOrEqual(2.1);
+  expect(late[1]).toBeGreaterThan(early[1]);
+  expect(effect.fillRect).toHaveBeenCalledWith(expect.any(Number), 150, expect.any(Number), 151);
+  act(() => frame(2000));
+  expect(ctx.clearRect).not.toHaveBeenCalled();
+  act(() => frame(2090));
+  expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 400, 600);
+  expect(paper.style.aspectRatio).toBe('');
+  Object.defineProperties(board, { clientWidth: { value: 600 }, clientHeight: { value: 300 } });
+  board.getBoundingClientRect = () => new DOMRect(0, 0, 600, 300);
+  click('Extra bold');
+  touch(board, 'pointerdown', 20, 20, 90);
+  touch(board, 'pointerup', 300, 75, 100);
+  expect(ctx).toMatchObject({ lineWidth: 26 });
+  expect(paper.style.aspectRatio).toBe('600 / 300');
+  click('Undo');
+  click('Undo');
+  expect(paper.style.aspectRatio).toBe('400 / 600');
+  expect([board.width, board.height]).toEqual([400, 600]);
+  board.getBoundingClientRect = () => new DOMRect(0, 0, 200, 300);
+  click('Eraser');
+  touch(board, 'pointerdown', 20, 40, 110);
+  touch(board, 'pointermove', 30, 50, 120);
+  expect(ring.getAttribute('transform')).toBe('translate(60 100) scale(60)');
+  touch(board, 'pointerup', 30, 50, 130);
+  expect(ctx).toMatchObject({ lineWidth: 120, globalCompositeOperation: 'destination-out' });
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  click('Clear');
+  expect(paper.querySelector('.whiteboard-sweep')).toBeNull();
+  expect(paper.style.aspectRatio).toBe('');
+  await act(async () => {});
 });
 
 it.each(['Pick up sleeve for Album', 'Open album and song details'])('shows artwork and notes together from %s', async (entry) => {

@@ -1,6 +1,8 @@
+import { whiteboardEndpoint } from '../src/domain/whiteboard.ts';
 import { openRemotePlay } from './remotePlay.ts';
 import { openDeliveries } from './front-door.ts';
 import { castPreferences } from './cast.ts';
+import { openWhiteboard } from './whiteboard.ts';
 import { handlesPhotos, openPhotos } from './photos.ts';
 import { availableBoardSource } from '../src/domain/screenSaver.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -78,6 +80,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     return readLayout().snapshot;
   }
 
+  const whiteboard = openWhiteboard(database, unlocked);
   const photos = openPhotos(database, unlocked);
   const screenSaver = openScreenSaver(database, snapshot,
     (configuration, revision) => !!update.run(JSON.stringify(configuration), revision).changes,
@@ -164,6 +167,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
 
     const path = request.url?.split('?')[0] ?? '';
+    if (path === whiteboardEndpoint) return whiteboard(request, response);
     if (handlesPhotos(path)) return photos(request, response, path);
     if (handlesScreenSaver(path)) return screenSaver(request, response, path);
 

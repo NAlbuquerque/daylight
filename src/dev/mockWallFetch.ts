@@ -35,6 +35,7 @@ function waitForPreview(signal: AbortSignal): Promise<void> {
 
 export function createMockWallFetch(scenarios: WallScenarios, origin: string, forward: typeof fetch): typeof fetch {
   const now = Date.now();
+  let whiteboard = { revision: 0, board: null };
   let layout: LayoutSnapshot = {
     revision: 1, requiresPin: false,
     configuration: { ...defaultConfiguration, wallAppearance: { theme: 'dark', textSize: 'extra-large' }, moduleSettings: {
@@ -87,6 +88,10 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
     const writing = request.method !== 'GET';
 
     switch (url.pathname) {
+      case '/api/whiteboard':
+        if (!writing) return Response.json(whiteboard);
+        whiteboard = { revision: whiteboard.revision + 1, board: (await request.json()).board };
+        return noContent();
       case '/api/layout':
       case '/api/preferences': {
         const preferences = url.pathname === '/api/preferences';

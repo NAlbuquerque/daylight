@@ -19,15 +19,20 @@ export async function preparePhoto(file: File, maxEdge: number, maxBytes: number
     const context = canvas.getContext('2d', { alpha: false });
     if (!context) throw new Error('Photo processing is unavailable.');
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.85, 0.65]) {
-      const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-      if (jpeg && jpeg.size <= maxBytes) {
-        const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-        return new File([jpeg], name, { type: 'image/jpeg' });
-      }
-    }
-    throw new Error('A photo could not be resized.');
+    const jpeg = await canvasJpeg(canvas, maxBytes);
+    const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+    return new File([jpeg], name, { type: 'image/jpeg' });
   } finally {
     image.close();
   }
+}
+
+export async function canvasJpeg(canvas: HTMLCanvasElement, maxBytes: number) {
+  for (const quality of [0.85, 0.65]) {
+    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    if (jpeg && jpeg.size <= maxBytes) {
+      return jpeg;
+    }
+  }
+  throw new Error('A photo could not be resized.');
 }
