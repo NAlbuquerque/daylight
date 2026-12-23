@@ -16,7 +16,7 @@ export function GamesLauncher({ admin, active, initiallyOpen = false }: { admin:
     const controller = new AbortController();
     void fetch('/api/system', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) })
       .then(async response => response.ok ? await response.json() as ShutdownStatus : undefined)
-      .then(status => { if (!controller.signal.aborted) setReady(status?.gamingDrive === 'ready'); })
+      .then(status => { if (!controller.signal.aborted) setReady(status?.gamingDrive === 'ready' || (!!status?.remotePlay && !['offline', 'missing'].includes(status.remotePlay))); })
       .catch(() => { if (!controller.signal.aborted) setReady(false); });
     return () => controller.abort();
   }, [active]);

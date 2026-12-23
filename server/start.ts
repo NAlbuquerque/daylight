@@ -35,8 +35,9 @@ const wallScript = /src="(\/assets\/[^"]+\.js)"/.exec(readFileSync(join(dist, 'i
 const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
 const wallAudio = openWallAudio((request) => pin ? layout.unlocked(request) : onThisDevice(request));
 const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request), layout.reportDisplay,
-  openWallHealth(layout.activity.logger('system').log), wallAudio.take);
+  openWallHealth(layout.activity.logger('system').log), wallAudio.take, layout.remotePlay.heartbeat);
 const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STATE_DIRECTORY, layout.unlocked, {
+  remotePlay: layout.remotePlay.status,
   activity: layout.activity,
   restart: process.env.INVOCATION_ID ? restartService : undefined,
   gamesDirectory: process.platform === 'linux' && process.env.INVOCATION_ID &&
@@ -75,6 +76,7 @@ const assetTypes: Record<string, string> = {
 };
 const server = createServer((request, response) => {
   const path = request.url?.split('?')[0] ?? '/';
+  if (path === '/api/remote-play') return void layout.remotePlay.handle(request, response);
   if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/games' || path === '/api/games-library' || path === '/api/games-artwork' || path === '/api/releases' || path === '/api/system') {
     return void appUpdate.handle(request, response);
   }

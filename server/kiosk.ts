@@ -7,7 +7,7 @@ const launcherTimeout = 8000;
 const switchTimeout = 12000;
 
 export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean, reportDisplay?: (params: URLSearchParams) => string,
-  health?: ReturnType<typeof openWallHealth>, takeAudio?: () => string) {
+  health?: ReturnType<typeof openWallHealth>, takeAudio?: () => string, remotePlay?: (report: string | null) => string) {
   let launcher: { mode: BrowserMode; seen: number } | undefined;
   let pending: { mode: BrowserMode; expires: number } | undefined;
 
@@ -34,13 +34,15 @@ export function openKioskRoute(canSwitch: (request: IncomingMessage) => boolean,
         return send(403, { error: 'Launcher access required.' });
       }
       if (mode !== 'kiosk' && mode !== 'window') return send(400, { error: 'Invalid browser mode.' });
-      const watch = params.get('watch') === '1' && mode === 'kiosk' && !pending;
+      const ps5 = params.get('ps5');
+      const command = remotePlay?.(ps5) ?? '';
+      const watch = ps5 !== 'running' && params.get('watch') === '1' && mode === 'kiosk' && !pending;
       const restart = health?.check(now, watch, params.get('crashed') === '1');
       launcher = { mode, seen: now };
       if (pending?.mode === mode) pending = undefined;
       const display = params.has('display') && reportDisplay ? ' ' + reportDisplay(params) : '';
       return response.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })
-        .end((restart ? 'restart' : pending?.mode ?? mode) + display + (params.get('audio') === '1' ? takeAudio?.() ?? '' : ''));
+        .end(command + (restart ? 'restart' : pending?.mode ?? mode) + display + (params.get('audio') === '1' ? takeAudio?.() ?? '' : ''));
     }
 
     if (!sameDaylightOrigin(request)) return send(403, { error: 'Open settings from the same Daylight address.' });

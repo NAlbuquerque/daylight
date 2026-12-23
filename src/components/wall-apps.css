@@ -339,3 +339,12 @@
 .games-launch-dialog { max-height: calc(100dvh - 32px); overflow: auto; }
 .games-launch-dialog .shutdown-actions .ui-button { flex: 1 1 auto; justify-content: center; }
 .games-launch-dialog { width: min(800px, calc(100vw - 24px)); }
+
+.remote-play {
+  display: grid;
+  gap: 12px;
+  margin-block: 12px;
+  min-width: 0;
+}
+.remote-play label { display: grid; gap: 6px; min-width: 0; }
+.remote-play .ui-field { min-width: 0; width: 100%; }

@@ -26,9 +26,10 @@ function read(path: string) {
 
 export function openAppUpdate(root: string, stateDirectory: string | undefined, unlocked: (request: IncomingMessage) => boolean, {
   requestProvider = fetch, servicePath = '/etc/systemd/system/daylight-update.path', statusPath = '/var/lib/daylight-updater/status',
-  restart, shutdownDirectory, rebootDirectory, gamesDirectory, inspectGames, inspectGamesLibrary, activity,
+  remotePlay, restart, shutdownDirectory, rebootDirectory, gamesDirectory, inspectGames, inspectGamesLibrary, activity,
 }: {
   requestProvider?: typeof fetch; servicePath?: string; statusPath?: string; restart?: () => void; shutdownDirectory?: string; rebootDirectory?: string;
+  remotePlay?: () => string;
   gamesDirectory?: string;
   inspectGames?: () => Promise<string>;
   inspectGamesLibrary?: () => Promise<unknown>;
@@ -185,6 +186,7 @@ export function openAppUpdate(root: string, stateDirectory: string | undefined, 
         version: current || undefined,
         startedAt,
         restartEnabled,
+        remotePlay: remotePlay?.(),
         gamingDrive: await gamingDrive(),
         gamesPending: gamesPending(),
         rebootEnabled: !!rebootTrigger,

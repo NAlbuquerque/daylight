@@ -106,6 +106,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Open Apps → Four in a Row. Tap Help to pause and see illustrated instructions. Blue X goes first. Tap anywhere in a column to drop a disc, then wait for it to land. Line up four across, down, or diagonally to win. There’s no time limit.\nTake turns on the same screen or tap Solo to have the computer play pink O. Play again keeps the scores. Reset scores clears both totals. Switching apps keeps your game until the page reloads.',
   },
   {
+    id: 'remote-play',
+    title: 'Stream PS5 games on the wall',
+    summary: 'Open Games in the App Tray or Overview → Raspberry Pi on your phone. Choose PS5 Remote Play and unlock Daylight. Open Chiaki-ng on the Pi to pair your PS5. Quit Chiaki-ng, enter the registered nickname and local IP address, then tap Apply. With the PS5 awake, tap Play PS5. Quit Chiaki-ng or close it from your phone to return to Daylight.',
+  },
+  {
     id: 'batocera',
     title: 'Launch Games on a USB drive',
     summary: 'Open the App Tray and tap Games when the Batocera SSD is connected. On your phone, open Overview → Raspberry Pi → Games. The launch screen shows indexed systems, games, favorites, and saved artwork if the SSD’s SHARE partition is readable. Tap a system to filter favorites. With direct play set up, tap a favorite and confirm Play to restart into that game. Launch Games opens Batocera normally. Enter the edit PIN if asked. Daylight and the phone console go offline during play. Quit the game, then choose Restart System in Batocera to return to Daylight.',

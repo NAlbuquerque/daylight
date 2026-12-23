@@ -1,3 +1,4 @@
+import { openRemotePlay } from './remotePlay.ts';
 import { openDeliveries } from './front-door.ts';
 import { castPreferences } from './cast.ts';
 import { handlesPhotos, openPhotos } from './photos.ts';
@@ -347,6 +348,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
   }
 
   return {
+    remotePlay: openRemotePlay(database, unlocked),
     snapshot,
     deliveries: openDeliveries(database, activity),
     cast: castPreferences(database),

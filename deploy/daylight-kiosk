@@ -81,14 +81,57 @@ apply_rotation() {
   fi
 }
 
+ps5=missing
+ps5_pid=
+ps5_check=0
+client=()
+check_remote_play() {
+  if [[ $ps5_pid ]]; then
+    if kill -0 "$ps5_pid" 2>/dev/null; then return 0; fi
+    ps5=ready
+    wait "$ps5_pid" || ps5=failed
+    ps5_pid=
+  fi
+  if [[ $ps5 == missing && $SECONDS -ge $ps5_check ]]; then
+    ps5_check=$((SECONDS + 30))
+    if command -v chiaki-ng >/dev/null; then
+      client=(chiaki-ng)
+      ps5=ready
+    elif command -v flatpak >/dev/null && timeout 2 flatpak info io.github.streetpea.Chiaki4deck >/dev/null 2>&1; then
+      client=(flatpak run io.github.streetpea.Chiaki4deck)
+      ps5=ready
+    fi
+  fi
+}
+
+remote_play() {
+  local action nickname host
+  IFS='|' read -r _ action nickname host <<< "$1"
+  if [[ $ps5_pid ]]; then
+    if [[ $action == stop ]]; then kill -TERM "$ps5_pid" 2>/dev/null || true; fi
+    return 0
+  fi
+  if [[ $ps5 == missing ]]; then return 0; fi
+  if [[ $action == setup ]]; then
+    "${client[@]}" 9>&- &
+  elif [[ $action == play && $nickname =~ ^[a-zA-Z0-9][a-zA-Z0-9._\ -]{0,31}$ && $host =~ ^[0-9.]+$ ]]; then
+    "${client[@]}" --fullscreen stream "$nickname" "$host" 9>&- &
+  else
+    return 0
+  fi
+  ps5_pid=$!
+  ps5=running
+}
+
 mode=kiosk
 crashed=0
 heartbeat() {
   local reply job command connector target seconds previous report=$display
+  check_remote_play
   requested=$mode
   if [[ $display == ready ]]; then report="ready&output=$output&rotation=$rotation"; fi
   if ! reply=$(curl --fail --silent --max-time 1 --request POST --header 'X-Daylight-Launcher: 1' \
-      "$base_url/api/kiosk?mode=$mode&watch=1&crashed=$crashed&audio=1&display=$report"); then
+      "$base_url/api/kiosk?mode=$mode&ps5=$ps5&watch=1&crashed=$crashed&audio=1&display=$report"); then
     if [[ $rollback && $SECONDS -ge $deadline ]]; then
       read_display
       apply_rotation "$rollback" "$prior_rotation"
@@ -96,6 +139,10 @@ heartbeat() {
     return 0
   fi
   crashed=0
+  if [[ $reply == ps5\|*$'\n'* ]]; then
+    remote_play "${reply%%$'\n'*}"
+    reply=${reply#*$'\n'}
+  fi
   if [[ $reply == *$'\n'* ]]; then
     read -r job command <<< "${reply#*$'\n'}"
     if [[ $job =~ ^[a-f0-9-]{36}$ ]]; then

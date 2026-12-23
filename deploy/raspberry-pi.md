@@ -242,3 +242,32 @@ The kiosk launcher restarts Chromium after 90 seconds without a wall response. A
 Check **Activity → General log** on the phone for wall errors, unexpected Chromium exits and recovery messages. Browser reports include the app, error type and available bundle locations. The wall cannot detect every display fault, such as an unpowered monitor.
 
 Check startup with `systemctl status daylight` and `journalctl -u daylight -b`. To return to the regular desktop on the next login, remove the `daylight-kiosk` line from the kiosk user’s `labwc/autostart` file.
+
+## PS5 Remote Play on Raspberry Pi OS
+
+Use 64-bit Raspberry Pi OS with a desktop, the current Daylight kiosk launcher,
+and an edit PIN. Restart the desktop session after updating the launcher.
+As the desktop user, install [Chiaki-ng](https://chiaki-ng.github.io/chiaki-ng/)
+or use an existing native `chiaki-ng` on PATH. For Flatpak, run these commands
+in a Pi desktop terminal and reboot after installation.
+
+```sh
+sudo apt install flatpak
+flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub io.github.streetpea.Chiaki4deck
+```
+
+1. Connect the controller to the Pi and put both devices on the same LAN.
+   On the PS5 enable Settings → System → Remote Play → Enable Remote Play.
+2. On the phone open Overview → Raspberry Pi → PS5 Remote Play, or use
+   Games → PS5 Remote Play on the wall. Open Chiaki-ng on Pi. Pair there
+   using the PS5 Remote Play → Pair Device code. Use a keyboard and mouse
+   for initial setup. Configure streaming quality in Chiaki-ng.
+3. Quit Chiaki-ng. Enter its exact registered console nickname and the PS5’s
+   private IPv4 address in Daylight. Reserve that address on the router.
+   Apply saves these two values. Clear both and Apply to forget the shortcut.
+   Pairing credentials stay in the desktop user's Chiaki-ng profile.
+4. With the PS5 awake, select Play PS5 for fullscreen streaming. For a sleeping
+   console use Chiaki-ng’s wake control with network wake enabled on the PS5.
+   Quit Chiaki-ng normally or close it from the phone. The phone controls
+   the Pi session and does not display the stream. Batocera is optional.
