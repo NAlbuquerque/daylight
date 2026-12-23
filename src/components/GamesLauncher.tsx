@@ -66,9 +66,9 @@ export function GamesLauncher({ admin, current, onPlay, onOpenChange, initiallyO
           </>}
           {admin && <>
             <h3>Play on the Pi</h3>
-            <div className="games-platforms">
+            <div className="wall-app-grid">
               <Button ref={drive} variant="soft" onClick={() => selectDrive(true)}>
-                <Joystick aria-hidden="true" /> Batocera
+                <Joystick size={36} aria-hidden="true" /> Batocera
               </Button>
               <RemotePlay admin={admin} disabled={false} launcher />
             </div>

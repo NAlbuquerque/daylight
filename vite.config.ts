@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
           const calendar = openCalendarIntegration(env, layout);
           const sonos = openSonosRoute(env);
           const homeAssistant = openHomeAssistantRoute(env, fetch, layout.deliveries);
-          const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked);
+          const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked, { remotePlay: layout.remotePlay.status });
           const uiConfig = openUiConfigRoute(env, undefined, layout.unlocked);
           const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast);
           const briefing = openBriefingRoute(env);
@@ -32,6 +32,7 @@ export default defineConfig(({ mode }) => {
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
             if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/releases' || path === '/api/system') void appUpdate.handle(request, response);
+            else if (path === '/api/remote-play') void layout.remotePlay.handle(request, response);
             else if (path === '/api/wall-video') void wallVideo(request, response);
             else if (path === '/api/ui-config') uiConfig(request, response);
             else if (path === '/api/briefing') void briefing(request, response);

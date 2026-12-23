@@ -33,7 +33,7 @@ it('checks the drive only when opening Batocera and blocks launch without it', a
   }
 });
 
-it('opens the saved PS5 shortcut without a Batocera drive or reboot', async () => {
+it('recovers from an HTML fallback and opens the saved PS5 shortcut without a drive or reboot', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -53,7 +53,14 @@ it('opens the saved PS5 shortcut without a Batocera drive or reboot', async () =
     const click = (label: string) => act(async () => {
       [...dialog.querySelectorAll('button')].find(button => button.textContent?.trim() === label)!.click();
     });
+    fetcher.mockResolvedValueOnce(new Response('<!doctype html><title>Daylight</title>', {
+      headers: { 'Content-Type': 'text/html' },
+    }));
     await click('PS5 Remote Play');
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('PS5 Remote Play is unavailable');
+    expect(dialog.querySelector('input')).toBeNull();
+    await click('PS5 Remote Play');
+    expect(dialog.querySelector('[role="alert"]')).toBeNull();
     expect(dialog.querySelector('input')?.value).toBe('PS5');
     await click('Play PS5');
     expect(fetcher).toHaveBeenLastCalledWith('/api/remote-play', expect.objectContaining({

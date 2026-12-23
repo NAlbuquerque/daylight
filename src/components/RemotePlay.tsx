@@ -26,8 +26,12 @@ export function RemotePlay({ admin, disabled, launcher }: { launcher?: boolean; 
           body: JSON.stringify({ action, nickname: nickname.trim(), host: host.trim(), revision: saved?.revision }) }),
       });
       if (response.status === 401) { setSaved(undefined); admin.authorize(() => void request(), true); return; }
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Remote Play unavailable.');
+      const data = await response.json().catch(() => null);
+      if (!response.ok && typeof data?.error === 'string') throw new Error(data.error);
+      if (!response.ok || typeof data?.state !== 'string' || typeof data.nickname !== 'string'
+        || typeof data.host !== 'string' || !Number.isInteger(data.revision)) {
+        throw new Error('PS5 Remote Play is unavailable. Open Daylight on the Pi and check for updates.');
+      }
       setSaved(data);
       setNickname(data.nickname);
       setHost(data.host);
@@ -57,8 +61,9 @@ export function RemotePlay({ admin, disabled, launcher }: { launcher?: boolean; 
   const available = saved?.state === 'ready' || saved?.state === 'failed';
   return <section className="remote-play" aria-label="PS5 Remote Play">
     {!admin.configured ? <p>Set an edit PIN to use PS5 Remote Play.</p> :
-      !saved || !admin.unlocked ? <Button disabled={blocked} onClick={() => admin.authorize(() => void request())}>
-        {launcher && <Tv aria-hidden="true" />}PS5 Remote Play
+      !saved || !admin.unlocked ? <Button className={launcher ? 'remote-play-launch' : undefined}
+        variant={launcher ? 'soft' : 'secondary'} disabled={blocked} onClick={() => admin.authorize(() => void request())}>
+        {launcher && <Tv size={36} aria-hidden="true" />}PS5 Remote Play
       </Button> :
       <>
         <strong>PS5 Remote Play</strong>

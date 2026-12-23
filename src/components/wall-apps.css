@@ -292,6 +292,8 @@
 
 .wall-app-picker {
   width: min(640px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
   padding: clamp(14px, 3vw, 28px);
   overscroll-behavior: contain;
 }
@@ -312,30 +314,42 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
-.wall-app-grid .ui-button {
-  position: relative;
+.wall-app-grid > .ui-button,
+.wall-app-grid .remote-play-launch {
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
+  align-self: start;
+  overflow-wrap: anywhere;
   display: grid;
   justify-items: center;
   align-content: center;
   gap: 12px;
-  padding: 24px 6px 18px;
+  padding: 6px;
   border-radius: 18px;
   font-weight: var(--type-heading-weight);
 }
-.wall-app-grid .ui-button[data-variant="quiet"] {
+.wall-app-grid > .ui-button[data-variant="quiet"] {
   background: var(--surface-muted);
   color: var(--text);
 }
-.wall-app-grid .ui-button > svg { color: var(--accent); }
-.wall-app-grid .ui-button:is([aria-current], :hover) { border-color: var(--accent); }
+.wall-app-grid > .ui-button > svg { color: var(--accent); }
+.wall-app-grid > .ui-button:is([aria-current], :hover),
+.wall-app-grid .remote-play-launch:hover { border-color: var(--accent); }
 @media (max-width: 510px) {
   .wall-app-picker header { gap: 6px; }
   .wall-app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.games-launch-dialog { max-height: calc(100dvh - 32px); overflow: auto; }
+@media (max-width: 380px) {
+  .wall-app-grid > .ui-button,
+  .wall-app-grid .remote-play-launch { gap: 4px; padding: 2px; line-height: 1.05; }
+  .wall-app-grid > .ui-button > svg,
+  .wall-app-grid .remote-play-launch > svg { width: 26px; height: 26px; }
+}
+
 .games-launch-dialog .shutdown-actions .ui-button { flex: 1 1 auto; justify-content: center; }
-.games-launch-dialog { width: min(800px, calc(100vw - 24px)); }
+.games-launch-dialog:has(.games-preview) { width: min(800px, calc(100vw - 24px)); }
 
 .remote-play {
   display: grid;
@@ -348,16 +362,10 @@
 
 .games-launch-dialog h3 { margin: 24px 0 12px; }
 .games-launch-dialog .wall-app-grid { margin-top: 0; }
-.games-platforms {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: 12px;
-  align-items: start;
-}
-.games-platforms .remote-play { margin: 0; }
-.games-platforms .remote-play:has(input, strong, [role="alert"]) { grid-column: 1 / -1; }
-.games-platforms > .ui-button,
-.games-platforms .remote-play > .ui-button:only-child { min-height: 72px; justify-content: center; }
+.wall-app-grid .remote-play { margin: 0; align-content: start; }
+.wall-app-grid .remote-play:not(:has(.remote-play-launch)),
+.wall-app-grid .remote-play > [role="alert"] { grid-column: 1 / -1; }
+.wall-app-grid .remote-play:has(.remote-play-launch) { display: contents; }
 
 .tray-settings { display: grid; gap: 12px; }
 .tray-settings h4, .tray-settings p { margin: 0; }
