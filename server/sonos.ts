@@ -1,3 +1,4 @@
+import { providerWarning, type ModuleActivity } from './activity.ts';
 import { openSleeves } from './sleeves.ts';
 import { musicBrainzReader } from './musicbrainz.ts';
 import { linerNotes } from './liner-notes.ts';
@@ -589,10 +590,10 @@ export function createSonos(seed: string, request = fetch) {
   };
 }
 
-export function openSonosRoute(env: Record<string, string | undefined>) {
+export function openSonosRoute(env: Record<string, string | undefined>, activity?: ModuleActivity) {
   const contact = env.HOMECALENDAR_MUSICBRAINZ_CONTACT?.trim();
   const read = contact ? musicBrainzReader(contact) : undefined;
-  const notes = linerNotes(env, fetch, read);
+  const notes = linerNotes(env, fetch, read, providerWarning(activity, 'sonos'));
   const seed = env.HOMECALENDAR_SONOS_IP?.trim();
   if (seed && !isIPv4(seed)) throw new Error('HOMECALENDAR_SONOS_IP must be a speaker IPv4 address.');
   const sonos = seed ? createSonos(seed) : undefined;

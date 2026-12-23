@@ -1,3 +1,4 @@
+import { providerWarning, type ModuleActivity } from './activity.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DailyForecast, ForecastDay, HourlyWeather, PrecipitationStep, WeatherAlert, WeatherData, WeatherStation } from '../src/modules/weather/forecast.ts';
 import { readWeatherAlerts, weatherRecord as record } from './weather-alerts.ts';
@@ -131,9 +132,10 @@ export function readWeatherLocation(env: Record<string, string | undefined>) {
   return { latitude: Number(latitude), longitude: Number(longitude), label: env.HOMECALENDAR_WEATHER_LOCATION?.trim() || '' };
 }
 
-export function openWeatherRoute(env: Record<string, string | undefined>, requestProvider: typeof fetch = fetch) {
+export function openWeatherRoute(env: Record<string, string | undefined>, requestProvider: typeof fetch = fetch, activity?: ModuleActivity) {
   const location = readWeatherLocation(env);
-  const radar = openWeatherRadar(location, requestProvider);
+  const warn = providerWarning(activity, 'weather');
+  const radar = openWeatherRadar(location, requestProvider, warn);
   let forecast: { data: WeatherData; expires: number } | undefined;
   let alerts: { data?: WeatherAlert[]; expires: number } | undefined;
   let lastForecast: { data: WeatherData; time: number } | undefined;
@@ -155,6 +157,9 @@ export function openWeatherRoute(env: Record<string, string | undefined>, reques
       if (response.ok) data = readForecast(await response.json());
     } catch { /* A brief provider failure can use the previous forecast. */ }
     if (data.status === 'ready') lastForecast = { data, time: Date.now() };
+    else if (forecast?.data.status !== 'offline' && !(forecast?.data.status === 'ready' && forecast.data.forecastStale)) {
+      warn('Open-Meteo forecast unavailable.');
+    }
     const cached = data.status === 'offline' && lastForecast && Date.now() - lastForecast.time < 60 * 60_000
       ? { ...lastForecast.data, forecastStale: true } : data;
     forecast = { data: cached, expires: Date.now() + (data.status === 'ready' ? refreshMs : cached.status === 'ready' ? 60_000 : 1_000) };

@@ -1,4 +1,5 @@
-import type { RecordingNotes, SleeveFact } from '../src/modules/sonos/types.ts';
+import { failureDetail, ProviderError } from './activity.ts';
+import type { NotesLookup, RecordingNotes, SleeveFact } from '../src/modules/sonos/types.ts';
 import { musicBrainz, type MusicBrainzReader, type Track } from './musicbrainz.ts';
 
 type Page = { title: string; ns: number; extract?: string };
@@ -14,13 +15,15 @@ async function articles(titles: string[], request: typeof fetch, signal: AbortSi
   const response = await request('https://en.wikipedia.org/w/api.php?' + query, {
     headers: { 'User-Agent': 'Daylight/1.0 (Sonos liner notes)' }, signal, redirect: 'error',
   });
-  if (!response.ok) throw new Error('Article lookup failed');
+  if (!response.ok) throw new ProviderError('HTTP ' + response.status);
   const result = await response.json() as { query?: { pages?: Page[] } };
-  return (result.query?.pages ?? []).flatMap(page => page.ns === 0 && page.extract
+  if (!Array.isArray(result.query?.pages)) throw Error('Invalid Wikipedia response');
+  return result.query.pages.flatMap(page => page.ns === 0 && page.extract
     ? [{ title: page.title, text: page.extract.slice(0, titles.length === 1 ? 9500 : 3000).replace(/\s+/g, ' ') }] : []);
 }
 
-async function generate({ title, artist, album }: Track, key: string, model: string, request: typeof fetch): Promise<RecordingNotes> {
+async function generate({ title, artist, album }: Track, key: string, model: string, request: typeof fetch,
+  generating: () => void, warn: (message: string) => void): Promise<RecordingNotes> {
   if ([title, artist, album].some(value => value.includes('|'))) return {};
   const signal = AbortSignal.timeout(12_000);
   const song = title.replace(/\s*[([](?:single version|radio edit|[^()]*remaster[^()]*)[)\]]$/i, '');
@@ -31,10 +34,14 @@ async function generate({ title, artist, album }: Track, key: string, model: str
   // Chart runs are often beyond the introduction. Fetch one longer song extract.
   const single = pages.find(page => titles.slice(0, 3).includes(page.title));
   if (single && !/\bweeks?\b/i.test(single.text)) {
-    const [detail] = await articles([single.title], request, signal).catch(() => []);
+    const [detail] = await articles([single.title], request, signal).catch(() => {
+      warn('Liner notes could not load the longer Wikipedia article.');
+      return [];
+    });
     if (detail && detail.title === single.title && matchesArtist(detail)) single.text = detail.text;
   }
   if (!pages.length) return {};
+  generating();
   const response = await request(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST', redirect: 'error', signal,
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -59,12 +66,12 @@ async function generate({ title, artist, album }: Track, key: string, model: str
       },
     }),
   });
-  if (!response.ok) throw new Error('Gemini unavailable');
+  if (!response.ok) throw new ProviderError('HTTP ' + response.status);
   const data = await response.json() as {
     candidates?: { finishReason?: string; content: { parts: { thought?: boolean; text?: string }[] } }[];
   };
   const candidate = data.candidates?.[0];
-  if (candidate?.finishReason !== 'STOP') throw new Error('Incomplete liner note');
+  if (candidate?.finishReason !== 'STOP') throw new ProviderError('incomplete response');
   const output = JSON.parse(candidate.content.parts.filter(p => !p.thought).map(p => p.text).join(''));
   function supported(text: unknown, source: unknown, evidence: unknown, limit: number): text is string {
     const page = pages.find(p => p.title === source);
@@ -98,48 +105,73 @@ async function generate({ title, artist, album }: Track, key: string, model: str
   return notes;
 }
 
-export function linerNotes(env: Record<string, string | undefined>, request = fetch, read?: MusicBrainzReader) {
+export function linerNotes(env: Record<string, string | undefined>, request = fetch, read?: MusicBrainzReader,
+  warn: (message: string) => void = console.warn) {
   const contact = env.HOMECALENDAR_MUSICBRAINZ_CONTACT?.trim();
   const credits = contact && musicBrainz(contact, request, read);
   const key = env.HOMECALENDAR_GEMINI_LINER_NOTES === '1' && env.HOMECALENDAR_GEMINI_API_KEY?.trim();
   const model = env.HOMECALENDAR_GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite';
-  if (!key) return credits || undefined;
+  if (!key && !credits) return undefined;
 
-  const cache = new Map<string, { expires: number; notes: RecordingNotes }>();
+  const cache = new Map<string, { expires: number; story: RecordingNotes; lookup: NotesLookup }>();
   const pending = new Map<string, Promise<RecordingNotes>>();
   let next = 0;
-  async function lookup(track: Track, id: string, apiKey: string, expanded: boolean) {
+
+  async function lookup(track: Track, id: string, expanded: boolean): Promise<RecordingNotes> {
     let result: RecordingNotes = {};
-    let creditsFailed = false;
-    try {
-      if (credits) result = await credits(track);
-    } catch { creditsFailed = true; }
-    const hasCredits = result.note || result.musician || result.credits?.length || result.additionalCredits?.length || result.dates?.length;
-    if (hasCredits && !expanded) return { ...result, moreAvailable: true };
-    if (Date.now() < next) {
-      if (!expanded && result.year) return { ...result, moreAvailable: true };
-      throw new Error('Try again after the current lookup');
+    if (credits) {
+      try { result = await credits(track); }
+      catch (error) {
+        warn('Liner notes could not load MusicBrainz credits' + failureDetail(error) + '.');
+        result = { lookups: [{ source: 'MusicBrainz', at: Date.now(), outcome: 'Failed' }] };
+      }
     }
-    next = Date.now() + 15_000;
-    try {
-      const story = await generate(track, apiKey, model, request);
-      if (creditsFailed && !story.note && !story.facts) throw new Error('Recording credits unavailable');
-      const notes = hasCredits ? { ...result, facts: story.facts } : { ...result, ...story };
+    if (!key) return result;
+    const lookups = result.lookups ?? [];
+    const hasCredits = lookups[0]?.outcome === 'Credits found';
+    const hit = cache.get(id);
+    let story: RecordingNotes;
+    let status: NotesLookup;
+    if (hit && hit.expires > Date.now()) {
+      story = hit.story;
+      status = { ...hit.lookup, cached: true };
+    } else {
+      if (hasCredits && !expanded) return { ...result, moreAvailable: true };
+      if (Date.now() < next) {
+        return { ...result, lookups: [...lookups, { source: 'Daylight', at: Date.now(), outcome: 'Rate limited' }] };
+      }
+      next = Date.now() + 15_000;
+      let generating = false;
+      try {
+        story = await generate(track, key, model, request, () => { generating = true; }, warn);
+      } catch (error) {
+        const source = generating ? 'Gemini' : 'Wikipedia';
+        warn('Liner notes lookup failed at ' + source + failureDetail(error) + '.');
+        return { ...result, lookups: [...lookups, { source, at: Date.now(), outcome: 'Failed' }] };
+      }
+      const found = story.note || story.facts?.length;
+      status = { source: generating ? 'Gemini' : 'Wikipedia', at: Date.now(),
+        outcome: found ? 'Notes found' : generating ? 'No verified notes' : 'No match' };
       if (cache.size >= 256) cache.delete(cache.keys().next().value!);
-      cache.set(id, { expires: Date.now() + 86_400_000, notes });
-      return notes;
-    } catch (error) {
-      if (!expanded && result.year) return { ...result, moreAvailable: true };
-      throw error;
+      cache.set(id, { expires: status.at + (found ? 86_400_000 : 300_000), story, lookup: status });
     }
+    // Keep the original recording credit alongside any sourced story.
+    const facts = story.facts ?? [];
+    if (hasCredits && story.note && story.article && !facts.some(f => f.text === story.note)) {
+      story = { facts: [{ topic: 'Behind the music', text: story.note, article: story.article }, ...facts] };
+    }
+    return { ...result, ...(hasCredits ? { facts: story.facts } : story), lookups: [...lookups, status] };
   }
   return async (track: Track, expanded = false) => {
     const id = JSON.stringify(track);
-    const hit = cache.get(id);
-    if (hit && hit.expires > Date.now()) return hit.notes;
     const existing = pending.get(id);
-    if (existing) return existing;
-    const task = lookup(track, id, key, expanded).finally(() => pending.delete(id));
+    if (existing) {
+      const result = await existing;
+      if (!expanded || !result.moreAvailable) return result;
+      const followup = pending.get(id);
+      if (followup) return followup;
+    }
+    const task = lookup(track, id, expanded).finally(() => pending.delete(id));
     pending.set(id, task);
     return task;
   };

@@ -41,7 +41,15 @@ export interface SonosPlaybackContext {
 
 export type SleeveArt = { format?: 'Vinyl' | 'CD' | 'Cassette'; front?: string; back?: string; label?: string };
 export type SleeveFact = { topic: 'Artist' | 'Charts' | 'Behind the music'; text: string; article: string };
+export type NotesLookup = {
+  source: 'MusicBrainz' | 'Wikipedia' | 'Gemini' | 'Daylight';
+  at: number;
+  cached?: boolean;
+  outcome: 'Credits found' | 'Release date only' | 'No match' | 'No verified notes' | 'Notes found' | 'Failed' | 'Rate limited';
+};
 export type RecordingNotes = {
+  lookups?: NotesLookup[];
+  retrying?: boolean;
   facts?: SleeveFact[];
   moreAvailable?: boolean;
   credits?: string[];

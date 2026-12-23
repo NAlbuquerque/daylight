@@ -23,13 +23,13 @@ export default defineConfig(({ mode }) => {
         configureServer(server) {
           const layout = openLayout(env.HOMECALENDAR_DATA_DIR || '.homecalendar', env.HOMECALENDAR_PIN);
           const calendar = openCalendarIntegration(env, layout);
-          const sonos = openSonosRoute(env);
+          const sonos = openSonosRoute(env, layout.activity);
           const homeAssistant = openHomeAssistantRoute(env, fetch, layout.deliveries);
           const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked, { remotePlay: layout.remotePlay.status });
           const uiConfig = openUiConfigRoute(env, undefined, layout.unlocked);
           const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast);
           const briefing = openBriefingRoute(env);
-          const weather = openWeatherRoute(env);
+          const weather = openWeatherRoute(env, fetch, layout.activity);
           server.middlewares.use((request, response, next) => {
             const path = request.url?.split('?')[0];
             if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/releases' || path === '/api/system') void appUpdate.handle(request, response);

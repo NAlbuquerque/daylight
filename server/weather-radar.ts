@@ -33,8 +33,8 @@ function extent({ latitude, longitude }: Coordinates, regional: boolean, height:
   return [x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight];
 }
 
-export function openWeatherRadar(location: Coordinates | null, requestProvider: typeof fetch) {
-  const precipitation = openPrecipitationMaps(requestProvider);
+export function openWeatherRadar(location: Coordinates | null, requestProvider: typeof fetch, warn?: (message: string) => void) {
+  const precipitation = openPrecipitationMaps(requestProvider, warn);
   const supported = location && location.latitude >= 24 && location.latitude <= 50
     && location.longitude >= -125 && location.longitude <= -66;
   let cache: { frames: RadarFrame[]; expires: number } | undefined;
@@ -94,7 +94,8 @@ export function openWeatherRadar(location: Coordinates | null, requestProvider: 
       if (image) {
         response.writeHead(200, {
           'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=1800',
-        }).end(image);
+          'X-Forecast-Run': String(image.run),
+        }).end(image.image);
       } else response.writeHead(503, { 'Cache-Control': 'no-store' }).end();
       return;
     }

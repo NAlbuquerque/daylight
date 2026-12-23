@@ -1,3 +1,4 @@
+import { ProviderError } from './activity.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { RecordingNotes } from '../src/modules/sonos/types.ts';
 
@@ -148,7 +149,7 @@ export function musicBrainzReader(contact: string, request = fetch) {
       await response.body?.cancel();
       return read<T>(path, false);
     }
-    if (!response.ok) throw new Error('MusicBrainz unavailable');
+    if (!response.ok) throw new ProviderError('HTTP ' + response.status);
     return await response.json() as T;
   }
 
@@ -191,18 +192,22 @@ export function musicBrainz(contact: string, request = fetch, read = musicBrainz
   return async (track: Track): Promise<RecordingNotes> => {
     const key = JSON.stringify(track);
     const hit = cache.get(key);
-    if (hit && hit.expires > Date.now()) return hit.data;
+    if (hit && hit.expires > Date.now()) return { ...hit.data, lookups: hit.data.lookups?.map(entry => ({ ...entry, cached: true })) };
     if (pending?.key === key) return pending.data;
     if (pending) {
       await pending.data.catch(() => {});
-      if (pending) return {};
+      if (pending) throw Error('Recording lookup busy');
     }
-    const data = lookup(track);
+    const data = lookup(track).then((notes): RecordingNotes => {
+      const found = notes.note || notes.musician || notes.credits?.length || notes.additionalCredits?.length || notes.dates?.length;
+      return { ...notes, lookups: [{ source: 'MusicBrainz', at: Date.now(),
+        outcome: found ? 'Credits found' : notes.year ? 'Release date only' : 'No match' }] };
+    });
     pending = { key, data };
     try {
       const notes = await data;
       if (cache.size >= 256) cache.delete(cache.keys().next().value!);
-      cache.set(key, { expires: Date.now() + 86_400_000, data: notes });
+      cache.set(key, { expires: Date.now() + (notes.lookups?.[0].outcome === 'Credits found' ? 86_400_000 : 300_000), data: notes });
       return notes;
     } finally {
       pending = undefined;

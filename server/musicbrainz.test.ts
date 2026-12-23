@@ -16,11 +16,11 @@ it('shares recording searches and credits and expires them after one day', async
   let time = 0;
   try {
     const notes = { year: '1995', released: '1995-03-01', musician: 'Sam', instrument: 'bass' };
-    await expect(Promise.all([lookup(track), lookup(track)])).resolves.toEqual([notes, notes]);
-    expect(await lookup(track)).toEqual(notes);
+    await expect(Promise.all([lookup(track), lookup(track)])).resolves.toMatchObject([notes, notes]);
+    expect(await lookup(track)).toMatchObject(notes);
     expect(request).toHaveBeenCalledTimes(2);
     time += 43200;
-    expect(await lookup(track)).toEqual(notes);
+    expect(await lookup(track)).toMatchObject(notes);
     expect(request).toHaveBeenCalledTimes(4);
   } finally { clock.mockRestore(); }
 });
@@ -30,8 +30,9 @@ it('retries provider failures and skips credits for ambiguous recordings', async
     .mockResolvedValueOnce(Response.json({ count: 2, recordings: [match, match] }));
   const lookup = musicBrainz('test@example.org', request);
   await expect(lookup(track)).rejects.toThrow();
-  await expect(lookup(track)).resolves.toEqual({});
-  await expect(lookup(track)).resolves.toEqual({});
+  const first = await lookup(track);
+  expect(first.lookups).toMatchObject([{ outcome: 'No match' }]);
+  expect(await lookup(track)).toEqual({ lookups: [{ ...first.lookups![0], cached: true }] });
   expect(request).toHaveBeenCalledTimes(2);
 });
 
@@ -47,7 +48,7 @@ it('matches dotted titles and anniversary compilations, retrying a busy provider
     .mockResolvedValueOnce(Response.json({ count: 2, recordings: [other, recording] }))
     .mockResolvedValueOnce(Response.json({ relations: [{ type: 'instrument', artist: { name: 'Benny Andersson' }, attributes: ['keyboard'] }] }));
   const lookup = musicBrainz('test@example.org', request);
-  await expect(lookup({ title: 'S.O.S.', artist: 'ABBA', album, duration: 201 })).resolves.toEqual({
+  await expect(lookup({ title: 'S.O.S.', artist: 'ABBA', album, duration: 201 })).resolves.toMatchObject({
     year: '1975', released: '1975-04-21', musician: 'Benny Andersson', instrument: 'keyboard',
   });
   expect(new URL(request.mock.calls[0][0]).searchParams.get('query')).toBe('recording:"SOS" AND artist:"ABBA" AND release:"Gold: Greatest Hits"');
@@ -75,7 +76,7 @@ it('connects the songwriter and multi-instrumentalist on The Best of Sade by art
       ] } },
     ] }));
   const lookup = musicBrainz('test@example.org', request);
-  await expect(lookup({ title, artist: 'Sade', album, duration: 222 })).resolves.toEqual({
+  await expect(lookup({ title, artist: 'Sade', album, duration: 222 })).resolves.toMatchObject({
     dates: [{ role: 'Produced', begin: '1983-11', end: '1984-01' }, { role: 'Recorded', begin: '1983' }],
     additionalCredits: ['Sade Adu — lead vocals'],
     year: '1984', credits: ['Paul S. Denman — bass guitar', 'Produced by Alex and Jo', 'Recorded at Studio A'],

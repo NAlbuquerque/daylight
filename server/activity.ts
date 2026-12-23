@@ -78,3 +78,22 @@ export function openActivity(database: DatabaseSync) {
 }
 
 export type ModuleActivity = ReturnType<typeof openActivity>;
+
+export function providerWarning(activity: ModuleActivity | undefined, source: ActivitySource) {
+  const logger = activity?.logger(source);
+  return (message: string) => {
+    if (!logger) return console.warn(message);
+    try { logger.log('warning', message); }
+    catch { console.warn(message); }
+  };
+}
+
+// Only expose controlled diagnostics. Fetch errors can contain private URLs.
+export class ProviderError extends Error {}
+
+export function failureDetail(error: unknown) {
+  if (error instanceof ProviderError) return ' (' + error.message + ')';
+  if (error instanceof Error && error.name === 'TimeoutError') return ' (timeout)';
+  if (error instanceof SyntaxError) return ' (invalid response)';
+  return '';
+}

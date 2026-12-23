@@ -44,7 +44,7 @@ function useRadarFrames(future: boolean, retry: number) {
       let next: RadarFrames = { status: 'offline' };
       try {
         const response = await fetch(radarUrl + (future ? 'forecast' : 'frames'), {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(future ? 9500 : 7000)]),
         });
         if (response.ok) next = await response.json() as RadarFrames;
       } catch { /* The panel supplies an unavailable state. */ }
@@ -70,7 +70,7 @@ export function WeatherRadar({ location, preferences, temperature, now, outlook,
   const [retry, setRetry] = useState(0);
   const { catalog, clear } = useRadarFrames(future, retry);
   const [selected, setSelected] = useState<number>();
-  const [frame, setFrame] = useState<{ time: number; source: string; echoes?: boolean }>();
+  const [frame, setFrame] = useState<{ time: number; source: string; url: string; run?: number; echoes?: boolean }>();
   const [playing, setPlaying] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [mapError, setMapError] = useState(false);
@@ -83,27 +83,47 @@ export function WeatherRadar({ location, preferences, temperature, now, outlook,
     (frame.time === target || playing) ? frame.time : undefined;
   const scrub = !playing && selected !== undefined;
 
+  useEffect(() => () => {
+    if (frame?.url.startsWith('blob:')) URL.revokeObjectURL(frame.url);
+  }, [frame]);
+
   useEffect(() => {
     if (target === undefined) return;
-    let active = true;
+    const controller = new AbortController();
     const image = new Image();
-    // While scrubbing, update the timestamp immediately and fetch only once
-    // the thumb settles. Playback waits for the previous image to decode.
-    const timer = setTimeout(() => {
-      image.src = source + '&time=' + target;
-      void image.decode().then(() => {
-        if (active) {
-          setFrame({ time: target, source, echoes: future ? undefined : hasRadarEchoes(image) });
-          setImageError(false);
+    async function load(time: number, retry: boolean) {
+      let url = source + '&time=' + time;
+      let modelRun: number | undefined;
+      try {
+        if (future) {
+          const response = await fetch(url, { signal: controller.signal });
+          if (!response.ok) throw Error('Forecast frame unavailable');
+          modelRun = Number(response.headers.get('X-Forecast-Run')) || undefined;
+          const blob = await response.blob();
+          if (controller.signal.aborted) return;
+          url = URL.createObjectURL(blob);
         }
-      }, () => {
-        if (active) {
+        image.src = url;
+        await image.decode();
+        if (controller.signal.aborted) {
+          if (future) URL.revokeObjectURL(url);
+          return;
+        }
+        setFrame({ time, source, url, run: modelRun, echoes: future ? undefined : hasRadarEchoes(image) });
+        setImageError(false);
+      } catch {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+        if (controller.signal.aborted) return;
+        if (future && retry) timer = setTimeout(() => void load(time, false), 1500);
+        else {
           setImageError(true);
           setPlaying(false);
         }
-      });
-    }, scrub ? 150 : 0);
-    return () => { active = false; clearTimeout(timer); image.removeAttribute('src'); };
+      }
+    }
+    // Wait for the thumb to settle before requesting a frame.
+    let timer = setTimeout(() => void load(target, true), scrub ? 150 : 0);
+    return () => { controller.abort(); clearTimeout(timer); image.removeAttribute('src'); };
   }, [retry, target, source, scrub, future]);
 
   useEffect(() => {
@@ -169,7 +189,7 @@ export function WeatherRadar({ location, preferences, temperature, now, outlook,
         </p>}
         {frames && <>
           {!mapError && <img key={area} className="weather-basemap" src={radarUrl + 'basemap' + area} alt="" onError={() => setMapError(true)} />}
-          {displayed !== undefined && <img src={source + '&time=' + displayed} alt="" />}
+          {displayed !== undefined && <img src={frame?.url} alt="" />}
           {!mapError && <img key={'labels' + area} className="weather-basemap" src={radarUrl + 'labels' + area} alt="" />}
           <span className="weather-radar-pin">{!future && temperature ? temperature : <MapPin size={20} aria-hidden="true" />}</span>
           {stale && <small className="weather-radar-stale" role="status">Radar may be out of date</small>}
@@ -189,7 +209,7 @@ export function WeatherRadar({ location, preferences, temperature, now, outlook,
           <p role="status">The selected frame is unavailable.</p>
           <Button variant="quiet" onClick={() => setRetry(count => count + 1)}>Retry frame</Button>
         </div> : displayed === undefined ? <Skeleton label="Loading radar image" rows={1} />
-          : future && run ? <small>Model run · {timestamp(run)}</small>
+          : future && frame?.run ? <small>Model run · {timestamp(frame.run)}</small>
           : frame?.echoes === false ? <small>No echoes in this frame</small> : null)}
         {mapError && <p role="status">Radar basemap unavailable.</p>}
       </div>

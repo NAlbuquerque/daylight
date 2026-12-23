@@ -61,13 +61,13 @@ const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STA
     ? process.env.RUNTIME_DIRECTORY : undefined,
 });
 const calendar = openCalendarIntegration(process.env, layout);
-const sonos = openSonosRoute(process.env);
+const sonos = openSonosRoute(process.env, layout.activity);
 const homeAssistant = openHomeAssistantRoute(process.env, fetch, layout.deliveries);
 const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
 const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast, undefined,
   castLog((message) => layout.activity.logger('system').log('warning', message)));
 const briefing = openBriefingRoute(process.env);
-const weather = openWeatherRoute(process.env);
+const weather = openWeatherRoute(process.env, fetch, layout.activity);
 const assetPattern = /^\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png|jpg|webp|svg|mp3)$/;
 const assetTypes: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',

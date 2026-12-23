@@ -172,6 +172,7 @@ dialog.ui-panel.sleeve-view:modal {
   color: #625a4d;
   font: var(--type-supporting)/1.5 system-ui, sans-serif;
 }
+.sleeve-story > footer [role="status"] { margin-top: 12px; }
 .sleeve-columns + footer { border-top: 4px double var(--ink); }
 .sleeve-paper footer strong { color: #91452a; margin-right: 8px; }
 @media (min-width: 730px) {

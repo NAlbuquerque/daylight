@@ -60,6 +60,18 @@ export function RecordingBooklet({ track, notes, archived, zoom, children }: {
       })}
     </div>}
     {notes?.moreAvailable && <Skeleton label="Loading liner notes" />}
-    <footer><strong>Sources</strong> {sources.join(', ')}</footer>
+    <footer>
+      <div><strong>Sources</strong> {sources.join(', ')}</div>
+      <div role="status">
+        {!!notes?.lookups?.length && <strong>Last lookup</strong>}
+        {notes?.lookups?.map(({ source, at, outcome, cached }) => <div key={source}>
+          {source} · {outcome} · <time dateTime={new Date(at).toISOString()}>
+            {new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })}
+          </time>{cached && ' · Cached'}
+        </div>)}
+        {notes?.retrying && <div>Retrying in 15 seconds…</div>}
+        {!loadingCredits && !notes?.lookups?.length && <div>No external lookup available for this track.</div>}
+      </div>
+    </footer>
   </div>;
 }

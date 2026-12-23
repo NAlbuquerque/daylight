@@ -2109,6 +2109,7 @@ it.each(['Pick up sleeve for Album', 'Open album and song details'])('shows artw
   const request = vi.fn(async (url: string) => {
     if (url.includes('sleeve=')) return Response.json({ format: 'Cassette', front: '/front', back: '/back' });
     if (url.includes('expanded=')) return Response.json({
+      lookups: [{ source: 'Gemini', outcome: 'Notes found', at: 1798045200000, cached: true }],
       facts: [{ topic: 'Charts', text: 'The single charted for 12 weeks.', article: 'Song' }],
     });
     return Response.json({ credits: ['Produced by Sam'], moreAvailable: true });
@@ -2131,6 +2132,9 @@ it.each(['Pick up sleeve for Album', 'Open album and song details'])('shows artw
   expect(dialog.textContent).toContain('Cassette');
   expect(dialog.querySelector('.sleeve-story > :last-child')?.tagName).toBe('FOOTER');
   expect(dialog.querySelector('footer')?.textContent).toContain('Sonos, Cover Art Archive, MusicBrainz, Gemini, Wikipedia “Song”');
+  expect(dialog.querySelector('footer time')?.getAttribute('datetime')).toBe('2026-12-23T17:00:00.000Z');
+  expect(dialog.querySelector('footer')?.textContent).toContain('Gemini · Notes found');
+  expect(dialog.querySelector('footer')?.textContent).toContain('Cached');
   expect(dialog.querySelector('.sleeve-columns')?.textContent).not.toContain('Wikipedia');
   await click('Show back');
   await click('Zoom in');
