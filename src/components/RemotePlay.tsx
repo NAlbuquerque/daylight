@@ -1,10 +1,11 @@
+import { Tv } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button, Input } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
 
 type ConsoleSettings = { nickname: string; host: string; revision: number; state: string };
 
-export function RemotePlay({ admin, disabled }: { admin: AdminControls; disabled: boolean }) {
+export function RemotePlay({ admin, disabled, launcher }: { launcher?: boolean; admin: AdminControls; disabled: boolean }) {
   const [saved, setSaved] = useState<ConsoleSettings>();
   const [nickname, setNickname] = useState('');
   const [host, setHost] = useState('');
@@ -56,7 +57,9 @@ export function RemotePlay({ admin, disabled }: { admin: AdminControls; disabled
   const available = saved?.state === 'ready' || saved?.state === 'failed';
   return <section className="remote-play" aria-label="PS5 Remote Play">
     {!admin.configured ? <p>Set an edit PIN to use PS5 Remote Play.</p> :
-      !saved || !admin.unlocked ? <Button disabled={blocked} onClick={() => admin.authorize(() => void request())}>PS5 Remote Play</Button> :
+      !saved || !admin.unlocked ? <Button disabled={blocked} onClick={() => admin.authorize(() => void request())}>
+        {launcher && <Tv aria-hidden="true" />}PS5 Remote Play
+      </Button> :
       <>
         <strong>PS5 Remote Play</strong>
         <p role="status">{running ? 'Chiaki-ng is open on the Pi. Quit it to return to Daylight.'

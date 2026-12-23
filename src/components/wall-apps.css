@@ -195,7 +195,7 @@
   bottom: auto;
 }
 
-.wall-dock-layer .ui-button[data-variant="quiet"]:hover:not(:disabled):not([aria-pressed="true"]) { background: transparent; }
+.wall-dock-layer .ui-button[data-variant="quiet"]:hover:not(:disabled) { background: transparent; }
 .wall-dock-lip.ui-button:focus-visible { outline: none; box-shadow: none; }
 .wall-dock-lip.ui-button:focus-visible span { outline: 2px solid var(--accent); outline-offset: 4px; }
 
@@ -297,7 +297,14 @@
 }
 .wall-app-picker::backdrop { background: var(--scrim); }
 .wall-app-picker header { display: flex; align-items: center; gap: 12px; }
-.wall-app-picker h2 { margin: 0 auto 0 0; font-size: var(--type-section-title); }
+.wall-app-picker h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0 auto 0 0;
+  font-size: var(--type-section-title);
+}
+.wall-app-picker h2 > svg { flex: none; color: var(--accent); }
 .wall-app-picker p { font-size: var(--type-body); color: var(--text-muted); }
 .wall-app-grid {
   margin-top: 20px;
@@ -315,22 +322,12 @@
   border-radius: 18px;
   font-weight: var(--type-heading-weight);
 }
-.wall-app-grid .ui-button[data-variant="quiet"]:not([aria-pressed="true"]) {
+.wall-app-grid .ui-button[data-variant="quiet"] {
   background: var(--surface-muted);
   color: var(--text);
 }
-.wall-app-grid .ui-button:not([aria-pressed="true"]) > svg { color: var(--accent); }
+.wall-app-grid .ui-button > svg { color: var(--accent); }
 .wall-app-grid .ui-button:is([aria-current], :hover) { border-color: var(--accent); }
-.wall-app-grid span {
-  position: absolute;
-  inset: 7px 7px auto auto;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1px solid currentColor;
-}
 @media (max-width: 510px) {
   .wall-app-picker header { gap: 6px; }
   .wall-app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -348,3 +345,41 @@
 }
 .remote-play label { display: grid; gap: 6px; min-width: 0; }
 .remote-play .ui-field { min-width: 0; width: 100%; }
+
+.games-launch-dialog h3 { margin: 24px 0 12px; }
+.games-launch-dialog .wall-app-grid { margin-top: 0; }
+.games-platforms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.games-platforms .remote-play { margin: 0; }
+.games-platforms .remote-play:has(input, strong, [role="alert"]) { grid-column: 1 / -1; }
+.games-platforms > .ui-button,
+.games-platforms .remote-play > .ui-button:only-child { min-height: 72px; justify-content: center; }
+
+.tray-settings { display: grid; gap: 12px; }
+.tray-settings h4, .tray-settings p { margin: 0; }
+.tray-settings p { color: var(--text-muted); font-size: var(--type-body); }
+.tray-settings > .ui-button { justify-self: start; }
+.tray-settings-list { display: grid; gap: 4px; }
+.tray-settings-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-muted);
+  padding: 4px 12px 4px 4px;
+  border-radius: 14px;
+}
+.tray-settings-item label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.tray-settings-item label svg { color: var(--accent); flex: none; }
+.tray-settings-item .ui-button { cursor: grab; touch-action: none; }
+.tray-settings-item[data-dragging="true"] { outline: 2px solid var(--accent); }

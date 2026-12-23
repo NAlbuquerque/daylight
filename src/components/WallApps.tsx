@@ -1,9 +1,9 @@
-import { ArrowLeft, BicepsFlexed, CalendarDays, Check, CloudSun, Disc3, Dices, Gamepad2, Grid3X3, Grip, House, Images, LayoutDashboard, Music2, PenLine, Settings, Type } from 'lucide-react';
+import { ArrowLeft, Grip, LayoutDashboard, Settings } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button, DialogCloseButton } from '../ui/Controls';
 import { defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
 import { DialogPanel, Panel } from '../ui/Panel';
-import { useAppTrayOrder } from './useAppTrayOrder';
+import { apps, isGame, type AppTray, type WallApp } from './useAppTray';
 import { WallPageActivity } from '../lib/wallPageActivity';
 import { GameGuide, type GameId } from './GameGuide';
 import { Boxing } from './Boxing';
@@ -15,38 +15,6 @@ import { GamesLauncher } from './GamesLauncher';
 import type { AdminControls } from './useAdminAccess';
 import { Whiteboard } from './Whiteboard';
 import './wall-apps.css';
-
-const apps = [
-  { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-  { id: 'letter-board', label: 'Letter Board', Icon: Type },
-  { id: 'weather', label: 'Weather', Icon: CloudSun },
-  { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
-  { id: 'sonos', label: 'Sonos', Icon: Music2 },
-  { id: 'home', label: 'Home', Icon: House },
-  { id: 'photos', label: 'Photos', Icon: Images },
-  { id: 'tic-tac-toe', label: 'Tic Tac Toe', Icon: Gamepad2 },
-  { id: 'four-in-a-row', label: 'Four in a Row', Icon: Grid3X3 },
-  { id: 'shuffleboard', label: 'Shuffleboard', Icon: Disc3 },
-  { id: 'plinko', label: 'Plinko', Icon: Dices },
-  { id: 'boxing', label: 'Boxing', Icon: BicepsFlexed },
-  { id: 'whiteboard', label: 'Whiteboard', Icon: PenLine },
-] as const;
-export type WallApp = (typeof apps)[number]['id'];
-const defaultOrder = apps.map(({ id }) => id);
-
-const pinsKey = 'daylight.app-tray-pins';
-
-function loadPins(persist: boolean): WallApp[] {
-  if (persist) {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(pinsKey) ?? 'null');
-      if (Array.isArray(saved) && saved.every((id) => defaultOrder.includes(id))) {
-        return defaultOrder.filter((id) => saved.includes(id));
-      }
-    } catch { /* Storage is optional. */ }
-  }
-  return defaultOrder.filter((id) => id !== 'home' && id !== 'tic-tac-toe' && id !== 'photos' && id !== 'four-in-a-row' && id !== 'shuffleboard' && id !== 'plinko' && id !== 'boxing' && id !== 'whiteboard');
-}
 
 function DashboardShortcut({ onBack }: { onBack: () => void }) {
   const [visible, setVisible] = useState(true);
@@ -63,10 +31,9 @@ function DashboardShortcut({ onBack }: { onBack: () => void }) {
   ) : null;
 }
 
-export function WallApps({ admin, active, onSwitch, onSettings, dashboard, letterBoard, photos, weather, calendar, sonos, home, status, keepDockOpen, trayEdge = 'top', transition = defaultAppTransition, overlayRef, persistTrayOrder = true, paused = false }: {
+export function WallApps({ admin, active, onSwitch, onSettings, dashboard, letterBoard, photos, weather, calendar, sonos, home, status, keepDockOpen, transition = defaultAppTransition, overlayRef, tray, paused = false }: {
   admin?: AdminControls;
   transition?: AppTransition;
-  trayEdge?: 'top' | 'bottom';
   active: WallApp;
   onSwitch: (app: WallApp) => void;
   onSettings: () => void;
@@ -79,7 +46,7 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
   home?: ReactNode;
   status?: ReactNode;
   keepDockOpen: boolean;
-  persistTrayOrder?: boolean;
+  tray: AppTray;
   paused?: boolean;
   overlayRef?: Ref<HTMLDivElement>;
 }) {
@@ -89,28 +56,17 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
   const lip = useRef<HTMLButtonElement>(null);
   const dockSwipe = useRef<{ pointer: number; x: number; y: number; action: 'hide' | 'show'; dragging: boolean } | null>(null);
   const ignoreLipClick = useRef(false);
-  const tray = useAppTrayOrder(defaultOrder, persistTrayOrder);
-  const [pins, setPins] = useState(() => loadPins(persistTrayOrder));
   const picker = useRef<HTMLDialogElement>(null);
   const [guide, setGuide] = useState<GameId>();
+  const [gamesOpen, setGamesOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [editingPins, setEditingPins] = useState(false);
-
-  function togglePin(id: WallApp) {
-    const next = pins.includes(id) ? pins.filter((pin) => pin !== id) : [...pins, id];
-    setPins(next);
-    if (persistTrayOrder) {
-      try { localStorage.setItem(pinsKey, JSON.stringify(next)); } catch { /* Storage is optional. */ }
-    }
-  }
-
   useEffect(() => {
     if (paused && picker.current?.open) picker.current.close();
     if (paused || guide !== active) setGuide(undefined);
   }, [paused, active, guide]);
 
   const expanded = dockOpen || keepDockOpen;
-  const inward = trayEdge === 'top' ? 1 : -1;
+  const inward = tray.edge === 'top' ? 1 : -1;
   const [appChange, setAppChange] = useState<{ current: WallApp; previous?: WallApp; transition: AppTransition }>({
     current: active, transition,
   });
@@ -125,10 +81,10 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
   }, []);
 
   useEffect(() => {
-    if (!expanded || keepDockOpen || pickerOpen || tray.dragging) return;
+    if (!expanded || keepDockOpen || pickerOpen || gamesOpen || tray.dragging) return;
     const timeout = window.setTimeout(hideDock, 10_000);
     return () => window.clearTimeout(timeout);
-  }, [dockActivity, expanded, hideDock, keepDockOpen, pickerOpen, tray.dragging]);
+  }, [dockActivity, expanded, hideDock, keepDockOpen, pickerOpen, gamesOpen, tray.dragging]);
 
   function resetDockTimeout() {
     setDockOpen(true);
@@ -206,7 +162,9 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
     const app = apps.find((entry) => entry.id === id);
     return app && pages[id] != null ? [app] : [];
   });
-  const visible = available.filter(({ id }) => pins.includes(id) || id === active);
+  const trayApps = available.filter(({ id }) => !isGame(id));
+  const playing = isGame(active);
+  const visible = trayApps.filter(({ id }) => tray.pins.includes(id) || id === active);
   return (
     <main className="app wall-view wall-app-shell">
       <section className="wall-app-viewport" data-transition={transition} aria-label="App Canvas"
@@ -218,14 +176,14 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
           <div key={id} className="wall-app-page" data-app={id} data-touch-scroll={id === 'calendar' ? true : undefined} data-position={id === active ? 'active' : 'inactive'}
             data-fade={transition !== 'instant' && appChange.previous ? (id === active ? 'incoming' : id === appChange.previous ? 'outgoing' : undefined) : undefined}
             inert={paused || id !== active}>
-            <WallPageActivity value={!paused && id === active && guide !== id}>{pages[id]}</WallPageActivity>
+            <WallPageActivity value={!paused && id === active && guide !== id && !(playing && gamesOpen)}>{pages[id]}</WallPageActivity>
           </div>
         ))}
       </section>
       {overlayRef && <div ref={overlayRef} />}
       {status && <div className="wall-edit-overlay wall-layout-status">{status}</div>}
       {active !== 'dashboard' && <DashboardShortcut key={active} onBack={() => onSwitch('dashboard')} />}
-      <div className="wall-dock-layer" data-edge={trayEdge} data-expanded={expanded}>
+      <div className="wall-dock-layer" data-edge={tray.edge} data-expanded={expanded}>
         <div ref={dock} className="wall-dock-controls" inert={!expanded}
           {...dockSwipeHandlers} onPointerDown={(event) => startDockSwipe(event, 'hide')}
           onKeyDown={resetDockTimeout}
@@ -258,7 +216,8 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
                   </div>
                 ))}
               </div>
-              {admin && <GamesLauncher admin={admin} active={expanded && !paused && !keepDockOpen} />}
+              <GamesLauncher admin={admin} current={playing ? active : undefined} onPlay={onSwitch}
+                onOpenChange={setGamesOpen} />
               <Button variant="quiet" aria-haspopup="dialog" onClick={() => {
                 picker.current?.showModal();
                 setPickerOpen(true);
@@ -288,27 +247,20 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
       </div>
       {guide && <GameGuide game={guide} onClose={() => setGuide(undefined)} />}
       <DialogPanel ref={picker} className="wall-app-picker" aria-labelledby="wall-app-picker-title"
-        onClose={() => { setPickerOpen(false); setEditingPins(false); }}>
+        onClose={() => setPickerOpen(false)}>
         <header>
-          <h2 id="wall-app-picker-title">Apps</h2>
-          <Button variant={editingPins ? 'primary' : 'soft'} onClick={() => setEditingPins(!editingPins)}>
-            {editingPins ? 'Done' : 'Edit tray'}
-          </Button>
+          <h2 id="wall-app-picker-title"><Grip size="1em" aria-hidden="true" />Apps</h2>
           <form method="dialog"><DialogCloseButton /></form>
         </header>
-        {editingPins && <p>Choose which apps stay in the tray. The current app always appears.</p>}
         <div className="wall-app-grid">
-          {available.map(({ id, label, Icon }) => (
-            <Button key={id} variant="quiet" aria-pressed={editingPins ? pins.includes(id) : undefined}
-              aria-current={!editingPins && active === id ? 'page' : undefined}
+          {trayApps.map(({ id, label, Icon }) => (
+            <Button key={id} variant="quiet"
               onClick={() => {
-                if (editingPins) return togglePin(id);
                 picker.current?.close();
                 onSwitch(id);
               }}>
               <Icon size={36} aria-hidden="true" />
               {label}
-              {editingPins && <span>{pins.includes(id) && <Check size={18} aria-hidden="true" />}</span>}
             </Button>
           ))}
         </div>

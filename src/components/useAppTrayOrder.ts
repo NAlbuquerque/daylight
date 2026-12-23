@@ -17,7 +17,7 @@ function persist(order: readonly string[]) {
 }
 
 export function useAppTrayOrder<T extends string>(defaults: readonly T[], persistOrder = true) {
-  const [order, setOrder] = useState(() => persistOrder ? loadOrder(defaults) : [...defaults]);
+  const [order, setCurrentOrder] = useState(() => persistOrder ? loadOrder(defaults) : [...defaults]);
   const [dragging, setDragging] = useState<T>();
   const row = useRef<HTMLDivElement>(null);
   const currentOrder = useRef(order);
@@ -70,7 +70,7 @@ export function useAppTrayOrder<T extends string>(defaults: readonly T[], persis
       }
     }
     currentOrder.current = next;
-    setOrder(next);
+    setCurrentOrder(next);
   }
 
   function moveBeforeOrAfter(id: T, target: T, after: boolean) {
@@ -155,5 +155,10 @@ export function useAppTrayOrder<T extends string>(defaults: readonly T[], persis
     if (persistOrder) persist(currentOrder.current);
   }
 
-  return { order, dragging, row, start, move, finish, moveByKey, suppressClick };
+  function setOrder(next: T[]) {
+    update(next);
+    if (persistOrder) persist(next);
+  }
+
+  return { order, setOrder, dragging, row, start, move, finish, moveByKey, suppressClick };
 }

@@ -198,10 +198,10 @@ Use a Raspberry Pi 5 with Daylight on microSD, an edit PIN and a trusted USB SSD
 
 1. Flash the [Batocera Raspberry Pi 5 image](https://www.batocera.org/download?group=raspberry-pi) to the SSD. Flashing erases the selected disk. Keep the original FAT boot partition labeled `BATOCERA`. With the Pi powered off, remove the SD card and boot the SSD alone to finish setup. Test the controller, display orientation and audio in Batocera.
 2. Shut down, reinstall the microSD and leave the SSD connected. Confirm that Daylight boots normally. Run the updated Pi installer once to install the Games service and tools. The in-app updater alone cannot install them.
-3. Open the App Tray → **Games** or the phone console → **Overview → Raspberry Pi → Games**. Confirm **Launch Games** and unlock if prompted. The service checks the Pi 5 boot files and requests USB first with SD fallback for one reboot. Keep only the gaming SSD attached as USB storage because firmware selects a boot medium, not a specific disk.
+3. Open the App Tray → **Games → Batocera** or the phone console → **Overview → Raspberry Pi → Games**. Confirm **Launch Games** and unlock if prompted. The service checks the Pi 5 boot files and requests USB first with SD fallback for one reboot. Keep only the gaming SSD attached as USB storage because firmware selects a boot medium, not a specific disk.
 4. Daylight, the phone console and wall alerts are offline while playing. Quit the game and choose **Restart System** in Batocera. Verify Daylight returns with the SSD still connected. Shut down before unplugging the SSD.
 
-Reopen the tray after connecting a drive. Check the drive status under power controls or run `/usr/local/sbin/daylight-games --status` without sudo. If launch fails, check `journalctl -u daylight-games -b`. The firmware fallback only handles bootloader failures. If Batocera hangs, power down, disconnect the SSD and start from microSD.
+Reopen Batocera after connecting a drive. Check the drive status under power controls or run `/usr/local/sbin/daylight-games --status` without sudo. If launch fails, check `journalctl -u daylight-games -b`. The firmware fallback only handles bootloader failures. If Batocera hangs, power down, disconnect the SSD and start from microSD.
 
 ### Optional game library counts
 

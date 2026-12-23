@@ -8,7 +8,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'wall-dock',
     title: 'Switch apps',
-    summary: 'Choose Top or Bottom under App Tray position in wall Settings. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it.\nTap Apps to open any available app.',
+    summary: 'Open Settings → App Tray and choose Top or Bottom. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it.\nTap Apps for wall apps. Tap Games for Daylight games, Batocera, or PS5 Remote Play.',
   },
   {
     id: 'wall-notifications',
@@ -83,7 +83,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'app-tray-order',
     title: 'Customize the App Tray',
-    summary: 'Tap Apps → Edit tray. Select the apps to keep in the tray, then tap Done. Other apps appear only while open. Your choices and order stay on this browser. Press and hold an app icon in the tray, then drag it left or right.\nWith a keyboard, focus an icon and use Alt and the arrow keys.',
+    summary: 'Open Settings → App Tray. Check the apps to keep in the tray. Other apps appear while open. Drag a handle or focus it and press Up or Down to reorder. Games, Apps, and Settings stay at the end. Changes are saved on this browser. Reset to defaults restores the top position, original pins, and order.\nYou can also press and hold an app in the tray and drag it left or right, or focus it and press Alt + Left or Right.',
   },
   {
     id: 'word',
@@ -98,12 +98,12 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'tic-tac-toe',
     title: 'Play Tic Tac Toe',
-    summary: 'Tap Apps → Tic Tac Toe. Tap Help to pause and see illustrated instructions. Two players take turns on the same screen. X goes first. Look for an X in the blue glow on the left or an O in the pink glow on the right to see whose turn it is. Each mark has its own sound. Tap the speaker to mute or unmute the game. Get three in a row across, down, or diagonally to win and light up the board in your color with confetti.\nThe score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',
+    summary: 'Tap Games → Tic Tac Toe. Tap Help to pause and see illustrated instructions. Two players take turns on the same screen. X goes first. Look for an X in the blue glow on the left or an O in the pink glow on the right to see whose turn it is. Each mark has its own sound. Tap the speaker to mute or unmute the game. Get three in a row across, down, or diagonally to win and light up the board in your color with confetti.\nThe score counts wins, including timeouts. Tap Reset scores at any time to clear both totals without interrupting the round. The board and scores stay when you switch apps and clear when the page reloads.',
   },
   {
     id: 'four-in-a-row',
     title: 'Play Four in a Row',
-    summary: 'Open Apps → Four in a Row. Tap Help to pause and see illustrated instructions. Blue X goes first. Tap anywhere in a column to drop a disc, then wait for it to land. Line up four across, down, or diagonally to win. There’s no time limit.\nTake turns on the same screen or tap Solo to have the computer play pink O. Play again keeps the scores. Reset scores clears both totals. Switching apps keeps your game until the page reloads.',
+    summary: 'Open Games → Four in a Row. Tap Help to pause and see illustrated instructions. Blue X goes first. Tap anywhere in a column to drop a disc, then wait for it to land. Line up four across, down, or diagonally to win. There’s no time limit.\nTake turns on the same screen or tap Solo to have the computer play pink O. Play again keeps the scores. Reset scores clears both totals. Switching apps keeps your game until the page reloads.',
   },
   {
     id: 'remote-play',
@@ -113,22 +113,22 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'batocera',
     title: 'Launch Games on a USB drive',
-    summary: 'Open the App Tray and tap Games when the Batocera SSD is connected. On your phone, open Overview → Raspberry Pi → Games. The launch screen shows indexed systems, games, favorites, and saved artwork if the SSD’s SHARE partition is readable. Tap a system to filter favorites. With direct play set up, tap a favorite and confirm Play to restart into that game. Launch Games opens Batocera normally. Enter the edit PIN if asked. Daylight and the phone console go offline during play. With BATOCERA_AUTO_ROTATE enabled in Batocera, hold the screen steady for a second after turning it. Some games may need to be reopened to fit. Quit the game, then choose Restart System in Batocera to return to Daylight.',
+    summary: 'Connect the gaming SSD and tap Games → Batocera in the App Tray. On your phone, open Overview → Raspberry Pi → Games. The launch screen shows indexed systems, games, favorites, and saved artwork if the SSD’s SHARE partition is readable. Tap a system to filter favorites. With direct play set up, tap a favorite and confirm Play to restart into that game. Launch Games opens Batocera normally. Enter the edit PIN if asked. Daylight and the phone console go offline during play. With BATOCERA_AUTO_ROTATE enabled in Batocera, hold the screen steady for a second after turning it. Some games may need to be reopened to fit. Quit the game, then choose Restart System in Batocera to return to Daylight.',
   },
   {
     id: 'boxing',
     title: 'Box against Pulse',
-    summary: 'Open Apps → Boxing. Tap the ring or press Space to start. Swipe on either side for that glove. Up, sideways and down target high, mid and low. One finger throws a light punch, two a slower heavy punch. Swipe two up for an uppercut. In the middle third, swipe two fingers sideways to sway or down to duck hooks. Drag one finger from the middle to match the side and height of an attack. Green means covered. A block costs 2 health, a hit costs 10. Dodge for free and counter. Use Q/A/Z or P/L/M with Shift for heavy punches, arrows to dodge and Space + arrows to guard. Pulse steps back before combinations. Hit the gold opening for stars and 6 extra damage. Mix heights. Two blocked punches in a row turn your gloves amber and halve punch power. Rest briefly or dodge to recover. Land a punch to gain one Super notch. Lose one when Pulse blocks. At eight, swipe both sides up together or press Q and P, then keep punching until the gold line runs out. Charge clears on use, knockdowns and at the bell. Drop Pulse with a Super or heavy counter for a KO. Tap or press Space repeatedly to beat the ten-count. Three knockdowns in one round mean a TKO. After three 60-second rounds, total damage decides the match. Big hits draw cheers and camera flashes. Tap the speaker to mute the crowd, punches and round bells. Reduced motion turns off camera flashes.',
+    summary: 'Open Games → Boxing. Tap the ring or press Space to start. Swipe on either side for that glove. Up, sideways and down target high, mid and low. One finger throws a light punch, two a slower heavy punch. Swipe two up for an uppercut. In the middle third, swipe two fingers sideways to sway or down to duck hooks. Drag one finger from the middle to match the side and height of an attack. Green means covered. A block costs 2 health, a hit costs 10. Dodge for free and counter. Use Q/A/Z or P/L/M with Shift for heavy punches, arrows to dodge and Space + arrows to guard. Pulse steps back before combinations. Hit the gold opening for stars and 6 extra damage. Mix heights. Two blocked punches in a row turn your gloves amber and halve punch power. Rest briefly or dodge to recover. Land a punch to gain one Super notch. Lose one when Pulse blocks. At eight, swipe both sides up together or press Q and P, then keep punching until the gold line runs out. Charge clears on use, knockdowns and at the bell. Drop Pulse with a Super or heavy counter for a KO. Tap or press Space repeatedly to beat the ten-count. Three knockdowns in one round mean a TKO. After three 60-second rounds, total damage decides the match. Big hits draw cheers and camera flashes. Tap the speaker to mute the crowd, punches and round bells. Reduced motion turns off camera flashes.',
   },
   {
     id: 'plinko',
     title: 'Play Plinko',
-    summary: 'Open Apps → Plinko. Before the first drop, choose 2–4 players, a mode and a winning score of 10, 15, 20 or 25 points. Points uses the values on the board. Party adds optional prompts. Play as Blue X, Pink Circle, Mint Triangle or Gold Diamond. Drag across the top rail. The puck swings under your finger. Flick sideways or let it settle before releasing for a straight drop. With a keyboard, focus the puck, aim with the arrow keys and press Enter. Escape cancels a drag. Tap Next player after each result.\nThe first player to reach or pass the target wins. From round 4, one Joker pocket moves each round in both modes. It earns 2 or 4 points or costs 2. Scores stay at zero or above. In Party, Cheers and Shield earn 1 point each. A shield blocks one loss. Mystery gives 2 points or costs 1, down to zero. King earns 3. Restart clears scores and lets you change players, mode or winning score.',
+    summary: 'Open Games → Plinko. Before the first drop, choose 2–4 players, a mode and a winning score of 10, 15, 20 or 25 points. Points uses the values on the board. Party adds optional prompts. Play as Blue X, Pink Circle, Mint Triangle or Gold Diamond. Drag across the top rail. The puck swings under your finger. Flick sideways or let it settle before releasing for a straight drop. With a keyboard, focus the puck, aim with the arrow keys and press Enter. Escape cancels a drag. Tap Next player after each result.\nThe first player to reach or pass the target wins. From round 4, one Joker pocket moves each round in both modes. It earns 2 or 4 points or costs 2. Scores stay at zero or above. In Party, Cheers and Shield earn 1 point each. A shield blocks one loss. Mystery gives 2 points or costs 1, down to zero. King earns 3. Restart clears scores and lets you change players, mode or winning score.',
   },
   {
     id: 'shuffleboard',
     title: 'Play Shuffleboard',
-    summary: 'Open Apps → Shuffleboard. Tap Help to pause and see illustrated instructions. Pull the center puck down for power, angle it opposite your shot and release. Return to center to cancel. With a keyboard, focus the puck, aim with arrows and press Enter to shoot or Escape to cancel.\nX and O alternate four shots each. Glancing hits spin the pucks. Knock rivals off the sides or far end. Pucks short of the dashed line leave play. A puck must fully cross a scoring line to earn that value. Only pucks ahead of the other player’s best puck score. Tap Next round to continue. First to 15 wins.',
+    summary: 'Open Games → Shuffleboard. Tap Help to pause and see illustrated instructions. Pull the center puck down for power, angle it opposite your shot and release. Return to center to cancel. With a keyboard, focus the puck, aim with arrows and press Enter to shoot or Escape to cancel.\nX and O alternate four shots each. Glancing hits spin the pucks. Knock rivals off the sides or far end. Pucks short of the dashed line leave play. A puck must fully cross a scoring line to earn that value. Only pucks ahead of the other player’s best puck score. Tap Next round to continue. First to 15 wins.',
   },
   {
     id: 'quick-turn',

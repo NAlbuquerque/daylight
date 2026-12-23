@@ -89,12 +89,12 @@ export function ShutdownControl({ admin, disabled, phoneStatus, closeGames }: {
   if (!system) return null;
   const ready = system.gamingDrive === 'ready';
   const enabled = system.shutdownEnabled || system.rebootEnabled || ready;
-  const showRemote = system.remotePlay && (!closeGames || system.remotePlay !== 'offline');
+  const showRemote = !closeGames && system.remotePlay;
   return <>
     {showRemote && <RemotePlay admin={admin} disabled={!!blocked} />}
     {confirm === 'games' && ready && <GamesPreview disabled={!!blocked || !admin.configured}
       onPlay={id => admin.authorize(() => void requestPower('games', id))} />}
-    {(!closeGames || ready || !showRemote) && system.gamingDrive && <p role="status">{{
+    {system.gamingDrive && <p role="status">{{
       ready: 'Batocera gaming drive connected.',
       missing: 'No Batocera USB drive detected.',
       multiple: 'Disconnect other USB drives to launch Games.',
@@ -103,7 +103,7 @@ export function ShutdownControl({ admin, disabled, phoneStatus, closeGames }: {
     }[system.gamingDrive]}</p>}
     {!closeGames && !system.rebootEnabled && <p>Run the latest Pi installer once to enable {enabled ? 'reboot' : 'power controls'}.</p>}
     {enabled && !admin.configured && <p>Set an edit PIN on the Pi to enable power controls.</p>}
-    {(!closeGames || ready || !showRemote) && enabled && admin.configured && (confirm ? <div className="shutdown-actions">
+    {enabled && admin.configured && (confirm ? <div className="shutdown-actions">
       <p>{confirm === 'games'
         ? 'The Pi will restart into Batocera. Daylight and the phone console will go offline. In Batocera, choose Restart System to return to Daylight.'
         : confirm === 'reboot'

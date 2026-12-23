@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { defaultConfiguration } from '../domain/dashboard';
 import { defaultTodaySettings } from '../modules/today/settings';
+import { useAppTray } from './useAppTray';
 import { SystemSettings } from './SystemSettings';
 import { useSoftwareUpdate } from './useSoftwareUpdate';
 import { ReleaseControls } from './AdminSettings';
@@ -71,11 +72,17 @@ it('shows a New badge in wall settings and removes it after checking an up-to-da
   const container = document.createElement('div');
   const root = createRoot(container);
   try {
-    await act(async () => root.render(<SystemSettings open dialogRef={null} onClose={vi.fn()}
-      onHomeSettingsChange={vi.fn()} onSonosSettingsChange={vi.fn()} onTrayEdgeChange={vi.fn()}
-      agenda={{ calendar: { calendars: [], data: { status: 'demo' } }, settings: defaultTodaySettings }}
-      preferences={defaultConfiguration.regionalPreferences} layoutLocked={false} onTodaySettingsChange={vi.fn()}
-      admin={{ configured: true, unlocked: true, error: '', authorize: vi.fn(), requestUnlock: vi.fn(), lock: vi.fn() }} />));
+    function Settings() {
+      return <SystemSettings open dialogRef={null} onClose={vi.fn()}
+        onHomeSettingsChange={vi.fn()} onSonosSettingsChange={vi.fn()} tray={useAppTray(false)}
+        agenda={{ calendar: { calendars: [], data: { status: 'demo' } }, settings: defaultTodaySettings }}
+        preferences={defaultConfiguration.regionalPreferences} layoutLocked={false} onTodaySettingsChange={vi.fn()}
+        admin={{ configured: true, unlocked: true, error: '', authorize: vi.fn(), requestUnlock: vi.fn(), lock: vi.fn() }} />;
+    }
+    await act(async () => root.render(<Settings />));
+    const trayTab = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(tab => tab.textContent?.trim() === 'App Tray');
+    await act(async () => trayTab!.click());
+    expect(container.querySelectorAll('.tray-settings input[type="checkbox"]')).toHaveLength(8);
     const tab = container.querySelector<HTMLButtonElement>('[role="tab"]:has(.update-badge)');
     expect(tab?.textContent).toContain('Software update');
     await act(async () => tab!.click());

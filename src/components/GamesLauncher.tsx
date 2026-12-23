@@ -1,42 +1,79 @@
-import { Gamepad2 } from 'lucide-react';
+import { ArrowLeft, Gamepad2, Joystick } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, DialogCloseButton } from '../ui/Controls';
 import { DialogPanel } from '../ui/Panel';
-import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
+import { daylightGames, type DaylightGame } from './daylightGames';
+import { RemotePlay } from './RemotePlay';
+import { ShutdownControl } from './ShutdownControl';
 import type { AdminControls } from './useAdminAccess';
 
-export function GamesLauncher({ admin, active, initiallyOpen = false }: { admin: AdminControls; active: boolean; initiallyOpen?: boolean }) {
-  const [ready, setReady] = useState(false);
+export function GamesLauncher({ admin, current, onPlay, onOpenChange, initiallyOpen = false }: {
+  admin?: AdminControls;
+  current?: string;
+  onPlay?: (game: DaylightGame) => void;
+  onOpenChange?: (open: boolean) => void;
+  initiallyOpen?: boolean;
+}) {
   const [open, setOpen] = useState(initiallyOpen);
+  const [batocera, setBatocera] = useState(initiallyOpen);
+  const TitleIcon = batocera ? Joystick : Gamepad2;
   const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    if (!active) return;
-    const controller = new AbortController();
-    void fetch('/api/system', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) })
-      .then(async response => response.ok ? await response.json() as ShutdownStatus : undefined)
-      .then(status => { if (!controller.signal.aborted) setReady(status?.gamingDrive === 'ready' || (!!status?.remotePlay && !['offline', 'missing'].includes(status.remotePlay))); })
-      .catch(() => { if (!controller.signal.aborted) setReady(false); });
-    return () => controller.abort();
-  }, [active]);
+  const back = useRef<HTMLButtonElement>(null);
+  const drive = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (open) dialog.current?.showModal();
-  }, [open]);
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
+
+  function selectDrive(selected: boolean) {
+    setBatocera(selected);
+    requestAnimationFrame(() => (selected ? back : drive).current?.focus());
+  }
 
   return <>
-    {ready && <Button variant="quiet" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    <Button variant={current ? 'soft' : 'quiet'} aria-current={current ? 'page' : undefined}
+      aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <Gamepad2 size={23} aria-hidden="true" />
       <span>Games</span>
-    </Button>}
+    </Button>
     {open && createPortal(
-      <DialogPanel ref={dialog} className="wall-app-picker games-launch-dialog" aria-labelledby="games-title" onClose={() => setOpen(false)}>
+      <DialogPanel ref={dialog} className="wall-app-picker games-launch-dialog" aria-labelledby="games-title"
+        onClose={() => { setOpen(false); setBatocera(false); }}>
         <header>
-          <h2 id="games-title">Launch Games?</h2>
+          {batocera && <Button ref={back} variant="quiet" aria-label="Back to Games" onClick={() => selectDrive(false)}>
+            <ArrowLeft aria-hidden="true" />
+          </Button>}
+          <h2 id="games-title">
+            <TitleIcon size="1em" aria-hidden="true" />
+            {batocera ? 'Batocera' : 'Games'}
+          </h2>
           <form method="dialog"><DialogCloseButton /></form>
         </header>
-        <ShutdownControl admin={admin} closeGames={() => dialog.current?.close()} />
+        {batocera && admin ? <ShutdownControl admin={admin} closeGames={() => selectDrive(false)} /> : <>
+          {onPlay && <>
+            <h3>Daylight games</h3>
+            <div className="wall-app-grid">
+              {daylightGames.map(({ id, label, Icon }) => (
+                <Button key={id} variant="quiet" aria-current={current === id ? 'page' : undefined}
+                  onClick={() => { dialog.current?.close(); onPlay(id); }}>
+                  <Icon size={36} aria-hidden="true" />
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </>}
+          {admin && <>
+            <h3>Play on the Pi</h3>
+            <div className="games-platforms">
+              <Button ref={drive} variant="soft" onClick={() => selectDrive(true)}>
+                <Joystick aria-hidden="true" /> Batocera
+              </Button>
+              <RemotePlay admin={admin} disabled={false} launcher />
+            </div>
+          </>}
+        </>}
       </DialogPanel>, document.body)}
   </>;
 }

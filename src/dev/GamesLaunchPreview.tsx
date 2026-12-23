@@ -16,6 +16,6 @@ export function GamesLaunchPreview() {
   return <main className="app">
     <h1>Games preview</h1>
     <p>Sample library data. No Raspberry Pi power requests will be sent.</p>
-    <GamesLauncher admin={previewAdmin} active initiallyOpen />
+    <GamesLauncher admin={previewAdmin} initiallyOpen />
   </main>;
 }

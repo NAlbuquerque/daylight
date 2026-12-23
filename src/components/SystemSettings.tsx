@@ -1,3 +1,5 @@
+import { AppTraySettings } from './AppTraySettings';
+import type { AppTray } from './useAppTray';
 import type { ClockAgenda } from './clockAgenda';
 import { CastSettings } from './CastSettings';
 import { useWallSystem } from './useWallSystem';
@@ -11,7 +13,7 @@ import { ShutdownControl } from './ShutdownControl';
 import { AppLock, ReleaseControls, UpdateBadge } from './AdminSettings';
 import { useSoftwareUpdate } from './useSoftwareUpdate';
 import type { AdminControls } from './useAdminAccess';
-import { AppWindow, Bell, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, PanelBottom, PanelTop, Power, RotateCw, Server, Settings, Shield, Volume2, Smartphone, Video } from 'lucide-react';
+import { AppWindow, Bell, Dock, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, Power, RotateCw, Server, Settings, Shield, Volume2, Smartphone, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences, SonosSettings } from '../domain/dashboard';
@@ -33,6 +35,7 @@ const onWall = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.host
 const groups = [
   { label: 'Wall', items: [
     { id: 'appearance', label: 'Appearance', title: 'Appearance', Icon: Monitor },
+    { id: 'tray', label: 'App Tray', title: 'App Tray', Icon: Dock },
     { id: 'orientation', label: 'Wall display', title: 'Wall display', Icon: RotateCw },
     { id: 'audio', label: 'Sound & Bluetooth', title: 'Sound & Bluetooth', Icon: Volume2 },
     { id: 'screen-saver', label: 'Screen saver', title: 'Screen saver', Icon: Moon },
@@ -61,17 +64,13 @@ const groups = [
 ] as const;
 type SettingsPage = (typeof groups)[number]['items'][number]['id'];
 const topics = groups.flatMap(({ items }) => [...items]);
-const trayPositions = [
-  { value: 'top', label: 'Top', icon: <PanelTop size={19} /> },
-  { value: 'bottom', label: 'Bottom', icon: <PanelBottom size={19} /> },
-] as const;
 const sonosLayouts = [
   { value: undefined, label: 'Automatic' },
   { value: 'compact', label: 'Compact' },
   { value: 'vinyl', label: 'Vinyl' },
 ] as const;
 
-export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef, onClose, preferences, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, trayEdge, onTrayEdgeChange, sonosSettings, onSonosSettingsChange }: {
+export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef, onClose, preferences, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, tray, sonosSettings, onSonosSettingsChange }: {
   agenda: ClockAgenda;
   admin: AdminControls;
   phoneAddresses?: string[];
@@ -81,8 +80,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
   onHomeSettingsChange: (settings: HomeSettings) => void;
   sonosSettings?: SonosSettings;
   onSonosSettingsChange: (settings: SonosSettings) => void;
-  trayEdge?: 'top' | 'bottom';
-  onTrayEdgeChange: (edge: 'top' | 'bottom') => void;
+  tray: AppTray;
   dialogRef: Ref<HTMLDialogElement>;
   onClose: () => void;
   preferences: RegionalPreferences;
@@ -209,9 +207,8 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
               )}
               {page === 'appearance' && <div className="system-settings-rows">
                 {open && (onWall ? <SystemPreferences admin={admin} displayOnly /> : <p>Change appearance directly on the wall.</p>)}
-                {trayEdge && <SettingChoices label="App Tray position" value={trayEdge}
-                  options={trayPositions} onChange={onTrayEdgeChange} />}
               </div>}
+              {page === 'tray' && <AppTraySettings tray={tray} />}
             </>}
             {id === 'update' && open && page === 'update' && (
               <div className="admin-settings update-settings">
