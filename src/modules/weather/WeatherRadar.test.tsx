@@ -86,3 +86,38 @@ it('keeps the map and playback controls mounted while either timeline loads', as
     vi.unstubAllGlobals();
   }
 });
+
+it('keeps frame and basemap failures inside the map through a frame retry', async () => {
+  const now = Date.now();
+  const decode = vi.fn().mockRejectedValueOnce(Error('Missing frame')).mockResolvedValue(undefined);
+  vi.useFakeTimers();
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', async () => Response.json({ status: 'ready', frames: [now - 300_000, now] }));
+  vi.stubGlobal('Image', class {
+    decode = decode;
+    removeAttribute() {}
+  });
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<WeatherRadar now={now} preferences={defaultConfiguration.regionalPreferences} />));
+    const map = container.querySelector('.weather-radar-map')!;
+    const slider = container.querySelector('input');
+    act(() => { map.querySelector('.weather-basemap')!.dispatchEvent(new Event('error')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(map.textContent).toContain('Radar basemap unavailable');
+    expect(map.textContent).toContain('The selected frame is unavailable');
+    expect(container.querySelector('.weather-radar-readout [role="status"]')).toBeNull();
+    await act(async () => map.querySelector('button')!.click());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(map.textContent).not.toContain('Retry frame');
+    expect(map.textContent).toContain('Radar basemap unavailable');
+    expect(container.querySelector('input')).toBe(slider);
+  } finally {
+    act(() => root.unmount());
+    context.mockRestore();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

@@ -49,6 +49,7 @@ function useRadarFrames(future: boolean, retry: number) {
         if (response.ok) next = await response.json() as RadarFrames;
       } catch { /* The panel supplies an unavailable state. */ }
       if (controller.signal.aborted) return;
+      if (next.status === 'ready' && !next.frames.length) next = { status: 'offline' };
       setCatalog(next);
       const delay = next.status === 'offline' ? 60_000 : 5 * 60_000;
       const nextQuarter = quarterHour - Date.now() % quarterHour;
@@ -192,7 +193,14 @@ export function WeatherRadar({ location, preferences, temperature, now, outlook,
           {displayed !== undefined && <img src={frame?.url} alt="" />}
           {!mapError && <img key={'labels' + area} className="weather-basemap" src={radarUrl + 'labels' + area} alt="" />}
           <span className="weather-radar-pin">{!future && temperature ? temperature : <MapPin size={20} aria-hidden="true" />}</span>
-          {stale && <small className="weather-radar-stale" role="status">Radar may be out of date</small>}
+          {(imageError || mapError || stale) && <div className="weather-radar-notices">
+            {stale && <small role="status">Radar may be out of date</small>}
+            {mapError && <small role="status">Radar basemap unavailable.</small>}
+            {imageError && <>
+              <small role="status">The selected frame is unavailable.</small>
+              <Button variant="quiet" onClick={() => setRetry(count => count + 1)}>Retry frame</Button>
+            </>}
+          </div>}
         </>}
       </div>
       <div className="weather-radar-slot">
@@ -205,13 +213,9 @@ export function WeatherRadar({ location, preferences, temperature, now, outlook,
         {shownTime !== undefined && <time dateTime={new Date(shownTime).toISOString()}>
           {future ? 'Forecast' : 'Observed'} · {timestamp(shownTime)}
         </time>}
-        {frames && (imageError ? <div className="weather-station-heading">
-          <p role="status">The selected frame is unavailable.</p>
-          <Button variant="quiet" onClick={() => setRetry(count => count + 1)}>Retry frame</Button>
-        </div> : displayed === undefined ? <Skeleton label="Loading radar image" rows={1} />
+        {frames && !imageError && (displayed === undefined ? <Skeleton label="Loading radar image" rows={1} />
           : future && frame?.run ? <small>Model run · {timestamp(frame.run)}</small>
           : frame?.echoes === false ? <small>No echoes in this frame</small> : null)}
-        {mapError && <p role="status">Radar basemap unavailable.</p>}
       </div>
       <div className="weather-radar-controls">
         <Button disabled={!playable} onClick={() => {

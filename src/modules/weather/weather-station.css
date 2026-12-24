@@ -417,9 +417,16 @@
   text-align: center;
   color: var(--station-muted);
 }
-.weather-radar-stale {
+.weather-radar-notices {
   position: absolute;
   inset: auto auto 8px 8px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   padding: 4px 8px;
   border-radius: 8px;
   background: var(--station-panel);
