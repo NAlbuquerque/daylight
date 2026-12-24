@@ -387,8 +387,8 @@ export function createSonos(seed: string, request = fetch) {
     recording(key: string) {
       if (!key || lastReady?.trackKey !== key) return;
       const { title, artist, playbackContext } = lastReady;
-      const album = playbackContext?.album;
-      if (title && artist && album && Math.max(title.length, artist.length, album.length) <= 256) return { title, artist, album, duration: lastReady.progress?.duration };
+      const album = playbackContext?.album ?? '';
+      if (title && artist && Math.max(title.length, artist.length, album.length) <= 256) return { title, artist, album, duration: lastReady.progress?.duration };
     },
     async queue(start: number | 'nearby' | 'current', target?: string, count = sonosQueuePageSize): Promise<SonosQueue> {
       const group = await displayedGroup(target);
@@ -512,7 +512,7 @@ export function createSonos(seed: string, request = fetch) {
         ...(mute === '0' || mute === '1' ? { muted: mute === '1' } : {}),
         transport,
         title: advertisement ? 'Advertisements' : track.find(({ name }) => name === 'title')?.text.trim() || sameSeekTrack?.title || '',
-        artist: advertisement ? '' : track.find(({ name }) => name === 'creator')?.text.trim() || sameSeekTrack?.artist || '',
+        artist: advertisement ? '' : track.find(({ name }) => name === 'creator')?.text.trim() || track.find(({ name }) => name === 'artist')?.text.trim() || sameSeekTrack?.artist || '',
         artwork: advertisement ? undefined : artworkUrl(track.find(({ name }) => name === 'albumArtURI')?.text, ip) ?? sameSeekTrack?.artwork,
       };
       return lastReady;
@@ -627,7 +627,7 @@ export function openSonosRoute(env: Record<string, string | undefined>, activity
     }
     if (request.method === 'GET' && query.has('sleeve')) {
       const track = sonos.recording(query.get('sleeve')!);
-      if (!sleeves || !track) return send(200, {});
+      if (!sleeves || !track?.album) return send(200, {});
       try { return send(200, await sleeves.lookup(track)); }
       catch { return send(503, { error: 'Sleeve unavailable.' }); }
     }
@@ -659,7 +659,7 @@ export function openSonosRoute(env: Record<string, string | undefined>, activity
       try {
         const state = await sonos.state(target, query.has('rooms'), query.has('rooms') && query.get('volumes') !== '0');
         return send(200, notes && query.has('rooms') && state.status === 'ready' && sonos.recording(state.trackKey ?? '')
-          ? { ...state, notesAvailable: true, sleeveAvailable: !!sleeves } : state);
+          ? { ...state, notesAvailable: true, sleeveAvailable: !!sleeves && !!state.playbackContext?.album } : state);
       }
       catch { return send(503, { status: 'unavailable' }); }
     }

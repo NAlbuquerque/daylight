@@ -90,3 +90,30 @@ it('records Gemini errors in the general log without including track data or cre
     }]);
   } finally { db.close(); }
 });
+
+it('searches for an albumless song and shares verified results without querying MusicBrainz', async () => {
+  const read = vi.fn();
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ query: { pages: [] } }))
+    .mockResolvedValueOnce(article()).mockResolvedValueOnce(generation(extract));
+  const lookup = linerNotes({ ...env, HOMECALENDAR_MUSICBRAINZ_CONTACT: 'test@example.org' }, request, read)!;
+  const radio = { ...track, album: '', title: track.title + ' - 2020 Remaster' };
+  expect(await lookup(radio)).toMatchObject({ note, article: track.title });
+  expect((await lookup(radio)).lookups?.[0].cached).toBe(true);
+  expect(read).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(new URL(request.mock.calls[1][0]).searchParams.get('gsrsearch')).toBe('"sade" "your love is king" song');
+});
+
+it('uses a longer artist biography when the song has no matching article', async () => {
+  const title = 'Sade (band)';
+  const bio = (text: string) => Response.json({ query: { pages: [{ ns: 0, title, extract: 'Sade are a band. ' + text }] } });
+  const detail = 'The members met in an earlier group.';
+  const request = vi.fn().mockResolvedValueOnce(bio('')).mockResolvedValueOnce(Response.json({ batchcomplete: true }))
+    .mockResolvedValueOnce(bio(detail)).mockResolvedValueOnce(Response.json({
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({
+        facts: [{ topic: 'Artist', text: detail, title, evidence: [detail] }],
+      }) }] } }],
+    }));
+  expect(await linerNotes(env, request)!(track)).toMatchObject({ note: detail, article: title });
+  expect(request).toHaveBeenCalledTimes(4);
+});

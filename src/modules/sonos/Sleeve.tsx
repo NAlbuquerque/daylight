@@ -102,8 +102,7 @@ export function SleeveDetails({ sleeve, track }: {
       view.scrollTop = (view.scrollHeight - view.clientHeight) / 2;
     }
   }, [zoom]);
-  function close() {
-    dialog.current?.close();
+  function resetReader() {
     setOpen(false);
     setZoom(false);
     setReverse(false);
@@ -111,11 +110,11 @@ export function SleeveDetails({ sleeve, track }: {
     if (paper) paper.scrollTop = 0;
   }
   return <DialogPanel ref={dialog} className="sleeve-view" aria-label={album || title}
-    data-maximized="true" data-wall-swipe="local" onCancel={close}>
+    data-maximized="true" data-wall-swipe="local" onClose={resetReader}>
     <article className="sleeve-paper" aria-label="Recording details">
       <header>
         <span><Disc3 aria-hidden="true" /> Liner Notes</span>
-        <form method="dialog" onSubmit={event => { event.preventDefault(); close(); }}>
+        <form method="dialog">
           <DialogCloseButton />
         </form>
       </header>

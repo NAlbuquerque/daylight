@@ -606,3 +606,43 @@ span.sonos-speaker-icon {
   .sonos-queue-heading { display: grid; gap: 2px; }
   .sonos-queue > header .ui-button { padding-inline: 4px; }
 }
+
+.sonos-story, .sleeve-fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.story-mark {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  inline-size: 5.2em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f0c786;
+  color: #173d3a;
+  outline: 1px solid currentColor;
+  outline-offset: -5px;
+  font: 700 var(--type-compact)/1.2 system-ui, sans-serif;
+  text-transform: uppercase;
+}
+.story-mark b { font: bold 1.75em/1 Georgia, serif; }
+.sonos-story > div { min-width: 0; }
+.sonos-story small { color: #f0c786; font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) {
+  .sonos-story-slide { animation: sonos-story-in .35s ease-out; }
+  @keyframes sonos-story-in { from { opacity: 0; transform: translateY(4px); } }
+}
+.notes-vinyl {
+  aspect-ratio: 1;
+  flex: none;
+  inline-size: 5.2em;
+  font-size: var(--type-compact);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #151515 4%, #edab71 5% 25%, transparent 26%),
+    conic-gradient(#0000, #fff3 17%, #0000 27% 50%, #fff3 67%, #0000 77%),
+    repeating-radial-gradient(circle, #121516 0 2px, #292d2d 2px 3px);
+}

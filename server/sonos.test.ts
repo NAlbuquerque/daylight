@@ -143,7 +143,7 @@ it.each([
       </ZoneGroups>]]></ZoneGroupState>`);
     if (action?.includes('#GetTransportInfo')) return soap('<CurrentTransportState>PLAYING</CurrentTransportState>');
     if (action?.includes('#GetPositionInfo')) return soap(`<TrackURI>${uri}</TrackURI><TrackMetaData><![CDATA[
-      <DIDL-Lite><item><dc:title>Track</dc:title><dc:creator>Test Artist</dc:creator><upnp:album>Test Album</upnp:album><dc:date>1995-03-01</dc:date>
+      <DIDL-Lite><item><dc:title>Track</dc:title>${serviceId === 303 ? '<upnp:artist>Test Artist</upnp:artist>' : '<dc:creator>Test Artist</dc:creator><upnp:album>Test Album</upnp:album>'}<dc:date>1995-03-01</dc:date>
       <res protocolInfo="sonos.com-http:*:${mime}:*">${uri}</res></item></DIDL-Lite>]]></TrackMetaData>`);
     if (action?.includes('#GetMediaInfo')) return hasPlaylist ? soap(`<CurrentURIMetaData><![CDATA[
       <DIDL-Lite><container><dc:title>Kitchen mix</dc:title><upnp:class>object.container.playlistContainer.#DEFAULT</upnp:class>
@@ -155,11 +155,11 @@ it.each([
   const current = await sonos.state();
   expect(sonos.recording('another-track')).toBeUndefined();
   if (current.status !== 'ready' || !current.trackKey) throw new Error('Missing track key');
-  expect(sonos.recording(current.trackKey)).toEqual({ title: 'Track', artist: 'Test Artist', album: 'Test Album' });
+  expect(sonos.recording(current.trackKey)).toEqual({ title: 'Track', artist: 'Test Artist', album: serviceId === 303 ? '' : 'Test Album' });
   expect(current).toMatchObject({
     status: 'ready',
     playbackContext: {
-      album: 'Test Album', year: '1995', service,
+      album: serviceId === 303 ? undefined : 'Test Album', year: '1995', service,
       playlist: hasPlaylist ? 'Kitchen mix' : undefined,
       quality: lossless ? 'Lossless' : undefined,
     },

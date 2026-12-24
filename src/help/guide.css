@@ -6,7 +6,6 @@
 }
 
 .system-settings[open] { display: flex; flex-direction: column; }
-.system-settings::backdrop { background: var(--scrim); }
 .server-setup, .system-settings-detail > p[role="status"] { padding: 12px 16px 16px; }
 .system-settings-detail > p[role="status"] { margin: 0; }
 .server-setup dl { margin: 0; }
@@ -134,7 +133,6 @@
 .admin-update-actions, .security-dialog form { display: flex; flex-wrap: wrap; gap: 8px; }
 .security-dialog { max-width: calc(100% - 24px); width: 420px; padding: 18px; }
 .security-dialog form > :is(h2, .edit-pin-field, p) { flex-basis: 100%; margin: 0; }
-.security-dialog::backdrop { background: var(--scrim); }
 
 .phone-console-access {
   display: flex;

@@ -297,7 +297,6 @@
   padding: clamp(14px, 3vw, 28px);
   overscroll-behavior: contain;
 }
-.wall-app-picker::backdrop { background: var(--scrim); }
 .wall-app-picker header { display: flex; align-items: center; gap: 12px; }
 .wall-app-picker h2 {
   display: flex;

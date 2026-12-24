@@ -139,15 +139,25 @@ export function musicBrainzReader(contact: string, request = fetch) {
   let next = 0;
 
   async function read<T>(path: string, retry = true): Promise<T> {
-    while (next > Date.now()) await delay(next - Date.now());
+    while (next > Date.now()) {
+      const wait = next - Date.now();
+      // Let liner notes fall through to Gemini during a longer provider outage.
+      if (wait > 4000) throw new ProviderError('MusicBrainz cooldown');
+      await delay(wait);
+    }
     next = Date.now() + 1100;
     const response = await request('https://musicbrainz.org/ws/2/' + path, {
       headers: { 'User-Agent': `Daylight/1.0 ( ${contact} )` },
       signal: AbortSignal.timeout(path.startsWith('release?') ? 12_000 : 3500),
     });
-    if (response.status === 503 && retry) {
+    if (response.status === 503 || response.status === 429) {
+      // Covers and credits share this reader and the provider's rate limit.
+      const header = response.headers.get('Retry-After')?.trim() ?? '';
+      const requested = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+      const pause = Math.max(retry ? 3000 : 12_000, requested || 0);
+      next = Math.max(next, Date.now() + pause);
       await response.body?.cancel();
-      return read<T>(path, false);
+      if (retry && pause <= 4000) return read<T>(path, false);
     }
     if (!response.ok) throw new ProviderError('HTTP ' + response.status);
     return await response.json() as T;

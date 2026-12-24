@@ -1,3 +1,4 @@
+import { dismissDialog } from '../ui/dismissDialog';
 import { useEffect, useRef, useState } from 'react';
 import { decodePhoto } from '../lib/preparePhoto';
 import { Button } from '../ui/Controls';
@@ -97,7 +98,7 @@ export function ProfileCrop({ file, finish }: { file: File; finish: (photo?: str
       </label>
     </> : <Skeleton label="Opening photo" />}
     <div className="phone-console-actions">
-      <Button onClick={() => dialog.current?.close()}>Cancel</Button>
+      <Button onClick={() => dismissDialog(dialog.current)}>Cancel</Button>
       <Button variant="primary" disabled={!image || !!error} onClick={save}>Use photo</Button>
     </div>
   </DialogPanel>;

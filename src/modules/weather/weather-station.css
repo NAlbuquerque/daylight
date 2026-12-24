@@ -322,7 +322,6 @@
   overscroll-behavior: contain;
   font-size: var(--type-body);
 }
-.weather-sheet::backdrop { background: #08162675; }
 .weather-sheet > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: clamp(14px, 3vw, 32px); }
 .weather-station .weather-sheet[data-fullscreen="true"] {
   width: 100vw;

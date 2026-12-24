@@ -218,7 +218,6 @@ dialog.ui-panel.pet-briefing:modal[data-surface="sheet"] {
   overflow-wrap: anywhere;
   box-shadow: 0 6px 32px var(--shadow);
 }
-.pet-briefing::backdrop { background: color-mix(in srgb, var(--scrim) 44%, transparent); }
 .pet-briefing form { display: flex; align-items: center; gap: 10px; }
 .pet-briefing form > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
 .pet-briefing h2 { font-size: var(--type-section-title); margin: 0; }

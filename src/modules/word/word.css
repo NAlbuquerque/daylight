@@ -37,7 +37,6 @@
 .word-actions .ui-button { position: relative; min-width: var(--touch-target); }
 .word-actions .ui-button[aria-label="Skip word"] { position: absolute; right: clamp(8px, 5cqi, 22px); }
 .word-picture { width: min(92vw, 480px); padding: 16px; }
-.word-picture::backdrop { background: var(--scrim); }
 .word-picture form { justify-content: space-between; font-size: var(--type-section-title); overflow-wrap: anywhere; }
 .word-picture figure { margin: 12px 0; }
 .word-picture figcaption { margin-top: 12px; font-size: var(--type-body); text-wrap: balance; }

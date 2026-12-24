@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { musicBrainz } from './musicbrainz.ts';
+import { musicBrainz, musicBrainzReader } from './musicbrainz.ts';
 
 const track = { title: 'Track', artist: 'Artist', album: 'Album' };
 const match = {
@@ -84,4 +84,20 @@ it('connects the songwriter and multi-instrumentalist on The Best of Sade by art
   });
   expect(request.mock.calls[1][0]).toContain('work-level-rels');
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('honors a long provider cooldown across covers and credits without blocking fallback', async () => {
+  const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '30' } }))
+    .mockResolvedValueOnce(Response.json({ count: 0, recordings: [] }));
+  const read = musicBrainzReader('test@example.org', request);
+  vi.useFakeTimers();
+  try {
+    await expect(read('release?')).rejects.toThrow();
+    vi.advanceTimersByTime(15_000);
+    await expect(read('recording?')).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(15_000);
+    await expect(read('recording?')).resolves.toMatchObject({ count: 0 });
+    expect(request).toHaveBeenCalledTimes(2);
+  } finally { vi.useRealTimers(); }
 });

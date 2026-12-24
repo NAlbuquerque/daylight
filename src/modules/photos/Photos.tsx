@@ -1,3 +1,4 @@
+import { dismissDialog } from '../../ui/dismissDialog';
 import { Skeleton } from '../../ui/Skeleton';
 import { ArrowLeft, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -57,8 +58,13 @@ function Gallery({ addresses, library, pending, error, setRemoved }: Props) {
         {!addresses?.length && <PhotoUpload compact />}
       </div>}
     </div>
-    <dialog ref={viewer} className="photo-viewer" aria-label="Full-screen photo" onClose={() => select(undefined)}>
-      <button aria-label="Return to photo grid" onClick={() => viewer.current?.close()}>
+    <dialog ref={viewer} className="photo-viewer" aria-label="Full-screen photo" onClose={() => select(undefined)}
+      onCancel={event => {
+        if (!event.cancelable) return;
+        event.preventDefault();
+        dismissDialog(event.currentTarget);
+      }}>
+      <button aria-label="Return to photo grid" onClick={() => dismissDialog(viewer.current)}>
         {selected && <img src={photosEndpoint + '/' + selected} alt="Selected photo" />}
       </button>
     </dialog>

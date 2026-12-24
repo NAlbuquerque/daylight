@@ -14,6 +14,7 @@ import { Weather } from '../modules/weather/Weather';
 import { TimeWeather } from '../modules/weather/TimeWeather';
 import { Sonos, SonosCard } from '../modules/sonos/Sonos';
 import { TensionSlider } from '../ui/TensionSlider';
+import { LinerNotes } from '../modules/sonos/LinerNotes';
 import { SonosQueue } from '../modules/sonos/SonosQueue';
 import { Favorites } from '../modules/sonos/Favorites';
 import { installDragScroll } from '../ui/dragScroll';
@@ -2142,10 +2143,16 @@ it.each(['Pick up sleeve for Album', 'Open album and song details'])('shows artw
   expect(dialog.textContent).toContain('Produced by Sam');
   expect(dialog.textContent).toContain('12 weeks');
   expect(dialog.querySelector('[data-zoom="true"] [data-back="true"]')).toBeTruthy();
-  dialog.close = () => { dialog.open = false; };
+  dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new Event('close')); };
+  let finishFade!: () => void;
+  const finished = new Promise<void>(resolve => { finishFade = resolve; });
+  Object.defineProperty(dialog, 'getAnimations', { value: () => [{ transitionProperty: 'opacity', finished }] });
   const dismiss = dialog.querySelector<HTMLButtonElement>('header .ui-dialog-close')!;
   expect(dismiss.getAttribute('aria-label')).toBe('Close');
   await act(async () => dismiss.click());
+  expect(dialog.open).toBe(true);
+  expect(dialog.querySelector('[data-zoom="true"] [data-back="true"]')).toBeTruthy();
+  await act(async () => finishFade());
   expect(dialog.open).toBe(false);
   await click(entry);
   expect(dialog.querySelector('[data-zoom="false"] [data-back="false"]')).toBeTruthy();
@@ -2175,7 +2182,7 @@ it('opens song details from the notes card without a sleeve or album, then close
 it('opens and closes details during slow lookups and reuses only completed stories for the same track', async () => {
   const { showModal, close } = HTMLDialogElement.prototype;
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
   onTestFinished(() => { Object.assign(HTMLDialogElement.prototype, { showModal, close }); });
 
   let resolveCredits!: (response: Response) => void;
@@ -2221,4 +2228,24 @@ it('opens and closes details during slow lookups and reuses only completed stori
   await render('two');
   expect(dialog()?.textContent).not.toContain('First story');
   expect(reads).toHaveLength(3);
+});
+
+it('rotates sourced stories with playback and distinguishes a peak from weeks at a position', async () => {
+  const render = (elapsed: number) => act(async () => root.render(<LinerNotes
+    track={{ status: 'ready', rooms: [], title: 'Song', artist: 'Singer', transport: 'PLAYING', progress: { elapsed, duration: 180 } }}
+    notes={{ facts: [
+      { topic: 'Charts', article: 'Song', text: 'The single peaked at number 6 on the UK chart.' },
+      { topic: 'Charts', article: 'Song', text: 'It spent 12 weeks at number 6.' },
+      { topic: 'Charts', article: 'Song', text: 'It charted for 24 weeks.' },
+    ] }} />));
+  const mark = () => container.querySelector('.story-mark')?.textContent;
+  await render(0);
+  expect(mark()).toBe('#6Peak');
+  await render(18);
+  expect(mark()).toBe('');
+  expect(container.textContent).toContain('12 weeks at number 6');
+  await render(36);
+  expect(mark()).toBe('24Weeks');
+  await render(54);
+  expect(mark()).toBe('#6Peak');
 });

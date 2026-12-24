@@ -9,7 +9,8 @@ body, dialog {
 }
 
 :root {
-  color-scheme: light dark;
+  --app-color-scheme: light dark;
+  color-scheme: var(--app-color-scheme);
   --base-text-scale: 1.1;
   --text-size-preference: 1;
   --device-text-scale: calc(var(--base-text-scale) * var(--text-size-preference));
@@ -42,7 +43,7 @@ body, dialog {
   --line: light-dark(#d5dce7, #3b4658);
   --line-subtle: light-dark(#e7ebf1, #2c3543);
   --bezel: light-dark(#292925, #090b0f);
-  --scrim: light-dark(#20202a73, #050609a8);
+  --scrim: light-dark(#20202a80, #050609b3);
   --shadow: light-dark(#0002, #0007);
   --modal-shadow: 0 28px 80px light-dark(#0006, #000c), 0 8px 24px light-dark(#0003, #0008);
   --clock-surface: light-dark(#eef2ff, #242e4b);
@@ -125,8 +126,8 @@ body, dialog {
 :root[data-text-size="extra-large"] { --text-size-preference: 1.3; }
 :root[data-text-size="xx-large"] { --text-size-preference: 1.5; }
 
-:root[data-appearance="light"] { color-scheme: light; }
-:root[data-appearance="dark"] { color-scheme: dark; }
+:root[data-appearance="light"] { --app-color-scheme: light; }
+:root[data-appearance="dark"] { --app-color-scheme: dark; }
 a { color: var(--accent); }
 
 /* Keep the gutter stable and reset the inherited color on nested scroll areas. */
@@ -223,6 +224,36 @@ a { color: var(--accent); }
   color: var(--text);
 }
 .ui-panel[data-surface="sheet"] { border-radius: 20px; }
+/* Keep the backdrop in the app theme even for dark surfaces like the Sonos sleeve. */
+dialog:modal::backdrop {
+  color-scheme: var(--app-color-scheme);
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  dialog:modal::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog:modal { transition: opacity 240ms linear; }
+  dialog:modal::backdrop { transition: opacity 350ms ease-in; }
+
+  @starting-style {
+    dialog:modal, dialog:modal::backdrop { opacity: 0; }
+  }
+
+  dialog:modal:is([data-dismissing], [data-closing]),
+  dialog:modal:is([data-dismissing], [data-closing])::backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease-out;
+  }
+}
+
 dialog.ui-panel:modal { box-shadow: var(--modal-shadow); }
 dialog.ui-panel:modal:not([data-maximized="true"]) {
   --dialog-anchor: 34dvh;

@@ -4,13 +4,15 @@ import type { RecordingNotes, SonosState } from './types';
 
 export function useRecordingNotes(track?: Extract<SonosState, { status: 'ready' }>, expanded = false) {
   const active = useWallPageActive();
-  const key = track?.notesAvailable ? track.trackKey : undefined;
+  const id = track?.notesAvailable ? track.trackKey : undefined;
+  // A station can keep the same transport URI across songs.
+  const key = id && JSON.stringify([id, track?.artist, track?.title, track?.playbackContext?.album]);
   const [result, setResult] = useState<{ key: string; notes: RecordingNotes; complete: boolean }>();
   const cached = expanded && result?.key === key && result?.complete;
   useEffect(() => {
-    if (!active || !key || cached) return;
+    if (!active || !id || !key || cached) return;
     const controller = new AbortController();
-    const url = '/api/sonos?' + new URLSearchParams({ notes: key, ...(expanded && { expanded: '1' }) });
+    const url = '/api/sonos?' + new URLSearchParams({ notes: id, ...(expanded && { expanded: '1' }) });
     let timer: ReturnType<typeof setTimeout>;
     async function load(trackKey: string, retry: boolean) {
       let notes: RecordingNotes;
@@ -32,7 +34,7 @@ export function useRecordingNotes(track?: Extract<SonosState, { status: 'ready' 
     }
     void load(key, true);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [active, key, expanded, cached]);
+  }, [active, id, key, expanded, cached]);
 
   return result?.key === key ? result?.notes : undefined;
 }

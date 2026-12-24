@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { RecordingNotes, SonosState } from './types';
 import { Skeleton } from '../../ui/Skeleton';
+import { StoryMark, storyTitles } from './StoryMark';
 import { recordingCredit } from './useRecordingNotes';
 
 function printedDate(value: string) {
@@ -22,6 +23,10 @@ export function RecordingBooklet({ track, notes, archived, zoom, children }: {
   const credits = [...(notes?.credits ?? []), ...(notes?.additionalCredits ?? [])];
   const { album, playlist, year, service, quality } = track.playbackContext ?? {};
   const duration = track.progress?.duration;
+  const milestones = [
+    ...(notes?.dates ?? []),
+    ...(notes?.year ? [{ role: 'First released', begin: notes.released ?? notes.year, end: undefined }] : []),
+  ].sort((a, b) => a.begin.localeCompare(b.begin));
   const playback = [service, quality, duration && `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`]
     .filter(Boolean).join(', ');
   const articles = new Set([notes?.article, ...facts.map(fact => fact.article)].filter(Boolean));
@@ -39,23 +44,27 @@ export function RecordingBooklet({ track, notes, archived, zoom, children }: {
         {lead && <p className="sleeve-lead">{lead}</p>}
         <dl>
           {album && (!track.title || album === track.title) && year && <div><dt>Album year</dt><dd>{year}</dd></div>}
-          {notes?.dates?.map(({ role, begin, end }) => <div key={role + begin + end}>
-            <dt>{role}</dt><dd>{printedDate(begin)}{end && ` – ${printedDate(end)}`}</dd>
-          </div>)}
-          {notes?.year && <div><dt>First released</dt><dd>{printedDate(notes.released ?? notes.year)}</dd></div>}
           {playlist && playlist !== album && <div><dt>Playlist</dt><dd>{playlist}</dd></div>}
           {playback && <div><dt>Playback</dt><dd>{playback}</dd></div>}
           {!!credits.length && <div><dt>Recording credits</dt><dd>{credits.join(', ')}</dd></div>}
         </dl>
       </div>
     </div>
+    {!!milestones.length && <ol className="sleeve-timeline" aria-label="Recording timeline">
+      {milestones.map(({ role, begin, end }) => <li key={role + begin + end}>
+        <span>{role}</span>
+        <strong>{printedDate(begin)}{end && ` – ${printedDate(end)}`}</strong>
+      </li>)}
+    </ol>}
     {!!facts.length && <div className="sleeve-columns">
       {(['Behind the music', 'Artist', 'Charts'] as const).map(topic => {
         const items = facts.filter(fact => fact.topic === topic);
         if (!items.length) return null;
         return <section key={topic}>
-          <h3>{topic === 'Artist' ? 'About the artist' : topic === 'Charts' ? 'Chart history' : topic}</h3>
-          {items.map(({ text }) => <p key={text}>{text}</p>)}
+          <h3>{storyTitles[topic]}</h3>
+          {items.map(fact => <div className="sleeve-fact" key={fact.text}>
+            <StoryMark fact={fact} /><p>{fact.text}</p>
+          </div>)}
         </section>;
       })}
     </div>}
