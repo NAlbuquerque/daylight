@@ -20,6 +20,7 @@ export interface TodayEvent {
   startsAt: string;
   endsAt?: string;
   alertAt?: string;
+  persistent?: boolean;
   title: string;
   allDay?: boolean;
   location?: string;
@@ -48,7 +49,16 @@ export interface WeekAhead {
   unavailable?: readonly string[];
 }
 
+export interface CalendarReminder {
+  id: string;
+  calendar: string;
+  title: string;
+  startsAt: string;
+  alertAt: string;
+}
+
 export interface CalendarSnapshot {
+  reminders?: CalendarReminder[];
   family?: (FamilyMember & { ids: string[] })[];
   refreshFailed?: boolean;
   calendars: CalendarInfo[];

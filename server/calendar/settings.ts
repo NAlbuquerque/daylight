@@ -1,24 +1,27 @@
+import type { AlertModes } from './reminders.ts';
 import { parseProfiles } from './family.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { calendarPreference, countdownCalendarMode, type CalendarInfo } from '../../src/modules/today/events.ts';
-import { countdownCalendarModes, type CalendarPreference, type CalendarOption, type CalendarSettingsSnapshot } from '../../src/modules/today/settings.ts';
+import { countdownCalendarModes, persistentAlertModes, type CalendarPreference, type CalendarOption, type CalendarSettingsSnapshot } from '../../src/modules/today/settings.ts';
 import type { openLayout } from '../layout.ts';
 import { onThisDevice, sameDaylightOrigin } from '../device-access.ts';
 import { iCloudConnection, type ICloudEnvironment } from './icloud.ts';
 import { openCalendarRoute } from './route.ts';
 
+const reminderPath = '/api/calendar-reminders';
 const familyPath = '/api/family';
 const settingsPath = '/api/calendar-settings';
 export function handlesCalendar(path?: string) {
-  return path === familyPath || path === settingsPath || path === '/api/calendars' || path === '/api/calendar-travel';
+  return path === reminderPath || path === familyPath || path === settingsPath || path === '/api/calendars' || path === '/api/calendar-travel';
 }
 
-type CalendarSelection = Pick<CalendarOption, 'id' | 'showInCalendar' | 'countdown' | 'meals'>;
+type CalendarSelection = Pick<CalendarOption, 'id' | 'showInCalendar' | 'countdown' | 'meals' | 'persistentAlerts'>;
 
 function isSelection(value: unknown): value is CalendarSelection {
   if (!value || typeof value !== 'object') return false;
-  const { id, showInCalendar, countdown, meals } = value as CalendarSelection;
+  const { id, showInCalendar, countdown, meals, persistentAlerts } = value as CalendarSelection;
   return typeof id === 'string' && /^source-[0-9a-f]{24}$/.test(id)
+    && (persistentAlerts === undefined || persistentAlertModes.includes(persistentAlerts))
     && (meals === undefined || typeof meals === 'boolean')
     && typeof showInCalendar === 'boolean' && countdownCalendarModes.includes(countdown);
 }
@@ -33,6 +36,19 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
     if (!connection) return [];
     return layout.calendarSources(connection.account) ?? connection.initialNames;
   }
+
+  function alertModes(): AlertModes {
+    const settings = layout.snapshot().configuration.moduleSettings.agenda;
+    const modes: AlertModes = new Map();
+    for (const calendar of connection?.describe(connectedNames()) ?? []) {
+      const preference = calendarPreference(calendar, settings);
+      if (preference.enabled && preference.persistentAlerts && preference.persistentAlerts !== 'off') {
+        modes.set(calendar.id, preference.persistentAlerts);
+      }
+    }
+    return modes;
+  }
+  layout.reminders.restrict(alertModes());
 
   type Discovery = { calendars: CalendarInfo[]; available: boolean };
   async function discover(refresh: boolean): Promise<Discovery> {
@@ -56,6 +72,7 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
       const preference = calendarPreference(calendar, configuration.moduleSettings.agenda);
       return {
         id, label, connected: isConnected,
+        persistentAlerts: isConnected ? preference.persistentAlerts ?? 'off' : 'off',
         meals: isConnected && !!preference.meals,
         showInCalendar: isConnected && preference.enabled,
         countdown: isConnected ? countdownCalendarMode(preference, label === legacyCountdown) : 'off' as const,
@@ -150,6 +167,7 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
         ...calendarPreference(calendar, agenda),
         enabled: selection.showInCalendar,
         countdown: selection.countdown,
+        persistentAlerts: selection.persistentAlerts ?? agenda.calendarPreferences?.[calendar.id]?.persistentAlerts,
         meals: selection.meals ?? agenda.calendarPreferences?.[calendar.id]?.meals,
       };
     }
@@ -159,11 +177,26 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
       if (!preferences[id] && previous?.meals) preferences[id] = { ...previous, meals: false };
     }
     if (!layout.saveCalendarSettings(connection.account, names, preferences, revision)) return conflict();
+    layout.reminders.restrict(alertModes());
     return send(200, snapshot(discovery));
   }
 
   return async (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?')[0];
+    if (path === reminderPath) {
+      response.setHeader('Cache-Control', 'no-store');
+      if (request.method !== 'POST') return response.writeHead(405, { Allow: 'POST' }).end();
+      if (!onThisDevice(request, 'x-daylight-calendar') || !sameDaylightOrigin(request)) return response.writeHead(403).end();
+      const id = new URLSearchParams(request.url?.split('?')[1]).get('id');
+      if (!id || !/^[a-f0-9]{64}$/.test(id)) return response.writeHead(400).end();
+      try {
+        layout.reminders.dismiss(id);
+        response.writeHead(204).end();
+      } catch {
+        response.writeHead(503).end();
+      }
+      return;
+    }
     if (path === settingsPath || path === familyPath) {
       try {
         return await manage(request, response);
@@ -183,8 +216,12 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
     const key = JSON.stringify(names);
     if (!live || live.key !== key) {
       live = { key, handle: openCalendarRoute(env, layout.snapshot, layout.activity, connection?.source(names),
-        () => layout.familySnapshot().profiles) };
+        () => layout.familySnapshot().profiles, { store: layout.reminders, alertModes }) };
     }
-    return live.handle(request, response);
+    try {
+      return await live.handle(request, response);
+    } catch {
+      response.writeHead(503).end();
+    }
   };
 }

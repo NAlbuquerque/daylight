@@ -12,9 +12,13 @@ type TodayEventLimit = (typeof todayEventLimits)[number];
 export interface CalendarPreference {
   enabled: boolean;
   color: string;
+  persistentAlerts?: PersistentAlertMode;
   countdown?: CountdownCalendarMode;
   meals?: boolean;
 }
+
+export const persistentAlertModes = ['off', 'marked', 'all'] as const;
+export type PersistentAlertMode = (typeof persistentAlertModes)[number];
 
 export const countdownCalendarModes = ['off', 'marked', 'all'] as const;
 export type CountdownCalendarMode = (typeof countdownCalendarModes)[number];
@@ -25,6 +29,7 @@ export interface CalendarOption {
   connected: boolean;
   showInCalendar: boolean;
   meals?: boolean;
+  persistentAlerts?: PersistentAlertMode;
   countdown: CountdownCalendarMode;
 }
 
@@ -86,5 +91,6 @@ function isCalendarPreferences(value: unknown): value is Record<string, Calendar
       (todayCalendarIds.some((calendar) => calendar === id) || /^source-[0-9a-f]{24}$/.test(id))
       && entry && typeof entry === 'object' && typeof entry.enabled === 'boolean' && isCalendarColor(entry.color)
       && (entry.meals === undefined || typeof entry.meals === 'boolean')
+      && (entry.persistentAlerts === undefined || persistentAlertModes.includes(entry.persistentAlerts))
       && (entry.countdown === undefined || countdownCalendarModes.includes(entry.countdown)));
 }

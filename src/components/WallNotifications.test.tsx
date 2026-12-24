@@ -190,3 +190,52 @@ it('opens delivery alerts once, updates artwork without restarting the ten secon
   expect(onCamera).toHaveBeenCalledOnce();
   expect(host.textContent).toBe('');
 });
+
+it('keeps overdue occurrences and new arrivals independently actionable without duplicating normal alerts', async () => {
+  const dismiss = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+  const make = (id: string, day: string) => ({
+    id, title: 'Recycling', calendar: 'home', startsAt: day, alertAt: day + 'T12:00:00Z',
+  });
+  const pending = [make('a', '2026-12-09'), make('b', '2026-12-16'), make('c', '2026-12-17')];
+  const render = (reminders: typeof pending) => act(() => root.render(<WallNotifications {...props}
+    delivery={{ at: Date.now(), notice: Date.now(), image: false }} dismissReminder={dismiss}
+    calendar={{ calendars: [{ id: 'home', label: 'Home', color: '#ffffff' }], reminders,
+      data: { status: 'ready', events: [{ ...pending[2], allDay: true, persistent: true }] } }} />));
+  render(pending);
+  expect(host.textContent).toContain('Package delivered');
+  expect(host.textContent).toContain('View all (4)');
+  expect(host.textContent).not.toContain('Calendar');
+  const button = () => host.querySelector<HTMLButtonElement>('.notice-pending button')!;
+  const first = button();
+  gesture(first.closest('article')!, 130, 0);
+  expect(dismiss).not.toHaveBeenCalled();
+  act(() => host.querySelector<HTMLButtonElement>('.notice-toggle')!.click());
+  expect(host.querySelectorAll('.notice-pending')).toHaveLength(3);
+  render([...pending, { ...make('d', '2026-12-18'), alertAt: '2026-12-17T14:55:00Z' }]);
+  expect(button()).toBe(first);
+  await act(async () => first.click());
+  expect(dismiss).toHaveBeenCalledWith('c');
+  expect(first.textContent).toBe('Retry');
+  await act(async () => first.click());
+  expect(dismiss).toHaveBeenCalledTimes(2);
+  render(pending.slice(0, 2));
+  expect(host.querySelectorAll('.notice-pending')).toHaveLength(2);
+  expect(host.textContent).toContain('Dec 9');
+});
+
+it('starts an upcoming persistent reminder on time and retains it across midnight and temporary alert expiry', () => {
+  const now = Date.now();
+  const dialog = document.createElement('dialog');
+  const calendar: CalendarSnapshot = { calendars: [], data: { status: 'ready', events: [], unavailable: ['home'] },
+    reminders: [{ id: 'id', title: 'Trash', calendar: 'home', startsAt: '2026-12-17', alertAt: new Date(now + 5000).toISOString() }] };
+  act(() => root.render(<WallNotifications {...props} calendar={calendar} overlayHost={dialog}
+    delivery={{ at: now, notice: now, image: false }} />));
+  expect(dialog.textContent).not.toContain('Trash');
+  act(() => vi.advanceTimersByTime(5000));
+  expect(dialog.textContent).toContain('Trash');
+  expect(dialog.textContent).toContain('Package delivered');
+  act(() => vi.advanceTimersByTime(86400000));
+  expect(dialog.textContent).not.toContain('Package delivered');
+  expect(dialog.textContent).toContain('Trash');
+  expect(dialog.textContent).toContain('Last known');
+});

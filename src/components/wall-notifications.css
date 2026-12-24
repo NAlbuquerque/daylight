@@ -5,11 +5,47 @@
   right: var(--wall-app-inset-right);
   width: min(420px, calc(100% - var(--wall-app-inset-right) - var(--wall-app-inset-left)));
   max-height: 45dvh;
-  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
   padding: 8px;
+  pointer-events: none;
+}
+
+.wall-notifications .notice-toggle {
+  pointer-events: auto;
+  align-self: end;
+  flex: none;
+  margin-bottom: 8px;
+  background: var(--overlay);
+  box-shadow: 0 3px 9px var(--shadow);
+}
+
+.wall-notifications .notice-list {
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  pointer-events: none;
+}
+
+.wall-notifications[data-expanded="true"] .notice-list {
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+
+.wall-notifications .notice-pending {
+  border-inline-start: 4px solid var(--accent);
+  padding-inline: 12px;
+  gap: 10px;
+}
+
+.wall-notifications .notice-pending > svg { color: var(--accent); }
+.wall-notifications[data-expanded="false"]:has(.notice-toggle) article :is(b, span:not(.notice-icon)) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.wall-notifications article div {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .wall-notifications article {

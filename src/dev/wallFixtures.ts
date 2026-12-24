@@ -75,7 +75,7 @@ export function wallCalendar(scenario: WallScenarios['calendar'], query: URLSear
       ...event, id: `${day}-${event.id}`, startsAt: dateTime(day, event.startsAt.slice(11, 16)),
     }));
   }
-  const alerts = scenario === 'alerts';
+  const alerts = scenario === 'alerts' || scenario === 'pending';
   const travelStart = now + (alerts ? 36 * 60_000 : hour);
   const recycling: TodayEvent = { id: 'mock-bins', calendar: 'family', title: 'Recycling Day', allDay: true,
     startsAt: date.toString(), alertAt: new Date(now).toISOString() };
@@ -84,11 +84,18 @@ export function wallCalendar(scenario: WallScenarios['calendar'], query: URLSear
   const days = scenario === 'busy' || scenario === 'family' ? 1 : 2;
   const events = scenario === 'empty' ? [] : weekOf || month
     ? Array.from({ length: month ? start.daysInMonth : 7 }, (_, index) => index % days === 0 ? sampleDay(start.add({ days: index })) : []).flat()
-    : alerts ? [recycling, travel] : scenario === 'travel' ? [travel] : sampleDay(start);
+    : alerts ? [{ ...recycling, title: scenario === 'pending' ? 'School concert' : recycling.title }, travel] : scenario === 'travel' ? [travel] : sampleDay(start);
   const tomorrow = date.add({ days: 1 });
   const birthday = { id: 'mock-birthday', calendar: 'family', title: 'Alex’s birthday', startsAt: date.add({ days: 4 }).toString(), eventType: 'Birthday' } as const;
   return {
     calendars, data: { status: 'ready', events, unavailable },
+    reminders: scenario === 'pending' && query.has('week') ? [
+      'Recycling Day', 'Trash collection', 'Water plants', 'Return library books', 'Pack gym bag',
+      'Pick up dry cleaning', 'Bring snacks', 'Change air filter', 'Charge bike lights', 'Recycling Day',
+    ].map((title, index) => ({
+      id: 'mock-reminder-' + index, title, calendar: 'family',
+      startsAt: date.subtract({ days: index }).toString(), alertAt: new Date(now - index * hour).toISOString(),
+    })) : undefined,
     travelCalendars: alerts || scenario === 'travel' ? ['sports'] : [],
     week: query.has('week') ? { fromDate: tomorrow.toString(), events: scenario === 'empty' ? [] : sampleDay(tomorrow), unavailable } : undefined,
     upcoming: query.has('upcoming') ? { status: 'ready', events: scenario === 'empty' ? [] : [birthday] } : undefined,

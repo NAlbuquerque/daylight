@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { deliveryImage } from '../modules/home/camera';
 import type { Delivery } from '../modules/home/types';
 import { type PointerEvent, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { CalendarDays, Car, Music2, Package, X, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Car, Music2, Package, Pin, X, type LucideIcon } from 'lucide-react';
 import { Temporal } from 'temporal-polyfill';
 import type { RegionalPreferences } from '../domain/dashboard';
 import { formatTime } from '../lib/format';
@@ -28,6 +28,7 @@ interface Sources {
   overlayHost?: HTMLDialogElement | null;
   durationMs?: number;
   persist?: boolean;
+  dismissReminder?: (id: string) => Promise<void>;
   delivery?: Delivery | null;
   onCamera?: () => void;
   preferences: RegionalPreferences;
@@ -69,12 +70,24 @@ function calendarNotices({ calendar, preferences, travel, travelEnabled }: Omit<
     const stale = calendar.refreshFailed || calendar.data.unavailable?.includes(event.calendar);
     const detail = [day, event.allDay ? 'All day' : formatTime(date, preferences), stale && 'Last known'].filter(Boolean).join(' · ');
     const common = { title: event.title, detail, until };
-    if (event.alertAt) notices.push({ ...common, id: 'alarm-' + event.id, icon: CalendarDays,
+    if (event.alertAt && !event.persistent) notices.push({ ...common, id: 'alarm-' + event.id, icon: CalendarDays,
       label: 'Calendar', at: Date.parse(event.alertAt) });
     // Once triggered, keep the departure visible through the event, even when
     // the route query advances to another destination.
     if (leave) notices.push({ ...common, id: leaveId, icon: Car, label: 'Time to leave',
       at: leaveAt });
+  }
+  for (const reminder of calendar.reminders ?? []) {
+    const { id, startsAt, title, alertAt } = reminder;
+    const source = calendar.calendars.find(item => item.id === reminder.calendar);
+    const allDay = startsAt.length === 10;
+    const date = allDay ? new Date(Temporal.PlainDate.from(startsAt).toZonedDateTime(timeZone).epochMilliseconds)
+      : new Date(startsAt);
+    const day = date.toLocaleDateString(locale, { timeZone, weekday: 'short', month: 'short', day: 'numeric' });
+    const stale = calendar.refreshFailed || calendar.data.unavailable?.includes(reminder.calendar);
+    notices.push({ id: 'pinned-' + id, icon: Pin, label: 'Until dismissed', title,
+      at: Date.parse(alertAt), until: Infinity,
+      detail: [source?.label, day, !allDay && formatTime(date, preferences), stale && 'Last known'].filter(Boolean).join(' · ') });
   }
   return notices;
 }
@@ -170,6 +183,35 @@ function NoticeCard({ notice, exiting, dismiss, remove }: {
   </div>;
 }
 
+function PendingCard({ notice, dismiss }: { notice: Notice; dismiss: Sources['dismissReminder'] }) {
+  const [status, setStatus] = useState<'ready' | 'saving' | 'failed'>('ready');
+  async function save() {
+    if (!dismiss || status === 'saving') return;
+    setStatus('saving');
+    try {
+      await dismiss(notice.id.slice('pinned-'.length));
+    } catch {
+      setStatus('failed');
+    }
+  }
+  return <article className="notice-pending">
+    <Pin size={23} aria-hidden="true" />
+    <div><strong>{notice.label}</strong><b>{notice.title}</b><span>{notice.detail}</span>
+      {status === 'failed' && <span role="alert">Couldn’t save. Try again.</span>}
+    </div>
+    <Button variant="soft" disabled={status === 'saving'} aria-label={`Dismiss ${notice.title}, ${notice.detail}`}
+      onClick={() => void save()}>{status === 'saving' ? 'Saving…' : status === 'failed' ? 'Retry' : 'Dismiss'}</Button>
+  </article>;
+}
+
+function priority(notice: Notice) {
+  if (notice.id.startsWith('leave-')) return 0;
+  if (notice.id.startsWith('package-')) return 1;
+  if (notice.id.startsWith('alarm-')) return 2;
+  if (notice.id.startsWith('track-')) return 3;
+  return 4;
+}
+
 export function WallNotifications(props: Sources) {
   const track = useTrackNotice(props.sonos, props.durationMs);
   const [history, setHistory] = useState<History>(() => props.persist === false ? {} : readHistory());
@@ -186,7 +228,28 @@ export function WallNotifications(props: Sources) {
     artwork: delivery.image ? deliveryImage(delivery.at) : undefined,
   } : undefined, [delivery, onCamera, preferences, props.durationMs]);
   const notices = [...(parcel ? [parcel] : []), ...(track ? [track] : []), ...reminders];
-  const active = notices.filter(({ id, at, until }) => !history[id]?.dismissed && at <= now && now < until);
+  const [expanded, setExpanded] = useState<string[]>();
+  const live = notices.filter(({ id, at, until }) => !history[id]?.dismissed && at <= now && now < until)
+    .sort((a, b) => priority(a) - priority(b) || b.at - a.at || a.id.localeCompare(b.id));
+  const pinned = live.filter(notice => notice.id.startsWith('pinned-'));
+  const active = live.filter(notice => !notice.id.startsWith('pinned-'));
+  const [height, setHeight] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const resize = () => setHeight(window.innerHeight);
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+  // Budget for the toggle and touch-sized cards inside the 45dvh stack.
+  const pinnedLimit = height < 1050 ? 1 : 2;
+  const capacity = Math.max(2, Math.floor((height * 0.45 - 72) / 132));
+  const limit = Math.min(4, capacity - Math.min(pinned.length, pinnedLimit));
+  const overflow = active.length > limit || pinned.length > pinnedLimit;
+  if (expanded) {
+    const ids = new Set(live.map(item => item.id));
+    const retainedIds = expanded.filter(id => ids.delete(id));
+    if (!live.length) setExpanded(undefined);
+    else if (ids.size || retainedIds.length !== expanded.length) setExpanded([...retainedIds, ...ids]);
+  }
   const next = notices.reduce((time, { at, until }) => Math.min(time,
     at > now ? at : Infinity, until > now ? until : Infinity), Infinity);
 
@@ -216,8 +279,9 @@ export function WallNotifications(props: Sources) {
   }, [history, props.persist]);
 
   // Keep departing cards in their original slots while the stack closes up.
-  const [retained, setRetained] = useState(active);
-  const rows = [...active];
+  const shown = expanded ? active : active.slice(0, limit);
+  const [retained, setRetained] = useState(shown);
+  const rows = [...shown];
   const exiting = new Set<string>();
   if (window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
     retained.forEach((notice, index) => {
@@ -232,10 +296,24 @@ export function WallNotifications(props: Sources) {
     setRetained(rows);
   }
 
-  const stack = <aside className="wall-notifications" aria-label="Notifications" aria-live="polite" aria-relevant="additions">
-    {rows.map((notice) => <NoticeCard key={notice.id} notice={notice} exiting={exiting.has(notice.id)}
-      dismiss={() => remember(notice.id, notice.until, true)}
-      remove={() => setRetained((current) => current.filter(({ id }) => id !== notice.id))} />)}
+  // Keep existing targets stationary while the list is open. Append new arrivals
+  // instead of inserting them above the item being read or dismissed.
+  const ordered = expanded && new Map(expanded.map((id, index) => [id, index]));
+  const visible = ordered
+    ? [...rows, ...pinned].sort((a, b) => (ordered.get(a.id) ?? Infinity) - (ordered.get(b.id) ?? Infinity))
+    : [...rows, ...pinned.slice(0, pinnedLimit)];
+  const stack = <aside className="wall-notifications" aria-label="Notifications" data-expanded={!!expanded}>
+    {(overflow || expanded) && <Button className="notice-toggle" aria-expanded={!!expanded}
+      onClick={() => setExpanded(expanded ? undefined : live.map(item => item.id))}>
+      {expanded ? 'Show fewer' : 'View all'} ({live.length})
+    </Button>}
+    <div className="notice-list" aria-live="polite" aria-relevant="additions">
+      {visible.map((notice) => notice.id.startsWith('pinned-')
+        ? <PendingCard key={notice.id} notice={notice} dismiss={props.dismissReminder} />
+        : <NoticeCard key={notice.id} notice={notice} exiting={exiting.has(notice.id)}
+          dismiss={() => remember(notice.id, notice.until, true)}
+          remove={() => setRetained((current) => current.filter(({ id }) => id !== notice.id))} />)}
+    </div>
   </aside>;
   return props.overlayHost ? createPortal(stack, props.overlayHost) : stack;
 }

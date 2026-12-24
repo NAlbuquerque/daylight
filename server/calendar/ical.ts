@@ -1,13 +1,24 @@
 import { rememberInvitees } from './family.ts';
 import { createHash } from 'node:crypto';
-import { expandRecurringEvent, sync, type VAlarm } from 'node-ical';
+import { expandRecurringEvent, sync, type VAlarm, type VEvent } from 'node-ical';
 import { Temporal } from 'temporal-polyfill';
 import type { TodayEvent } from '../../src/modules/today/events.ts';
 import type { CalendarDay } from './source.ts';
 
+// Metadata for the Pi only. Never serialize event notes or provider UIDs.
+export const alarmMetadata = new WeakMap<TodayEvent, { key: string; marked: boolean; startsAt: string }>();
+
 function calendarText(value: unknown) {
   const text = typeof value === 'object' && value !== null && 'val' in value ? value.val : value;
   return typeof text === 'string' ? text.trim() : undefined;
+}
+
+// node-ical puts Apple alarms with a UID directly under that key on the
+// event. Only alarms without a UID land in the alarms array.
+function eventAlarms(event: VEvent) {
+  const keyed = Object.values<unknown>(event).filter((value): value is VAlarm =>
+    typeof value === 'object' && value !== null && 'type' in value && value.type === 'VALARM');
+  return keyed.length ? [...event.alarms ?? [], ...keyed] : event.alarms;
 }
 
 // One persistent reminder per occurrence, starting with its first display or audio alarm.
@@ -49,6 +60,7 @@ export function readICalendar(input: string, calendar: string, day: CalendarDay)
       to: new Date(end.getTime() - 1),
       expandOngoing: day.includeOngoing,
     });
+    const baseAlarms = eventAlarms(item);
     for (const instance of instances) {
       if (instance.event.status?.toUpperCase() === 'CANCELLED'
         || (instance.start < from && instance.end <= from)) continue;
@@ -57,7 +69,7 @@ export function readICalendar(input: string, calendar: string, day: CalendarDay)
       const startsAt = instance.isFullDay ? start < dayStart ? day.date : dateOnly(start) : start.toISOString();
       const endsAt = instance.isFullDay ? dateOnly(instance.end) : instance.end.toISOString();
       const id = createHash('sha256').update(JSON.stringify([calendar, item.uid, instance.start])).digest('hex');
-      const alarms = instance.event.alarms ?? item.alarms;
+      const alarms = instance.isOverride ? eventAlarms(instance.event) ?? baseAlarms : baseAlarms;
       const alertAt = alarms && firstAlert(alarms, instance.isFullDay ? dateOnly(start) : startsAt, endsAt, day.timeZone);
       const event: TodayEvent = {
         ...(alertAt && { alertAt }),
@@ -66,6 +78,14 @@ export function readICalendar(input: string, calendar: string, day: CalendarDay)
         title: calendarText(instance.summary)?.slice(0, 300) || 'Untitled event',
         location: calendarText(instance.event.location)?.slice(0, 300) || undefined,
       };
+      if (alertAt) {
+        const original = instance.event.recurrenceid ?? (instance.isRecurring ? start : undefined);
+        const occurrence = original && (original.dateOnly || allDay ? dateOnly(original) : original.toISOString());
+        const key = createHash('sha256').update(JSON.stringify([calendar, item.uid, occurrence])).digest('hex');
+        const notes = calendarText(instance.event.description ?? item.description);
+        const marked = notes?.split(/\r?\n/).some(line => line.trim().toLowerCase() === '#sticky') ?? false;
+        alarmMetadata.set(event, { key, marked, startsAt: instance.isFullDay ? dateOnly(start) : startsAt });
+      }
       rememberInvitees(event, instance.event.attendee ?? item.attendee);
       events.push(event);
     }

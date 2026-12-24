@@ -1,12 +1,12 @@
 import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useRef, useState } from 'react';
-import type { CalendarOption, CalendarSettingsSnapshot, CountdownCalendarMode } from '../modules/today/settings';
+import type { CalendarOption, CalendarSettingsSnapshot, CountdownCalendarMode, PersistentAlertMode } from '../modules/today/settings';
 import { Button, Input, Select } from '../ui/Controls';
 import type { AdminControls } from './useAdminAccess';
 
 function selections(options: CalendarOption[]) {
-  return options.filter((option) => option.connected).map(({ id, showInCalendar, meals, countdown }) => ({
-    id, showInCalendar, meals, countdown,
+  return options.filter((option) => option.connected).map(({ id, showInCalendar, meals, persistentAlerts, countdown }) => ({
+    id, showInCalendar, meals, persistentAlerts, countdown,
   }));
 }
 
@@ -64,7 +64,7 @@ export function CalendarSettings({ admin }: { admin: AdminControls }) {
       {!saved.available && <p>iCloud is unavailable. Showing saved calendars only.</p>}
       {saved.available && !draft.length && <p>No calendars found. Check that each calendar has a unique name.</p>}
       {!!draft.length && <p>Connect calendars to Daylight, then choose where their events appear.</p>}
-      {draft.map(({ id, label, connected, showInCalendar, meals, countdown }) =>
+      {draft.map(({ id, label, connected, showInCalendar, meals, persistentAlerts, countdown }) =>
         <fieldset key={id} disabled={busy} aria-label={label}>
           <label><Input type="checkbox" checked={connected} aria-label={`Connect ${label}`}
             onChange={(event) => change(id, { connected: event.currentTarget.checked })} />
@@ -83,8 +83,18 @@ export function CalendarSettings({ admin }: { admin: AdminControls }) {
                 <option value="all">All events</option>
               </Select>
             </label>
+            {showInCalendar && <label>Keep alerts until dismissed
+              <Select value={persistentAlerts ?? 'off'} onChange={(event) =>
+                change(id, { persistentAlerts: event.currentTarget.value as PersistentAlertMode })}>
+                <option value="off">Off</option>
+                <option value="marked">Marked #sticky</option>
+                <option value="all">All alerts</option>
+              </Select>
+            </label>}
           </div>}
         </fieldset>)}
+      {draft.some((item) => item.connected && item.showInCalendar && item.persistentAlerts === 'marked') &&
+        <p>Set an alert in Apple Calendar and put #sticky on its own line in Notes. People sharing the event can see this tag.</p>}
       {draft.some((item) => item.connected && item.countdown === 'marked') &&
         <p>Special dates include birthdays and recognized holidays. Add [Countdown] to either end of other event titles.</p>}
       {!!draft.length && <div className="phone-console-actions">

@@ -117,6 +117,19 @@ it.each(['shutdown', 'reboot', 'games'])('requires a PIN and explicit %s confirm
       method: 'PUT', body: JSON.stringify({ revision: 3, calendars: [{ id: 'mela', showInCalendar: false, meals: true, countdown: 'off' }] }),
     }));
     expect(picker.textContent).toContain('Calendar settings saved.');
+    expect(picker.textContent).not.toContain('Keep alerts until dismissed');
+    await act(async () => { picker.querySelectorAll('input')[1].click(); });
+    const persistence = picker.querySelectorAll('select')[1];
+    expect(persistence.value).toBe('off');
+    await act(async () => {
+      persistence.value = 'marked';
+      persistence.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(picker.textContent).toContain('put #sticky on its own line');
+    await act(async () => { picker.querySelector<HTMLButtonElement>('[data-variant="primary"]')!.click(); });
+    expect(fetcher).toHaveBeenCalledWith('/api/calendar-settings', expect.objectContaining({
+      method: 'PUT', body: expect.stringContaining('"persistentAlerts":"marked"'),
+    }));
     await act(async () => { button('Video')?.click(); });
     expect(container.querySelector('h2 a')?.textContent).toBe('YouTube Player Demo');
     expect(container.querySelector('button[aria-label="Pause"]')).not.toBeNull();

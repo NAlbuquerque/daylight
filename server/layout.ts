@@ -14,6 +14,7 @@ import { openOrientation } from './orientation.ts';
 import { openActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 import { isWallAppearance } from '../src/domain/wallAppearance.ts';
+import { openReminders } from './calendar/reminders.ts';
 import { DatabaseSync } from 'node:sqlite';
 import type { CalendarPreference, FamilyProfile } from '../src/modules/today/settings.ts';
 import {
@@ -355,6 +356,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
   return {
     remotePlay: openRemotePlay(database, unlocked),
     snapshot,
+    reminders: openReminders(database),
     deliveries: openDeliveries(database, activity),
     cast: castPreferences(database),
     reportDisplay: orientation.report,

@@ -25,8 +25,18 @@ export function useCalendar(timeZone: string, active: boolean, includeUpcoming: 
   const query = new URLSearchParams({ timeZone });
   if (includeWeek) query.set('week', '1');
   else query.set('today', '0');
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [revision, refresh] = useReducer((n) => n + 1, 0);
+  async function dismissReminder(id: string) {
+    const response = await fetch('/api/calendar-reminders?id=' + encodeURIComponent(id), {
+      method: 'POST', headers: { 'X-Daylight-Calendar': '1' }, signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error('Reminder dismissal failed');
+    setDismissed(previous => [...previous, id]);
+    refresh();
+  }
   const agenda = useCalendarSnapshot(query.toString(), active && (includeWeek || !includeUpcoming), {
-    snapshotKey: query + '/' + date, retryInitial: true,
+    snapshotKey: query + '/' + date, retryInitial: true, refreshKey: revision,
   }) ?? loading;
   const upcoming = new URLSearchParams({ timeZone, today: '0', upcoming: '1' });
   const countdown = useCalendarSnapshot(upcoming.toString(), active && includeUpcoming, {
@@ -34,12 +44,19 @@ export function useCalendar(timeZone: string, active: boolean, includeUpcoming: 
   }) ?? loading;
 
   // An access or configuration change applies to both cards.
-  const calendar = includeWeek || !includeUpcoming ? agenda : countdown;
-  if (calendar.data.status === 'wall-only' || calendar.data.status === 'demo') return { calendar, countdown: calendar };
-  if (includeUpcoming && (countdown.data.status === 'wall-only' || countdown.data.status === 'demo')) {
-    return { calendar: countdown, countdown };
+  const source = includeWeek || !includeUpcoming ? agenda : countdown;
+  // Hide saved dismissals immediately, including during a refresh or a wall app switch.
+  const pending = source.reminders;
+  const calendar = pending && dismissed.length
+    ? { ...source, reminders: pending.filter(item => !dismissed.includes(item.id)) } : source;
+  if (source.data.status === 'ready' && dismissed.some(id => !pending?.some(item => item.id === id))) {
+    setDismissed(dismissed.filter(id => pending?.some(item => item.id === id)));
   }
-  return { calendar, countdown };
+  if (calendar.data.status === 'wall-only' || calendar.data.status === 'demo') return { calendar, countdown: calendar, dismissReminder };
+  if (includeUpcoming && (countdown.data.status === 'wall-only' || countdown.data.status === 'demo')) {
+    return { calendar: countdown, countdown, dismissReminder };
+  }
+  return { calendar, countdown, dismissReminder };
 }
 
 const recentRangeLimit = 6;
@@ -66,7 +83,7 @@ function keepUnavailableEvents(value: CalendarSnapshot, previous?: CalendarSnaps
   };
 }
 
-type Options = { refreshMs?: number; snapshotKey?: string; retryInitial?: boolean };
+type Options = { refreshKey?: number; refreshMs?: number; snapshotKey?: string; retryInitial?: boolean };
 
 function unavailable(value?: CalendarSnapshot) {
   if (!value || value.data.status === 'offline' || value.upcoming?.status === 'offline') return true;
@@ -74,7 +91,7 @@ function unavailable(value?: CalendarSnapshot) {
     && !value.data.events.length && !value.week?.events.length;
 }
 
-export function useCalendarCache(query: string, active: boolean, { snapshotKey = query, refreshMs = 30_000, retryInitial = false }: Options = {}) {
+export function useCalendarCache(query: string, active: boolean, { refreshKey, snapshotKey = query, refreshMs = 30_000, retryInitial = false }: Options = {}) {
   const shouldRetry = useInitialRetry();
   const [snapshots, setSnapshots] = useState<{ entries: Map<string, CalendarSnapshot>; calendars: CalendarSnapshot['calendars'] }>();
   useEffect(() => {
@@ -127,7 +144,7 @@ export function useCalendarCache(query: string, active: boolean, { snapshotKey =
     }
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [query, active, snapshotKey, refreshMs, retryInitial, shouldRetry]);
+  }, [query, active, snapshotKey, refreshKey, refreshMs, retryInitial, shouldRetry]);
 
   return snapshots;
 }

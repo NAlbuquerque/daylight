@@ -36,6 +36,7 @@ function waitForPreview(signal: AbortSignal): Promise<void> {
 export function createMockWallFetch(scenarios: WallScenarios, origin: string, forward: typeof fetch): typeof fetch {
   const now = Date.now();
   let whiteboard = { revision: 0, board: null };
+  const dismissed = new Set<string>();
   let layout: LayoutSnapshot = {
     revision: 1, requiresPin: false,
     configuration: { ...defaultConfiguration, wallAppearance: { theme: 'dark', textSize: 'extra-large' }, moduleSettings: {
@@ -114,15 +115,21 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
       }
       case '/api/weather':
         return Response.json(query.has('radar') ? { status: 'offline' } : wallWeather(scenarios.weather, now, timeZone));
-      case '/api/calendars':
+      case '/api/calendar-reminders':
+        dismissed.add(query.get('id') ?? '');
+        return noContent();
+      case '/api/calendars': {
         if (query.has('meals')) {
           const events = scenarios.calendar === 'empty' ? [] : sampleMeals(Temporal.Now.plainDateISO(timeZone), timeZone);
           return Response.json({ calendars: [{ id: 'family', label: 'Family', color: '#c73976' }],
             data: scenarios.calendar === 'offline' ? { status: 'offline' } : { status: 'ready', events } });
         }
-        return Response.json(wallCalendar(scenarios.calendar, query, now, timeZone));
+        const snapshot = wallCalendar(scenarios.calendar, query, now, timeZone);
+        snapshot.reminders = snapshot.reminders?.filter(item => !dismissed.has(item.id));
+        return Response.json(snapshot);
+      }
       case '/api/calendar-travel': {
-        const alerts = scenarios.calendar === 'alerts';
+        const alerts = scenarios.calendar === 'alerts' || scenarios.calendar === 'pending';
         if ((!alerts && scenarios.calendar !== 'travel') || query.get('event') !== 'mock-trip') return noContent();
         return Response.json({ eventId: 'mock-trip', leaveBy: new Date(alerts ? now : now + 21 * 60_000).toISOString(),
           minutes: 26, trafficMinutes: 8 } satisfies TravelEstimate);

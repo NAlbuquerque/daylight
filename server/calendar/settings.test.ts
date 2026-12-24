@@ -35,7 +35,8 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     const title = name === 'Countdowns' ? 'Trip' : name + ' [Countdown]';
     return [{ data: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:' + name,
       'ATTENDEE;CN=Taylor:mailto:TAYLOR@example.test', 'ATTENDEE:mailto:guest@example.test',
-      'SUMMARY:' + title, 'DTSTART;VALUE=DATE:' + tomorrow, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n') }];
+      'SUMMARY:' + title, 'DTSTART;VALUE=DATE:' + tomorrow, 'DESCRIPTION:#sticky',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P2D', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n') }];
   });
   let layout = openLayout(directory, '123456');
   let calendar = openCalendarIntegration(env, layout);
@@ -76,7 +77,8 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     expect((await apply([], 0, 'https://elsewhere.test')).status).toBe(403);
     expect((await apply([family, family])).status).toBe(400);
     expect((await apply([{ ...family, id: 'source-' + 'a'.repeat(24) }])).status).toBe(422);
-    const selected = [family, { ...countdowns, showInCalendar: false }, { ...mela, meals: true }];
+    expect((await apply([{ ...family, persistentAlerts: 'unknown' }])).status).toBe(400);
+    const selected = [{ ...family, persistentAlerts: 'marked' }, { ...countdowns, showInCalendar: false }, { ...mela, meals: true }];
     const person = { name: 'Taylor', email: 'taylor@example.test' };
     const profiles = [person, { name: 'Alex', email: 'alex@example.test' }];
     const familyUrl = origin + '/api/family';
@@ -98,6 +100,11 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     expect(saved.status).toBe(200);
     expect((await apply([])).status).toBe(409);
     const data = await wall();
+    expect(data.reminders).toHaveLength(1);
+    expect(data.week!.events[0].persistent).toBe(true);
+    expect(JSON.stringify(data)).not.toContain('#sticky');
+    const reminder = data.reminders![0];
+    expect(reminder.title).toBe('Family [Countdown]');
     expect(data.family).toEqual([{ name: 'Taylor', ids: [data.week!.events[0].id] }]);
     expect(JSON.stringify(data)).not.toMatch(/example.test|Alex/i);
     expect(JSON.stringify(layout.snapshot())).not.toContain('Taylor');
@@ -126,6 +133,16 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     await Promise.all([dashboard('&upcoming=1'), dashboard('&upcoming=1')]);
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(9);
     await wall();
+    expect((await wall()).reminders).toEqual([reminder]);
+    const dismiss = (from: string, id = reminder.id) => fetch(origin + '/api/calendar-reminders?id=' + id, {
+      method: 'POST', headers: { origin: from, 'X-Daylight-Calendar': '1' },
+    });
+    expect((await dismiss('http://example.test')).status).toBe(403);
+    expect((await dismiss(origin, 'invalid')).status).toBe(400);
+    expect((await dismiss(origin)).status).toBe(204);
+    expect((await dismiss(origin)).status).toBe(204);
+    expect((await wall()).reminders).toBeUndefined();
+    expect(layout.snapshot().revision).toBe(1);
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(10);
     expect(await getFamily()).toEqual({ revision: 1, profiles });
     expect(await find()).not.toHaveProperty('profiles');

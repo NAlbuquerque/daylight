@@ -158,7 +158,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
   const calendarActive = settingsOpen || (!!saved && (notificationsVisible || screenSaver?.style === 'clock'));
-  const { calendar: calendarSnapshot, countdown } = useCalendar(configuration.regionalPreferences.timeZone,
+  const { calendar: calendarSnapshot, countdown, dismissReminder } = useCalendar(configuration.regionalPreferences.timeZone,
     calendarActive, dashboardActive && showCountdown, !!saved);
   const calendar = calendarSnapshot.data.status === 'demo' ? undefined : calendarSnapshot;
   const travelEnabled = configuration.moduleSettings.agenda.showTravelEstimates !== false
@@ -453,7 +453,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
         layoutLocked={!saved || !connected || (saving && !settingsDraft)}
         onTodaySettingsChange={(agenda) => editSettings({ agenda })} />
       {notificationsVisible && !draft && !settingsOpen && !frontDoor.view && saved &&
-        <WallNotifications overlayHost={idle.active ? saverDialog : null} durationMs={durationMs}
+        <WallNotifications dismissReminder={dismissReminder} overlayHost={idle.active ? saverDialog : null} durationMs={durationMs}
           delivery={frontDoor.status.delivery} onCamera={frontDoor.open} persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences}
           sonos={wallVisible && wallApp === 'sonos' ? undefined : sonos.state} travel={travel} travelEnabled={travelEnabled} />}
       <WallApps admin={mockWall || draft ? undefined : admin} transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} overlayRef={setWallOverlays}

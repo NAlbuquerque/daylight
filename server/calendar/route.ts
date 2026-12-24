@@ -1,3 +1,4 @@
+import type { AlertModes, ReminderStore } from './reminders.ts';
 import { familyMatches } from './family.ts';
 import type { FamilyProfile } from '../../src/modules/today/settings.ts';
 import { Temporal } from 'temporal-polyfill';
@@ -28,7 +29,8 @@ function missingEvents(data: TodayData) {
   return data.status !== 'ready' || (!!data.unavailable?.length && !data.events.length);
 }
 
-export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot, activity?: ModuleActivity, source = iCloudCalendar(env), profiles: () => FamilyProfile[] = () => []) {
+export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => LayoutSnapshot, activity?: ModuleActivity, source = iCloudCalendar(env), profiles: () => FamilyProfile[] = () => [],
+  reminders?: { store: ReminderStore; alertModes: () => AlertModes }) {
   const sources = source ? [source] : [];
   const countdownName = env.HOMECALENDAR_COUNTDOWN_CALENDAR?.trim();
   const calendars = sources.flatMap((source) => source.calendars).map((calendar) =>
@@ -42,7 +44,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   const buffer = Number(env.HOMECALENDAR_TRAVEL_BUFFER_MINUTES?.trim() || '10');
   const bufferMinutes = Number.isInteger(buffer) && buffer >= 0 && buffer <= 60 ? buffer : 10;
   let nextRouteRequest = 0;
-  type Agenda = { data: TodayData; week?: WeekAhead };
+  type Agenda = { data: TodayData; week?: WeekAhead; modes?: string };
   let cached: { key: string; until: number; result: Promise<Agenda> } | undefined;
 
   let mealsCache: { key: string; until: number; result: Promise<TodayData> } | undefined;
@@ -103,12 +105,18 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   // at local midnight so multi-day events already underway only appear today.
   function readAgenda(day: ReturnType<typeof calendarDay>, now: Date) {
     const selected = visibleIds();
-    const key = `${day.timeZone}/${day.date}/${[...selected].join(',')}`;
+    const modes: AlertModes = reminders?.alertModes() ?? new Map();
+    const signature = JSON.stringify([...modes]);
+    const key = `${day.timeZone}/${day.date}/${[...selected].join(',')}/${signature}`;
     if (cached?.key === key && cached.until > now.getTime()) return cached.result;
     const range = calendarDay(day.timeZone, now, 0, 8);
     const tomorrow = Temporal.PlainDate.from(day.date).add({ days: 1 }).toString();
     const result = load(range, selected).then((data): Agenda => {
       if (data.status !== 'ready') return { data };
+      // An older in-flight read cannot restore alerts after a source or setting change.
+      if (reminders && cached?.result === result && signature === JSON.stringify([...reminders.alertModes()])) {
+        reminders.store.reconcile(modes, range, data.events, data.unavailable ?? []);
+      }
       const today = [];
       const future = [];
       for (const event of data.events) {
@@ -117,6 +125,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
         else future.push(event);
       }
       return {
+        modes: signature,
         data: recordCalendarHealth({ ...data, events: today }),
         week: { fromDate: tomorrow, events: future, unavailable: data.unavailable },
       };
@@ -214,10 +223,13 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       }
     }
 
-    function send(data: TodayData, eligible?: string[], upcoming?: UpcomingData, week?: WeekAhead) {
+    function send(data: TodayData, eligible?: string[], upcoming?: UpcomingData, week?: WeekAhead, modes?: string) {
       const events = data.status === 'ready' ? [...data.events, ...week?.events ?? []] : [];
       const family = events.length ? familyMatches(events, profiles()) : undefined;
-      response.end(JSON.stringify({ calendars, data, family, travelCalendars: eligible, upcoming, week } satisfies CalendarSnapshot));
+      const pending = week && reminders && modes === JSON.stringify([...reminders.alertModes()])
+        ? reminders.store.list() : undefined;
+      response.end(JSON.stringify({ calendars, data, family, travelCalendars: eligible, upcoming, week,
+        reminders: pending?.length ? pending : undefined } satisfies CalendarSnapshot));
     }
 
     if (sources.length === 0) return send({ status: 'demo' });
@@ -273,6 +285,6 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       query.get('upcoming') === '1' ? readUpcoming(day, now) : undefined,
     ]);
     send(agenda?.data ?? { status: 'ready', events: [] }, travelCalendars.length ? travelCalendars : undefined,
-      upcoming, includeWeek ? agenda?.week : undefined);
+      upcoming, includeWeek ? agenda?.week : undefined, agenda?.modes);
   };
 }
