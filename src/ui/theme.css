@@ -228,14 +228,6 @@ a { color: var(--accent); }
 dialog:modal::backdrop {
   color-scheme: var(--app-color-scheme);
   background: var(--scrim);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  dialog:modal::backdrop {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
