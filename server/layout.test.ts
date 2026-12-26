@@ -10,8 +10,8 @@ import { defaultScreenSaver, screenSaverEndpoint, screenSaverPhotoSizesEndpoint,
 import { openLayout } from './layout.ts';
 import { defaultConfiguration, type LayoutSnapshot, type RegionalPreferences } from '../src/domain/dashboard.ts';
 
-async function startTestServer(directory: string) {
-  const layout = openLayout(directory, '123456');
+async function startTestServer(directory: string, env: Record<string, string> = {}) {
+  const layout = openLayout(directory, '123456', env);
   const server = createServer(layout.handle);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -402,5 +402,42 @@ it('protects whiteboard strokes, rejects stale saves and restores the board afte
   } finally {
     await client.close();
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('protects music overrides, handles conflicting edits and restores them independently of the dashboard', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-music-'));
+  const env = { HOMECALENDAR_GEMINI_API_KEY: 'private-key' };
+  let client = await startTestServer(directory, env);
+  const network = { 'X-Forwarded-For': '192.168.1.10' };
+  const overrides = { gemini: 'on', musicBrainz: 'default' };
+  const endpoint = () => client.origin + '/api/music-settings';
+  const save = (data: object, cookie = '') => fetch(endpoint(), {
+    method: 'PUT', headers: { ...network, Origin: client.origin, 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify(data),
+  });
+  try {
+    expect((await fetch(endpoint(), { headers: network })).status).toBe(401);
+    expect((await save({ revision: 0, overrides })).status).toBe(401);
+    const access = await client.access({ action: 'unlock', pin: '123456' });
+    const cookie = access.headers.get('Set-Cookie')!.split(';')[0];
+    for (const invalid of [{ gemini: true }, { musicBrainz: 'on' }, { key: 'secret' }]) {
+      expect((await save({ revision: 0, overrides: { ...overrides, ...invalid } }, cookie)).status).toBe(400);
+    }
+    const result = await (await save({ revision: 0, overrides }, cookie)).json();
+    expect(result).toMatchObject({ revision: 1, overrides, defaults: { gemini: false } });
+    expect(JSON.stringify(result)).not.toContain('private-key');
+    const conflict = await save({ revision: 0, overrides: { ...overrides, gemini: 'off' } }, cookie);
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toMatchObject({ latest: result });
+    expect(await (await client.read()).json()).toMatchObject({ revision: 0 });
+    await client.close();
+    client = await startTestServer(directory, env);
+    expect(await (await fetch(endpoint())).json()).toEqual(result);
+    const reset = await save({ revision: 1, overrides: { ...overrides, gemini: 'default' } }, cookie);
+    expect(await reset.json()).toMatchObject({ revision: 2, overrides: { gemini: 'default' } });
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true });
   }
 });

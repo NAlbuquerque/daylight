@@ -6,7 +6,7 @@ export function useRecordingNotes(track?: Extract<SonosState, { status: 'ready' 
   const active = useWallPageActive();
   const id = track?.notesAvailable ? track.trackKey : undefined;
   // A station can keep the same transport URI across songs.
-  const key = id && JSON.stringify([id, track?.artist, track?.title, track?.playbackContext?.album]);
+  const key = id && JSON.stringify([id, track?.musicRevision, track?.artist, track?.title, track?.playbackContext?.album]);
   const [result, setResult] = useState<{ key: string; notes: RecordingNotes }>();
   useEffect(() => {
     if (!active || !id || !key) return;

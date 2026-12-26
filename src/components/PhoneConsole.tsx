@@ -292,7 +292,7 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
       {topic === 'integrations' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-setup-heading">
         <h2 id="system-setup-heading">Integrations</h2>
         <CalendarSettings admin={admin} />
-        <ServerSetup phone system={connected === false ? null : system} />
+        <ServerSetup admin={admin} phone system={connected === false ? null : system} />
       </Panel>}
 
       {page === 'activity' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-activity-heading">

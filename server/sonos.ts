@@ -1,3 +1,5 @@
+import { musicEnabled } from '../src/domain/uiConfig.ts';
+import { musicDefaults } from './music-settings.ts';
 import { providerWarning, type ModuleActivity } from './activity.ts';
 import { openSleeves } from './sleeves.ts';
 import { musicBrainzReader } from './musicbrainz.ts';
@@ -590,10 +592,10 @@ export function createSonos(seed: string, request = fetch) {
   };
 }
 
-export function openSonosRoute(env: Record<string, string | undefined>, activity?: ModuleActivity) {
+export function openSonosRoute(env: Record<string, string | undefined>, activity?: ModuleActivity, settings = () => musicDefaults(env)) {
   const contact = env.HOMECALENDAR_MUSICBRAINZ_CONTACT?.trim();
   const read = contact ? musicBrainzReader(contact) : undefined;
-  const notes = linerNotes(env, fetch, read, providerWarning(activity, 'sonos'));
+  const notes = linerNotes(env, fetch, read, providerWarning(activity, 'sonos'), undefined, settings);
   const seed = env.HOMECALENDAR_SONOS_IP?.trim();
   if (seed && !isIPv4(seed)) throw new Error('HOMECALENDAR_SONOS_IP must be a speaker IPv4 address.');
   const sonos = seed ? createSonos(seed) : undefined;
@@ -618,6 +620,7 @@ export function openSonosRoute(env: Record<string, string | undefined>, activity
     const target = query.get('target') ?? undefined;
     if (request.method === 'GET' && query.has('scan')) {
       try {
+        if (!musicEnabled(settings(), 'musicBrainz')) return send(404, {});
         const image = sleeves?.image(query.get('scan')!, query.get('side') ?? '');
         if (!image) return send(404, {});
         response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400',
@@ -627,8 +630,11 @@ export function openSonosRoute(env: Record<string, string | undefined>, activity
     }
     if (request.method === 'GET' && query.has('sleeve')) {
       const track = sonos.recording(query.get('sleeve')!);
-      if (!sleeves || !track?.album) return send(200, {});
-      try { return send(200, await sleeves.lookup(track)); }
+      if (!sleeves || !track?.album || !musicEnabled(settings(), 'musicBrainz')) return send(200, {});
+      try {
+        const art = await sleeves.lookup(track);
+        return send(200, musicEnabled(settings(), 'musicBrainz') ? art : {});
+      }
       catch { return send(503, { error: 'Sleeve unavailable.' }); }
     }
     if (request.method === 'GET' && query.has('notes')) {
@@ -658,8 +664,11 @@ export function openSonosRoute(env: Record<string, string | undefined>, activity
     if (request.method === 'GET') {
       try {
         const state = await sonos.state(target, query.has('rooms'), query.has('rooms') && query.get('volumes') !== '0');
-        return send(200, notes && query.has('rooms') && state.status === 'ready' && sonos.recording(state.trackKey ?? '')
-          ? { ...state, notesAvailable: true, sleeveAvailable: !!sleeves && !!state.playbackContext?.album } : state);
+        if (!notes || !query.has('rooms') || state.status !== 'ready' || !sonos.recording(state.trackKey ?? '')) return send(200, state);
+        const music = settings();
+        const archive = musicEnabled(music, 'musicBrainz') && !!state.playbackContext?.album;
+        return send(200, { ...state, musicRevision: music.revision,
+          notesAvailable: archive || musicEnabled(music, 'gemini'), sleeveAvailable: archive && !!sleeves });
       }
       catch { return send(503, { status: 'unavailable' }); }
     }

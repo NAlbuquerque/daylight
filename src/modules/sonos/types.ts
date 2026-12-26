@@ -65,4 +65,4 @@ export type RecordingNotes = {
 
 export type SonosState =
   | { status: 'disabled' | 'unavailable' }
-  | { status: 'ready'; rooms: string[]; transport: string; notesAvailable?: boolean; sleeveAvailable?: boolean; title: string; artist: string; artwork?: string; playbackContext?: SonosPlaybackContext; volume?: number; muted?: boolean; trackKey?: string; progress?: { elapsed: number; duration: number }; system?: SonosSystem };
+  | { status: 'ready'; rooms: string[]; transport: string; musicRevision?: number; notesAvailable?: boolean; sleeveAvailable?: boolean; title: string; artist: string; artwork?: string; playbackContext?: SonosPlaybackContext; volume?: number; muted?: boolean; trackKey?: string; progress?: { elapsed: number; duration: number }; system?: SonosSystem };

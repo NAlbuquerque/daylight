@@ -31,6 +31,10 @@ it('shows current IPv4 addresses on the wall and requires LAN sessions for setup
     const network = await getConfig({ 'X-Forwarded-For': '192.168.7.10' });
     expect(network.phoneConsole).toBeUndefined();
     expect(network.setup).toBeUndefined();
+    expect(network).not.toHaveProperty('music');
+    const wall = await getConfig();
+    expect(wall).toMatchObject({ music: { available: { gemini: true }, defaults: { gemini: false } } });
+    expect(JSON.stringify(wall)).not.toContain('secret-key');
     expect(network.arrangeHoldMs).toEqual(expect.any(Number));
     const networkRows = (await getConfig({ 'X-Forwarded-For': '192.168.7.10', Cookie: 'admin=test' })).setup;
     expect(networkRows).toContainEqual({ label: 'Gemini', value: 'Configured' });

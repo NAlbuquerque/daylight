@@ -197,3 +197,17 @@
   width: 100%;
   overflow-wrap: anywhere;
 }
+
+.server-setup .music-settings {
+  display: grid;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line-subtle);
+  gap: 16px;
+}
+.music-settings legend { padding: 0 0 12px; font-weight: 700; }
+.music-settings .ui-setting-choices { color: var(--text); font-size: var(--type-body); }
+.server-setup .music-settings p { margin: 4px 0 0; font-size: var(--type-supporting); }
+.music-settings > .ui-button { justify-self: start; }

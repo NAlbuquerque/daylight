@@ -33,7 +33,7 @@ if (!statSync(join(dist, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
 }
 // Read once at startup. The updater swaps the application directory before restarting us.
 const wallScript = /src="(\/assets\/[^"]+\.js)"/.exec(readFileSync(join(dist, 'index.html'), 'utf8'))?.[1];
-const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin);
+const layout = openLayout(process.env.HOMECALENDAR_DATA_DIR || '.homecalendar', pin, process.env);
 const wallAudio = openWallAudio((request) => pin ? layout.unlocked(request) : onThisDevice(request));
 const kiosk = openKioskRoute((request) => !pin || layout.unlocked(request), layout.reportDisplay,
   openWallHealth(layout.activity.logger('system').log), wallAudio.take, layout.remotePlay.heartbeat);
@@ -61,9 +61,9 @@ const appUpdate = openAppUpdate(join(import.meta.dirname, '..'), process.env.STA
     ? process.env.RUNTIME_DIRECTORY : undefined,
 });
 const calendar = openCalendarIntegration(process.env, layout);
-const sonos = openSonosRoute(process.env, layout.activity);
+const sonos = openSonosRoute(process.env, layout.activity, layout.musicSettings);
 const homeAssistant = openHomeAssistantRoute(process.env, fetch, layout.deliveries);
-const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked);
+const uiConfig = openUiConfigRoute(process.env, undefined, layout.unlocked, layout.musicSettings);
 const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast, undefined,
   castLog((message) => layout.activity.logger('system').log('warning', message)));
 const briefing = openBriefingRoute(process.env);
@@ -92,7 +92,7 @@ const server = createServer((request, response) => {
   if (handlesCalendar(path)) return void calendar(request, response);
   if (path === '/api/activity') return layout.handle(request, response, appUpdate.syncUpdateResult);
   if (path === '/api/layout' && wallScript) response.setHeader('X-Daylight-Script', wallScript);
-  if (path === whiteboardEndpoint || handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/preferences' || path === '/api/orientation') return layout.handle(request, response);
+  if (path === whiteboardEndpoint || handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/music-settings' || path === '/api/preferences' || path === '/api/orientation') return layout.handle(request, response);
   const consoleAsset = path === '/console.webmanifest' || path === '/console-worker.js';
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !consoleAsset && !assetPattern.test(path))) {
     response.writeHead(404).end();

@@ -21,12 +21,12 @@ export default defineConfig(({ mode }) => {
       {
         name: 'home-calendar-layout',
         configureServer(server) {
-          const layout = openLayout(env.HOMECALENDAR_DATA_DIR || '.homecalendar', env.HOMECALENDAR_PIN);
+          const layout = openLayout(env.HOMECALENDAR_DATA_DIR || '.homecalendar', env.HOMECALENDAR_PIN, env);
           const calendar = openCalendarIntegration(env, layout);
-          const sonos = openSonosRoute(env, layout.activity);
+          const sonos = openSonosRoute(env, layout.activity, layout.musicSettings);
           const homeAssistant = openHomeAssistantRoute(env, fetch, layout.deliveries);
           const appUpdate = openAppUpdate(process.cwd(), undefined, layout.unlocked, { remotePlay: layout.remotePlay.status });
-          const uiConfig = openUiConfigRoute(env, undefined, layout.unlocked);
+          const uiConfig = openUiConfigRoute(env, undefined, layout.unlocked, layout.musicSettings);
           const wallVideo = openWallVideoRoute(layout.unlocked, fetch, layout.cast);
           const briefing = openBriefingRoute(env);
           const weather = openWeatherRoute(env, fetch, layout.activity);
@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
             else if (path === '/api/home-assistant') void homeAssistant(request, response);
             else if (path === '/api/sonos') void sonos(request, response);
             else if (handlesCalendar(path)) void calendar(request, response);
-            else if (path === whiteboardEndpoint || handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/preferences' || path === '/api/orientation') layout.handle(request, response);
+            else if (path === whiteboardEndpoint || handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/activity' || path === '/api/access' || path === '/api/music-settings' || path === '/api/preferences' || path === '/api/orientation') layout.handle(request, response);
             else next();
           });
           server.httpServer?.once('close', layout.close);

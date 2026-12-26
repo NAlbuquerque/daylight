@@ -19,7 +19,7 @@ export function useSleeveArt(key?: string, track?: Extract<SonosState, { status:
   const active = useWallPageActive();
   const [result, setResult] = useState<{ key: string; art: SleeveArt }>();
   const [failed, setFailed] = useState<string>();
-  const art = result?.key === key ? result?.art : undefined;
+  const art = track?.sleeveAvailable && result?.key === key ? result?.art : undefined;
   const lookup = active && track?.sleeveAvailable && !art ? track.trackKey : undefined;
   useEffect(() => {
     if (!key || !lookup) return;

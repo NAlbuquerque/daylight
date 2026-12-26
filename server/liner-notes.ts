@@ -1,3 +1,5 @@
+import { musicEnabled, type MusicSettings } from '../src/domain/uiConfig.ts';
+import { musicDefaults } from './music-settings.ts';
 import { notesCache } from './notes-cache.ts';
 import { failureDetail, ProviderError } from './activity.ts';
 import type { NotesLookup, RecordingNotes, SleeveFact } from '../src/modules/sonos/types.ts';
@@ -161,11 +163,13 @@ async function generate({ title, artist, album }: Track, pages: { title: string;
 }
 
 export function linerNotes(env: Record<string, string | undefined>, request = fetch, read?: MusicBrainzReader,
-  warn: (message: string) => void = console.warn, storage?: ReturnType<typeof notesCache>) {
+  warn: (message: string) => void = console.warn, storage?: ReturnType<typeof notesCache>,
+  settings?: () => MusicSettings) {
   const contact = env.HOMECALENDAR_MUSICBRAINZ_CONTACT?.trim();
-  const key = env.HOMECALENDAR_GEMINI_LINER_NOTES === '1' && env.HOMECALENDAR_GEMINI_API_KEY?.trim();
+  const key = env.HOMECALENDAR_GEMINI_API_KEY?.trim();
+  const current = settings ?? (() => musicDefaults(env));
   const model = env.HOMECALENDAR_GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite';
-  if (!key && !contact) return undefined;
+  if (!contact && (!key || (!settings && !musicEnabled(current(), 'gemini')))) return undefined;
   const cache = storage ?? notesCache(env.HOMECALENDAR_SONOS_IP ? env.HOMECALENDAR_DATA_DIR || '.homecalendar' : undefined);
   const credits = contact && musicBrainz(contact, request, read, cache);
   const pending = new Map<string, Promise<RecordingNotes>>();
@@ -181,7 +185,7 @@ export function linerNotes(env: Record<string, string | undefined>, request = fe
   }
 
   async function stories(track: Track, id: string): Promise<RecordingNotes> {
-    if (!key) return {};
+    if (!key || !musicEnabled(current(), 'gemini')) return {};
     const hit = cache.get(id);
     if (hit) return hit;
     if (Date.now() < next) return { lookups: [{ source: 'Daylight', at: Date.now(), outcome: 'Rate limited' }] };
@@ -191,6 +195,7 @@ export function linerNotes(env: Record<string, string | undefined>, request = fe
     const signal = AbortSignal.timeout(15_000);
     try {
       const articles = await sources(track, request, AbortSignal.timeout(6000), warn);
+      if (!musicEnabled(current(), 'gemini')) return {};
       fallback = articles.fallback;
       generating = articles.pages.length > 0;
       const story = generating ? await generate(track, articles.pages, key, model, request, signal) : {};
@@ -209,7 +214,12 @@ export function linerNotes(env: Record<string, string | undefined>, request = fe
   }
 
   async function lookup(track: Track, id: string): Promise<RecordingNotes> {
-    const [result, story] = await Promise.all([recording(track), stories(track, id)]);
+    const [creditsResult, storyResult] = await Promise.all([
+      musicEnabled(current(), 'musicBrainz') ? recording(track) : undefined, stories(track, id),
+    ]);
+    const latest = current();
+    const result = musicEnabled(latest, 'musicBrainz') ? creditsResult ?? {} : {};
+    const story = musicEnabled(latest, 'gemini') ? storyResult : {};
     if (!story.lookups) return result;
     const lookups = [...(result.lookups ?? []), ...story.lookups];
     if (result.lookups?.[0]?.outcome !== 'Credits found') return { ...result, ...story, lookups };
@@ -223,10 +233,11 @@ export function linerNotes(env: Record<string, string | undefined>, request = fe
 
   return (track: Track) => {
     const id = 'story:' + JSON.stringify(track);
-    const existing = pending.get(id);
+    const requestId = current().revision + ':' + id;
+    const existing = pending.get(requestId);
     if (existing) return existing;
-    const task = lookup(track, id).finally(() => pending.delete(id));
-    pending.set(id, task);
+    const task = lookup(track, id).finally(() => pending.delete(requestId));
+    pending.set(requestId, task);
     return task;
   };
 }

@@ -1,3 +1,4 @@
+import { musicDefaults } from './music-settings.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -217,4 +218,25 @@ it('uses the Daft Punk duo biography when the song has no article and generation
   const notes = await linerNotes(env, request, undefined, vi.fn())!({ artist, title: 'Example', album: '' });
   expect(notes).toMatchObject({ excerpt: true, facts: [{ topic: 'Artist', text, article: artist }] });
   expect(request.mock.calls[3][0]).toContain('generativelanguage.googleapis.com');
+});
+
+it('applies live music overrides before reading caches and restores the environment default', async () => {
+  const config = { ...env, HOMECALENDAR_MUSICBRAINZ_CONTACT: 'test@example.org', HOMECALENDAR_GEMINI_LINER_NOTES: '0' };
+  const settings = musicDefaults(config);
+  const read = vi.fn().mockResolvedValue({ count: 0, recordings: [] });
+  const request = vi.fn().mockResolvedValueOnce(article()).mockResolvedValueOnce(generation(extract));
+  const lookup = linerNotes(config, request, read, vi.fn(), undefined, () => settings)!;
+  expect((await lookup(track)).lookups).toMatchObject([{ source: 'MusicBrainz' }]);
+  expect(request).not.toHaveBeenCalled();
+  settings.overrides = { gemini: 'on', musicBrainz: 'off' };
+  settings.revision++;
+  expect(await lookup(track)).toMatchObject({ note, lookups: [{ source: 'Gemini' }] });
+  settings.overrides.gemini = 'default';
+  settings.revision++;
+  expect(await lookup(track)).toEqual({});
+  settings.overrides.gemini = 'on';
+  settings.revision++;
+  expect(await lookup(track)).toMatchObject({ note, lookups: [{ source: 'Gemini', cached: true }] });
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(read).toHaveBeenCalledTimes(1);
 });

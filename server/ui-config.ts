@@ -1,12 +1,13 @@
+import { musicDefaults } from './music-settings.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { onThisDevice } from './device-access.ts';
-import { readArrangeHoldMs } from '../src/domain/uiConfig.ts';
+import { musicEnabled, readArrangeHoldMs } from '../src/domain/uiConfig.ts';
 import { homeAssistantSetup } from './home-assistant.ts';
 import { readWeatherLocation } from './weather.ts';
 
 export function openUiConfigRoute(env: Record<string, string | undefined>, readInterfaces = networkInterfaces,
-  unlocked: (request: IncomingMessage) => boolean = () => false) {
+  unlocked: (request: IncomingMessage) => boolean = () => false, musicSettings = () => musicDefaults(env)) {
   const consoleAddress = env.HOMECALENDAR_CONSOLE_ORIGIN?.trim();
   const consoleURL = consoleAddress ? new URL(consoleAddress) : undefined;
   if (consoleURL && (consoleURL.protocol !== 'https:' || consoleURL.username || consoleURL.password
@@ -25,8 +26,6 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
     { label: 'Front door camera', value: status(home.camera) },
     { label: 'Doorbell', value: status(home.doorbell) },
     { label: 'Gemini', value: status(env.HOMECALENDAR_GEMINI_API_KEY?.trim()) },
-    { label: 'Gemini liner notes', value: status(env.HOMECALENDAR_GEMINI_LINER_NOTES === '1' && env.HOMECALENDAR_GEMINI_API_KEY?.trim()) },
-    { label: 'MusicBrainz', value: status(env.HOMECALENDAR_SONOS_IP?.trim() && env.HOMECALENDAR_MUSICBRAINZ_CONTACT?.trim()) },
     { label: 'Sonos', value: status(env.HOMECALENDAR_SONOS_IP) },
     { label: 'Edit PIN', value: status(env.HOMECALENDAR_PIN) },
     { label: 'Arrange hold delay', value: `${arrangeHoldMs} ms` },
@@ -36,7 +35,11 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
       response.writeHead(405, { Allow: 'GET' }).end();
       return;
     }
-    const rows = [...setup];
+    const music = musicSettings();
+    const rows = [...setup,
+      { label: 'Gemini liner notes', value: status(musicEnabled(music, 'gemini')) },
+      { label: 'MusicBrainz', value: status(env.HOMECALENDAR_SONOS_IP?.trim() && musicEnabled(music, 'musicBrainz')) },
+    ];
     let phoneConsole: string[] | undefined;
     const local = onThisDevice(request);
     if (local) {
@@ -53,7 +56,7 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
         : [];
       if (consoleURL && env.HOMECALENDAR_PIN) phoneConsole = [consoleURL.origin + '/?view=manage'];
     }
-    const body = JSON.stringify({ arrangeHoldMs, setup: local || unlocked(request) ? rows : undefined, phoneConsole });
+    const body = JSON.stringify({ arrangeHoldMs, ...((local || unlocked(request)) && { setup: rows, music }), phoneConsole });
     response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(body);
   };
 }

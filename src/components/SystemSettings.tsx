@@ -161,7 +161,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
               {open && page === 'screen-saver' && <div className="system-settings-rows">
                 <ScreenSaverSettings agenda={agenda} admin={admin} />
               </div>}
-              {open && page === 'setup' && <ServerSetup system={system} />}
+              {open && page === 'setup' && <ServerSetup admin={admin} system={system} />}
               {page === 'about' && <AboutDaylight installedVersion={system?.version} />}
               {open && page === 'orientation' && <div className="system-settings-rows">
                 <OrientationControl admin={admin} />

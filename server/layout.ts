@@ -1,3 +1,4 @@
+import { openMusicSettings } from './music-settings.ts';
 import { whiteboardEndpoint } from '../src/domain/whiteboard.ts';
 import { openRemotePlay } from './remotePlay.ts';
 import { openDeliveries } from './front-door.ts';
@@ -24,7 +25,7 @@ import {
   readDashboardConfiguration,
 } from '../src/domain/dashboard.ts';
 
-export function openLayout(dataDirectory: string, pin?: string) {
+export function openLayout(dataDirectory: string, pin?: string, env: Record<string, string | undefined> = {}) {
   if (pin && !/^\d{6,}$/.test(pin)) throw new Error('HOMECALENDAR_PIN must contain at least six digits.');
   mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
   const database = new DatabaseSync(join(dataDirectory, 'layout.sqlite'));
@@ -47,6 +48,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     const token = session(request);
     return !!token && !!pinHash && !!sessionLookup.get(sessionKey(token), Date.now());
   }
+  const music = openMusicSettings(database, env);
   const orientation = openOrientation(database);
   const activity = openActivity(database);
   const failures = new Map<string, { count: number; until: number }>();
@@ -172,6 +174,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     if (handlesPhotos(path)) return photos(request, response, path);
     if (handlesScreenSaver(path)) return screenSaver(request, response, path);
 
+    const musicRequest = path === '/api/music-settings';
     const orientationRequest = path === '/api/orientation';
     const activityRequest = request.url === '/api/activity';
     const accessRequest = request.url === '/api/access';
@@ -186,9 +189,10 @@ export function openLayout(dataDirectory: string, pin?: string) {
     }
     if (request.method === 'GET') {
       if (accessRequest) return send(200, { configured: !!pinHash, unlocked: unlocked(request) });
-      if ((activityRequest || preferencesRequest || orientationRequest) && !onThisDevice(request) && !unlocked(request)) {
+      if ((musicRequest || activityRequest || preferencesRequest || orientationRequest) && !onThisDevice(request) && !unlocked(request)) {
         return send(401, { error: 'Unlock Daylight to continue.' });
       }
+      if (musicRequest) return send(200, music.snapshot());
       if (orientationRequest) return send(200, orientation.status());
       if (activityRequest) return sendActivity();
       if (preferencesRequest) return send(200, preferencesSnapshot());
@@ -219,7 +223,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
 
     let body = '';
     let payload: {
-      revision?: unknown; configuration?: unknown; preferences?: unknown; wallAppearance?: unknown;
+      revision?: unknown; overrides?: unknown; configuration?: unknown; preferences?: unknown; wallAppearance?: unknown;
       pin?: unknown; action?: unknown; id?: unknown; orientation?: unknown; previewId?: unknown;
     };
     try {
@@ -269,6 +273,12 @@ export function openLayout(dataDirectory: string, pin?: string) {
         response.setHeader('Set-Cookie', `daylight_admin=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`);
         return send(200, { unlocked: true });
       }
+    }
+    if (musicRequest) {
+      if (!onThisDevice(request) && !unlocked(request)) return send(401, { error: 'Unlock Daylight to continue.' });
+      const { code, body } = music.apply(payload.revision, payload.overrides);
+      if (code === 200) activity.logger('system').log('info', 'Sonos music settings saved.');
+      return send(code, body);
     }
     if (orientationRequest) {
       if (!onThisDevice(request) && !unlocked(request)) return send(401, { error: 'Unlock Daylight to continue.' });
@@ -359,6 +369,7 @@ export function openLayout(dataDirectory: string, pin?: string) {
     reminders: openReminders(database),
     deliveries: openDeliveries(database, activity),
     cast: castPreferences(database),
+    musicSettings: music.snapshot,
     reportDisplay: orientation.report,
     activity,
     unlocked,
