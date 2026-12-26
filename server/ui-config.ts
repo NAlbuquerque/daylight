@@ -25,6 +25,7 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
     { label: 'Front door camera', value: status(home.camera) },
     { label: 'Doorbell', value: status(home.doorbell) },
     { label: 'Gemini', value: status(env.HOMECALENDAR_GEMINI_API_KEY?.trim()) },
+    { label: 'Gemini liner notes', value: status(env.HOMECALENDAR_GEMINI_LINER_NOTES === '1' && env.HOMECALENDAR_GEMINI_API_KEY?.trim()) },
     { label: 'MusicBrainz', value: status(env.HOMECALENDAR_SONOS_IP?.trim() && env.HOMECALENDAR_MUSICBRAINZ_CONTACT?.trim()) },
     { label: 'Sonos', value: status(env.HOMECALENDAR_SONOS_IP) },
     { label: 'Edit PIN', value: status(env.HOMECALENDAR_PIN) },

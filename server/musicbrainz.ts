@@ -1,3 +1,4 @@
+import { notesCache } from './notes-cache.ts';
 import { ProviderError } from './activity.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { RecordingNotes } from '../src/modules/sonos/types.ts';
@@ -137,15 +138,19 @@ function selectRecording(items: Recording[], { title, artist, album, duration }:
 
 export function musicBrainzReader(contact: string, request = fetch) {
   let next = 0;
+  let cooldown = 0;
 
   async function read<T>(path: string, retry = true): Promise<T> {
+    // Reserve the first request after a busy response for its one retry.
+    // Other consumers can fall back immediately instead of racing that retry.
     while (next > Date.now()) {
+      if (retry && cooldown > Date.now()) throw new ProviderError('MusicBrainz cooldown');
       const wait = next - Date.now();
       // Let liner notes fall through to Gemini during a longer provider outage.
       if (wait > 4000) throw new ProviderError('MusicBrainz cooldown');
       await delay(wait);
     }
-    next = Date.now() + 1100;
+    next = Date.now() + 1500;
     const response = await request('https://musicbrainz.org/ws/2/' + path, {
       headers: { 'User-Agent': `Daylight/1.0 ( ${contact} )` },
       signal: AbortSignal.timeout(path.startsWith('release?') ? 12_000 : 3500),
@@ -155,7 +160,8 @@ export function musicBrainzReader(contact: string, request = fetch) {
       const header = response.headers.get('Retry-After')?.trim() ?? '';
       const requested = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
       const pause = Math.max(retry ? 3000 : 12_000, requested || 0);
-      next = Math.max(next, Date.now() + pause);
+      cooldown = Math.max(cooldown, Date.now() + pause);
+      next = Math.max(next, cooldown);
       await response.body?.cancel();
       if (retry && pause <= 4000) return read<T>(path, false);
     }
@@ -183,8 +189,7 @@ export async function sleeveReleases({ artist, album }: Track, read: MusicBrainz
     .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).map(r => r.id);
 }
 
-export function musicBrainz(contact: string, request = fetch, read = musicBrainzReader(contact, request)) {
-  const cache = new Map<string, { expires: number; data: RecordingNotes }>();
+export function musicBrainz(contact: string, request = fetch, read = musicBrainzReader(contact, request), cache = notesCache()) {
   let pending: { key: string; data: Promise<RecordingNotes> } | undefined;
   async function lookup(track: Track): Promise<RecordingNotes> {
     const { title, artist, album } = track;
@@ -200,9 +205,9 @@ export function musicBrainz(contact: string, request = fetch, read = musicBrainz
   }
 
   return async (track: Track): Promise<RecordingNotes> => {
-    const key = JSON.stringify(track);
+    const key = 'credits:' + JSON.stringify(track);
     const hit = cache.get(key);
-    if (hit && hit.expires > Date.now()) return { ...hit.data, lookups: hit.data.lookups?.map(entry => ({ ...entry, cached: true })) };
+    if (hit) return hit;
     if (pending?.key === key) return pending.data;
     if (pending) {
       await pending.data.catch(() => {});
@@ -216,8 +221,7 @@ export function musicBrainz(contact: string, request = fetch, read = musicBrainz
     pending = { key, data };
     try {
       const notes = await data;
-      if (cache.size >= 256) cache.delete(cache.keys().next().value!);
-      cache.set(key, { expires: Date.now() + (notes.lookups?.[0].outcome === 'Credits found' ? 86_400_000 : 300_000), data: notes });
+      cache.set(key, notes);
       return notes;
     } finally {
       pending = undefined;

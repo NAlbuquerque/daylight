@@ -20,7 +20,7 @@ export function LinerNotes({ track, notes, onDetails }: Props & { onDetails?: ()
   const hasCredits = credit || notes?.credits?.length;
   const attribution = [
     notes?.year && hasCredits && `First released in ${notes.year}`,
-    (fact || notes?.article) && 'Gemini · Wikipedia',
+    fact && notes?.excerpt ? 'Wikipedia excerpt' : (fact || notes?.article) && 'Gemini · Wikipedia',
   ].filter(Boolean).join(', ') || [service, quality].filter(Boolean).join(', ');
   return <Panel as="article" className="sonos-notes" aria-label="Liner notes">
     <h2>Liner notes {onDetails && <ArrowUpRight aria-hidden="true" />}</h2>

@@ -7,7 +7,7 @@ const match = {
   releases: [{ title: 'Album' }], 'first-release-date': '1995-03-01',
 };
 
-it('shares recording searches and credits and expires them after one day', async () => {
+it('shares recording searches and credits and expires them after one year', async () => {
   const request = vi.fn(async (url: string | URL | Request) => String(url).includes('query=')
     ? Response.json({ count: 1, recordings: [match] })
     : Response.json({ relations: [{ type: 'instrument', artist: { name: 'Sam' }, attributes: ['bass'] }] }));
@@ -19,7 +19,10 @@ it('shares recording searches and credits and expires them after one day', async
     await expect(Promise.all([lookup(track), lookup(track)])).resolves.toMatchObject([notes, notes]);
     expect(await lookup(track)).toMatchObject(notes);
     expect(request).toHaveBeenCalledTimes(2);
-    time += 43200;
+    time += 43200 * 200;
+    expect(await lookup(track)).toMatchObject(notes);
+    expect(request).toHaveBeenCalledTimes(2);
+    time += 43200 * 165;
     expect(await lookup(track)).toMatchObject(notes);
     expect(request).toHaveBeenCalledTimes(4);
   } finally { clock.mockRestore(); }
@@ -54,7 +57,7 @@ it('matches dotted titles and anniversary compilations, retrying a busy provider
   expect(new URL(request.mock.calls[0][0]).searchParams.get('query')).toBe('recording:"SOS" AND artist:"ABBA" AND release:"Gold: Greatest Hits"');
   expect(request.mock.calls[2][0]).toContain(recording.id);
   expect(request).toHaveBeenCalledTimes(3);
-});
+}, 8000);
 
 it('connects the songwriter and multi-instrumentalist on The Best of Sade by artist ID', async () => {
   const title = 'Your Love Is King';
@@ -100,4 +103,26 @@ it('honors a long provider cooldown across covers and credits without blocking f
     await expect(read('recording?')).resolves.toMatchObject({ count: 0 });
     expect(request).toHaveBeenCalledTimes(2);
   } finally { vi.useRealTimers(); }
+});
+
+it('spaces concurrent sleeve and credit requests through the same reader', async () => {
+  const starts: number[] = [];
+  const read = musicBrainzReader('test@example.org', async () => {
+    starts.push(Date.now());
+    return Response.json({});
+  });
+  await Promise.all([read('release?'), read('recording?')]);
+  expect(starts).toHaveLength(2);
+  expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(1490);
+});
+
+it('keeps cover requests out of a credit retry and stops after two busy responses', async () => {
+  const request = vi.fn().mockImplementation(async () => new Response(null, { status: 503 }));
+  const read = musicBrainzReader('test@example.org', request);
+  const credits = read('recording?');
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+  await expect(read('release?')).rejects.toThrow('cooldown');
+  await expect(credits).rejects.toThrow('503');
+  await expect(read('release?')).rejects.toThrow('cooldown');
+  expect(request).toHaveBeenCalledTimes(2);
 });

@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { notesCache } from './notes-cache.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { openActivity, providerWarning } from './activity.ts';
 import { expect, it, vi } from 'vitest';
@@ -55,7 +59,7 @@ it('rejects fabricated evidence and retries failed requests after the cooldown',
   } finally { vi.useRealTimers(); }
 });
 
-it('adds sourced sleeve facts on demand without losing credits or accepting unsupported chart numbers', async () => {
+it('automatically adds sourced sleeve facts without losing credits or accepting unsupported chart numbers', async () => {
   const read = vi.fn().mockResolvedValueOnce({ count: 1, recordings: [{
     id: 'a'.repeat(36), title: track.title, 'artist-credit': [{ name: track.artist }], releases: [{ title: track.album }],
   }] }).mockResolvedValueOnce({ relations: [{ type: 'producer', artist: { name: 'Sam' } }] });
@@ -69,11 +73,9 @@ it('adds sourced sleeve facts on demand without losing credits or accepting unsu
     candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ facts }) }] } }],
   }));
   const lookup = linerNotes({ ...env, HOMECALENDAR_MUSICBRAINZ_CONTACT: 'test@example.org' }, request, read)!;
-  expect(await lookup(track)).toMatchObject({ moreAvailable: true, credits: ['Produced by Sam'] });
-  expect(request).not.toHaveBeenCalled();
-  const result = await lookup(track, true);
+  const result = await lookup(track);
   expect(result).toMatchObject({ credits: ['Produced by Sam'], facts: [{ topic: 'Charts', text: chart, article: track.title }] });
-  expect(await lookup(track, true)).toEqual({ ...result, lookups: result.lookups?.map(entry => ({ ...entry, cached: true })) });
+  expect(await lookup(track)).toEqual({ ...result, lookups: result.lookups?.map(entry => ({ ...entry, cached: true })) });
   expect(request).toHaveBeenCalledTimes(2);
   expect(read).toHaveBeenCalledTimes(2);
 });
@@ -116,4 +118,103 @@ it('uses a longer artist biography when the song has no matching article', async
     }));
   expect(await linerNotes(env, request)!(track)).toMatchObject({ note: detail, article: title });
   expect(request).toHaveBeenCalledTimes(4);
+});
+
+it.each([true, false])('finds a cover beyond the intro and a biography with a middle name during a 503 (Gemini available: %s)', async available => {
+  const artist = 'George Benson';
+  const album = "Breezin'";
+  const title = album + ' (song)';
+  const bio = 'George Washington Benson is an American jazz guitarist.';
+  const original = 'Another performer recorded the original instrumental.';
+  const cover = 'George Benson later covered the instrumental.';
+  const page = (title: string, extract: string) => ({ ns: 0, title, extract });
+  const articles = (...pages: ReturnType<typeof page>[]) => Response.json({ query: { pages } });
+  const read = vi.fn().mockRejectedValue(new Error('503'));
+  const request = vi.fn().mockResolvedValueOnce(articles(page(album, "Breezin' is an album by George Benson."),
+    page(title, original), page(artist, bio))).mockResolvedValueOnce(articles(page(title, original + ' ' + cover)))
+    .mockResolvedValueOnce(articles(page(artist, bio))).mockResolvedValueOnce(available ? Response.json({
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({
+        note: cover, evidence: [cover], title, facts: [{ topic: 'Artist', title: artist, text: bio, evidence: [bio] }],
+      }) }] } }],
+    }) : new Response(null, { status: 503 }));
+  const lookup = linerNotes({ ...env, HOMECALENDAR_MUSICBRAINZ_CONTACT: 'test@example.org' }, request, read, vi.fn())!;
+  const result = await lookup({ title: 'Breezin’', album, artist });
+  expect(new URL(request.mock.calls[1][0]).searchParams.get('titles')).toBe(title);
+  expect(result.facts).toContainEqual({ topic: 'Artist', article: artist, text: bio });
+  if (available) expect(result).toMatchObject({ note: cover, article: title });
+  else expect(result).toMatchObject({ excerpt: true, lookups: [{ outcome: 'Failed' }, { outcome: 'Failed' }] });
+  expect(request).toHaveBeenCalledTimes(4);
+});
+
+it('starts stories while MusicBrainz is pending and reuses each provider independently after a restart', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-notes-'));
+  const both = { ...env, HOMECALENDAR_MUSICBRAINZ_CONTACT: 'test@example.org' };
+  let cache = notesCache(directory);
+  let resolve!: (value: unknown) => void;
+  const promise = new Promise<unknown>(done => { resolve = done; });
+  const read = vi.fn().mockReturnValueOnce(promise).mockResolvedValueOnce({
+    relations: [{ type: 'producer', artist: { name: 'Sam' } }],
+  });
+  const request = vi.fn().mockResolvedValueOnce(article()).mockResolvedValueOnce(generation(extract));
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+  try {
+    const lookup = linerNotes(both, request, read, vi.fn(), cache)!;
+    const first = lookup(track);
+    expect(request).toHaveBeenCalledTimes(1);
+    resolve({ count: 1, recordings: [{ id: 'a'.repeat(36), title: track.title,
+      'artist-credit': [{ name: track.artist }], releases: [{ title: track.album }] }] });
+    const expected = { credits: ['Produced by Sam'], facts: [{ text: note }] };
+    expect(await first).toMatchObject(expected);
+    cache.close();
+    now.mockReturnValue(1000 + 220 * 86_400_000);
+    cache = notesCache(directory);
+    const replay = linerNotes(both, request, read, vi.fn(), cache)!;
+    expect(await replay(track)).toMatchObject({ ...expected, lookups: [{ cached: true }, { cached: true }] });
+    const creditsOnly = linerNotes({ HOMECALENDAR_MUSICBRAINZ_CONTACT: 'test@example.org' }, request, read, vi.fn(), cache)!;
+    expect((await creditsOnly(track)).facts).toBeUndefined();
+    const storiesOnly = linerNotes(env, request, read, vi.fn(), cache)!;
+    expect(await storiesOnly(track)).toMatchObject({ note, lookups: [{ source: 'Gemini', cached: true }] });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenCalledTimes(2);
+    now.mockReturnValue(1000 + 365 * 86_400_000);
+    request.mockResolvedValueOnce(article()).mockResolvedValueOnce(generation(extract));
+    expect((await storiesOnly(track)).note).toBe(note);
+    expect(request).toHaveBeenCalledTimes(4);
+  } finally {
+    now.mockRestore();
+    cache.close();
+    rmSync(directory, { recursive: true });
+  }
+});
+
+it('limits persistent results and keeps temporary misses out of SQLite', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-notes-'));
+  let cache = notesCache(directory, 2);
+  try {
+    for (const id of ['first', 'second', 'third']) {
+      cache.set(id, { note: id, lookups: [{ source: 'Gemini', at: Date.now(), outcome: 'Notes found' }] });
+    }
+    cache.set('miss', { lookups: [{ source: 'Wikipedia', at: Date.now(), outcome: 'No match' }] });
+    expect(cache.get('miss')).toBeDefined();
+    cache.close();
+    cache = notesCache(directory, 2);
+    expect(cache.get('miss')).toBeUndefined();
+    expect(cache.get('first')).toBeUndefined();
+    expect(cache.get('second')?.note).toBe('second');
+    expect(cache.get('third')?.note).toBe('third');
+  } finally {
+    cache.close();
+    rmSync(directory, { recursive: true });
+  }
+});
+
+it('uses the Daft Punk duo biography when the song has no article and generation is unavailable', async () => {
+  const artist = 'Daft Punk';
+  const text = 'Daft Punk were a French electronic music duo.';
+  const bio = () => Response.json({ query: { pages: [{ ns: 0, title: artist, extract: text }] } });
+  const request = vi.fn().mockResolvedValueOnce(bio()).mockResolvedValueOnce(Response.json({ batchcomplete: true }))
+    .mockResolvedValueOnce(bio()).mockResolvedValueOnce(new Response(null, { status: 503 }));
+  const notes = await linerNotes(env, request, undefined, vi.fn())!({ artist, title: 'Example', album: '' });
+  expect(notes).toMatchObject({ excerpt: true, facts: [{ topic: 'Artist', text, article: artist }] });
+  expect(request.mock.calls[3][0]).toContain('generativelanguage.googleapis.com');
 });

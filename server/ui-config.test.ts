@@ -34,6 +34,7 @@ it('shows current IPv4 addresses on the wall and requires LAN sessions for setup
     expect(network.arrangeHoldMs).toEqual(expect.any(Number));
     const networkRows = (await getConfig({ 'X-Forwarded-For': '192.168.7.10', Cookie: 'admin=test' })).setup;
     expect(networkRows).toContainEqual({ label: 'Gemini', value: 'Configured' });
+    expect(networkRows).toContainEqual({ label: 'Gemini liner notes', value: 'Not configured' });
     expect(JSON.stringify(networkRows)).not.toContain('secret-key');
     expect(networkRows).not.toContainEqual(expect.objectContaining({ label: 'LAN IPv4 address' }));
     expect(networkRows).toContainEqual({ label: 'Home Assistant', value: 'Not configured' });

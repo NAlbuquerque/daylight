@@ -33,7 +33,7 @@ export function RecordingBooklet({ track, notes, archived, zoom, children }: {
   const sources = [
     'Sonos', archived && 'Cover Art Archive',
     (notes?.year || notes?.dates?.length || credits.length || (credit && !notes?.article)) && 'MusicBrainz',
-    articles.size && 'Gemini', ...Array.from(articles, title => `Wikipedia “${title}”`),
+    articles.size && (notes?.excerpt ? 'Wikipedia contributors · CC BY-SA 4.0' : 'Gemini'), ...Array.from(articles, title => `Wikipedia “${title}”`),
   ].filter(Boolean);
 
   return <div className="sleeve-story">
@@ -68,7 +68,6 @@ export function RecordingBooklet({ track, notes, archived, zoom, children }: {
         </section>;
       })}
     </div>}
-    {notes?.moreAvailable && <Skeleton label="Loading liner notes" />}
     <footer>
       <div><strong>Sources</strong> {sources.join(', ')}</div>
       <div role="status">

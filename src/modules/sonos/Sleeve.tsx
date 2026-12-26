@@ -5,7 +5,6 @@ import { Skeleton } from '../../ui/Skeleton';
 import { Button, DialogCloseButton } from '../../ui/Controls';
 import { DialogPanel } from '../../ui/Panel';
 import { useSleeveArt, type useSleeve } from './useSleeve';
-import { useRecordingNotes } from './useRecordingNotes';
 import { RecordingBooklet } from './RecordingBooklet';
 import type { SonosState } from './types';
 import { sleeveWear } from './sleeveWear';
@@ -68,13 +67,11 @@ function JacketView({ sleeve, button, leaving }: {
 export function SleeveDetails({ sleeve, track }: {
   sleeve: Jacket; track: Extract<SonosState, { status: 'ready' }>;
 }) {
-  const { album, fallback, details } = sleeve;
+  const { album, fallback, details, notes } = sleeve;
   const [open, setOpen] = useState(false);
   // Hidden desk sleeves only need archive access while the reader is open.
   const onDemand = useSleeveArt(sleeve.key, !sleeve.showSleeves && open ? track : undefined);
   const { art, searching } = sleeve.showSleeves ? sleeve : onDemand;
-  const extra = useRecordingNotes(open && sleeve.notes?.moreAvailable ? track : undefined, true);
-  const notes = extra ? { ...sleeve.notes, ...extra, moreAvailable: false } : sleeve.notes;
   const { year, playlist } = track.playbackContext ?? {};
   const title = track.title || album || playlist || track.artist;
   const [failed, setFailed] = useState<string[]>([]);

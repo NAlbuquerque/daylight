@@ -2130,11 +2130,11 @@ it.each(['Pick up sleeve for Album', 'Open album and song details'])('shows artw
   onTestFinished(() => { HTMLDialogElement.prototype.showModal = original; });
   const request = vi.fn(async (url: string) => {
     if (url.includes('sleeve=')) return Response.json({ format: 'Cassette', front: '/front', back: '/back' });
-    if (url.includes('expanded=')) return Response.json({
+    return Response.json({
+      credits: ['Produced by Sam'],
       lookups: [{ source: 'Gemini', outcome: 'Notes found', at: 1798045200000, cached: true }],
       facts: [{ topic: 'Charts', text: 'The single charted for 12 weeks.', article: 'Song' }],
     });
-    return Response.json({ credits: ['Produced by Sam'], moreAvailable: true });
   });
   vi.stubGlobal('fetch', request);
   await act(async () => root.render(<Sonos pending={false} send={vi.fn()} error="" state={{
@@ -2160,7 +2160,7 @@ it.each(['Pick up sleeve for Album', 'Open album and song details'])('shows artw
   expect(dialog.querySelector('.sleeve-columns')?.textContent).not.toContain('Wikipedia');
   await click('Show back');
   await click('Zoom in');
-  expect(request).toHaveBeenCalledTimes(3);
+  expect(request).toHaveBeenCalledTimes(2);
   expect(dialog.textContent).toContain('Produced by Sam');
   expect(dialog.textContent).toContain('12 weeks');
   expect(dialog.querySelector('[data-zoom="true"] [data-back="true"]')).toBeTruthy();
@@ -2177,7 +2177,7 @@ it.each(['Pick up sleeve for Album', 'Open album and song details'])('shows artw
   expect(dialog.open).toBe(false);
   await click(entry);
   expect(dialog.querySelector('[data-zoom="false"] [data-back="false"]')).toBeTruthy();
-  expect(request).toHaveBeenCalledTimes(3);
+  expect(request).toHaveBeenCalledTimes(2);
 });
 
 it('opens song details from the notes card without a sleeve or album, then closes when stopped', async () => {
@@ -2200,7 +2200,7 @@ it('opens song details from the notes card without a sleeve or album, then close
   expect(document.querySelector('.sleeve-view')).toBeNull();
 });
 
-it('opens and closes details during slow lookups and reuses only completed stories for the same track', async () => {
+it('shares the automatic story lookup across the card and reader and cancels on track changes', async () => {
   const { showModal, close } = HTMLDialogElement.prototype;
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
@@ -2211,12 +2211,8 @@ it('opens and closes details during slow lookups and reuses only completed stori
   const reads: AbortSignal[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, { signal }: RequestInit) => {
     if (url.includes('sleeve=')) return new Promise<Response>(() => {});
-    if (!url.includes('expanded=')) {
-      if (url.includes('notes=one')) return credits;
-      return Response.json({ moreAvailable: true });
-    }
     reads.push(signal!);
-    if (reads.length === 2) return Response.json({ facts: [{ topic: 'Artist', text: 'First story', article: 'Singer' }] });
+    if (url.includes('notes=one')) return credits;
     return new Promise<Response>(() => {});
   }));
   const render = (trackKey: string) => act(async () => root.render(
@@ -2233,21 +2229,21 @@ it('opens and closes details during slow lookups and reuses only completed stori
   expect(dialog()?.textContent).toContain('Singer');
   expect(dialog()?.querySelector('[aria-label="Loading recording credits"]')).toBeTruthy();
   expect(dialog()?.querySelector('[aria-label="Loading album artwork"]')).toBeTruthy();
-  await act(async () => resolveCredits(Response.json({ moreAvailable: true, credits: ['Produced by Sam'] })));
-  expect(dialog()?.textContent).toContain('Produced by Sam');
-  expect(dialog()?.querySelector('[aria-label="Loading liner notes"]')).toBeTruthy();
   await dismiss();
   expect(dialog()).toBeNull();
-  expect(reads[0].aborted).toBe(true);
+  expect(reads[0].aborted).toBe(false);
+  await act(async () => resolveCredits(Response.json({ credits: ['Produced by Sam'],
+    facts: [{ topic: 'Artist', text: 'First story', article: 'Singer' }] })));
+  expect(container.querySelector('.sonos-notes')?.textContent).toContain('First story');
   await open();
+  expect(dialog()?.textContent).toContain('Produced by Sam');
   expect(dialog()?.textContent).toContain('First story');
-  await dismiss();
-  await open();
-  expect(dialog()?.textContent).toContain('First story');
-  expect(dialog()?.querySelector('[aria-label="Loading liner notes"]')).toBeNull();
-  expect(reads).toHaveLength(2);
+  expect(reads).toHaveLength(1);
   await render('two');
   expect(dialog()?.textContent).not.toContain('First story');
+  expect(reads).toHaveLength(2);
+  await render('three');
+  expect(reads[1].aborted).toBe(true);
   expect(reads).toHaveLength(3);
 });
 

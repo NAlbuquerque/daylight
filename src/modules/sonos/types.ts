@@ -51,7 +51,7 @@ export type RecordingNotes = {
   lookups?: NotesLookup[];
   retrying?: boolean;
   facts?: SleeveFact[];
-  moreAvailable?: boolean;
+  excerpt?: boolean;
   credits?: string[];
   additionalCredits?: string[];
   dates?: { role: 'Recorded' | 'Produced'; begin: string; end?: string }[];
