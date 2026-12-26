@@ -664,6 +664,27 @@ it('hides the entire Sonos queue for radio and restores it for queued playback',
   expect(container.textContent).toContain('The queue is empty.');
 });
 
+it('keeps the Sonos queue mounted until the replacement layout is ready', async () => {
+  const tracks = [1, 2].map(number => ({ number, key: String(number), title: 'Song ' + number }));
+  const response = () => Response.json({ status: 'ready', current: 1, total: 2, tracks });
+  let finish!: (response: Response) => void;
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response())
+    .mockImplementation(() => new Promise<Response>(resolve => { finish = resolve; })));
+  await act(async () => root.render(<SonosQueue target="kitchen" pending={false} send={vi.fn()} />));
+  const toggle = () => container.querySelector<HTMLButtonElement>('.sonos-queue-actions [aria-expanded]')!;
+  for (const expanded of [false, true]) {
+    const list = container.querySelector('ol')!;
+    expect(list.textContent).toContain('Song 2');
+    await act(async () => toggle().click());
+    expect(container.querySelector('ol')).toBe(list);
+    expect(toggle().getAttribute('aria-expanded')).toBe(String(expanded));
+    expect(list.querySelector('button')!.disabled).toBe(true);
+    await act(async () => finish(response()));
+    expect(toggle().getAttribute('aria-expanded')).toBe(String(!expanded));
+    expect(container.querySelector('ol button:disabled')).toBeNull();
+  }
+});
+
 it('follows the playing queue track across pages and lets the user return after browsing', async () => {
   let current = 38;
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {

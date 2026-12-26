@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
-export function BoardLights({ led, warm }: { led: boolean; warm: boolean }) {
+export const BoardLights = memo(function BoardLights({ led, warm }: { led: boolean; warm: boolean }) {
   const wire = useRef<HTMLDivElement>(null);
   const [counts, setCounts] = useState({ across: 14, down: 22 });
 
@@ -28,4 +28,4 @@ export function BoardLights({ led, warm }: { led: boolean; warm: boolean }) {
         })}
       </span>)}
   </div>;
-}
+});

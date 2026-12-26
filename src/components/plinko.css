@@ -52,9 +52,9 @@
 .plinko-board::before { left: 1%; }
 .plinko-board::after { right: 1%; }
 .plinko-board > svg { display: block; width: 100%; }
-.plinko-chip, .plinko-hit, .plinko-trail { filter: drop-shadow(0 0 6px var(--neon)); }
 .plinko-hit { fill: var(--neon); stroke: #fffc; stroke-width: 2; }
 .plinko-trail { fill: none; stroke: var(--neon); stroke-width: 4; stroke-linejoin: round; opacity: .8; }
+.plinko-trail.plinko-halo { stroke-width: 14; opacity: .18; }
 .plinko-board .plinko-launch.ui-button {
   position: absolute;
   inset: 0 0 auto;

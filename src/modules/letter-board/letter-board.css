@@ -160,6 +160,7 @@
 }
 
 .letter-board-editor {
+  container-type: size;
   position: absolute;
   --board-overlay-gap: clamp(8px, 2cqi, 20px);
   inset-inline: var(--board-overlay-gap);
@@ -170,11 +171,10 @@
 }
 .letter-board-palette {
   position: absolute;
-  left: var(--palette-x);
+  inset: 0 auto auto 0;
   /* Anchor the toolbar independently of the active view. Leave room for controls below it. */
-  --palette-top: min(var(--palette-y), max(0px, 100% - 8 * var(--touch-target)));
-  top: var(--palette-top);
-  translate: calc(-1 * var(--palette-x)) 0;
+  --palette-top: min(var(--palette-y, 0px), max(0px, 100cqh - 8 * var(--touch-target)));
+  translate: calc((100cqw - 100%) * var(--palette-x, 1)) var(--palette-top);
   display: flex;
   flex-direction: column;
   width: min(720px, 100%);
@@ -184,17 +184,8 @@
   box-shadow: 0 5px 20px var(--shadow);
   pointer-events: auto;
 }
-@supports (backdrop-filter: blur(1px)) {
-  .letter-board-palette.ui-panel[data-surface="overlay"] {
-    background: color-mix(in srgb, var(--overlay) 92%, transparent);
-    backdrop-filter: blur(16px);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .letter-board-palette.ui-panel[data-surface="overlay"] {
-    background: var(--surface);
-    backdrop-filter: none;
-  }
+.letter-board-palette.ui-panel[data-surface="overlay"] {
+  background: var(--surface);
 }
 .letter-board-toolbar {
   flex: none;
@@ -540,7 +531,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .board-socket:not(:where(.wall-app-page[inert] *))::after {
+  .board-socket:not(:where(.wall-app-page[inert] *, .letter-board-view[data-editing="true"] *))::after {
     --twinkle-cycle: 8s;
     animation: board-twinkle var(--twinkle-cycle) ease-in-out infinite;
     animation-delay: calc(-1 * var(--phase) * var(--twinkle-cycle));

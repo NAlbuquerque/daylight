@@ -84,11 +84,14 @@ function Puck({ turn, aim, flight, active, onLand, sound }: {
 
   const { x, y, angle } = flight?.frames[index] ?? heldPuck(aim.grip, aim.swing);
   const trail = flight?.frames.slice(Math.max(0, index - 52), index + 1) ?? [];
+  const points = trail.map(f => `${f.x},${f.y}`).join(' ');
   return <>
-    <polyline className="plinko-trail" points={trail.map(f => `${f.x},${f.y}`).join(' ')} />
-    {trail.map(({ hit }, i) => hit < 0 ? null : <circle key={i} className="plinko-hit"
+    <polyline className="plinko-trail plinko-halo" points={points} />
+    <polyline className="plinko-trail" points={points} />
+    {trail.map(({ hit }, i) => hit < 0 ? null : <circle key={index - trail.length + i} className="plinko-hit"
       cx={pegs[hit].x} cy={pegs[hit].y} r={pegRadius} opacity={(i + 1) / trail.length} />)}
     <g className="plinko-chip" transform={`translate(${x} ${y}) rotate(${angle * 180 / Math.PI})`}>
+      <circle r={radius + 6} fill="var(--neon)" opacity=".22" />
       <circle r={radius} fill="var(--neon)" stroke="white" strokeWidth="2" />
       <circle r="20" fill="#00134155" stroke="white" strokeWidth="2" strokeDasharray="10 22" />
       <Mark x="-14" y="-14" size={28} color="white" strokeWidth="4" />
