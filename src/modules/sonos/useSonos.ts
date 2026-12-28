@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { initialRetryMs, useInitialRetry } from '../../lib/useInitialRetry';
 import type { SonosCommand, SonosFavorites, SonosState, SonosSystem } from './types';
 
-export function useSonos(active: boolean, fullScreen = false, includeFavorites = active) {
+export function useSonos(active: boolean, fullScreen = false, includeFavorites = fullScreen) {
   const [snapshots, setSnapshots] = useState<{
     dashboard?: SonosState;
     player?: { target?: string; state: SonosState; includesRoomVolumes: boolean };
@@ -96,7 +96,7 @@ export function useSonos(active: boolean, fullScreen = false, includeFavorites =
         ?? target ?? (fullScreen ? system?.selected : undefined);
       if (commandTarget && !query.has('target')) query.set('target', commandTarget);
       const response = await fetch(`/api/sonos?${query}`, {
-        method: 'POST', signal: query.has('favorite') ? AbortSignal.timeout(45_000) : undefined,
+        method: 'POST', signal: query.has('favorite') || query.has('enqueueFavorite') ? AbortSignal.timeout(45_000) : undefined,
       });
       if (response.status !== (applied ? 200 : 204)) throw new Error('Command failed.');
       await applied?.(response);
@@ -146,6 +146,10 @@ export function useSonos(active: boolean, fullScreen = false, includeFavorites =
       system, selectRoom, applyRooms, setVolumesVisible: setRoomVolumesVisible,
       volumesReady: fullScreen && snapshot?.target === target && !!snapshot?.includesRoomVolumes,
     },
-    favorites: { list, play: (id: string) => run(new URLSearchParams({ favorite: id }), 'Sonos could not play that favorite. Try again.') },
+    favorites: {
+      list,
+      enqueue: (id: string) => run(new URLSearchParams({ enqueueFavorite: id }), 'Sonos could not add that favorite to the queue.'),
+      play: (id: string) => run(new URLSearchParams({ favorite: id }), 'Sonos could not play that favorite. Try again.'),
+    },
   };
 }

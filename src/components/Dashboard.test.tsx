@@ -24,7 +24,7 @@ function Wall({ active }: { active: boolean }) {
   const weather = useWeather();
   return <WallPageActivity value={active}>
     <Dashboard configuration={configuration} home={home.snapshot} homeControls={home}
-      sonos={sonos.dashboard} sonosControls={sonos} sonosFavorites={sonos.favorites}
+      sonos={sonos.dashboard} sonosControls={sonos}
       weather={weather} layoutLocked={false} onChange={() => {}} />
   </WallPageActivity>;
 }
@@ -39,7 +39,6 @@ function connected(name: string) {
       case '/api/weather': return Response.json({ status: 'ready', current: 12, high: 15, condition: 'sunny' });
       case '/api/home-assistant': return Response.json({ status: 'ready', readings: [],
         lights: [{ id: 'light.hall', name: name + ' light', on: true }] });
-      case '/api/sonos?favorites': return Response.json({ status: 'ready', items: [] });
       case '/api/sonos': return Response.json({ status: 'ready', rooms: [], transport: 'PLAYING', title: name + ' song', artist: '' });
       default: throw new Error(String(url));
     }
@@ -100,12 +99,13 @@ it('keeps cards loading through one failed read and renders the first successful
     return Response.json({ status: url === '/api/home-assistant' ? 'offline' : 'unavailable' });
   });
   await show(true);
-  expect(request).toHaveBeenCalledTimes(4);
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(request.mock.calls.map(([url]) => url)).not.toContain('/api/sonos?favorites');
   expect(host.querySelectorAll('[data-module-id]:has(.ui-skeleton)')).toHaveLength(4);
   expect(host.textContent).not.toContain('unavailable');
   connected('Recovered');
   await act(async () => vi.advanceTimersByTimeAsync(1000));
-  expect(request).toHaveBeenCalledTimes(8);
+  expect(request).toHaveBeenCalledTimes(6);
   expect(host.textContent).toContain('Recovered light');
   expect(host.textContent).toContain('Recovered song');
   expect(host.textContent).toContain('Sunny');

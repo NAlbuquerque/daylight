@@ -276,8 +276,8 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.sonos-vinyl-reveal.ui-button { z-index: 1; }
 .sonos-vinyl-links {
+  z-index: 6;
   position: absolute;
   inset: 6px 6px auto auto;
   display: flex;
@@ -332,41 +332,26 @@
 .sonos-vinyl-controls .sonos-controls .sonos-play-toggle { --button-size: 52px; }
 .sonos-vinyl-controls .sonos-controls svg { width: 20px; height: 20px; }
 .sonos-vinyl-controls .sonos-play-toggle svg { width: 25px; height: 25px; }
-.sonos-vinyl-controls .sonos-volume {
-  width: min(100%, 180px);
-  min-width: 0;
-  gap: 4px;
-  padding-inline: 9px;
-}
-.sonos-vinyl-controls .sonos-volume:has(button) { padding-inline-start: 0; }
-.sonos-vinyl-controls .sonos-fader-mute.ui-button { color: white; background: transparent; }
-.sonos-vinyl-controls .sonos-fader-mute.ui-button[aria-pressed="true"] { color: #ffab93; }
 .sonos-vinyl-controls .ui-button:focus-visible, .sonos-vinyl-links .ui-button:focus-visible { outline-color: white; }
 .sonos-vinyl-copy .sonos-source { flex-wrap: wrap; font-size: var(--type-compact); }
 .sonos-vinyl-error { grid-column: 1 / -1; overflow-wrap: anywhere; }
 @container (height <= 275px) {
-  .sonos-vinyl-footer[data-expanded="true"] .sonos-source { display: none; }
   .module .sonos-vinyl-copy h2 { font-size: var(--type-module-title); }
   .sonos-vinyl-copy .sonos-vinyl-artist { font-size: var(--type-compact); }
   .sonos-vinyl-footer { padding-block: 8px; }
-}
-@container (width < 600px) {
-  .sonos-vinyl-footer[data-expanded="true"] { grid-template-columns: minmax(0, 1fr); }
-  .sonos-vinyl-footer[data-expanded="true"] :is(.sonos-source, .sonos-rooms) { display: none; }
 }
 @container (width < 350px) and (height <= 275px) {
   .sonos-vinyl-copy .sonos-source { display: none; }
 }
 @container (width < 350px) {
   .module .sonos-vinyl-copy h2 { font-size: var(--type-list); }
-  .sonos-vinyl-footer[data-expanded="false"] h2 {
+  .sonos-vinyl-footer h2 {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow-wrap: anywhere;
     white-space: normal;
   }
-  .sonos-vinyl-footer[data-expanded="true"] .sonos-vinyl-artist { display: none; }
   .sonos-vinyl-controls { flex-direction: column; gap: 4px; }
   .sonos-vinyl-controls .sonos-controls { gap: 3px; }
   .sonos-vinyl-controls .sonos-controls .sonos-play-toggle { --button-size: 48px; }

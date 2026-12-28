@@ -8,7 +8,7 @@ import { useId, useMemo, useState } from 'react';
 import { HomeCard } from '../modules/home/HomeCard';
 import type { DoorControls, HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
 import { SonosCard } from '../modules/sonos/Sonos';
-import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
+import type { SonosControls, SonosState } from '../modules/sonos/types';
 import { CountdownCounter } from '../modules/countdown/CountdownCounter';
 import { CountdownTime } from '../modules/countdown/CountdownTime';
 import { countdownDisplay } from '../modules/countdown/timing';
@@ -136,7 +136,7 @@ function Countdown({ data, size, settings, preferences }: {
   );
 }
 
-export function DashboardModuleView({ id, size, preferences, data, moduleSettings, onOpenPhotos, onOpenHome, homeControls, frontDoor, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls, sonosFavorites }: {
+export function DashboardModuleView({ id, size, preferences, data, moduleSettings, onOpenPhotos, onOpenHome, homeControls, frontDoor, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls }: {
   id: ModuleId;
   size: ModuleSize;
   onOpenPhotos?: () => void;
@@ -147,14 +147,13 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
   onOpenCalendar?: () => void;
   onOpenSonos?: () => void;
   sonosControls?: SonosControls;
-  sonosFavorites?: SonosFavoriteControls;
   preferences: RegionalPreferences;
   data?: DashboardModuleData;
   moduleSettings?: Pick<DashboardConfiguration['moduleSettings'], 'agenda' | 'sonos' | 'home'>;
 }) {
   switch (id) {
     case 'sonos': return <SonosCard state={data?.sonos} onOpen={onOpenSonos} controls={sonosControls}
-      favorites={sonosFavorites} layout={moduleSettings?.sonos?.layout} />;
+      layout={moduleSettings?.sonos?.layout} />;
     case 'word': return <DailyWord timeZone={preferences.timeZone} sample={data?.word} />;
     case 'clock': return <Clock preferences={preferences} sampleTime={data?.clock} />;
     case 'time-weather': return <TimeWeather preferences={preferences} data={data?.weather} sampleTime={data?.clock} onOpen={onOpenWeather} />;

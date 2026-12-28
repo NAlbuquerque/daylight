@@ -199,7 +199,8 @@ export function ModuleLab() {
   const favoriteControls: SonosFavoriteControls = {
     list: { status: 'ready', items: ['Blue Hour', 'Sunday Soul', 'Morning Light', 'Soft Focus', 'Golden Hour', 'After Hours',
       'High Desert', 'Kitchen Disco', 'Something Quiet', 'Bossa Cafe', 'Coastal Drive', 'Rain Check']
-      .map((title) => ({ id: title, title, playable: true })) },
+      .map((title) => ({ id: title, title, playable: true, queueable: true })) },
+    async enqueue() { return true; },
     async play(id) {
       setSampleFavorite(id);
       setSonosPlaying(true);
@@ -273,7 +274,7 @@ export function ModuleLab() {
                           open: () => setPackageWaiting(false),
                         } : undefined}
                         sonosControls={moduleId === 'sonos' ? sonosControls : undefined}
-                        sonosFavorites={sonos?.status === 'ready' && sonos.transport === 'STOPPED' ? favoriteControls : undefined} />
+                        onOpenSonos={() => document.getElementById('lab-sonos-app')?.scrollIntoView()} />
                     </div></div>
                   </ModuleSlot>
                   {size === 'tall' ? neighbors.map((id) => (

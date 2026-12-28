@@ -4,7 +4,7 @@ import { useDashboardSnapshot } from '../lib/useDashboardSnapshot';
 import type { MealPlan } from '../modules/meals/plan';
 import type { DoorControls, HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
 import { defaultArrangeHoldMs } from '../domain/uiConfig';
-import type { SonosControls, SonosFavoriteControls, SonosState } from '../modules/sonos/types';
+import type { SonosControls, SonosState } from '../modules/sonos/types';
 import { Button } from '../ui/Controls';
 import { Panel } from '../ui/Panel';
 import { BookOpen, CalendarDays, Check, Clock, CloudSun, EyeOff, House, Images, Music2, Timer, Utensils } from 'lucide-react';
@@ -46,7 +46,6 @@ interface Props {
   onOpenSonos?: () => void;
   sonos?: SonosState;
   sonosControls?: SonosControls;
-  sonosFavorites?: SonosFavoriteControls;
   layoutLocked: boolean;
   status?: ReactNode;
   onArrangeChange?: (active: boolean) => void;
@@ -70,14 +69,13 @@ function arrangeSize(size: ModuleSize) {
   return size === 'small' ? 'medium' : size;
 }
 
-export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, frontDoor, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, sonosFavorites, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, frontDoor, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
   const active = useWallPageActive();
   const devices = useDashboardSnapshot(home, 30 * 60_000);
   const playback = useDashboardSnapshot(sonos, 5 * 60_000);
-  const favorites = useDashboardSnapshot(sonos?.status === 'disabled' ? undefined : sonosFavorites?.list, 30 * 60_000);
   const stale: Partial<Record<ModuleId, boolean>> = {
     home: devices !== home,
-    sonos: playback !== sonos || (!!favorites && favorites !== sonosFavorites?.list),
+    sonos: playback !== sonos,
     weather: weather?.forecastStale,
     'time-weather': weather?.forecastStale,
   };
@@ -277,7 +275,7 @@ export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos,
     const target = event.target as HTMLElement;
     if (isArranging || layoutLocked || arrangeHold.current
       || (!target.closest('.module-content') && !target.closest('.dashboard-empty'))) return;
-    if (target.closest('input, select, textarea, [contenteditable], [role="slider"], .sonos-favorites-gallery, .sonos-favorites-pagination')) return;
+    if (target.closest('input, select, textarea, [contenteditable], [role="slider"]')) return;
 
     const { pointerId, clientX, clientY } = event;
     // Drag scrolling consumes moves at document capture, before React sees them.
@@ -366,7 +364,6 @@ export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos,
                   onOpenCalendar={onOpenCalendar}
                   onOpenSonos={onOpenSonos}
                   sonosControls={playback !== sonos ? undefined : sonosControls}
-                  sonosFavorites={sonosFavorites && { ...sonosFavorites, list: favorites }}
                   data={module.id === 'weather' || module.id === 'time-weather' ? { weather }
                     : module.id === 'photos' ? { photo }
                     : module.id === 'meals' ? { meals }

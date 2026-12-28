@@ -1,37 +1,21 @@
-.wall-preview .module.sonos-stage {
-  position: relative;
-  display: grid;
-  isolation: isolate;
-  padding: 0;
-}
-.sonos-stage > :is(.sonos-favorites-view, .sonos-now-playing) {
-  grid-area: 1 / 1;
-  min-inline-size: 0;
-  min-block-size: 0;
-}
-.sonos-stage > :is(.sonos-favorites-view, .sonos-now-playing) > .module {
-  block-size: 100%;
-  min-block-size: 0;
-}
-.sonos-favorites-view[inert] { visibility: hidden; }
-.sonos-now-playing[inert] { visibility: hidden; }
-@media (prefers-reduced-motion: no-preference) {
-  .sonos-stage > :is(.sonos-favorites-view, .sonos-now-playing) {
-    opacity: 1;
-    transition: opacity 280ms ease, visibility 0s;
-  }
-  .sonos-stage > :is(.sonos-favorites-view, .sonos-now-playing)[inert] {
-    opacity: 0;
-    transition-delay: 0s, 280ms;
-  }
-}
-.wall-preview .module.sonos-favorites {
+.sonos-crate-item { position: relative; width: 100%; min-width: 0; }
+.sonos-favorite-actions {
+  position: absolute;
+  inset: 6px 14px auto 0;
+  aspect-ratio: 1;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: clamp(7px, 3cqw, 18px);
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 54%);
+  pointer-events: none;
 }
-.module.sonos-favorites > header { align-items: flex-start; gap: 6px; }
+.sonos-favorite-actions .ui-button[data-shape="circle"] {
+  --button-size: clamp(48px, 6cqi, 60px);
+  pointer-events: auto;
+}
+.sonos-favorite-actions svg { width: 24px; height: 24px; }
 .sonos-favorites-heading {
   display: grid;
   min-width: 0;
@@ -39,26 +23,21 @@
   margin-inline-end: auto;
 }
 .sonos-favorites header h2 { margin: 0; }
-.sonos-favorites header .sonos-wordmark { width: clamp(40px, 12cqi, 68px); color: var(--text-muted); }
 .sonos-favorites header .ui-button svg { width: 18px; height: 18px; }
-.sonos-now-playing { position: relative; }
 .sonos-favorites p { margin: 0; color: var(--text-muted); font-size: var(--type-supporting); }
 .sonos-favorites-gallery {
-  container-type: size;
   flex: 1;
   min-block-size: 0;
   overflow: hidden;
   touch-action: pan-y;
 }
-.sonos-favorites-track { display: flex; align-items: stretch; height: 100%; touch-action: pan-y; }
+.sonos-favorites-track { display: flex; align-items: stretch; touch-action: pan-y; }
 .sonos-favorites-slide {
   position: relative;
-  z-index: var(--cover-layer, 1);
   display: grid;
-  flex: 0 0 min(43%, max(72px, 76cqh));
+  flex: 0 0 var(--crate-sleeve);
   place-items: center;
   min-inline-size: 0;
-  perspective: 540px;
 }
 .sonos-favorites .sonos-favorite.ui-button {
   display: grid;
@@ -77,26 +56,15 @@
   position: relative;
   isolation: isolate;
   display: block;
-  width: min(105%, 87cqh);
+  width: 100%;
   aspect-ratio: 1;
-  transform: rotateY(var(--cover-turn, 0deg)) scale(var(--cover-scale, 1));
-  opacity: var(--cover-opacity, 1);
-}
-.sonos-favorites-slide[data-position="before"] { --cover-turn: 54deg; --cover-scale: .84; --cover-opacity: .72; }
-.sonos-favorites-slide[data-position="after"] { --cover-turn: -54deg; --cover-scale: .84; --cover-opacity: .72; }
-.sonos-favorites-slide[data-position="center"] { --cover-layer: 20; --record-peek: 26%; }
-.sonos-favorites-pagination {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
-  align-items: center;
-  gap: clamp(6px, 2cqw, 12px);
 }
 .sonos-favorites-pagination .ui-button[aria-disabled="true"] { opacity: .45; cursor: default; }
 .sonos-favorite-jacket > .sonos-favorite-disc {
   position: absolute;
   inset: 4% auto auto 4%;
   width: 92%;
-  transform: translateX(var(--record-peek, 1%));
+  transform: translateX(8%);
 }
 .sonos-favorite-disc .sonos-favorite-label {
   width: var(--record-label-size);
@@ -117,18 +85,6 @@
 }
 .sonos-favorite-sleeve img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sonos-favorite-sleeve svg { width: 32%; height: auto; }
-.sonos-favorite-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-  white-space: nowrap;
-  font-size: var(--type-list);
-  line-height: 1.2;
-  font-weight: 600;
-}
-.sonos-favorite-flight { position: absolute; inset: 0; z-index: 6; overflow: clip; pointer-events: none; }
-.sonos-favorite-flight > :is(.sonos-favorite-disc, .sonos-favorite-sleeve) { position: absolute; inset: auto; }
-
 .sonos-favorite-loading {
   position: absolute;
   z-index: 1;
@@ -163,41 +119,31 @@
 }
 
 
-.sonos-app .sonos-favorites[data-crate] {
+.sonos-app .sonos-favorites {
   --crate-sleeve: clamp(132px, 20cqi, 216px);
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.sonos-favorites[data-crate] > header { align-items: center; }
-.sonos-favorites[data-crate] .sonos-favorites-pagination {
+.sonos-favorites > header { align-items: center; }
+.sonos-favorites .sonos-favorites-pagination {
   display: flex;
   gap: 6px;
 }
-.sonos-favorites[data-crate] .sonos-favorites-gallery { container-type: normal; }
-.sonos-favorites[data-crate] .sonos-favorites-track { height: auto; }
-.sonos-favorites[data-crate] .sonos-favorites-slide {
-  flex-basis: var(--crate-sleeve);
-  perspective: none;
+.sonos-favorites .sonos-favorites-slide {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   row-gap: 6px;
 }
-.sonos-favorites[data-crate] .sonos-favorite.ui-button {
+.sonos-favorites .sonos-favorite.ui-button {
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 6px 14px 4px 0;
-  border-inline-start: 0;
+  border: 0;
   align-self: start;
 }
-.sonos-favorites[data-crate] .sonos-favorite-jacket {
-  width: 100%;
-  transform: none;
-  opacity: 1;
-  --record-peek: 8%;
-}
-.sonos-favorites[data-crate] .sonos-favorite-sleeve {
+.sonos-favorites .sonos-favorite-sleeve {
   box-shadow: inset 1px 0 0 #fff3, 0 2px 5px #0003;
 }
 .sonos-crate-title {
@@ -211,9 +157,9 @@
   font-weight: 600;
 }
 
-.sonos-favorites[data-crate] > header { flex-wrap: wrap; }
-.sonos-favorites[data-crate] .sonos-favorites-heading { flex: 1 0 auto; }
-.sonos-favorites[data-crate] .sonos-tools { max-width: 100%; }
+.sonos-favorites > header { flex-wrap: wrap; }
+.sonos-favorites .sonos-favorites-heading { flex: 1 0 auto; }
+.sonos-favorites .sonos-tools { max-width: 100%; }
 .sonos-tools, .sonos-sort-row, .sonos-sort-row label {
   display: flex;
   gap: 8px;

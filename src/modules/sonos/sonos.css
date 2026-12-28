@@ -419,20 +419,12 @@ span.sonos-speaker-icon {
 .sonos-card-actions .sonos-play-toggle.ui-button[data-shape="circle"] { --button-size: 48px; }
 .sonos-card-actions .sonos-controls svg { width: 18px; height: 18px; }
 .sonos-card-actions .sonos-play-toggle svg { width: 22px; height: 22px; }
-.sonos-compact-favorites.ui-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding-inline: clamp(8px, 2cqi, 14px);
-  font-size: var(--type-supporting);
-  white-space: nowrap;
-}
+.sonos-card :is(.sonos-card-actions, .sonos-volume, .sonos-card-links) { position: relative; z-index: 2; }
+.sonos-reveal.ui-button { z-index: 1; }
 @container (max-width: 166px) {
   .wall-preview .module.sonos-card { padding-inline: 7px; }
   .sonos-card-actions .sonos-controls { gap: 0; }
   .sonos-card-actions .sonos-play-toggle.ui-button[data-shape="circle"] { --button-size: 44px; }
-  .sonos-card .sonos-compact-favorites.ui-button { font-size: var(--type-compact); padding-inline: 7px; }
-  .sonos-card .sonos-compact-favorites svg { display: none; }
 }
 @container (max-width: 300px) {
   .sonos-card-media { align-content: start; }

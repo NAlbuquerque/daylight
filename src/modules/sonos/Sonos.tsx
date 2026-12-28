@@ -1,6 +1,6 @@
 import { Skeleton } from '../../ui/Skeleton';
-import { ArrowUpRight, LibraryBig, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
-import { createContext, useContext, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { ArrowUpRight, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { createContext, useContext, type ReactNode, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { Favorites } from './Favorites';
@@ -11,9 +11,8 @@ import { useSleeve } from './useSleeve';
 import { SonosQueue } from './SonosQueue';
 import { SpeakerBadge } from './SpeakerIcon';
 import { SonosRooms } from './SonosRooms';
-import { transferFavoriteArtwork, transferFavoriteRecord } from './favoriteTransition';
+import type { SonosControls, SonosFavoriteControls, SonosLayout, SonosPlaybackContext, SonosRoomControls, SonosState } from './types';
 import { isSonosPlaying } from './visibility';
-import type { SonosControls, SonosFavorite, SonosFavoriteControls, SonosLayout, SonosPlaybackContext, SonosRoomControls, SonosState } from './types';
 import { useWallPageActive } from '../../lib/wallPageActivity';
 import './sonos.css';
 import './vinyl.css';
@@ -101,7 +100,7 @@ const PlaybackElapsed = createContext(0);
 
 function PlaybackClock({ state, children }: { state?: SonosState; children: ReactNode }) {
   const progress = state?.status === 'ready' ? state.progress : undefined;
-  const playing = state?.status === 'ready' && state.transport === 'PLAYING';
+  const playing = isSonosPlaying(state);
   const duration = progress?.duration ?? 0;
   const [sample, setSample] = useState<{ source: typeof progress; offset: number }>();
   const active = useWallPageActive();
@@ -130,16 +129,15 @@ function PlaybackRing({ duration }: { duration: number }) {
   );
 }
 
-function PlaybackControls({ state, pending, send, collapsed = false, onBrowseFavorites }: Pick<SonosControls, 'pending' | 'send'> & {
+function PlaybackControls({ state, pending, send, collapsed = false }: Pick<SonosControls, 'pending' | 'send'> & {
   state: ReadySonos;
   collapsed?: boolean;
-  onBrowseFavorites?: () => void;
 }) {
   const playing = state.transport === 'PLAYING';
   return (
     <div className="sonos-playback">
       <div className="sonos-controls" role="group" aria-label="Sonos playback">
-        {!collapsed && !onBrowseFavorites && <Button variant="quiet" shape="circle" aria-label="Previous track" disabled={pending}
+        {!collapsed && <Button variant="quiet" shape="circle" aria-label="Previous track" disabled={pending}
           onClick={() => void send('Previous')}><SkipBack aria-hidden="true" /></Button>}
         <Button shape="circle" className="sonos-play-toggle" aria-label={playing ? 'Pause' : 'Play'} variant="primary" disabled={pending || state.transport === 'TRANSITIONING'}
           onClick={() => void send(playing ? 'Pause' : 'Play')}>
@@ -147,147 +145,49 @@ function PlaybackControls({ state, pending, send, collapsed = false, onBrowseFav
             <PlaybackRing duration={state.progress.duration} />}
           {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
         </Button>
-        {!collapsed && (onBrowseFavorites ? <CompactFavoritesButton onClick={onBrowseFavorites} /> :
-          <Button variant="quiet" shape="circle" aria-label="Next track" disabled={pending}
-            onClick={() => void send('Next')}><SkipForward aria-hidden="true" /></Button>)}
+        {!collapsed && <Button variant="quiet" shape="circle" aria-label="Next track" disabled={pending}
+          onClick={() => void send('Next')}><SkipForward aria-hidden="true" /></Button>}
       </div>
     </div>
   );
 }
 
-type CardProps = { state?: SonosState; onOpen?: () => void; controls?: SonosControls; layout?: SonosLayout; favorites?: SonosFavoriteControls };
+type CardProps = { state?: SonosState; onOpen?: () => void; controls?: SonosControls; layout?: SonosLayout };
 
 export function SonosCard(props: CardProps) {
   return (
     <PlaybackClock state={props.state}>
-      {props.favorites ? <SonosFavoritesCard {...props} favorites={props.favorites} />
-        : props.layout === 'vinyl' ? <VinylCard {...props} /> : <CompactCard {...props} />}
+      {props.layout === 'vinyl' ? <VinylCard {...props} /> : <CompactCard {...props} />}
     </PlaybackClock>
   );
 }
 
-function SonosFavoritesCard({ state, favorites, onOpen, controls, layout }: CardProps & { favorites: SonosFavoriteControls }) {
-  const stage = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef<HTMLButtonElement>(null);
-  const [selection, setSelection] = useState<{ button: HTMLButtonElement; id: string; initial?: SonosState; confirmed: boolean; playing: boolean }>();
-  const [keepPaused, setKeepPaused] = useState(false);
-  const [browsingFavorites, setBrowsingFavorites] = useState(false);
-  const [error, setError] = useState('');
-  const playing = isSonosPlaying(state);
-  const transitioning = state?.status === 'ready' && state.transport === 'TRANSITIONING';
-  const paused = state?.status === 'ready' && state.transport === 'PAUSED_PLAYBACK';
-  const showPlayback = playing || (paused && keepPaused) || (transitioning && (!selection || selection.playing));
-  const starting = !!selection && !selection.playing;
-  const canShowPlayer = layout === 'compact' || showPlayback;
-  const showPlayer = canShowPlayer && !browsingFavorites && !starting;
-  if (playing && !keepPaused) setKeepPaused(true);
-  if (!playing && !paused && !transitioning && keepPaused) setKeepPaused(false);
-  if (selection && !selection.playing && selection.confirmed && playing && state !== selection.initial) {
-    setSelection({ ...selection, playing: true });
-    setBrowsingFavorites(false);
-  }
-  if (selection?.playing && !showPlayback) setSelection(undefined);
-  const source = showPlayer && selection?.playing ? selection.button : undefined;
-  const vinyl = layout === 'vinyl';
-
-  useLayoutEffect(() => {
-    const view = stage.current;
-    if (!view) return;
-    if (source) {
-      if (returnFocus.current === source) return;
-      returnFocus.current = source;
-      const cancel = vinyl ? transferFavoriteRecord(view, source) : transferFavoriteArtwork(view, source);
-      if (document.activeElement === document.body || view.contains(document.activeElement)) {
-        view.querySelector<HTMLButtonElement>('.sonos-play-toggle')?.focus({ preventScroll: true });
-      }
-      return cancel;
-    }
-    if (!showPlayer && returnFocus.current) {
-      if (document.activeElement === document.body || view.contains(document.activeElement)) {
-        returnFocus.current.focus({ preventScroll: true });
-      }
-      returnFocus.current = null;
-    }
-  }, [showPlayer, source, vinyl]);
-
-  const waiting = !!selection?.confirmed && !selection.playing;
-  useEffect(() => {
-    if (!waiting) return;
-    const timeout = window.setTimeout(() => {
-      setSelection(undefined);
-      setError('Sonos did not start playback. Try again.');
-    }, 15_000);
-    return () => window.clearTimeout(timeout);
-  }, [waiting]);
-
-  async function play(favorite: SonosFavorite, button: HTMLButtonElement) {
-    if (selection) return;
-    setError('');
-    setSelection({ button, id: favorite.id, initial: state, confirmed: false, playing: false });
-    const started = await favorites.play(favorite.id);
-    setSelection((current) => current?.button === button && started ? { ...current, confirmed: true } : undefined);
-    if (!started) setError('Sonos could not play that favorite. Try again.');
-  }
-
-  function browseFavorites() {
-    returnFocus.current ??= stage.current?.querySelector<HTMLButtonElement>('.sonos-favorite[aria-current="true"]') ?? null;
-    setSelection(undefined);
-    setBrowsingFavorites(true);
-  }
-
-  function goBackToPlayer() {
-    setBrowsingFavorites(false);
-    requestAnimationFrame(() => stage.current?.querySelector<HTMLButtonElement>(
-      '.sonos-now-playing [aria-label="Browse Sonos Favorites"]',
-    )?.focus({ preventScroll: true }));
-  }
-
-  return (
-    <div className="module sonos-stage" ref={stage}>
-      <div className="sonos-favorites-view" inert={showPlayer}>
-        <Favorites showLogo list={favorites.list} library={favorites.library} pending={!!controls?.pending || starting} error={error} onOpen={onOpen}
-          startingId={starting ? selection?.id : undefined}
-          onBack={browsingFavorites && canShowPlayer && !starting ? goBackToPlayer : undefined}
-          backLabel={vinyl ? 'Back to Vinyl player' : 'Back to Compact player'}
-          onPlay={(favorite, button) => void play(favorite, button)} />
-      </div>
-      {(!vinyl || canShowPlayer) && <div className="sonos-now-playing" inert={!showPlayer}>
-        {vinyl
-          ? <VinylCard state={state} onOpen={onOpen} controls={controls} onBrowseFavorites={browseFavorites} />
-          : <CompactCard state={state} onOpen={onOpen} controls={controls} onBrowseFavorites={browseFavorites} />}
-      </div>}
+function AppShortcut({ onOpen, vinyl = false }: { onOpen: () => void; vinyl?: boolean }) {
+  const [visible, setVisible] = useState(false);
+  return <>
+    <Button variant="quiet" className="ui-module-trigger sonos-reveal"
+      aria-label={visible ? 'Hide Sonos app shortcut' : 'Show Sonos app shortcut'}
+      aria-expanded={visible} onClick={() => setVisible(!visible)} />
+    <div className={vinyl ? 'sonos-vinyl-links' : 'sonos-card-links'}>
+      {visible && <Button variant="quiet" shape="circle" aria-label="Open Sonos app" title="Open Sonos app"
+        onClick={() => { setVisible(false); onOpen(); }}><ArrowUpRight size={20} aria-hidden="true" /></Button>}
     </div>
-  );
+  </>;
 }
 
-function CompactFavoritesButton({ onClick }: { onClick: () => void }) {
-  return <Button className="sonos-compact-favorites" variant="soft" aria-label="Browse Sonos Favorites" onClick={onClick}>
-    <LibraryBig size={17} aria-hidden="true" /> Favorites
-  </Button>;
-}
-
-function CompactCard({ state, onOpen, controls, onBrowseFavorites }: CardProps & {
-  onBrowseFavorites?: () => void;
-}) {
+function CompactCard({ state, onOpen, controls }: CardProps) {
   const ready = state?.status === 'ready' ? state : undefined;
   const stopped = ready?.transport === 'STOPPED' || ready?.transport === 'NO_MEDIA_PRESENT';
   const title = stopped ? 'Nothing playing' : ready ? playbackTitle(ready) : state?.status === 'unavailable' ? 'Sonos unavailable'
     : state?.status === 'disabled' ? 'Available on the configured wall' : <Skeleton label="Connecting to Sonos" rows={1} />;
   const art = stopped ? undefined : ready?.artwork;
   const subtitle = ready && !stopped ? playbackSubtitle(ready) : '';
-  const browseInActions = onBrowseFavorites && (!ready || stopped || ready.transport === 'PAUSED_PLAYBACK') ? onBrowseFavorites : undefined;
   return (
     <Panel as="article" className="module sonos-card" aria-label="Sonos">
       <header className="sonos-card-header">
         {ready?.rooms.length ? <PlayingRooms rooms={ready.rooms} />
           : <span className="sonos-wordmark" role="img" aria-label="Sonos" />}
-        <div className="sonos-card-links">
-          {onBrowseFavorites && !browseInActions && <Button variant="quiet" shape="circle" aria-label="Browse Sonos Favorites"
-            title="Browse Sonos Favorites" onClick={onBrowseFavorites}><LibraryBig size={19} aria-hidden="true" /></Button>}
-          {onOpen && <Button variant="quiet" shape="circle" aria-label="Open Sonos app" title="Open Sonos app" onClick={onOpen}>
-            <ArrowUpRight size={19} aria-hidden="true" />
-          </Button>}
-        </div>
+        {onOpen && <AppShortcut onOpen={onOpen} />}
       </header>
       <div className="sonos-card-media">
         <Artwork key={art} url={art} />
@@ -297,9 +197,8 @@ function CompactCard({ state, onOpen, controls, onBrowseFavorites }: CardProps &
             {subtitle && <p className="sonos-card-artist" title={subtitle}>{subtitle}</p>}
           </div>
           {!stopped && <PlaybackSource context={ready?.playbackContext} />}
-          {(controls && ready || onBrowseFavorites) && <div className="sonos-card-actions">
-            {controls && ready ? <PlaybackControls state={ready} pending={controls.pending} send={controls.send} onBrowseFavorites={browseInActions} />
-              : onBrowseFavorites && <CompactFavoritesButton onClick={onBrowseFavorites} />}
+          {controls && ready && <div className="sonos-card-actions">
+            <PlaybackControls state={ready} pending={controls.pending} send={controls.send} />
           </div>}
           {controls && ready?.volume !== undefined && <GroupVolume volume={ready.volume} pending={controls.pending} send={controls.send} />}
           {controls?.error && <small className="sonos-card-error" role="alert">{controls.error}</small>}
@@ -312,8 +211,8 @@ function CompactCard({ state, onOpen, controls, onBrowseFavorites }: CardProps &
 const modulePivot = { x: .817, y: .24 };
 const playerPivot = { x: .923, y: .215 };
 
-function VinylCard({ state, controls, onOpen, onBrowseFavorites, deckOnly, sleeve }: CardProps & {
-  onBrowseFavorites?: () => void; deckOnly?: boolean; sleeve?: ReturnType<typeof useSleeve>;
+function VinylCard({ state, controls, onOpen, deckOnly, sleeve }: CardProps & {
+  deckOnly?: boolean; sleeve?: ReturnType<typeof useSleeve>;
 }) {
   const tonearmPivot = deckOnly ? playerPivot : modulePivot;
   // The stylus travels from the outer lead-in to the smooth runout around the label.
@@ -329,8 +228,6 @@ function VinylCard({ state, controls, onOpen, onBrowseFavorites, deckOnly, sleev
   const lastSeekSecond = Math.max(0, duration - Math.min(5, Math.max(1, Math.floor(duration / 20))));
   const elapsed = useContext(PlaybackElapsed);
 
-  const [expanded, setExpanded] = useState(false);
-  const controlId = useId();
   const mechanism = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     id: number; offset: number; angle: number; position: number; key: string; x: number; y: number; moved: boolean;
@@ -500,34 +397,23 @@ function VinylCard({ state, controls, onOpen, onBrowseFavorites, deckOnly, sleev
         </div>
         {draggingNeedle && <output className="sonos-vinyl-position">{armAngle === 0 ? 'Arm rest' : clockTime(position)}</output>}
       </div>
-      {!deckOnly && ready && controls && <Button variant="quiet" className="ui-module-trigger sonos-vinyl-reveal"
-        aria-label={expanded ? 'Hide Sonos controls' : 'Show Sonos controls'} aria-expanded={expanded}
-        aria-controls={controlId} onClick={() => setExpanded(!expanded)} />}
+      {!deckOnly && onOpen && <AppShortcut vinyl onOpen={onOpen} />}
     </div>
   );
   if (deckOnly) return deck;
   return (
     <Panel as="article" className="module sonos-vinyl" aria-label="Sonos">
       {deck}
-      <div className="sonos-vinyl-links">
-        {onBrowseFavorites && <Button variant="quiet" shape="circle" aria-label="Browse Sonos Favorites" title="Browse Sonos Favorites"
-          onClick={onBrowseFavorites}><LibraryBig size={19} aria-hidden="true" /></Button>}
-        {onOpen && (expanded || !controls || !ready) && <Button variant="quiet" shape="circle" aria-label="Open Sonos app" title="Open Sonos app"
-          onClick={onOpen}><ArrowUpRight size={20} aria-hidden="true" /></Button>}
-      </div>
-      <div className="sonos-vinyl-footer" data-expanded={expanded}>
+      <div className="sonos-vinyl-footer">
         <div className="sonos-vinyl-copy">
           <h2 title={ready && playbackTitle(ready)}>{!state ? <Skeleton label="Connecting to Sonos" rows={1} /> : ready ? playbackTitle(ready) : state.status === 'disabled' ? 'Available on the configured wall' : 'Sonos unavailable'}</h2>
           {ready && playbackSubtitle(ready) && <p className="sonos-vinyl-artist" title={playbackSubtitle(ready)}>{playbackSubtitle(ready)}</p>}
           <PlaybackSource context={ready?.playbackContext} />
           {ready && <PlayingRooms rooms={ready.rooms} />}
         </div>
-        <div id={controlId} className="sonos-vinyl-controls">
-          {controls && ready && <>
-            <PlaybackControls state={ready} pending={controls.pending} send={controls.send} collapsed={!expanded} />
-            {expanded && ready.volume !== undefined && <GroupVolume volume={ready.volume} pending={controls.pending} send={controls.send} muteButton muted={ready.muted} />}
-          </>}
-        </div>
+        {controls && ready && <div className="sonos-vinyl-controls">
+          <PlaybackControls state={ready} pending={controls.pending} send={controls.send} collapsed />
+        </div>}
         {controls?.error && <small className="sonos-vinyl-error" role="alert">{controls.error}</small>}
       </div>
     </Panel>
@@ -595,7 +481,7 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
       <div className="sonos-app-grid">
         <SonosQueue onDetails={sleeve.show} track={track} notes={notes} key={ready?.system?.selected ?? roomControls?.system?.selected} target={ready?.system?.selected}
           trackKey={ready?.trackKey} pending={pending} send={send} />
-        {favorites && <Favorites crate list={favorites.list} library={favorites.library} pending={pending || !!starting} startingId={starting?.id} error={startError}
+        {favorites && <Favorites onEnqueue={favorites.enqueue} list={favorites.list} library={favorites.library} pending={pending || !!starting} startingId={starting?.id} error={startError}
           onPlay={(favorite) => void playFavorite(favorite.id)} />}
       </div>
     </section>

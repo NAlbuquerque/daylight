@@ -201,6 +201,7 @@ it('pages through favorites and plays radio and queue favorites on the coordinat
       }
     }
     if (action === 'AddURIToQueue') {
+      expect(body).toContain('<DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>');
       expect(body).toContain('<EnqueuedURI>x-rincon-cpcontainer:mix</EnqueuedURI>');
       return soap('<FirstTrackNumberEnqueued>5</FirstTrackNumberEnqueued>');
     }
@@ -209,13 +210,16 @@ it('pages through favorites and plays radio and queue favorites on the coordinat
   });
   const sonos = createSonos(seed, request);
   await expect(sonos.favorites()).resolves.toEqual([
-    { id: 'FV:2/1', title: 'Jazz & Soul', kind: 'Station', artwork: `http://${seed}:1400/getaa?u=test`, playable: true },
-    { id: 'FV:2/2', title: 'Morning Mix', playable: true },
-    { id: 'FV:2/3', title: 'Artist shortcut', playable: false },
+    { id: 'FV:2/1', title: 'Jazz & Soul', kind: 'Station', artwork: `http://${seed}:1400/getaa?u=test`, playable: true, queueable: false },
+    { id: 'FV:2/2', title: 'Morning Mix', playable: true, queueable: true },
+    { id: 'FV:2/3', title: 'Artist shortcut', playable: false, queueable: false },
   ]);
   await expect(sonos.playFavorite('FV:2/3')).resolves.toBe(false);
   await expect(sonos.playFavorite('FV:2/deleted')).resolves.toBe(false);
   expect(writes).toEqual([]);
+  await expect(sonos.playFavorite('FV:2/1', undefined, 'append')).resolves.toBe(false);
+  await expect(sonos.playFavorite('FV:2/2', undefined, 'append')).resolves.toBe(true);
+  expect(writes.splice(0)).toEqual(['AddURIToQueue']);
   await expect(sonos.playFavorite('FV:2/1')).resolves.toBe(true);
   expect(writes.splice(0)).toEqual(['SetAVTransportURI', 'Play']);
   await expect(sonos.playFavorite('FV:2/2')).resolves.toBe(true);

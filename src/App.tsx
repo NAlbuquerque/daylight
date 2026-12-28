@@ -146,9 +146,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const thermostatId = homeSettings?.showThermostatHistory !== false && homeSnapshot?.status === 'ready'
     ? homeSnapshot.readings.find(({ id, kind }) => id === homeSettings?.readingId && kind === 'thermostat')?.id : undefined;
   const thermostatHistory = useThermostatHistory(thermostatId, homeVisible);
-  const showSonos = wallApp === 'sonos' || (wallApp === 'dashboard'
-    && configuration.modules.some(({ id, enabled }) => id === 'sonos' && enabled));
-  const player = useSonos(notificationsVisible && sonosEnabled, wallVisible && wallApp === 'sonos', wallVisible && showSonos);
+  const player = useSonos(notificationsVisible && sonosEnabled, wallVisible && wallApp === 'sonos');
   const dashboardActive = !!saved && wallVisible && wallApp === 'dashboard';
   const showCountdown = !!saved && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
   const photosActive = wallVisible && wallApp === 'photos';
@@ -419,7 +417,6 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
     <Dashboard prepareBriefing={dashboardActive && !mockWall && !draft && !settingsOpen} weather={weather} home={homeSnapshot} homeControls={home} frontDoor={frontDoor} thermostatHistory={thermostatHistory}
       photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : photos.library || photos.error ? undefined : null} onOpenPhotos={() => switchWallApp('photos')}
       onOpenHome={() => switchWallApp('home')}
-      sonosFavorites={sonosEnabled ? sonos.favorites : undefined}
       sonos={sonosConfig === 'loading' ? undefined : sonosConfig === 'enabled' ? sonos.dashboard : { status: sonosConfig }}
       sonosControls={sonosEnabled ? sonos : undefined}
       onOpenSonos={sonosEnabled ? () => switchWallApp('sonos') : undefined}

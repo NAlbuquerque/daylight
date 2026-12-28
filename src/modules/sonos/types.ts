@@ -2,11 +2,12 @@ export const sonosActions = ['Play', 'Pause', 'Previous', 'Next'] as const;
 export type SonosAction = (typeof sonosActions)[number];
 
 export type SonosLayout = 'compact' | 'vinyl';
-export type SonosFavorite = { id: string; title: string; artwork?: string; playable: boolean; kind?: 'Album' | 'Station' | 'Playlist' | 'Track' };
+export type SonosFavorite = { id: string; title: string; artwork?: string; playable: boolean; queueable?: boolean; kind?: 'Album' | 'Station' | 'Playlist' | 'Track' };
 export type SonosFavorites = { status: 'ready'; items: SonosFavorite[] } | { status: 'unavailable' };
 export interface SonosFavoriteControls {
   list?: SonosFavorites;
   library?: import('./library.ts').LibraryControls;
+  enqueue: (id: string) => Promise<boolean>;
   play: (id: string) => Promise<boolean>;
 }
 export type SonosRoom = { id: string; name: string; model?: string; volume?: number };

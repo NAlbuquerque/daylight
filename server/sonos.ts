@@ -127,7 +127,7 @@ function readFavorites(xml: string, ip: string): FavoriteResource[] {
       : mediaClass.includes('.audioBroadcast') || /^(x-sonosapi-(stream|radio)|x-rincon-mp3radio|pndrradio):/i.test(uri)
         ? 'Station' : undefined;
     favorites.push({ item: { id, title, kind, artwork: artworkUrl(fields.get('albumArtURI')
-      ?? reference.find(({ name }) => name === 'albumArtURI')?.text, ip), playable: !!uri }, uri, metadata, direct });
+      ?? reference.find(({ name }) => name === 'albumArtURI')?.text, ip), playable: !!uri, queueable: !!uri && !direct }, uri, metadata, direct });
   }
   for (const { name, attrs, parent, text } of readXml(xml)) {
     if (parent === 'DIDL-Lite' && (name === 'item' || name === 'container')) {
@@ -429,10 +429,10 @@ export function createSonos(seed: string, request = fetch) {
     async favorites() {
       return Array.from((await browseFavorites()).values(), ({ item }) => item);
     },
-    async playFavorite(id: string, target?: string) {
+    async playFavorite(id: string, target?: string, mode: 'play' | 'append' = 'play') {
       const [favorites, { ip, id: groupId }] = await Promise.all([browseFavorites(), displayedGroup(target)]);
       const favorite = favorites.get(id);
-      if (!favorite?.uri) return false;
+      if (!favorite?.uri || (mode === 'append' && !favorite.item.queueable)) return false;
       const setSource = (uri: string, metadata = '', timeout?: number) => soap(ip, 'AVTransport', 'SetAVTransportURI', instance
         + `<CurrentURI>${xmlText(uri)}</CurrentURI><CurrentURIMetaData>${xmlText(metadata)}</CurrentURIMetaData>`, timeout);
       if (favorite.direct) {
@@ -441,6 +441,7 @@ export function createSonos(seed: string, request = fetch) {
         const enqueued = await soap(ip, 'AVTransport', 'AddURIToQueue', instance + `<EnqueuedURI>${xmlText(favorite.uri)}</EnqueuedURI>`
           + `<EnqueuedURIMetaData>${xmlText(favorite.metadata)}</EnqueuedURIMetaData>`
           + '<DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>', 20_000);
+        if (mode === 'append') return true;
         const track = Number(enqueued.find(({ name }) => name === 'FirstTrackNumberEnqueued')?.text);
         if (!Number.isSafeInteger(track) || track < 1) throw new Error('Sonos did not return the queued track.');
         await setSource(`x-rincon-queue:${groupId}#0`);
@@ -680,7 +681,8 @@ export function openSonosRoute(env: Record<string, string | undefined>, activity
 
     writing = true;
     try {
-      const favorite = query.get('favorite');
+      const append = query.has('enqueueFavorite');
+      const favorite = query.get(append ? 'enqueueFavorite' : 'favorite');
       const volume = query.get('volume');
       const mute = query.get('mute');
       const seek = query.get('seek');
@@ -694,7 +696,7 @@ export function openSonosRoute(env: Record<string, string | undefined>, activity
         return send(200, { target: await sonos.setRooms(target, expected, rooms) });
       } else if (favorite !== null) {
         if (!favorite || favorite.length > 512) return send(400, { error: 'Invalid favorite.' });
-        if (!await sonos.playFavorite(favorite, target)) return send(404, { error: 'Favorite is no longer playable.' });
+        if (!await sonos.playFavorite(favorite, target, append ? 'append' : 'play')) return send(404, { error: 'Favorite is no longer playable.' });
       } else if (volume !== null) {
         if (!/^\d{1,3}$/.test(volume) || Number(volume) > 100) return send(400, { error: 'Invalid volume.' });
         const room = query.get('room');

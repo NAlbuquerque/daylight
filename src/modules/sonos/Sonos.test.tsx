@@ -14,10 +14,12 @@ it('can switch to a favorite playlist when the playback status is unavailable', 
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   try {
     await act(async () => root.render(<Sonos state={{ status: 'unavailable' }} pending={false} error="" send={vi.fn()}
-      favorites={{ list: { status: 'ready', items: [{ id: 'FV:2/1', title: 'Morning playlist', playable: true }] }, play }} />));
-    const favorite = host.querySelector<HTMLButtonElement>('button[aria-label="Play Morning playlist"]');
+      favorites={{ list: { status: 'ready', items: [{ id: 'FV:2/1', title: 'Morning playlist', playable: true }] }, play, enqueue: vi.fn() }} />));
+    const favorite = host.querySelector<HTMLButtonElement>('button[aria-label="Options for Morning playlist"]');
     expect(favorite?.getAttribute('aria-disabled')).toBe('false');
     await act(async () => favorite?.click());
+    expect(play).not.toHaveBeenCalled();
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Play Morning playlist"]')!.click());
     expect(play).toHaveBeenCalledOnce();
     expect(play).toHaveBeenCalledWith('FV:2/1');
     expect(host.querySelector('button[aria-label="Starting Morning playlist"]')).not.toBeNull();
