@@ -3,6 +3,7 @@ import { ArrowUpRight, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide
 import { createContext, useContext, type ReactNode, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
+import { PlaybackSource } from './PlaybackSource';
 import { Favorites } from './Favorites';
 import { GroupVolume } from './GroupVolume';
 import { Sleeve, SleeveDetails } from './Sleeve';
@@ -11,7 +12,7 @@ import { useSleeve } from './useSleeve';
 import { SonosQueue } from './SonosQueue';
 import { SpeakerBadge } from './SpeakerIcon';
 import { SonosRooms } from './SonosRooms';
-import type { SonosControls, SonosFavoriteControls, SonosLayout, SonosPlaybackContext, SonosRoomControls, SonosState } from './types';
+import type { SonosControls, SonosFavoriteControls, SonosLayout, SonosRoomControls, SonosState } from './types';
 import { isSonosPlaying } from './visibility';
 import { useWallPageActive } from '../../lib/wallPageActivity';
 import './sonos.css';
@@ -61,22 +62,6 @@ type ReadySonos = Extract<SonosState, { status: 'ready' }>;
 function playbackSubtitle(state: ReadySonos) {
   const { playlist, album } = state.playbackContext ?? {};
   return [state.artist, playlist || album].filter(Boolean).join(' · ');
-}
-
-function PlaybackSource({ context }: { context?: SonosPlaybackContext }) {
-  const { service, quality } = context ?? {};
-  if (!service && !quality) return null;
-  const name = service?.trim().toLowerCase();
-  const brand = name === 'apple music' ? 'applemusic' : name === 'spotify' ? 'spotify'
-    : name === 'sonos' || name?.startsWith('sonos radio') ? 'sonos' : undefined;
-  return <div className="sonos-source">
-    {service && <span className="sonos-service" title={service}>
-      {brand && <span className="sonos-service-logo" data-brand={brand} aria-hidden="true" />}
-      <span className={brand === 'sonos' ? 'sonos-service-accessible' : 'sonos-service-name'}>{service}</span>
-      {brand === 'sonos' && name !== 'sonos' && <span aria-hidden="true">{service.slice(6)}</span>}
-    </span>}
-    {quality && <span className="sonos-quality">{quality}</span>}
-  </div>;
 }
 
 function PlayingRooms({ rooms }: Pick<ReadySonos, 'rooms'>) {

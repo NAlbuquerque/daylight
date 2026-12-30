@@ -62,7 +62,7 @@ export function ArrangeFavorites({ items, controls, close }: {
     </div>}
     <p>{group ? 'Choose favorites to include in this collection.' : 'Drag the handles or use the arrows. Pinned favorites stay first.'}</p>
     {sorted.map(({ id, title, artwork }, index) => <div key={id} className="sonos-sort-row" data-sort-id={id} data-over={over === id}>
-      {!group && <span className="sonos-grip" aria-hidden="true"
+      {!group && <span className="sonos-grip" data-wall-swipe="local" aria-hidden="true"
         onPointerDown={e => { if (e.isPrimary) e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerMove={e => {
           if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;

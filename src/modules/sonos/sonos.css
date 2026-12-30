@@ -11,7 +11,7 @@
   gap: clamp(12px, 2vw, 22px);
   margin-block-start: clamp(12px, 2vw, 22px);
 }
-.sonos-app :is(.sonos-favorites, .sonos-queue) {
+.sonos-app .sonos-queue {
   min-width: 0;
   padding: clamp(12px, 2vw, 22px);
 }

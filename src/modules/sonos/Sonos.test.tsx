@@ -5,8 +5,6 @@ import { expect, it, vi } from 'vitest';
 import { Sonos, SonosCard } from './Sonos';
 import { useSonos } from './useSonos';
 
-vi.mock('embla-carousel-react', () => ({ default: () => [null, undefined] }));
-
 it('can switch to a favorite playlist when the playback status is unavailable', async () => {
   const host = document.createElement('div');
   const root = createRoot(host);

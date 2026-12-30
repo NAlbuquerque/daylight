@@ -166,6 +166,29 @@ it.each([
   });
 });
 
+it('reads favorite details from the existing browse response without exposing playback resources', async () => {
+  const request = vi.fn<typeof fetch>(async () => new Response(`<Envelope><Body>
+    <Result><![CDATA[<DIDL-Lite>
+      <item id="a"><title>Evening</title><res>x-rincon-cpcontainer:mix?sid=204&amp;token=private</res>
+        <description>Quiet selections</description><resMD>&lt;DIDL-Lite&gt;&lt;container&gt;
+          &lt;class&gt;object.container.playlistContainer&lt;/class&gt;&lt;creator&gt;Editor&lt;/creator&gt;
+        &lt;/container&gt;&lt;/DIDL-Lite&gt;</resMD>
+      </item>
+      <item id="b"><title>Record</title><res>album?sid=9</res><contentService name="Local Service"/>
+        <artist>Quartet</artist><album>Record</album><date>2020-10-20</date><genre>Jazz</genre>
+        <resMD>&lt;broken</resMD>
+      </item>
+      <item id="c"><title>Station</title><res>x-sonosapi-stream:test?sid=9999</res></item>
+    </DIDL-Lite>]]></Result><NumberReturned>3</NumberReturned><TotalMatches>3</TotalMatches>
+  </Body></Envelope>`));
+  const items = await createSonos('192.168.1.11', request).favorites();
+  expect(request).toHaveBeenCalledOnce();
+  expect(items[0]).toMatchObject({ kind: 'Playlist', creator: 'Editor', service: 'Apple Music', description: 'Quiet selections' });
+  expect(items[1]).toMatchObject({ service: 'Local Service', creator: 'Quartet', album: 'Record', year: '2020', genre: 'Jazz' });
+  expect(items[2].service).toBeUndefined();
+  expect(JSON.stringify(items)).not.toContain('private');
+});
+
 it('pages through favorites and plays radio and queue favorites on the coordinator', async () => {
   const seed = '192.168.1.11';
   const coordinator = '192.168.1.10';

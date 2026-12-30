@@ -74,6 +74,14 @@ function identifyTrack(ip: string, position: ReturnType<typeof readXml>) {
 
 const serviceIds = new Map([['204', 'Apple Music'], ['9', 'Spotify'], ['303', 'Sonos Radio']]);
 
+function musicService(name: string | undefined, ...uris: (string | undefined)[]) {
+  if (name?.trim()) return name.trim();
+  for (const uri of uris) {
+    const id = uri?.match(/[?&]sid=(\d+)(?:&|$)/)?.[1];
+    if (id && serviceIds.has(id)) return serviceIds.get(id);
+  }
+}
+
 function playbackContext(track: ReturnType<typeof readXml>, position: ReturnType<typeof readXml>, media: ReturnType<typeof readXml>): SonosPlaybackContext | undefined {
   const containerXml = media.find(({ name }) => name === 'CurrentURIMetaData')?.text.trim();
   let container: ReturnType<typeof readXml> = [];
@@ -85,8 +93,7 @@ function playbackContext(track: ReturnType<typeof readXml>, position: ReturnType
   const trackUri = position.find(({ name }) => name === 'TrackURI')?.text.trim();
   const mediaUri = media.find(({ name }) => name === 'CurrentURI')?.text.trim();
   const serviceName = [...track, ...container].find(({ name, attrs }) => name === 'contentService' && attrs.name?.trim())?.attrs.name.trim();
-  const serviceId = [trackUri, mediaUri].find((uri) => uri && /[?&]sid=\d+/.test(uri))?.match(/[?&]sid=(\d+)(?:&|$)/)?.[1];
-  const service = serviceName ?? (serviceId ? serviceIds.get(serviceId) : undefined);
+  const service = musicService(serviceName, trackUri, mediaUri);
   // A generic container type, such as audio/mp4, is shared by AAC and ALAC.
   const quality = track.some(({ name, text, attrs }) =>
     name === 'res' && (!text.trim() || !trackUri || text.trim() === trackUri)
@@ -113,7 +120,9 @@ function readFavorites(xml: string, ip: string): FavoriteResource[] {
     let reference: ReturnType<typeof readXml> = [];
     // Some players truncate the nested metadata. Keep displaying the favorite.
     try { if (metadata.startsWith('<')) reference = readXml(metadata); } catch { /* Use the outer resource. */ }
-    const source = fields.get('res') ?? reference.find(({ name }) => name === 'res')?.text.trim() ?? '';
+    const detail = (key: string) => reference.find(({ name }) => name === key)?.text.trim() || fields.get(key);
+    const resource = reference.find(({ name }) => name === 'res')?.text.trim();
+    const source = fields.get('res') ?? resource ?? '';
     const playlist = /^x-rincon-cpcontainer:/i.test(source)
       || /^object\.container\.playlistContainer(?:\.|$)/.test(fields.get('class') ?? '')
       || reference.some(({ name, text }) => name === 'class' && /^object\.container\.playlistContainer(?:\.|$)/.test(text.trim()));
@@ -126,14 +135,27 @@ function readFavorites(xml: string, ip: string): FavoriteResource[] {
       : mediaClass.includes('.musicTrack') ? 'Track'
       : mediaClass.includes('.audioBroadcast') || /^(x-sonosapi-(stream|radio)|x-rincon-mp3radio|pndrradio):/i.test(uri)
         ? 'Station' : undefined;
-    favorites.push({ item: { id, title, kind, artwork: artworkUrl(fields.get('albumArtURI')
-      ?? reference.find(({ name }) => name === 'albumArtURI')?.text, ip), playable: !!uri, queueable: !!uri && !direct }, uri, metadata, direct });
+    const serviceName = reference.find(({ name }) => name === 'contentService')?.attrs.name ?? fields.get('contentService');
+    const service = musicService(serviceName, source, resource)
+      ?? (/^x-file-cifs:/i.test(source) ? 'Music Library' : /^x-rincon-stream:/i.test(source) ? 'Line-In' : undefined);
+    const item: SonosFavorite = {
+      id, title, kind, service, playable: !!uri, queueable: !!uri && !direct,
+      artwork: artworkUrl(fields.get('albumArtURI') ?? detail('albumArtURI'), ip),
+      creator: detail('artist') || detail('creator'),
+      album: detail('album'),
+      year: detail('date')?.match(/^([12]\d{3})(?:-|$)/)?.[1],
+      genre: detail('genre'),
+      description: detail('description'),
+    };
+    favorites.push({ item, uri, metadata, direct });
   }
   for (const { name, attrs, parent, text } of readXml(xml)) {
     if (parent === 'DIDL-Lite' && (name === 'item' || name === 'container')) {
       addItem();
       id = attrs.id;
       fields = new Map();
+    } else if (name === 'contentService' && attrs.name?.trim()) {
+      fields.set(name, attrs.name.trim());
     } else if ((parent === 'item' || parent === 'container') && text.trim() && !fields.has(name)) {
       fields.set(name, text.trim());
     }

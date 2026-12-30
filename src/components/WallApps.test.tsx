@@ -469,14 +469,21 @@ it('retries liner notes only for the current track and features a year without c
   } finally { vi.useRealTimers(); }
 });
 
-it('overlays actions on the selected sleeve and queues without playing', async () => {
-  const items = [{ id: 'a', title: 'Artist', playable: false }, { id: 'b', title: 'Album', playable: true, queueable: true },
+it('previews favorite details and queues without playing', async () => {
+  const items = [{ id: 'a', title: 'Artist', playable: false }, { id: 'b', title: 'Album', playable: true, queueable: true, service: 'Spotify', creator: 'Quartet', year: '2020' },
     { id: 'c', title: 'Radio', playable: true, queueable: false }];
   const play = vi.fn();
   const enqueue = vi.fn(async () => true);
   act(() => root.render(<Favorites pending={false} list={{ status: 'ready', items }} onPlay={play} onEnqueue={enqueue} />));
   const covers = container.querySelectorAll<HTMLButtonElement>('.sonos-favorite');
   expect(covers).toHaveLength(2);
+  act(() => covers[0].click());
+  const preview = container.querySelector('[role="dialog"]')!;
+  for (const detail of ['Album', 'Spotify', 'Quartet', '2020']) expect(preview.textContent).toContain(detail);
+  expect(document.activeElement).toBe(preview);
+  act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  expect(document.activeElement).toBe(covers[0]);
+  expect(container.querySelector('[role="dialog"]')).toBeNull();
   act(() => covers[0].click());
   expect(enqueue).not.toHaveBeenCalled();
   const add = covers[0].parentElement!.querySelector<HTMLButtonElement>('[aria-label="Add to end of queue"]')!;
@@ -651,22 +658,6 @@ it('follows the playing queue track across pages and lets the user return after 
 });
 
 describe('wall app gestures', () => {
-  beforeEach(() => {
-    // Give the Sonos gallery measurable slides in jsdom, which has no layout engine.
-    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.matches('.sonos-favorites-track') ? this.parentElement : null;
-    });
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-      if (this.matches('.sonos-favorites-track')) return 500;
-      if (this.matches('.sonos-favorites-slide')) return 230;
-      return 0;
-    });
-    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
-      const width = this.matches('.sonos-favorites-slide') ? 230 : 0;
-      return width ? width * Array.from(this.parentElement!.children).indexOf(this) : 0;
-    });
-  });
-
   function drag(target: Element, moves: [number, number][], interval = 65) {
     const dispatch = (type: string, coordinates: [number, number], timestamp: number) => {
       const [clientX, clientY] = coordinates;
@@ -748,7 +739,7 @@ describe('wall app gestures', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('throws the full-width crate past several sleeves and offers playback on a visible album', () => {
+  it('drags the third row of favorites and offers playback on a visible album', () => {
     const play = vi.fn();
     const items = Array.from({ length: 11 }, (_, index) => ({
       id: String(index), title: `Record ${index}`, playable: true,
@@ -757,17 +748,26 @@ describe('wall app gestures', () => {
       <Favorites onEnqueue={vi.fn()} pending={false} onPlay={play} list={{ status: 'ready', items }} />);
     const covers = Array.from(viewport.querySelectorAll<HTMLButtonElement>('.sonos-favorite'));
     const columns = Array.from(viewport.querySelectorAll('.sonos-favorites-slide'), (column) => column.children.length);
-    expect(columns).toEqual([2, 2, 2, 2, 2, 1]);
-    drag(covers[1], [[480, 200], [400, 203], [275, 206]], 25);
-    expect(covers.findIndex((cover) => cover.getAttribute('aria-current') === 'true')).toBeGreaterThan(1);
-    expect(onSwitch).not.toHaveBeenCalled();
-    expect(play).not.toHaveBeenCalled();
-
+    expect(columns).toEqual([3, 3, 3, 2]);
+    const gallery = viewport.querySelector<HTMLElement>('.sonos-favorites-gallery')!;
+    gallery.style.overflowX = 'auto';
+    Object.defineProperties(gallery, { clientWidth: { value: 500 }, scrollWidth: { value: 920 } });
+    const cleanup = installDragScroll(document);
+    onTestFinished(cleanup);
     act(() => {
-      // Start a separate tap after Embla suppresses the drag's synthetic click.
-      covers[5].click();
-      covers[5].click();
+      for (const [type, clientX] of [['down', 480], ['move', 275], ['move', 60], ['up', 60]] as const) {
+        const pointer = new MouseEvent('pointer' + type, { bubbles: true, buttons: type === 'up' ? 0 : 1, clientX });
+        Object.assign(pointer, { isPrimary: true, pointerId: 1, pointerType: 'mouse' });
+        covers[2].dispatchEvent(pointer);
+      }
+      gallery.dispatchEvent(new Event('scroll'));
+      covers[2].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
+    expect(gallery.scrollLeft).toBe(420);
+    expect(viewport.querySelector('[aria-label="Next favorite"]')?.getAttribute('aria-disabled')).toBe('true');
+    expect(onSwitch).not.toHaveBeenCalled();
+    expect(viewport.querySelector('.sonos-favorite-actions')).toBeNull();
+    act(() => covers[5].click());
     expect(play).not.toHaveBeenCalled();
     act(() => covers[5].parentElement!.querySelector<HTMLButtonElement>('[aria-label="Play Record 5"]')!.click());
     expect(play).toHaveBeenCalledExactlyOnceWith(items[5]);

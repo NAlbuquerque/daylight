@@ -2,7 +2,20 @@ export const sonosActions = ['Play', 'Pause', 'Previous', 'Next'] as const;
 export type SonosAction = (typeof sonosActions)[number];
 
 export type SonosLayout = 'compact' | 'vinyl';
-export type SonosFavorite = { id: string; title: string; artwork?: string; playable: boolean; queueable?: boolean; kind?: 'Album' | 'Station' | 'Playlist' | 'Track' };
+export type SonosFavorite = {
+  id: string;
+  title: string;
+  artwork?: string;
+  playable: boolean;
+  queueable?: boolean;
+  kind?: 'Album' | 'Station' | 'Playlist' | 'Track';
+  service?: string;
+  creator?: string;
+  album?: string;
+  year?: string;
+  genre?: string;
+  description?: string;
+};
 export type SonosFavorites = { status: 'ready'; items: SonosFavorite[] } | { status: 'unavailable' };
 export interface SonosFavoriteControls {
   list?: SonosFavorites;

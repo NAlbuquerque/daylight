@@ -1,21 +1,58 @@
 .sonos-crate-item { position: relative; width: 100%; min-width: 0; }
 .sonos-favorite-actions {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  width: min(460px, 100vi - 32px);
+  overflow: visible;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--modal-shadow);
+}
+.sonos-favorite-actions::after {
+  content: '';
   position: absolute;
-  inset: 6px 14px auto 0;
-  aspect-ratio: 1;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  border-radius: 3px;
-  background: rgb(0 0 0 / 54%);
+  left: var(--pointer-x);
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  background: var(--surface);
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+  transform: translate(-50%, 50%) rotate(45deg);
   pointer-events: none;
 }
-.sonos-favorite-actions .ui-button[data-shape="circle"] {
-  --button-size: clamp(48px, 6cqi, 60px);
-  pointer-events: auto;
+.sonos-favorite-actions[data-side="below"]::after {
+  top: 0;
+  bottom: auto;
+  transform: translate(-50%, -50%) rotate(225deg);
 }
-.sonos-favorite-actions svg { width: 24px; height: 24px; }
+.sonos-favorite-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px 8px;
+  padding: 16px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.sonos-detail-copy { display: grid; gap: 4px; }
+.sonos-detail-source:empty { display: none; }
+.sonos-detail-source { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.sonos-detail-source strong { color: var(--accent); font-size: var(--type-supporting); }
+.sonos-detail-copy h3 { margin: 0; font-size: var(--type-module-title); line-height: 1.16; }
+.sonos-favorites .sonos-detail-copy p { font-size: var(--type-list); line-height: 1.35; }
+.sonos-detail-buttons, .sonos-detail-buttons .ui-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sonos-detail-buttons { grid-column: 1 / -1; flex-wrap: wrap; }
+.sonos-detail-buttons .ui-button { flex: 1 auto; justify-content: center; }
 .sonos-favorites-heading {
   display: grid;
   min-width: 0;
@@ -28,10 +65,11 @@
 .sonos-favorites-gallery {
   flex: 1;
   min-block-size: 0;
-  overflow: hidden;
-  touch-action: pan-y;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
 }
-.sonos-favorites-track { display: flex; align-items: stretch; touch-action: pan-y; }
+.sonos-favorites-track { display: flex; align-items: stretch; }
 .sonos-favorites-slide {
   position: relative;
   display: grid;
@@ -60,17 +98,12 @@
   aspect-ratio: 1;
 }
 .sonos-favorites-pagination .ui-button[aria-disabled="true"] { opacity: .45; cursor: default; }
-.sonos-favorite-jacket > .sonos-favorite-disc {
+.sonos-favorite-jacket::before {
+  content: '';
   position: absolute;
-  inset: 4% auto auto 4%;
-  width: 92%;
-  transform: translateX(8%);
-}
-.sonos-favorite-disc .sonos-favorite-label {
-  width: var(--record-label-size);
-  aspect-ratio: 1;
-  object-fit: cover;
+  inset: 4% -3% 4% 11%;
   border-radius: 50%;
+  background: linear-gradient(#151515, #383838, #151515);
 }
 .sonos-favorite-sleeve {
   position: absolute;
@@ -120,16 +153,70 @@
 
 
 .sonos-app .sonos-favorites {
+  min-width: 0;
   --crate-sleeve: clamp(132px, 20cqi, 216px);
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.sonos-favorites > header { align-items: center; }
+.sonos-favorites > header {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sonos-favorites .sonos-tools { max-width: 100%; }
+.sonos-favorites > header .ui-select {
+  min-width: min(9em, 32cqi);
+  max-width: 32cqi;
+  font-size: calc(var(--type-control) * var(--sonos-font-scale));
+}
+.sonos-favorites > header select {
+  align-items: center;
+  padding-inline: 16px 40px;
+  border-radius: var(--radius-pill);
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.sonos-favorites > header :focus-visible { outline-offset: -3px; }
+.sonos-favorites > header .ui-select-icon { inset-inline-end: 14px; color: var(--accent); }
+.sonos-favorites > header > .ui-button { padding-inline: 18px; }
+
+@supports (appearance: base-select) {
+  .sonos-favorites > header select,
+  .sonos-favorites > header select::picker(select) { appearance: base-select; }
+  .sonos-favorites > header select::picker-icon { display: none; }
+  .sonos-favorites > header select::picker(select) {
+    margin-block: 8px;
+    min-width: max(anchor-size(width), 220px);
+    max-width: 38vi;
+    max-height: 40dvh;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 8px 28px var(--shadow);
+  }
+  .sonos-favorites > header option {
+    min-height: calc(var(--touch-target) + 4px);
+    padding: 8px 14px;
+    border-radius: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .sonos-favorites > header option:is(:hover, :focus-visible) { background: var(--surface-muted); }
+  .sonos-favorites > header option:checked { background: var(--accent-soft); color: var(--accent); }
+  .sonos-favorites > header option::checkmark { order: 1; margin-inline-start: auto; }
+}
 .sonos-favorites .sonos-favorites-pagination {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 .sonos-favorites .sonos-favorites-slide {
   grid-template-columns: minmax(0, 1fr);
@@ -152,14 +239,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: start;
-  font-size: calc(var(--type-list) * var(--sonos-font-scale, 1));
+  font-size: calc(var(--type-supporting) * var(--sonos-font-scale, 1));
   line-height: 1.18;
   font-weight: 600;
 }
 
-.sonos-favorites > header { flex-wrap: wrap; }
 .sonos-favorites .sonos-favorites-heading { flex: 1 0 auto; }
-.sonos-favorites .sonos-tools { max-width: 100%; }
 .sonos-tools, .sonos-sort-row, .sonos-sort-row label {
   display: flex;
   gap: 8px;
