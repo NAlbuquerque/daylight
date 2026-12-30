@@ -218,7 +218,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'time-weather',
     title: 'Time & Weather',
-    summary: 'Add Time & Weather from the Module Tray in Arrange. The date sits above the clock. Rain soon appears when rain is expected in the next 15 minutes. In Tall size, seven days of conditions, highs, and lows sit along the bottom. Tap the tile to open Weather. Check the configured forecast location in Server Setup.',
+    summary: 'Add Time & Weather from the Module Tray in Arrange. The date sits above the clock. A glow follows the sun across the tile, warming at sunrise and sunset and softening in clouds, rain, or snow. At night, the moon shows its current phase as it moves toward dawn. Rain soon appears when rain is expected in the next 15 minutes. In Tall size, seven days of conditions, highs, and lows sit along the bottom. Tap the tile to open Weather. Check the configured forecast location in Server Setup.',
   },
   {
     id: 'clock',

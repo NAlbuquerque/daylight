@@ -4,7 +4,78 @@
   gap: clamp(8px, 4cqi, 30px);
   padding: clamp(9px, 5cqi, 32px);
   color: var(--clock-text);
-  background: linear-gradient(120deg, var(--clock-surface) 40%, color-mix(in srgb, var(--weather-light) 44%, var(--clock-surface)));
+  isolation: isolate;
+  background: var(--clock-surface);
+}
+
+.weather-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 72% 105% at var(--orb-x) var(--orb-y),
+    color-mix(in srgb, var(--sky-tint) 58%, transparent),
+    color-mix(in srgb, var(--sky-tint) 24%, transparent) 50%, transparent);
+}
+.size-tall .time-weather:has(.time-weather-week) .weather-sky { --sky-height: 60%; }
+.weather-sky[data-sky="sunny"] {
+  --sky-tint: color-mix(in srgb, light-dark(#ff9965, #ff8550) var(--horizon), light-dark(#ffe995, #ffbd56));
+  background:
+    radial-gradient(ellipse 60% 76% at var(--orb-x) var(--orb-y),
+      color-mix(in srgb, var(--sky-tint) 46%, transparent),
+      color-mix(in srgb, var(--sky-tint) 14%, transparent) 45%, transparent),
+    linear-gradient(155deg, light-dark(#daeaff, #253967), var(--clock-surface) 80%);
+}
+.weather-sky:is([data-sky="rain"], [data-sky="storm"], [data-sky="cloudy"]) {
+  --sky-tint: var(--surface-strong);
+  --orb: light-dark(#9caec7, #b0bfd2);
+}
+.weather-sky[data-sky="snow"] {
+  --sky-tint: var(--surface);
+  --orb: light-dark(#b2d3ed, #d8edff);
+}
+.weather-sky[data-sky="night"] {
+  --sky-tint: light-dark(#c0cbee, #101832);
+  --orb: light-dark(#758cc8, #d7e4ff);
+}
+.weather-orb {
+  position: absolute;
+  left: var(--orb-x);
+  top: var(--orb-y);
+  translate: -50% -50%;
+  width: min(26cqi, 38cqh, 148px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: light-dark(var(--orb), color-mix(in srgb, var(--orb) 68%, transparent));
+  background: currentColor;
+  opacity: .42;
+  box-shadow: 0 0 0 1.2cqmin color-mix(in srgb, currentColor 22%, transparent),
+              0 0 0 3cqmin color-mix(in srgb, currentColor 12%, transparent),
+              0 0 8cqmin 3cqmin color-mix(in srgb, currentColor 32%, transparent);
+}
+.weather-sky[data-sky="sunny"] .weather-orb {
+  color: var(--sky-tint);
+  background: radial-gradient(circle at 42% 32%, #fff9cd, #ffcf60 58%, #ff9846);
+  opacity: .38;
+  box-shadow: 0 0 0 1.2cqmin color-mix(in srgb, currentColor 18%, transparent),
+              0 0 0 3cqmin color-mix(in srgb, currentColor 9%, transparent),
+              0 0 7cqmin 2cqmin color-mix(in srgb, currentColor 50%, transparent);
+}
+/* The tall layout leaves open sky above the clock near midday. */
+@container (min-height: 400px) {
+  .size-tall .weather-sky[data-sky="sunny"] .weather-orb {
+    opacity: clamp(38%, 80% - 1.6 * var(--horizon), 80%);
+  }
+}
+.time-weather:has(.weather-sky[data-sky="sunny"]) .time-weather-main {
+  text-shadow: 0 1px 4px light-dark(transparent, #131e3caa);
+}
+.weather-sky[data-sky="night"] .weather-orb {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.weather-orb svg {
+  display: block;
+  width: 100%;
 }
 
 .time-weather-main {

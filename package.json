@@ -35,6 +35,7 @@
     "react-dom": "^19.1.1",
     "react-markdown": "^10.1.0",
     "saxes": "^6.0.0",
+    "suncalc": "^2.1.4",
     "temporal-polyfill": "^1.0.8",
     "three": "^0.180.0",
     "tsdav": "^2.5.2",

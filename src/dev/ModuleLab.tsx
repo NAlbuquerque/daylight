@@ -42,6 +42,11 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
   clock: { typical: { ...typical, data: { clock: new Date('2026-12-06T07:42:00-05:00') } } },
   'time-weather': {
     typical: { label: 'Sample forecast', data: { clock: new Date('2026-12-06T07:42:00-05:00') } },
+    sunrise: { label: 'Sunrise', data: { clock: new Date('2026-12-06T06:00:00-05:00') } },
+    sunset: { label: 'Near sunset', data: { clock: new Date('2026-12-06T17:40:00-05:00') } },
+    rain: { label: 'Rain', data: { clock: new Date('2026-12-06T12:00:00-05:00'), weather: { status: 'ready', condition: 'rain', current: 10, high: 14 } } },
+    snow: { label: 'Snow', data: { clock: new Date('2026-12-06T16:00:00-05:00'), weather: { status: 'ready', condition: 'snow', current: -4, high: -1 } } },
+    night: { label: 'Night', data: { clock: new Date('2026-12-13T23:00:00-05:00') } },
     offline: { label: 'Offline', data: { weather: { status: 'offline' } } },
   },
   weather: {

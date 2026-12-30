@@ -1,5 +1,5 @@
 import { Skeleton } from '../../ui/Skeleton';
-import { Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import type { RegionalPreferences } from '../../domain/dashboard';
 import { formatClock, formatTemperature } from '../../lib/format';
 import { useClockTime } from '../../lib/useClockTime';
@@ -7,6 +7,8 @@ import { Button } from '../../ui/Controls';
 import { Panel } from '../../ui/Panel';
 import { sampleWeather, weatherConditions, type WeatherData } from './forecast';
 import { WeatherAlertBadge } from './WeatherAlerts';
+import { skyAt } from './sky';
+import { WeatherSky } from './WeatherSky';
 import './time-weather.css';
 
 export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onOpen }: {
@@ -29,12 +31,15 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
   }).formatToParts(date);
   const part = (type: string) => Number(localDate.find((entry) => entry.type === type)?.value);
   const current = data.status === 'ready' ? weatherConditions[data.condition] : null;
-  const CurrentIcon = current?.Icon ?? Sun;
+  const sky = skyAt(date, preferences.timeZone, data);
+  const clearNight = sky.moon && data.status === 'ready' && data.condition === 'sunny';
+  const CurrentIcon = current?.Icon ?? (clearNight ? Moon : Sun);
   const rainSoon = data.status === 'ready' && !data.forecastStale
     && data.rainExpectedBy !== undefined && date.getTime() < data.rainExpectedBy;
 
   return (
     <Panel as="article" className="module time-weather" aria-label="Time & Weather" onClick={onOpen}>
+      <WeatherSky {...sky} condition={data.status === 'ready' ? data.condition : undefined} />
       <div className="time-weather-main">
         <p className="time-weather-date">{dateLabel}</p>
         <div className="time-weather-clock">
@@ -46,7 +51,7 @@ export function TimeWeather({ preferences, data = sampleWeather, sampleTime, onO
         {data.status === 'ready' && current ? (
           <div className="time-weather-now">
             <strong><CurrentIcon aria-hidden="true" /> {temp(data.current)}{preferences.temperatureUnit}</strong>
-            <p>{current.label}{rainSoon && ' · Rain soon'}</p>
+            <p>{clearNight ? 'Clear' : current.label}{rainSoon && ' · Rain soon'}</p>
             <p>High {temp(data.high)}{data.low !== undefined && <> · Low {temp(data.low)}</>}</p>
           </div>
         ) : data.status === 'loading' ? <Skeleton label="Loading weather" /> : <p>Weather unavailable</p>}
