@@ -412,6 +412,7 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
   const ready = state?.status === 'ready' ? state : undefined;
   const stopped = ready?.transport === 'STOPPED' || ready?.transport === 'NO_MEDIA_PRESENT';
   const track = stopped ? undefined : ready;
+  const connecting = !!roomControls && (!state || (state.status === 'ready' && !state.system));
   const notes = useRecordingNotes(track);
   const sleeve = useSleeve(track, notes, showSleeves);
   const [starting, setStarting] = useState<{ id: string; initial: SonosState | undefined; confirmed: boolean }>();
@@ -464,7 +465,8 @@ export function Sonos({ state, pending, changingTrack, error, send, favorites, r
       </PlaybackClock>
       {sleeve.prepare && track && <SleeveDetails key={sleeve.key ?? track.trackKey ?? track.title} sleeve={sleeve} track={track} />}
       <div className="sonos-app-grid">
-        <SonosQueue onDetails={sleeve.show} track={track} notes={notes} key={ready?.system?.selected ?? roomControls?.system?.selected} target={ready?.system?.selected}
+        <SonosQueue connecting={connecting} onDetails={sleeve.show} track={track} notes={notes}
+          key={ready?.system?.selected ?? roomControls?.system?.selected} target={ready?.system?.selected}
           trackKey={ready?.trackKey} pending={pending} send={send} />
         {favorites && <Favorites onEnqueue={favorites.enqueue} list={favorites.list} library={favorites.library} pending={pending || !!starting} startingId={starting?.id} error={startError}
           onPlay={(favorite) => void playFavorite(favorite.id)} />}

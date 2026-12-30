@@ -538,6 +538,25 @@ it('toggles shuffle for supported queues and avoids predicting the next shuffled
   expect(toggle()).toBeNull();
 });
 
+it('reserves the queue alongside liner notes while Sonos resolves the room', async () => {
+  const request = vi.fn(async () => Response.json({ status: 'ready', tracks: [], total: 0 }));
+  vi.stubGlobal('fetch', request);
+  const controls = { selectRoom: vi.fn(), applyRooms: vi.fn() };
+  const props = { roomControls: controls, pending: false, error: '', send: vi.fn() };
+  const state = { status: 'ready' as const, title: 'Song', artist: 'Sade', rooms: ['Kitchen'], transport: 'PLAYING' };
+  await act(async () => root.render(<Sonos {...props} />));
+  expect(container.querySelector('[aria-label="Loading liner notes"]')).not.toBeNull();
+  await act(async () => root.render(<Sonos {...props} state={state} />));
+  expect(container.querySelector('[aria-label="Loading queue"]')).not.toBeNull();
+  expect(container.querySelector('.sonos-notes')?.textContent).toContain('Sade');
+  expect(request).not.toHaveBeenCalled();
+  const system = { selected: 'kitchen', groups: [], rooms: [] };
+  await act(async () => root.render(<Sonos {...props} state={{ ...state, system }} />));
+  expect(request).toHaveBeenCalledOnce();
+  expect(container.querySelector('.sonos-queue')).toBeNull();
+  expect(container.querySelector('.sonos-notes')?.textContent).toContain('Sade');
+});
+
 it('keeps liner notes visible as the queue changes and expands', async () => {
   const queue = { status: 'ready', total: 1, tracks: [{ number: 1, key: '1', title: 'Song' }] };
   vi.stubGlobal('fetch', vi.fn()

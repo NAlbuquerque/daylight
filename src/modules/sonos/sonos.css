@@ -11,6 +11,34 @@
   gap: clamp(12px, 2vw, 22px);
   margin-block-start: clamp(12px, 2vw, 22px);
 }
+/* The wall already reserves space for the clock and tray. Keep the deck and
+   covers stable while the queue and notes fill the remaining height. */
+@media (min-width: 760px) and (orientation: portrait) {
+  .wall-app-page > .sonos-app {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    padding-block-end: 0;
+  }
+  .wall-app-page .sonos-app-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wall-app-page .sonos-favorites { flex: none; }
+  .wall-app-page .sonos-program { flex: none; }
+  .wall-app-page .sonos-program:not(:has(.sonos-queue[data-expanded="true"])) {
+    container: sonos-preview / size;
+    flex: 1 0 260px;
+    max-height: 600px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .wall-app-page .sonos-queue[data-expanded="false"] .sonos-queue-body { min-block-size: 0; }
+  .wall-app-page .sonos-player-console {
+    --sonos-deck-height: min(70.55vi, 900px, max(30dvh, 50dvh - 370px));
+  }
+  .wall-app-page .sonos-player-controls { min-height: 80px; }
+}
 .sonos-app .sonos-queue {
   min-width: 0;
   padding: clamp(12px, 2vw, 22px);
@@ -524,6 +552,31 @@ span.sonos-speaker-icon {
 }
 .sonos-notes .sonos-credit { font-size: var(--type-body); line-height: 1.32; }
 .sonos-notes p { font: 500 calc(var(--type-body) * 1.35)/1.19 Georgia, serif; margin-top: 5px; }
+/* Keep the preview readable. The full credits and stories open in the reader. */
+@container sonos-preview (height > 0px) {
+  .sonos-program .sonos-notes { overflow: clip; }
+  .sonos-notes :where(.sonos-story p, .sonos-credit, .sonos-story small, li) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+  }
+  .sonos-notes .sonos-credit { -webkit-line-clamp: 4; }
+  .sonos-notes ul { min-height: 0; overflow: clip; }
+  .sonos-queue[data-expanded="false"] .sonos-queue-heading {
+    min-height: calc(1.14 * var(--sonos-font-scale) * var(--type-section-title) + 1.25 * var(--type-supporting) + 2px);
+    align-content: start;
+  }
+}
+@container sonos-preview (height < 480px) {
+  .sonos-program .sonos-notes { gap: 8px; padding: 16px; }
+  .sonos-notes .sonos-credit { -webkit-line-clamp: 2; }
+  .sonos-notes :is(.sonos-story-slide, .sonos-credit) ~ ul { display: none; }
+}
+@container sonos-preview (height < 320px) {
+  .sonos-notes:has(.sonos-story-slide) > small { display: none; }
+  .sonos-notes .story-mark { inline-size: 3em; }
+}
 @media (min-width: 760px) {
   .sonos-program:has(.sonos-queue[data-expanded="false"] + .sonos-notes) {
     grid-template-columns: repeat(2, minmax(0, 1fr));

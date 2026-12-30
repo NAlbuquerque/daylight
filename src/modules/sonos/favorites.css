@@ -62,6 +62,18 @@
 .sonos-favorites header h2 { margin: 0; }
 .sonos-favorites header .ui-button svg { width: 18px; height: 18px; }
 .sonos-favorites p { margin: 0; color: var(--text-muted); font-size: var(--type-supporting); }
+/* Match the three rows of jackets and single-line titles during loading. */
+.sonos-favorites > .ui-skeleton {
+  padding: 0;
+  gap: 6px;
+  font-size: calc(var(--type-supporting) * var(--sonos-font-scale, 1));
+  line-height: 1.18;
+}
+.sonos-favorites > .ui-skeleton > span {
+  width: 100%;
+  height: calc(var(--crate-sleeve) + 2px + 1lh);
+  mask-image: repeating-linear-gradient(to right, black 0 calc(var(--crate-sleeve) - 14px), transparent 0 var(--crate-sleeve));
+}
 .sonos-favorites-gallery {
   flex: 1;
   min-block-size: 0;
@@ -161,6 +173,7 @@
   background: transparent;
 }
 .sonos-favorites > header {
+  min-height: var(--touch-target);
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;

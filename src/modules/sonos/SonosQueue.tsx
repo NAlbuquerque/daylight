@@ -10,7 +10,8 @@ import { LinerNotes } from './LinerNotes';
 const defaultPreviewSize = 5;
 const maxPreviewSize = 10;
 
-export function SonosQueue({ target, trackKey, track, notes, onDetails, pending, send }: Pick<SonosControls, 'pending' | 'send'> & {
+export function SonosQueue({ connecting, target, trackKey, track, notes, onDetails, pending, send }: Pick<SonosControls, 'pending' | 'send'> & {
+  connecting?: boolean;
   notes?: RecordingNotes;
   onDetails?: () => void;
   track?: Extract<SonosState, { status: 'ready' }>;
@@ -103,7 +104,7 @@ export function SonosQueue({ target, trackKey, track, notes, onDetails, pending,
     else if (row.bottom > bounds.bottom) container.scrollTop += row.bottom - bounds.bottom;
   }, [active, showingCurrentPage, current]);
 
-  const showQueue = (snapshot || target) && snapshot?.queue.status !== 'unsupported'
+  const showQueue = (connecting || snapshot || target) && snapshot?.queue.status !== 'unsupported'
     && !(showNotes && ready?.total === 0);
   if (!showQueue && !showNotes) return null;
 
@@ -154,11 +155,12 @@ export function SonosQueue({ target, trackKey, track, notes, onDetails, pending,
                 </span>
               </Button>
             </li>)}
-          </ol> : target && !queue ? <Skeleton label="Loading queue" /> : <p className="sonos-queue-status" role="status">{!target ? 'Queue will appear when Sonos connects.'
+          </ol> : (connecting || target) && !queue ? <Skeleton label="Loading queue" /> : <p className="sonos-queue-status" role="status">{!target ? 'Queue will appear when Sonos connects.'
             : queue?.status === 'unavailable' ? 'Queue unavailable.' : current ? 'End of queue.' : 'The queue is empty.'}</p>}
         </div>
       </div>
     </Panel>}
-    {showNotes && <LinerNotes onDetails={onDetails} track={track} notes={notes} />}
+    {showNotes ? <LinerNotes onDetails={onDetails} track={track} notes={notes} />
+      : connecting && !track && <Panel className="sonos-notes"><Skeleton label="Loading liner notes" /></Panel>}
   </div>;
 }
