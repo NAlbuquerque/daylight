@@ -1,5 +1,6 @@
 import { Input, Select } from '../../ui/Controls';
 import { SettingChoices } from '../../ui/SettingChoices';
+import { CalendarColor } from './CalendarColor';
 import { calendarPreference, countdownCalendarMode, sampleCalendars, type CalendarInfo } from './events';
 import { todayEventLimits, type CalendarPreference, type TodaySettings } from './settings';
 import './settings.css';
@@ -42,8 +43,8 @@ export function TodaySettingsFields({ value, onChange, calendars = sampleCalenda
                 }} />
                 <span>{label}</span>
               </label>
-              <Input type="color" className="today-calendar-color" aria-label={`${label} color`} value={preference.color}
-                onInput={(event) => updateCalendar(id, { ...preference, color: event.currentTarget.value })} />
+              <CalendarColor label={`${label} color`} color={preference.color}
+                onChange={color => updateCalendar(id, { ...preference, color })} />
             </li>
           );
         })}</ul> : <p>No calendars available.</p>}

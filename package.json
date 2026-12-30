@@ -31,6 +31,7 @@
     "node-ical": "^0.27.7",
     "qrcode-generator": "^2.0.4",
     "react": "^19.1.1",
+    "react-colorful": "^5.9.0",
     "react-dom": "^19.1.1",
     "react-markdown": "^10.1.0",
     "saxes": "^6.0.0",

@@ -184,49 +184,10 @@
   max-width: 32cqi;
   font-size: calc(var(--type-control) * var(--sonos-font-scale));
 }
-.sonos-favorites > header select {
-  align-items: center;
-  padding-inline: 16px 40px;
-  border-radius: var(--radius-pill);
-  border-color: transparent;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: inherit;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
+.sonos-favorites > header select { font-size: inherit; }
 .sonos-favorites > header :focus-visible { outline-offset: -3px; }
-.sonos-favorites > header .ui-select-icon { inset-inline-end: 14px; color: var(--accent); }
 .sonos-favorites > header > .ui-button { padding-inline: 18px; }
 
-@supports (appearance: base-select) {
-  .sonos-favorites > header select,
-  .sonos-favorites > header select::picker(select) { appearance: base-select; }
-  .sonos-favorites > header select::picker-icon { display: none; }
-  .sonos-favorites > header select::picker(select) {
-    margin-block: 8px;
-    min-width: max(anchor-size(width), 220px);
-    max-width: 38vi;
-    max-height: 40dvh;
-    padding: 6px;
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: 0 8px 28px var(--shadow);
-  }
-  .sonos-favorites > header option {
-    min-height: calc(var(--touch-target) + 4px);
-    padding: 8px 14px;
-    border-radius: 14px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-  }
-  .sonos-favorites > header option:is(:hover, :focus-visible) { background: var(--surface-muted); }
-  .sonos-favorites > header option:checked { background: var(--accent-soft); color: var(--accent); }
-  .sonos-favorites > header option::checkmark { order: 1; margin-inline-start: auto; }
-}
 .sonos-favorites .sonos-favorites-pagination {
   display: flex;
   gap: 8px;

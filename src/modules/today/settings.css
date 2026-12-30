@@ -47,21 +47,29 @@
 .today-calendar-setting + .today-calendar-setting { border-block-start: 1px solid var(--line-subtle); }
 .today-calendar-setting label { flex: 1; min-width: 0; }
 
-.today-calendar-color.ui-field {
+.calendar-color-dot {
   flex: none;
-  width: var(--touch-target);
-  height: var(--touch-target);
-  padding: calc((var(--touch-target) - 20px) / 2);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
 }
-.today-calendar-color::-webkit-color-swatch-wrapper { padding: 0; }
-.today-calendar-color::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 50%; }
-.today-calendar-color::-moz-color-swatch { border: 1px solid var(--line); border-radius: 50%; }
-@media (hover: hover) {
-  .today-calendar-color:not(:disabled):hover { background: var(--surface-muted); }
+.calendar-color-dialog {
+  width: min(520px, 94vw);
+  padding: 28px;
+  font-size: var(--type-list);
+  overflow-wrap: anywhere;
 }
+.calendar-color-dialog .react-colorful {
+  width: 100%;
+  height: 320px;
+  margin-block: 24px;
+  gap: 20px;
+}
+.calendar-color-dialog .react-colorful__saturation { border: 0; border-radius: 12px; }
+.calendar-color-dialog .react-colorful__hue { height: var(--touch-target); border-radius: 12px; }
+.calendar-color-dialog .react-colorful__pointer { width: 34px; height: 34px; border-width: 3px; }
+.calendar-color-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.calendar-color-actions .ui-field { flex: 1 0 9ch; font-family: monospace; }
 
 .today-settings-fields > .ui-setting-choices { display: grid; gap: 8px; }

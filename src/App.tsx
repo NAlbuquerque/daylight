@@ -272,7 +272,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   useEffect(() => {
     if (!settingsDraft || !connected || saving || needsSettingsPin) return;
     const { base, changes } = settingsDraft;
-    // Coalesce consecutive color-picker updates while keeping writes serialized.
+    // Coalesce consecutive settings edits while keeping writes serialized.
     const timer = window.setTimeout(async () => {
       setSaving(true);
       try {

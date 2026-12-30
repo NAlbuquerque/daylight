@@ -203,17 +203,59 @@ a { color: var(--accent); }
   accent-color: var(--accent-fill);
 }
 .ui-select { position: relative; display: inline-grid; min-width: 0; }
-.ui-select select { appearance: none; width: 100%; padding-inline-end: 34px; }
+.ui-select select {
+  appearance: none;
+  width: 100%;
+  align-items: center;
+  padding-inline: 16px 40px;
+  border-radius: var(--radius-pill);
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.ui-select select:disabled { opacity: .45; cursor: not-allowed; }
 .ui-select-icon {
   position: absolute;
-  inset-inline-end: 10px;
+  inset-inline-end: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--text-muted);
+  color: var(--accent);
   pointer-events: none;
 }
+@supports (appearance: base-select) {
+  .ui-select select,
+  .ui-select select::picker(select) { appearance: base-select; }
+  .ui-select select::picker-icon { display: none; }
+  .ui-select select::picker(select) {
+    margin-block: 8px;
+    min-width: min(95vi, max(anchor-size(width), 220px));
+    max-width: clamp(38vi, 320px, 95vi);
+    max-height: 40dvh;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 8px 28px var(--shadow);
+  }
+  .ui-select option {
+    min-height: calc(var(--touch-target) + 4px);
+    padding: 8px 14px;
+    border-radius: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .ui-select option:where(:enabled):is(:hover, :focus-visible) { background: var(--surface-muted); }
+  .ui-select option:disabled { cursor: not-allowed; }
+  .ui-select option:checked { background: var(--accent-soft); color: var(--accent); }
+  .ui-select option::checkmark { order: 1; margin-inline-start: auto; }
+}
 @media (forced-colors: active) {
-  .ui-select select { appearance: auto; padding-inline-end: 9px; }
+  .ui-select select { appearance: auto; padding-inline-end: 9px; border-color: ButtonText; }
+  .ui-select select::picker(select) { appearance: auto; }
   .ui-select-icon { display: none; }
 }
 

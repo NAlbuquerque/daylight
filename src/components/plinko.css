@@ -119,7 +119,7 @@
   font-size: var(--type-body);
 }
 .plinko-result strong { display: block; font-size: 9cqw; color: var(--neon); margin-bottom: 2cqw; }
-.plinko .ui-select select { border-radius: var(--radius-pill); font-size: var(--type-control); height: 100%; }
+.plinko .ui-select select { height: 100%; }
 .plinko .tic-actions { margin-block: 6px; }
 @media (prefers-reduced-motion: no-preference) {
   .plinko-slots [data-lit="true"] { animation: plinko-pulse .6s ease-in-out alternate 4; }
