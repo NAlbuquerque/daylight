@@ -1734,6 +1734,7 @@ it('cycles four Plinko colors, declares a winner and resets for a new game', () 
   try {
     for (let i = 0; i < 13; i++) {
       expect(game.getAttribute('data-turn')).toBe(['Blue', 'Pink', 'Mint', 'Gold'][i % 4]);
+      expect(game.querySelector('.plinko-glow')?.getAttribute('data-side')).toBe(['left', 'left', 'left', 'right'][i % 4]);
       act(() => game.querySelector<HTMLButtonElement>('.plinko-launch')!.click());
       expect(game.querySelector('.plinko-result')?.textContent).toContain('King +3');
       expect(game.querySelector('select')).toBeNull();
@@ -1786,6 +1787,7 @@ it('plays numeric Plinko without party prompts and introduces the Joker for both
   const shot = vi.spyOn(plinko, 'drop').mockReturnValue({ slot: 1, frames: [{ x: 150, y: 53, angle: 0, hit: -1 }] });
   try {
     for (let i = 0; i < 6; i++) {
+      expect(game.querySelector('.plinko-glow')?.getAttribute('data-side')).toBe(i % 2 ? 'right' : 'left');
       expect(game.querySelector('[data-pocket="Joker"]')).toBeNull();
       click('.plinko-launch');
       expect(game.querySelector('.plinko-result')?.textContent).toContain('+1');

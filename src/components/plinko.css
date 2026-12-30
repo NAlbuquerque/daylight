@@ -14,6 +14,11 @@
   filter: drop-shadow(0 0 40px currentColor);
   z-index: -1;
 }
+.plinko-glow[data-side="right"] {
+  left: auto;
+  right: 0;
+  transform: translate(45%, -50%) rotate(-8deg);
+}
 .plinko .tic-scores { gap: 1vw; }
 .plinko .tic-scores span {
   position: relative;

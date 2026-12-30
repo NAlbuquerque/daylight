@@ -84,10 +84,17 @@ function Puck({ turn, aim, flight, active, onLand, sound }: {
 
   const { x, y, angle } = flight?.frames[index] ?? heldPuck(aim.grip, aim.swing);
   const trail = flight?.frames.slice(Math.max(0, index - 52), index + 1) ?? [];
-  const points = trail.map(f => `${f.x},${f.y}`).join(' ');
+  // Fade by age so the tail stays dim even when a bounce reverses direction.
+  const points = trail.map(f => `${f.x},${f.y}`);
   return <>
-    <polyline className="plinko-trail plinko-halo" points={points} />
-    <polyline className="plinko-trail" points={points} />
+    {points.map((_, i) => {
+      if (i % 2 || i === points.length - 1) return null;
+      const segment = points.slice(i, i + 3).join(' ');
+      return <g key={i} strokeOpacity={((i + 1) / (points.length - 1)) ** 2}>
+        <polyline className="plinko-trail plinko-halo" points={segment} />
+        <polyline className="plinko-trail" points={segment} />
+      </g>;
+    })}
     {trail.map(({ hit }, i) => hit < 0 ? null : <circle key={index - trail.length + i} className="plinko-hit"
       cx={pegs[hit].x} cy={pegs[hit].y} r={pegRadius} opacity={(i + 1) / trail.length} />)}
     <g className="plinko-chip" transform={`translate(${x} ${y}) rotate(${angle * 180 / Math.PI})`}>
@@ -212,7 +219,7 @@ export function Plinko({ onHelp }: { onHelp: () => void }) {
       data-winner={winner ? name : undefined} style={{ '--player-color': color, '--neon': neon } as CSSProperties}>
       {effects.celebrating && <canvas ref={effects.confetti} aria-hidden="true" />}
       <div className="tic-heading">
-        <Mark className="plinko-glow" aria-hidden="true" />
+        <Mark className="plinko-glow" data-side={turn === count - 1 ? 'right' : 'left'} aria-hidden="true" />
         <h1 id={title}>Plinko</h1>
         <p role="status">{winner ? `${name} wins!` : `${name}’s turn`}</p>
       </div>
