@@ -1,0 +1,123 @@
+.board-garland {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  font-size: min(5cqi, var(--board-frame-depth));
+  --edge: calc(var(--board-frame-depth) / 2);
+}
+.board-garland ~ .letter-board-edit.ui-button { z-index: 2; }
+[data-board-theme="valentines"] .letter-board-felt {
+  padding-top: clamp(2%, calc(2 * var(--board-frame-depth)), 9cqi);
+}
+[data-board-theme="new-year"] .letter-board-felt {
+  padding-top: clamp(2%, calc(2.2 * var(--board-frame-depth)), 10cqi);
+}
+
+.board-flecks { position: absolute; }
+.flecks-top, .flecks-bottom { width: 100%; height: var(--board-frame-depth); }
+.flecks-left, .flecks-right { height: 100%; width: var(--board-frame-depth); }
+.flecks-bottom { bottom: 0; rotate: 180deg; }
+.flecks-right { right: 0; rotate: 180deg; }
+.board-flecks i {
+  position: absolute;
+  top: var(--across);
+  left: var(--along);
+  translate: -50% -50%;
+  width: .45em;
+  height: .45em;
+  background: url("./paper-heart.svg") center / contain no-repeat;
+  rotate: calc(var(--angle) / 5 - 90deg);
+}
+:is(.flecks-left, .flecks-right) i { top: var(--along); left: var(--across); }
+.board-flecks i:nth-child(3n) {
+  width: .17em;
+  height: .17em;
+  rotate: var(--angle);
+  border-radius: 50%;
+  background: #fffddd;
+  box-shadow: 0 0 .15em .05em #ffdc84, 0 0 .48em .2em #ffba3777;
+}
+.board-flecks i:nth-child(4n) { scale: .58; }
+.board-flecks i:nth-child(5n) { filter: hue-rotate(-30deg); }
+
+.garland-string {
+  transform-origin: center top;
+  position: absolute;
+  left: var(--edge);
+  top: var(--edge);
+  width: calc(55% - var(--edge));
+  height: .98em;
+}
+.garland-string + .garland-string { left: 55%; width: calc(45% - var(--edge)); height: .64em; }
+/* Align the curve to the tack centers independently of the inherited text baseline. */
+.garland-string svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 .07em .04em #36081588);
+}
+.garland-string::before, .garland-string + .garland-string::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  translate: -50% -50%;
+  width: .29em;
+  height: .29em;
+  border-radius: 50%;
+  background: radial-gradient(at 30% 25%, #fffad1, #d39742 45%, #683608);
+  box-shadow: 0 .05em .06em #370d0a99;
+}
+.garland-string + .garland-string::after { left: 100%; }
+.garland-charm {
+  position: absolute;
+  translate: -50% 0;
+  rotate: var(--angle);
+  transform-origin: 50% 0;
+  width: 1.32em;
+  padding-top: .42em;
+  background: linear-gradient(#ffe1a4, #a75f31) center top / .055em .8em no-repeat;
+  filter: drop-shadow(.05em .14em .08em #39091788);
+}
+.garland-charm::after, .heart-cluster i {
+  content: "";
+  display: block;
+  aspect-ratio: 1;
+  background: url("./paper-heart.svg") center / contain no-repeat;
+}
+[data-theme="new-year"] .garland-charm::after {
+  background-image: url("./gold-star.svg");
+  filter: drop-shadow(0 0 .1em #ffba4166);
+}
+.garland-charm:nth-child(odd) { width: .91em; padding-top: .2em; }
+[data-theme="valentines"] .garland-charm:nth-child(3n)::after, .heart-cluster i:nth-child(2) { filter: saturate(.72) brightness(1.6); }
+.heart-cluster {
+  position: absolute;
+  bottom: var(--edge);
+  left: var(--edge);
+  filter: drop-shadow(.04em .09em .07em #570c2399);
+}
+.heart-cluster + .heart-cluster { right: var(--edge); left: auto; scale: -.78 .78; }
+.heart-cluster i { position: absolute; bottom: -.38em; left: -.33em; width: 1.75em; rotate: -22deg; }
+.heart-cluster i:nth-child(2) { width: 1.14em; left: .94em; rotate: 18deg; }
+.heart-cluster i:nth-child(3) { width: .72em; bottom: 1.36em; left: -.18em; rotate: 13deg; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .letter-board-view[data-editing="false"] .board-garland[data-active="true"] {
+    .garland-charm { animation: board-sway 4.8s ease-in-out var(--delay) infinite alternate; }
+    .garland-charm:nth-child(odd) { animation-duration: 3.3s; }
+    .board-flecks i:nth-child(3n) { animation: board-glint 3.6s ease-in-out var(--delay) infinite alternate; }
+  }
+}
+@keyframes board-sway {
+  from { transform: rotate(-9deg) rotateY(-23deg); }
+  to { transform: rotate(11deg) rotateY(29deg); }
+}
+@keyframes board-glint {
+  from { opacity: .34; transform: scale(.7); }
+  to { opacity: 1; transform: scale(1.25); }
+}

@@ -385,3 +385,26 @@ it('starts blank with a visible touch keyboard and suggests a name without chang
     cleanup();
   }
 });
+
+it.each(['new-year', 'valentines'])('saves a fifth line with the %s frame', (theme) => {
+  const { container, root, onChange, click, cleanup } = mountEditor();
+  try {
+    const message = 'A\nB\nC\nD';
+    act(() => root.render(<LetterBoard settings={{ message }} canEdit onChange={onChange} />));
+    click('Show edit control');
+    click('Edit letter board');
+    click('New line');
+    click('E');
+    expect(container.querySelectorAll('.letter-board-line')).toHaveLength(5);
+    click('Style');
+    choose(container, 'Theme', theme);
+    expect(container.querySelector('[data-board-theme="' + theme + '"] .board-garland')).toBeTruthy();
+    expect(container.querySelectorAll('.garland-string')).toHaveLength(2);
+    expect(container.querySelectorAll('.garland-charm')).toHaveLength(9);
+    expect(container.querySelectorAll('.board-flecks')).toHaveLength(theme === 'valentines' ? 4 : 0);
+    click('Save');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ message: message + '\nE', theme });
+  } finally {
+    cleanup();
+  }
+});

@@ -1,3 +1,4 @@
+import { BoardGarland } from './BoardGarland';
 import type { CSSProperties, ReactNode } from 'react';
 import { BoardLights } from './BoardLights';
 import { boardBorderWidth, boardFontSize, type BoardDesign } from './message';
@@ -16,9 +17,10 @@ export function boardAppearance(board: BoardDesign) {
   };
 }
 
-export function BoardFace({ appearance, children }: {
+export function BoardFace({ appearance, children, wind = false }: {
   appearance: ReturnType<typeof boardAppearance>;
   children: ReactNode;
+  wind?: boolean;
 }) {
   const { style, font, fontColor, fontSize, borderFinish, borderWidth, theme, lights } = appearance;
   return <div className="letter-board-face" data-board-style={style} data-board-font={font}
@@ -28,6 +30,8 @@ export function BoardFace({ appearance, children }: {
       <span key={side} className={'letter-board-rail rail-' + side} aria-hidden="true" />)}
     {borderWidth > 0 && theme === 'christmas' &&
       <BoardLights led={lights.endsWith('-leds')} warm={lights.startsWith('warm-white')} />}
+    {borderWidth > 0 && (theme === 'new-year' || theme === 'valentines') &&
+      <BoardGarland theme={theme} wind={wind} />}
     {children}
   </div>;
 }

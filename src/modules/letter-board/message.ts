@@ -2,6 +2,11 @@ export type BoardStyle = 'felt' | 'tan' | 'warm-gray' | 'chalkboard';
 export const boardFonts = ['sans', 'typewriter', 'skinny', 'handwritten'] as const;
 export type BoardFont = typeof boardFonts[number];
 export const boardFinishes = ['original', 'natural', 'rustic', 'dark', 'black', 'candy-cane', 'evergreen', 'walnut'] as const;
+export const boardThemes = [
+  { value: 'christmas', label: 'Christmas' },
+  { value: 'new-year', label: "New Year’s" },
+  { value: 'valentines', label: "Valentine’s Day" },
+] as const;
 export const christmasLights = ['christmas-lights', 'warm-white-lights', 'multicolor-leds', 'warm-white-leds'] as const;
 export type BoardFinish = typeof boardFinishes[number];
 
@@ -13,7 +18,7 @@ export type BoardDesign = {
   fontSize?: number;
   borderWidth?: number;
   borderFinish?: BoardFinish;
-  theme?: 'christmas';
+  theme?: typeof boardThemes[number]['value'];
   lights?: typeof christmasLights[number];
 };
 
@@ -27,25 +32,32 @@ export function isBoardAppearance(value: Record<string, unknown>) {
     && (value.fontColor === undefined || value.fontColor === 'white' || value.fontColor === 'black')
     && (value.font === undefined || boardFonts.some((font) => font === value.font))
     && validRange(value.fontSize, boardFontSize) && validRange(value.borderWidth, boardBorderWidth)
-    && (value.theme === undefined || value.theme === 'christmas')
+    && (value.theme === undefined || boardThemes.some((theme) => theme.value === value.theme))
     && (value.lights === undefined || christmasLights.some((lights) => lights === value.lights))
     && (value.borderFinish === undefined || boardFinishes.some((finish) => finish === value.borderFinish));
 }
 
 export const defaultBoardMessage = 'MAKE\nTODAY\nWEIRD!';
 export const boardGraphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-export const boardLineLimit = 4;
 export const boardLineLength = 20;
+// Bound the amount of text rendered per preset independently of line breaks.
+const maxMessageLength = 512;
+
+export function boardMessageError(message: string) {
+  if (message.length > maxMessageLength * 2 || Array.from(message).length > maxMessageLength) {
+    return `Use up to ${maxMessageLength} characters including line breaks.`;
+  }
+  const long = message.split('\n').findIndex((line) => Array.from(line).length > boardLineLength);
+  if (long >= 0) return `Line ${long + 1} is too long. Use up to ${boardLineLength} characters per line.`;
+  for (const character of message) {
+    const code = character.charCodeAt(0);
+    if (code !== 10 && (code < 32 || code === 127)) return 'Remove tabs or other control characters.';
+  }
+  return '';
+}
 
 export function isBoardMessage(value: unknown): value is string {
-  return typeof value === 'string'
-    && value.length <= (boardLineLength * 2 + 1) * boardLineLimit
-    && Array.from(value).every((character) => {
-      const code = character.charCodeAt(0);
-      return code === 10 || (code >= 32 && code !== 127);
-    })
-    && value.split('\n').length <= boardLineLimit
-    && value.split('\n').every((line) => Array.from(line).length <= boardLineLength);
+  return typeof value === 'string' && !boardMessageError(value);
 }
 
 export type BoardPreset = { id: string; name: string; board: BoardDesign };
@@ -91,14 +103,6 @@ export function suggestBoardName({ message, presets = [] }: BoardSettings) {
   let suggestion = title;
   for (let n = 2; names.has(suggestion.toLowerCase()); n++) suggestion = title + ' (' + n + ')';
   return suggestion;
-}
-
-export function boardMessageError(message: string) {
-  const lines = message.split('\n');
-  if (lines.length > boardLineLimit) return `Use up to ${boardLineLimit} lines.`;
-  const long = lines.findIndex((line) => Array.from(line).length > boardLineLength);
-  if (long >= 0) return `Line ${long + 1} is too long. Use up to ${boardLineLength} characters per line.`;
-  return isBoardMessage(message) ? '' : 'Remove tabs or other control characters.';
 }
 
 // Older boards stored a light string and its matching wood color as one finish.

@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, Input, Select, Textarea } from '../../ui/Controls';
 import { SettingChoices } from '../../ui/SettingChoices';
 import {
-  boardBorderWidth, boardFinishes, boardFonts, boardFontSize, boardGraphemes, boardLineLength, boardLineLimit,
+  boardBorderWidth, boardFinishes, boardFonts, boardFontSize, boardGraphemes, boardLineLength, boardThemes,
   boardMessageError, christmasLights, maxBoardPresets, presetNameLength, sameBoard, samePresets, suggestBoardName,
   type BoardPreset, type BoardSettings,
 } from './message';
@@ -135,6 +135,18 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
       messageField.current?.focus({ preventScroll: true });
     }
   }, [panel, naming, editingPreset]);
+
+  // Touch keys move the selection without focusing the textarea, so the browser
+  // doesn't automatically scroll the active line into view.
+  useLayoutEffect(() => {
+    const field = messageField.current;
+    if (!field || panel !== 'keyboard' || naming || field.scrollHeight <= field.clientHeight) return;
+    const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
+    const top = (currentLine - 1) * lineHeight;
+    const bottom = (currentLine - field.rows) * lineHeight;
+    if (field.scrollTop > top) field.scrollTop = top;
+    else if (field.scrollTop < bottom) field.scrollTop = Math.ceil(bottom);
+  }, [currentLine, panel, naming]);
 
   function placeCaret(offset: number) {
     setNaming(false);
@@ -270,7 +282,7 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
   return (
     <Container className="letter-board-view" data-editing={isEditing} aria-label="Letter board">
       <figure className="letter-board-frame" aria-label={message.replaceAll('\n', ' ').trim() || 'Blank letter board'}>
-        <BoardFace appearance={appearance}>
+        <BoardFace appearance={appearance} wind={!isEditing}>
           <BoardLetters key={valid ? 'edit' : 'display'} message={message} font={font} caret={naming ? undefined : caret}
             onSelect={valid && !confirmDiscard ? (offset) => {
               placeCaret(offset);
@@ -345,7 +357,7 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
             <label htmlFor={editorId + '-message'}>Board message</label>
             <Textarea ref={messageField} id={editorId + '-message'} placeholder="Type your message"
               inputMode="none"
-              value={draft.message} rows={boardLineLimit} wrap="off" spellCheck={false}
+              value={draft.message} rows={4} wrap="off" spellCheck={false}
               data-target={!naming} onFocus={() => { setNaming(false); setKeyError(''); }}
               aria-describedby={editorId + '-limit'} aria-invalid={!valid}
               onSelect={(event) => setCaret(event.currentTarget.selectionEnd)}
@@ -358,7 +370,7 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
               {keyError || messageError
                 ? <small role="alert">{keyError || messageError}</small>
                 : naming ? <small>Typing in board name</small>
-                  : <small>Line {currentLine} of {boardLineLimit} · {lineLength}/{boardLineLength} characters</small>}
+                  : <small>Line {currentLine} · {lineLength}/{boardLineLength} characters</small>}
               <Button variant="quiet" onClick={() => {
                 setKeyError('');
                 const field = naming ? nameField.current : messageField.current;
@@ -409,12 +421,12 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
                   onChange={(event) => setDraft({ ...draft, borderWidth: event.currentTarget.valueAsNumber })} />
               </label>
               <BoardSelect label="Theme" value={theme ?? 'none'}
-                options={[{ value: 'none', label: 'None' }, { value: 'christmas', label: 'Christmas' }] as const}
+                options={[{ value: 'none', label: 'None' }, ...boardThemes] as const}
                 onChange={(value) => setDraft({ ...draft, theme: value === 'none' ? undefined : value })} />
               {theme === 'christmas' && <BoardSelect label="Christmas lights" value={lights}
                 options={christmasLights.map((value) => ({ value, label: lightLabels[value] }))}
                 onChange={(lights) => setDraft({ ...draft, lights })} />}
-              {theme && !borderWidth && <small>Increase border thickness to show the lights.</small>}
+              {theme && !borderWidth && <small>Increase border thickness to show the decorations.</small>}
             </div>
           </section>
           <section className="letter-board-palette-body" id={editorId + '-presets'}
