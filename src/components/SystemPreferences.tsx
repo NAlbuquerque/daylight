@@ -111,6 +111,9 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
       <AccentChoices value={wallAppearance?.accent ?? defaultAccent} onChange={(accent) => changeAppearance('accent', accent)} />
       <SettingChoices label="Wall text size" value={wallAppearance?.textSize ?? readTextSize()}
         options={textSizeOptions} onChange={(textSize) => changeAppearance('textSize', textSize)} />
+      <SettingChoices label="App date and time (experimental)" value={wallAppearance?.appClock ?? 'off'}
+        options={[{ value: 'off', label: 'Off' }, { value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }] as const}
+        onChange={(appClock) => changeAppearance('appClock', appClock)} />
       <SettingChoices label="App transition" value={wallAppearance?.appTransition ?? defaultAppTransition}
         options={transitionOptions} onChange={(appTransition) => changeAppearance('appTransition', appTransition)} />
     </fieldset>}

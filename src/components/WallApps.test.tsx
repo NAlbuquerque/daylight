@@ -774,6 +774,38 @@ describe('wall app gestures', () => {
   });
 });
 
+it('keeps the app clock independent of the tray and hides it on Dashboard, games and paused pages', () => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  vi.setSystemTime(new Date('2026-12-31T14:59:59Z'));
+  const preferences = { ...defaultConfiguration.regionalPreferences, locale: 'en-US', timeZone: 'Asia/Tokyo', timeFormat: '24h' as const };
+  const render = (active: WallApp, appClock?: 'top' | 'bottom' | 'off', paused = false) => act(() => root.render(
+    <WallApps active={active} appClock={appClock} preferences={preferences} paused={paused} trayEdge="bottom"
+      dashboard={<p>Dashboard</p>} letterBoard={<p>Board</p>} weather={<p>Weather</p>}
+      onSwitch={vi.fn()} onSettings={vi.fn()} keepDockOpen={false} />,
+  ));
+  const clock = () => container.querySelector('.wall-app-clock');
+  render('weather');
+  expect(clock()).toBeNull();
+  render('weather', 'top');
+  expect(container.querySelector('main')?.dataset.clock).toBe('top');
+  expect(clock()?.textContent).toContain('23:59');
+  act(() => vi.advanceTimersByTime(1000));
+  expect(clock()?.textContent).toContain('Friday, Jan 1');
+  expect(clock()?.textContent).toContain('00:00');
+  render('letter-board', 'bottom');
+  expect(container.querySelector('main')?.dataset.clock).toBe('bottom');
+  expect(container.querySelector('main')?.dataset.activeApp).toBe('letter-board');
+  render('letter-board', 'bottom', true);
+  expect(clock()).toBeNull();
+  render('tic-tac-toe', 'top');
+  expect(clock()).toBeNull();
+  render('dashboard', 'top');
+  expect(clock()).toBeNull();
+  render('weather', 'off');
+  expect(clock()).toBeNull();
+});
+
 it.each(appTransitions)('switches from the tray with the %s style', (transition) => {
   const render = (active: WallApp) => {
     root.render(<WallApps active={active} transition={transition}

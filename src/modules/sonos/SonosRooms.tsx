@@ -64,7 +64,7 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
       setOpen(false);
       trigger.current?.focus();
     }}>
-      <div className="sonos-player-console">
+      <div className="sonos-player-console" data-wall-bleed="top">
         {player}
         <div className="sonos-player-controls">
           {roomControls && <Button ref={trigger} className="sonos-speaker-pill"

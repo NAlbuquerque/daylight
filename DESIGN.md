@@ -36,6 +36,6 @@ Use weight 650 for headings and semibold for names users scan. Use `--text-muted
 
 ## Before shipping a screen
 
-- Read it on the portrait wall and at a narrow phone width. For modules, check all four sizes in Module Lab.
+- Review wall screens on the large portrait display. For modules, check all four sizes in Module Lab.
 - Check light and dark, Standard and Extra Large text, keyboard focus, touch targets, and reduced motion. Test long titles and busy or overlapping content as well as empty, loading, and unavailable states.
 - Exercise the main flow with representative data. Check that controls keep their place and focus when content refreshes. Update the in-app guide when the interaction changes.

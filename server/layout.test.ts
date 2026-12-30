@@ -218,12 +218,14 @@ it('saves only regional preferences with the shared revision and protects LAN di
     const stale = await client.writePreferences(draft, cookie);
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ latest: { revision: 1, preferences } });
-    const wallAppearance = { theme: 'dark', accent: 'sage', textSize: 'xx-large', appTransition: 'fade' };
+    const wallAppearance = { theme: 'dark', accent: 'sage', textSize: 'xx-large', appTransition: 'fade', appClock: 'bottom' };
     expect((await client.writePreferences({ revision: 1, wallAppearance })).status).toBe(401);
     expect((await client.writePreferences({ revision: 1, wallAppearance: { theme: 'neon' } }, cookie)).status).toBe(400);
     expect((await client.writePreferences({ revision: 1, wallAppearance: { theme: 'system' } }, cookie)).status).toBe(400);
     expect((await client.writePreferences({ revision: 1, wallAppearance }, cookie, network)).status).toBe(403);
     expect((await client.write({ revision: 1, configuration: { ...layout.configuration, wallAppearance } }, undefined, cookie)).status).toBe(403);
+    expect((await client.writePreferences({ revision: 1, wallAppearance: { appClock: 'left' } }, cookie)).status).toBe(400);
+    expect((await client.write({ revision: 1, configuration: { ...layout.configuration, wallAppearance: { appClock: 'top' } } }, undefined, cookie)).status).toBe(403);
     expect((await client.writePreferences({ revision: 1, wallAppearance: { appTransition: 'swipe' } }, cookie)).status).toBe(400);
     expect((await client.write({ revision: 1, configuration: { ...layout.configuration, wallAppearance: { appTransition: 'instant' } } }, undefined, cookie)).status).toBe(403);
     expect((await client.writePreferences({ revision: 1, wallAppearance: { accent: 'neon' } }, cookie)).status).toBe(400);

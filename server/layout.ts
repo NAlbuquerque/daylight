@@ -306,11 +306,11 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
       if (payload.wallAppearance !== undefined) {
         if (!onThisDevice(request)) return send(403, { error: 'Change appearance directly on the wall.' });
         if (!isWallAppearance(payload.wallAppearance)) return send(400, { error: 'The wall appearance settings are invalid.' });
-        const { theme, accent, textSize, appTransition } = payload.wallAppearance;
+        const { theme, accent, textSize, appClock, appTransition } = payload.wallAppearance;
         if (revision === previousRevision && theme !== previous.wallAppearance?.theme && theme !== 'light' && theme !== 'dark') {
           return send(400, { error: 'Choose Light or Dark for the wall theme.' });
         }
-        next.wallAppearance = theme || accent || textSize || appTransition ? { theme, accent, textSize, appTransition } : undefined;
+        next.wallAppearance = theme || accent || textSize || appClock || appTransition ? { theme, accent, textSize, appClock, appTransition } : undefined;
       }
       if (payload.preferences === undefined && payload.wallAppearance === undefined) return send(400, { error: 'No system preferences were supplied.' });
       configuration = next;
@@ -322,6 +322,7 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
     const appearanceChanged = previous.wallAppearance?.theme !== configuration.wallAppearance?.theme
       || previous.wallAppearance?.accent !== configuration.wallAppearance?.accent
       || previous.wallAppearance?.textSize !== configuration.wallAppearance?.textSize
+      || previous.wallAppearance?.appClock !== configuration.wallAppearance?.appClock
       || previous.wallAppearance?.appTransition !== configuration.wallAppearance?.appTransition;
     if (!preferencesRequest && appearanceChanged && revision === previousRevision) {
       return send(403, { error: 'Change appearance directly on the wall under Appearance.' });

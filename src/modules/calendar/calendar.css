@@ -4,8 +4,11 @@
   overflow: clip;
 }
 
-.calendar-app {
+:is([data-active-app="calendar"], .calendar-app) {
   --calendar-paper: color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
+  --wall-edge-background: var(--calendar-paper);
+}
+.calendar-app {
   --calendar-header: color-mix(in srgb, var(--surface) 70%, var(--surface-muted));
   --calendar-today: color-mix(in srgb, var(--calendar-paper) 94%, var(--accent-fill));
   --calendar-now-color: light-dark(#a9432c, #ffad91);
@@ -55,6 +58,23 @@
   min-height: clamp(120px, min(21cqi, 24dvh), 320px);
   padding: var(--wall-app-inset-top) var(--wall-app-inset-right) var(--wall-app-inset) var(--wall-app-inset-left);
   background: center / cover var(--calendar-header);
+}
+[data-active-app="calendar"][data-clock="top"]:has(.calendar-header[data-wall-bleed]) {
+  --wall-edge-text: #fff;
+  --wall-edge-muted: #f4f7ff;
+  --wall-edge-shadow: 0 1px 4px #0009;
+}
+.calendar-header[data-wall-bleed] {
+  padding-top: calc(var(--wall-app-inset-top) + var(--wall-bleed-top, 0px));
+}
+[data-clock="top"] .calendar-header[data-wall-bleed]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--wall-edge-height) * 1.55);
+  background: radial-gradient(ellipse 49% 100% at top left, #091728ce 30%, transparent),
+    radial-gradient(ellipse 36% 100% at top right, #091728bf 30%, transparent);
+  pointer-events: none;
 }
 .calendar-header[data-theme="americana"]::before {
   content: "";

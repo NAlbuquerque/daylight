@@ -103,7 +103,7 @@ export function WeatherStationApp({ preferences: regional, data = sampleWeather,
     {data.alertsUnavailable && <p className="weather-station-status" role="status">NWS weather alerts unavailable for this location.</p>}
     {ready ? <Panel as="section" className="weather-station-current" data-sky={night ? 'night' : ready.condition} aria-label="Current conditions">
       <div>
-        <p>{formatClock(now, preferences).date}</p>
+        <p data-wall-clock-redundant="">{formatClock(now, preferences).date}</p>
         <div className="weather-station-temperature">
           {formatTemperature(ready.current, preferences)}
           <span> {imperial ? 'Fahrenheit' : 'Celsius'}</span>

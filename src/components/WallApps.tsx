@@ -1,7 +1,10 @@
 import { ArrowLeft, Grip, LayoutDashboard, Settings } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { Button, DialogCloseButton } from '../ui/Controls';
-import { defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
+import type { RegionalPreferences } from '../domain/dashboard';
+import { useClockTime } from '../lib/useClockTime';
+import { formatClock } from '../lib/format';
+import { type AppClockPosition, defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
 import { DialogPanel, Panel } from '../ui/Panel';
 import { apps, isGame, type AppTray, type WallApp } from './useAppTray';
 import { WallPageActivity } from '../lib/wallPageActivity';
@@ -31,9 +34,25 @@ function DashboardShortcut({ onBack }: { onBack: () => void }) {
   ) : null;
 }
 
-export function WallApps({ admin, active, onSwitch, onSettings, dashboard, letterBoard, photos, weather, calendar, sonos, home, status, keepDockOpen, transition = defaultAppTransition, overlayRef, tray, paused = false }: {
+const AppClock = memo(function AppClock({ preferences }: { preferences: RegionalPreferences }) {
+  const now = useClockTime();
+  const clock = formatClock(now, preferences);
+  const date = new Intl.DateTimeFormat(preferences.locale, {
+    timeZone: preferences.timeZone, weekday: 'long', month: 'short', day: 'numeric',
+  }).formatToParts(now).map(({ type, value }, index) =>
+    type === 'weekday' ? <strong key={index}>{value}</strong> : value);
+
+  return <time className="wall-app-clock" dateTime={now.toISOString()}>
+    <span>{date}</span>
+    <span className="wall-clock-time">{clock.time}{clock.period && <small> {clock.period}</small>}</span>
+  </time>;
+});
+
+export function WallApps({ admin, appClock = 'off', preferences, active, onSwitch, onSettings, dashboard, letterBoard, photos, weather, calendar, sonos, home, status, keepDockOpen, transition = defaultAppTransition, overlayRef, tray, paused = false }: {
   admin?: AdminControls;
   transition?: AppTransition;
+  appClock?: AppClockPosition;
+  preferences?: RegionalPreferences;
   active: WallApp;
   onSwitch: (app: WallApp) => void;
   onSettings: () => void;
@@ -164,9 +183,11 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
   });
   const trayApps = available.filter(({ id }) => !isGame(id));
   const playing = isGame(active);
+  const clockEdge = preferences && !paused && !playing && active !== 'dashboard' && appClock !== 'off' ? appClock : undefined;
   const visible = trayApps.filter(({ id }) => tray.pins.includes(id) || id === active);
   return (
-    <main className="app wall-view wall-app-shell">
+    <main className="app wall-view wall-app-shell" data-clock={clockEdge} data-active-app={active}>
+      {clockEdge && preferences && <AppClock preferences={preferences} />}
       <section className="wall-app-viewport" data-transition={transition} aria-label="App Canvas"
         onPointerDownCapture={(event) => {
           if (event.isPrimary && event.button === 0 && expanded && !keepDockOpen && !tray.dragging
@@ -175,6 +196,7 @@ export function WallApps({ admin, active, onSwitch, onSettings, dashboard, lette
         {available.map(({ id }) => (
           <div key={id} className="wall-app-page" data-app={id} data-touch-scroll={id === 'calendar' ? true : undefined} data-position={id === active ? 'active' : 'inactive'}
             data-fade={transition !== 'instant' && appChange.previous ? (id === active ? 'incoming' : id === appChange.previous ? 'outgoing' : undefined) : undefined}
+            onScroll={({ currentTarget }) => currentTarget.toggleAttribute('data-scrolled', currentTarget.scrollTop > 0)}
             inert={paused || id !== active}>
             <WallPageActivity value={!paused && id === active && guide !== id && !(playing && gamesOpen)}>{pages[id]}</WallPageActivity>
           </div>

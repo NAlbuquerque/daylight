@@ -126,11 +126,11 @@ export const CalendarApp = memo(function CalendarApp({ agenda, active, preferenc
 
   return (
     <section className="calendar-app" aria-labelledby="calendar-heading">
-      <header className="calendar-header" data-theme={settings.headerTheme ?? 'americana'}
+      <header className="calendar-header" data-wall-bleed={banner ? 'top' : undefined} data-theme={settings.headerTheme ?? 'americana'}
         style={banner ? { backgroundImage: `url("${banner}")` } : undefined}>
         <div className="calendar-heading">
           <h1 id="calendar-heading" tabIndex={-1} ref={heading} aria-live="polite">{monthLabel}</h1>
-          <time className="calendar-clock" dateTime={time.toISOString()}><Clock3 aria-hidden="true" />{formatTime(time, preferences)}</time>
+          <time className="calendar-clock" data-wall-clock-redundant="" dateTime={time.toISOString()}><Clock3 aria-hidden="true" />{formatTime(time, preferences)}</time>
         </div>
       </header>
       <div className="calendar-toolbar">

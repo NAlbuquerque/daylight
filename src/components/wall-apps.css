@@ -390,3 +390,75 @@
 .tray-settings-item label svg { color: var(--accent); flex: none; }
 .tray-settings-item .ui-button { cursor: grab; touch-action: none; }
 .tray-settings-item[data-dragging="true"] { outline: 2px solid var(--accent); }
+
+.wall-app-clock {
+  --clock-muted: var(--wall-edge-muted, var(--text-muted));
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--wall-edge-height);
+  padding-inline: var(--wall-app-inset-left) var(--wall-app-inset-right);
+  background: var(--wall-edge-background, var(--canvas));
+  text-shadow: var(--wall-edge-shadow, none);
+  color: var(--clock-muted);
+  font-size: calc(clamp(14px, 2.4vi, 30px) * var(--text-size-preference));
+  line-height: 1.15;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+.wall-app-shell[data-clock] {
+  --wall-edge-height: calc(clamp(44px, 5.6vi, 72px) * var(--text-size-preference));
+}
+.wall-app-clock strong, .wall-clock-time { color: var(--wall-edge-text, var(--text)); font-weight: 650; }
+.wall-clock-time { font-size: 1.36em; white-space: nowrap; }
+.wall-clock-time small { font-size: .63em; color: var(--clock-muted); letter-spacing: 0; }
+.wall-app-clock > :first-child { max-width: 44%; }
+
+/* Both pages are visible during a crossfade. Keep their geometry independent
+   of which one currently supplies the clock background. */
+[data-clock="top"] .wall-app-clock {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  pointer-events: none;
+  padding-top: env(safe-area-inset-top);
+}
+[data-clock="top"] .wall-app-page:not(:has([data-wall-bleed="top"])) {
+  top: var(--wall-edge-height);
+}
+[data-clock="top"] .wall-app-page:has([data-wall-bleed="top"]) {
+  --wall-bleed-top: var(--wall-edge-height);
+}
+.wall-app-shell[data-clock="top"]:has(.wall-app-page[data-position="active"] [data-wall-bleed="top"]) .wall-app-clock {
+  background: transparent;
+}
+.wall-app-shell[data-clock="top"]:has(.wall-app-page[data-position="active"][data-scrolled] [data-wall-bleed="top"]) .wall-app-clock {
+  background: var(--wall-edge-scrolled, var(--canvas));
+}
+[data-clock="bottom"] .wall-app-clock { order: 1; padding-bottom: env(safe-area-inset-bottom); }
+.wall-app-shell[data-clock="bottom"] { --wall-page-inset: 0px; }
+[data-clock] [data-wall-clock-redundant] { display: none; }
+
+/* The temporary Dashboard shortcut lives opposite the tray. */
+.wall-app-shell[data-clock="bottom"]:has(.wall-dock-layer[data-edge="top"]) .wall-dashboard-shortcut {
+  inset-block-end: calc(env(safe-area-inset-bottom) + var(--wall-edge-height) + 8px);
+}
+.wall-app-shell[data-clock="top"]:has(.wall-dock-layer[data-edge="bottom"]) .wall-dashboard-shortcut {
+  inset-block-start: calc(env(safe-area-inset-top) + var(--wall-edge-height) + 8px);
+}
+[data-clock="top"] .wall-dock-layer[data-edge="top"],
+[data-clock="bottom"] .wall-dock-layer[data-edge="bottom"] {
+  --wall-tray-inset: calc(var(--wall-edge-height) + 6px);
+}
+[data-clock="top"] [data-edge="top"] .wall-dock-lip.ui-button,
+[data-clock="bottom"] [data-edge="bottom"] .wall-dock-lip.ui-button {
+  min-height: var(--wall-edge-height);
+  --text-muted: var(--wall-edge-muted, var(--text));
+}
+/* Fade in place so the tray never slides across the clock. */
+[data-clock="top"] .wall-dock-layer[data-edge="top"][data-expanded] .wall-dock-controls,
+[data-clock="bottom"] .wall-dock-layer[data-edge="bottom"][data-expanded] .wall-dock-controls {
+  transform: none;
+  transition-property: opacity, visibility;
+}

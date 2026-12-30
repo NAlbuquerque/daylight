@@ -28,6 +28,8 @@ Daylight is a local-first family hub for a 24.5-inch portrait Raspberry Pi 5 kio
 
 ## Verify
 
+- Verify wall UI on the large portrait display only. Skip phone-sized previews unless explicitly requested.
+
 - `npm run check` runs lint, tests, and the production build.
 - `npm run check:release` boots the packaged Pi release after the build. Add focused tests for settings, migrations, and adapter logic.
 

@@ -55,6 +55,14 @@ interface SettingsFieldsProps<Settings> {
 - Render from injected models and commands. A fixture can supply the same props as the live host, with deterministic time and test commands. Provide status alongside data as needed. Display loading, empty, unavailable, or access-restricted states distinctly when they apply. Label stale or partial data and preserve useful authorized content. Use sample data only in an explicit demo or preview.
 - Expose commands as typed functions with a pending or unavailable state and a user-visible failure path. Prevent duplicate submissions while a command is pending. Commands that can safely run concurrently may have independent pending states.
 
+### Wall app edges
+
+The shell exposes the registered app ID through `data-active-app` and the visible clock edge through `data-clock="top"` or `"bottom"`. When the clock is hidden, the shell omits `data-clock`. The shell owns placement, timekeeping, and default theme colors. Apps keep their content in the remaining viewport.
+
+In the feature stylesheet, scope optional overrides to `[data-active-app="…"]`. Add `[data-clock="top"]` or `[data-clock="bottom"]` when the two edges differ. Set `--wall-edge-background` to a CSS background, with optional `--wall-edge-text`, `--wall-edge-muted`, and `--wall-edge-shadow` for contrast. For continuous top artwork, mark the surface with `data-wall-bleed="top"`. The shell overlays the clock on that artwork and supplies `--wall-bleed-top` for the surface to add to its content inset (use a fallback of `0px`). Provide a contrasting `--wall-edge-scrolled` background if the artwork scrolls away. See Sonos and Calendar. Keep feature selectors and artwork in the feature stylesheet.
+
+Mark redundant date or time elements with `data-wall-clock-redundant`. Keep dates used for navigation visible. Check both edges with the App Tray open and closed, scrolling, large text, and both themes.
+
 ## 3. State and settings
 
 | State | Owner | Examples |

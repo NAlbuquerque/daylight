@@ -193,7 +193,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'appearance',
     title: 'Appearance',
-    summary: 'On the wall, open Settings → Appearance to choose Light or Dark, pick an accent color (Blue, Sage, Apricot, Lilac, Rose, Aqua, Warm Gray, or Cool Gray), and set the wall text size to Small, Medium, Large, or Extra Large. Choose Scale and Fade, Fade, or Instant for app switching. Appearance changes save automatically.',
+    summary: 'On the wall, open Settings → Appearance to choose Light or Dark, pick an accent color (Blue, Sage, Apricot, Lilac, Rose, Aqua, Warm Gray, or Cool Gray), and set the wall text size to Small, Medium, Large, or Extra Large. Choose Scale and Fade, Fade, or Instant for app switching. Under App date and time (experimental), choose Top, Bottom, or Off. The clock stays visible as you scroll, independently of the App Tray. Dashboard, games, and screen savers keep their own layouts. Appearance changes save automatically.',
   },
   {
     id: 'weather-app',

@@ -19,12 +19,19 @@
   display: grid;
   overflow-wrap: anywhere;
 }
+[data-active-app="sonos"][data-clock="top"] {
+  --wall-edge-text: #fffaf0;
+  --wall-edge-muted: #fff1de;
+  --wall-edge-scrolled: linear-gradient(#160e09ed, #160e09b8);
+  --wall-edge-shadow: 0 1px 4px #170c06;
+}
 .sonos-player-console {
   --sonos-deck-height: clamp(210px, min(70.55vi, 43dvh), 900px);
   position: relative;
   isolation: isolate;
   overflow: clip;
   color: #fff;
+  padding-top: var(--wall-bleed-top, 0px);
   background: #674832 url('./t1-walnut-plinth.png') center / cover no-repeat;
 }
 .sonos-player-head {
@@ -33,7 +40,7 @@
   position: absolute;
   z-index: 2;
   inset: 0 0 auto;
-  padding: var(--sonos-heading-inset) var(--wall-app-inset-right) clamp(30px, 9vi, 112px) var(--sonos-heading-inset);
+  padding: calc(var(--sonos-heading-inset) + var(--wall-bleed-top, 0px)) var(--wall-app-inset-right) clamp(30px, 9vi, 112px) var(--sonos-heading-inset);
   pointer-events: none;
 }
 .sonos-player-head::before {

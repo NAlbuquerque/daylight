@@ -1,3 +1,8 @@
+[data-active-app="photos"] {
+  --wall-edge-background: #000;
+  --wall-edge-text: #fff;
+  --wall-edge-muted: #ddd;
+}
 .photos-app, .photo-upload-page, .module.photos-card {
   color-scheme: dark;
   background: #000;

@@ -6,6 +6,8 @@ import { defaultConfiguration } from '../domain/dashboard';
 import { SystemPreferences } from './SystemPreferences';
 
 it.each([
+  ['Top', 'appClock', 'top'],
+  ['Bottom', 'appClock', 'bottom'],
   ['Sage', 'accent', 'sage'],
   ['Warm Gray', 'accent', 'warm-gray'],
   ['Cool Gray', 'accent', 'cool-gray'],
@@ -25,7 +27,8 @@ it.each([
   const authorize = vi.fn<(action: () => void) => void>();
   const container = document.createElement('div');
   const root = createRoot(container);
-  const choice = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  const choice = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+    ?? Array.from(container.querySelectorAll('button')).find(button => button.textContent === label)!;
   try {
     await act(async () => {
       root.render(<SystemPreferences displayOnly admin={{ configured: true, unlocked: false, requestUnlock: vi.fn(),

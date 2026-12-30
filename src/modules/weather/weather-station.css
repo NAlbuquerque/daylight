@@ -1,5 +1,6 @@
-:is(.wall-app-page:has(> .weather-station), .weather-station) {
+:is(.wall-app-page:has(> .weather-station), .weather-station, [data-active-app="weather"]) {
   --station-canvas: light-dark(#f1f5fb, #141920);
+  --wall-edge-background: var(--station-canvas);
   background: var(--station-canvas);
 }
 .weather-station {

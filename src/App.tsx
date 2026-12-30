@@ -454,7 +454,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
           delivery={frontDoor.status.delivery} onCamera={frontDoor.open} persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences}
           sonos={wallVisible && wallApp === 'sonos' ? undefined : sonos.state} travel={travel} travelEnabled={travelEnabled} />}
       <WallApps admin={mockWall || draft ? undefined : admin} transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} overlayRef={setWallOverlays}
-        tray={tray} paused={!wallVisible}
+        tray={tray} paused={!wallVisible} appClock={wallAppearance?.appClock} preferences={applied.regionalPreferences}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
         photos={<Photos {...photos} addresses={phoneAddresses} />}
         weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallVisible && wallApp === 'weather'} />}
