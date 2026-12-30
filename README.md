@@ -182,6 +182,7 @@ HOMECALENDAR_ICLOUD_CALENDARS=Family
 
 Once iCloud is connected, unlock **Phone console → Settings → Integrations → iCloud Calendar** and tap **Find calendars**. Select the calendars Daylight can read. Each must have a unique name and be visible through CalDAV to the configured Apple Account. Tap **Find calendars** again after sharing a new calendar.
 
+- **Use for school schedule** adds an A/B indicator to the Calendar tile. Choose one calendar with all-day events titled **A Day**, **B Day**, or **No School**. Include **Early Dismissal** in the title when needed. Clear **Show in Calendar** and set **Countdown** to **Off** to keep these entries out of other lists.
 - **Show in Calendar** controls the dashboard tile, agenda and month view. On the wall, **Settings → Modules → Calendar** also lets you change visibility, colors and event limit.
 - **Countdown** can use **All events**, **Marked & special dates**, or **Off** independently of Calendar visibility.
 - **Use in Meals** includes timed entries in the seven-day meal plan independently of the other two choices.

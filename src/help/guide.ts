@@ -168,7 +168,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'today-look-ahead',
     title: 'Look ahead',
-    summary: 'The Calendar tile groups events under Today, Tomorrow, and Coming up. In Tall size it fills the available space with events from the next seven days and counts the extra events that don’t fit. After 6 PM it keeps any events still ahead today and shows tomorrow’s schedule. Tap the tile to open Calendar.',
+    summary: 'For A/B days, choose Use for school schedule on one iCloud calendar in the phone console. Clear Show in Calendar to hide the individual events. The tile shows today and the next school day within a week. After 6 PM it looks ahead to tomorrow.\nThe Calendar tile groups events under Today, Tomorrow, and Coming up. In Tall size it fills the available space with events from the next seven days and counts the extra events that don’t fit. After 6 PM it keeps any events still ahead today and shows tomorrow’s schedule. Tap the tile to open Calendar.',
   },
   {
     id: 'dashboard-pet',

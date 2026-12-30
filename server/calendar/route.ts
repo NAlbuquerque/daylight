@@ -81,7 +81,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       if (!data.unavailable?.includes(calendar.id)) return false;
       if (!settings) return true;
       const preference = calendarPreference(calendar, settings);
-      return preference.enabled || countdownCalendarMode(preference, calendar.dedicatedCountdown) !== 'off';
+      return preference.enabled || preference.school || countdownCalendarMode(preference, calendar.dedicatedCountdown) !== 'off';
     });
     if (lastCalendarIssue === hasIssue) return data;
     const logger = activity.logger('agenda');
@@ -104,10 +104,15 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
   // The dashboard needs today plus seven future days. Split one provider range
   // at local midnight so multi-day events already underway only appear today.
   function readAgenda(day: ReturnType<typeof calendarDay>, now: Date) {
-    const selected = visibleIds();
+    const visible = visibleIds();
+    const config = readLayout?.().configuration;
+    const schoolId = config?.modules.some(module => module.id === 'agenda' && module.enabled)
+      ? calendars.find(({ id }) => config.moduleSettings.agenda.calendarPreferences?.[id]?.school)?.id : undefined;
+    const selected = new Set(visible);
+    if (schoolId) selected.add(schoolId);
     const modes: AlertModes = reminders?.alertModes() ?? new Map();
     const signature = JSON.stringify([...modes]);
-    const key = `${day.timeZone}/${day.date}/${[...selected].join(',')}/${signature}`;
+    const key = `${day.timeZone}/${day.date}/${[...visible].join(',')}/${schoolId ?? ''}/${signature}`;
     if (cached?.key === key && cached.until > now.getTime()) return cached.result;
     const range = calendarDay(day.timeZone, now, 0, 8);
     const tomorrow = Temporal.PlainDate.from(day.date).add({ days: 1 }).toString();
@@ -117,9 +122,13 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       if (reminders && cached?.result === result && signature === JSON.stringify([...reminders.alertModes()])) {
         reminders.store.reconcile(modes, range, data.events, data.unavailable ?? []);
       }
+      const school = schoolId ? { id: schoolId, events: data.events
+        .filter(event => event.calendar === schoolId && event.allDay)
+        .map(({ startsAt, title }) => ({ startsAt, title })) } : undefined;
       const today = [];
       const future = [];
       for (const event of data.events) {
+        if (!visible.has(event.calendar)) continue;
         const isToday = event.allDay ? event.startsAt < tomorrow : Date.parse(event.startsAt) < day.end.getTime();
         if (isToday) today.push(event);
         else future.push(event);
@@ -127,7 +136,7 @@ export function openCalendarRoute(env: ICloudEnvironment, readLayout?: () => Lay
       return {
         modes: signature,
         data: recordCalendarHealth({ ...data, events: today }),
-        week: { fromDate: tomorrow, events: future, unavailable: data.unavailable },
+        week: { school, fromDate: tomorrow, events: future, unavailable: data.unavailable },
       };
     });
     cached = cacheRead(key, result, 60_000, ({ data, week }) => missingEvents(data) && !week?.events.length);

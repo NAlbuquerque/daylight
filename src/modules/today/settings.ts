@@ -15,6 +15,7 @@ export interface CalendarPreference {
   persistentAlerts?: PersistentAlertMode;
   countdown?: CountdownCalendarMode;
   meals?: boolean;
+  school?: boolean;
 }
 
 export const persistentAlertModes = ['off', 'marked', 'all'] as const;
@@ -29,6 +30,7 @@ export interface CalendarOption {
   connected: boolean;
   showInCalendar: boolean;
   meals?: boolean;
+  school?: boolean;
   persistentAlerts?: PersistentAlertMode;
   countdown: CountdownCalendarMode;
 }
@@ -90,6 +92,7 @@ function isCalendarPreferences(value: unknown): value is Record<string, Calendar
     && Object.entries(value).every(([id, entry]) =>
       (todayCalendarIds.some((calendar) => calendar === id) || /^source-[0-9a-f]{24}$/.test(id))
       && entry && typeof entry === 'object' && typeof entry.enabled === 'boolean' && isCalendarColor(entry.color)
+      && (entry.school === undefined || typeof entry.school === 'boolean')
       && (entry.meals === undefined || typeof entry.meals === 'boolean')
       && (entry.persistentAlerts === undefined || persistentAlertModes.includes(entry.persistentAlerts))
       && (entry.countdown === undefined || countdownCalendarModes.includes(entry.countdown)));

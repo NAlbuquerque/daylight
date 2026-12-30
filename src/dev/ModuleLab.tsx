@@ -67,6 +67,14 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
       data: { agenda: fixture.data, travel: travel?.estimate, clock: travel?.clock },
     }];
   })),
+    school: { label: 'A/B school schedule', data: {
+      agenda: { status: 'ready', events: todayFixtures.typical.data.events.slice(1) },
+      clock: new Date('2027-01-28T07:00:00-05:00'),
+      week: { fromDate: '2027-01-29', events: [], school: { id: 'school', events: [
+        { startsAt: '2027-01-28', title: 'A Day - Early Dismissal (PLC)' },
+        { startsAt: '2027-01-29', title: 'B Day' },
+      ] } },
+    } },
     family: { label: 'Family profiles', data: {
       agenda: { status: 'ready', events: familyEvents },
       clock: new Date('2026-12-06T07:00:00-05:00'),
@@ -171,7 +179,9 @@ export function ModuleLab() {
   const [scenario, setScenario] = useState('typical');
   const [packageWaiting, setPackageWaiting] = useState(false);
   const [previewWidth, setPreviewWidth] = useState('620');
-  const [todaySettings, setTodaySettings] = useState(defaultTodaySettings);
+  const [todaySettings, setTodaySettings] = useState<typeof defaultTodaySettings>({
+    ...defaultTodaySettings, calendarPreferences: { school: { enabled: true, school: true, color: sampleCalendars[0].color } },
+  });
   const [board, setBoard] = useState<BoardSettings>({ message: defaultBoardMessage, style: 'felt' });
   const [sonosVolume, setSonosVolume] = useState(65);
   const [sonosMuted, setSonosMuted] = useState(false);

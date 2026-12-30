@@ -151,12 +151,21 @@ it('discovers privately, saves independent calendar uses and reloads them withou
     expect(mealData[0]).toMatchObject({ calendars: [{ label: 'Mela' }], data: { events: [{ title: 'Mela [Countdown]' }] } });
     expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(11);
     expect((await apply([{ ...mela, meals: 'invalid' }], 1)).status).toBe(400);
-    expect((await apply([], 1)).status).toBe(200);
+    expect((await apply([{ ...mela, school: 'invalid' }], 1)).status).toBe(400);
+    expect((await apply([{ ...mela, school: true }, { ...family, school: true }], 1)).status).toBe(400);
+    expect((await apply([{ ...mela, school: true, showInCalendar: false }], 1)).status).toBe(200);
+    expect((await find()).calendars.find(item => item.id === mela.id)?.school).toBe(true);
+    const school = await Promise.all([dashboard('&week=1'), dashboard('&week=1')]);
+    expect(school[0]).toMatchObject({ week: {
+      events: [], school: { id: mela.id, events: [{ title: 'Mela [Countdown]' }] },
+    } });
+    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(12);
+    expect((await apply([], 2)).status).toBe(200);
     expect(await getFamily()).toEqual({ revision: 1, profiles });
     expect(await find()).not.toHaveProperty('profiles');
     expect((await wall()).calendars).toEqual([]);
     expect(await dashboard('&meals=1')).toMatchObject({ calendars: [], data: { events: [] } });
-    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(11);
+    expect(provider.fetchCalendarObjects).toHaveBeenCalledTimes(12);
   } finally {
     server.close();
     layout.close();

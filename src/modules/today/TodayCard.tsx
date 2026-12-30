@@ -28,10 +28,20 @@ function fitAgenda(content: HTMLDivElement) {
     more.hidden = hidden === 0;
     more.textContent = hidden ? `… ${hidden} more ${hidden === 1 ? 'event' : 'events'}` : '';
   }
+  const nextSchoolDay = content.querySelector<HTMLElement>('.agenda-school > div:nth-child(2)');
+  if (nextSchoolDay) nextSchoolDay.hidden = false;
   showRows(rows.length);
   if (content.offsetHeight <= budget) return;
 
   // Find the longest prefix that fits, including the overflow line.
+  if (nextSchoolDay && rows.length) {
+    showRows(1);
+    if (content.offsetHeight > budget) {
+      nextSchoolDay.hidden = true;
+      showRows(rows.length);
+      if (content.offsetHeight <= budget) return;
+    }
+  }
   let low = 0;
   let high = rows.length;
   while (low + 1 < high) {
@@ -72,6 +82,7 @@ export function TodayCard({ preferences, data, refreshFailed, settings, calendar
   const enabled = calendars.filter((calendar) => calendarPreference(calendar, settings).enabled);
   const partial = data.status === 'ready' && enabled.some(({ id }) => data.unavailable?.includes(id));
   const lookAhead = agendaLookAhead(clock, preferences.timeZone, data, week, settings, calendars, fillUpcoming);
+  const school = lookAhead?.school;
   const evening = lookAhead?.evening && enabled.length > 0;
   const todayEvents = evening ? lookAhead.tonight : events;
   const tomorrowFirst = evening && !todayEvents.length;
@@ -80,7 +91,7 @@ export function TodayCard({ preferences, data, refreshFailed, settings, calendar
   const todayLabel = new Intl.DateTimeFormat(preferences.locale, { ...dayFormat, timeZone: preferences.timeZone }).format(clock);
   const tomorrowLabel = lookAhead ? upcomingDay.format(new Date(lookAhead.tomorrowDate)) : undefined;
   const messages = {
-    ready: !enabled.length ? 'No calendars selected.' : partial ? 'Schedule unavailable.' : 'No events today.',
+    ready: !enabled.length ? school ? '' : 'No calendars selected.' : partial ? 'Schedule unavailable.' : 'No events today.',
     offline: 'Schedule unavailable.',
     'wall-only': 'Schedule available on the wall display.',
     demo: 'No events today.',
@@ -129,6 +140,19 @@ export function TodayCard({ preferences, data, refreshFailed, settings, calendar
         {refreshFailed ? <span>Schedule may be out of date</span> : partial || lookAhead?.partial ? <span>Some calendars unavailable</span>
           : todayEvents.length ? <span>{todayEvents.length === 1 ? '1 event' : `${todayEvents.length} events`}</span> : null}
       </header>
+      {school && (school.days.length > 0 || school.stale) && (
+        <div className="agenda-school" aria-label="School schedule" role="group">
+          {school.days.map(({ date, label, early }) => (
+            <div key={date} data-day={label}>
+              <time dateTime={date}>{date === lookAhead?.tomorrowDate ? 'Tomorrow'
+                : lookAhead && date < lookAhead.tomorrowDate ? 'Today' : upcomingDay.format(new Date(date))}</time>
+              <strong>{label}</strong>
+              {early && <span>Early dismissal</span>}
+            </div>
+          ))}
+          {school.stale && <span>{school.days.length ? 'School schedule may be out of date' : 'School schedule unavailable'}</span>}
+        </div>
+      )}
       {data.status === 'loading' ? <Skeleton label="Loading schedule" /> : !tomorrowFirst && (todayEvents.length ? renderEvents(todayEvents) : <p>{messages[data.status]}</p>)}
       {lookAhead && (evening || lookAhead.tomorrow.length > 0) && (
         <section data-agenda-optional={!tomorrowFirst && lookAhead.tomorrow.length > 0 ? '' : undefined}>

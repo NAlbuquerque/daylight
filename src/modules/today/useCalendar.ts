@@ -78,7 +78,10 @@ function keepUnavailableEvents(value: CalendarSnapshot, previous?: CalendarSnaps
     ...value,
     data: { ...value.data, events: merge(value.data.events, previous.data.events, value.data.unavailable) },
     week: value.week && previous.week?.fromDate === value.week.fromDate
-      ? { ...value.week, events: merge(value.week.events, previous.week.events, value.week.unavailable) } : value.week,
+      ? { ...value.week,
+        school: value.week.school && value.week.school.id === previous.week.school?.id
+          && value.week.unavailable?.includes(value.week.school.id) ? previous.week.school : value.week.school,
+        events: merge(value.week.events, previous.week.events, value.week.unavailable) } : value.week,
     upcoming,
   };
 }

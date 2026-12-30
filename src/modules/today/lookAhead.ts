@@ -1,3 +1,4 @@
+import { schoolDays } from './school';
 import { Temporal } from 'temporal-polyfill';
 import { calendarPreference, visibleTodayEvents, type CalendarInfo, type TodayData, type WeekAhead } from './events';
 import type { TodaySettings } from './settings';
@@ -25,6 +26,10 @@ export function agendaLookAhead(now: Date, timeZone: string, data: TodayData, we
   const previewLimit = evening ? settings.eventLimit : settings.eventLimit - tomorrowPreview.length;
   if (fillUpcoming || expand) later.sort((a, b) => a.day.localeCompare(b.day));
   return {
+    school: week.school && settings.calendarPreferences?.[week.school.id]?.school ? {
+      stale: week.unavailable?.includes(week.school.id),
+      days: schoolDays(week.school.events, local.toPlainDate().toString(), week.fromDate, evening),
+    } : undefined,
     evening,
     tomorrowDate: week.fromDate,
     tonight: evening ? visibleTodayEvents(data.events.filter((event) => !event.allDay

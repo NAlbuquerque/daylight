@@ -44,6 +44,7 @@ export type UpcomingData =
   | { status: 'offline' };
 
 export interface WeekAhead {
+  school?: { id: string; events: Pick<TodayEvent, 'startsAt' | 'title'>[] };
   fromDate: string;
   events: readonly TodayEvent[];
   unavailable?: readonly string[];

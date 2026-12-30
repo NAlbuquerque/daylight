@@ -450,3 +450,19 @@
   text-align: center;
 }
 .wall-recovery h1 { font-size: var(--type-app-title); }
+
+.agenda-school, .agenda-school > div:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.agenda-school { margin-top: 10px; font-size: var(--type-compact); }
+.agenda-school > div {
+  border-radius: 10px;
+  padding: 5px 10px;
+  background: color-mix(in srgb, var(--school-color, var(--accent-fill)) 14%, transparent);
+}
+.agenda-school [data-day="A Day"] { --school-color: var(--pink); }
+.agenda-school [data-day="No School"] { --school-color: var(--orange); }
+.agenda-school strong { font-size: var(--type-list); }

@@ -15,13 +15,14 @@ export function handlesCalendar(path?: string) {
   return path === reminderPath || path === familyPath || path === settingsPath || path === '/api/calendars' || path === '/api/calendar-travel';
 }
 
-type CalendarSelection = Pick<CalendarOption, 'id' | 'showInCalendar' | 'countdown' | 'meals' | 'persistentAlerts'>;
+type CalendarSelection = Pick<CalendarOption, 'id' | 'showInCalendar' | 'countdown' | 'meals' | 'school' | 'persistentAlerts'>;
 
 function isSelection(value: unknown): value is CalendarSelection {
   if (!value || typeof value !== 'object') return false;
-  const { id, showInCalendar, countdown, meals, persistentAlerts } = value as CalendarSelection;
+  const { id, showInCalendar, countdown, meals, school, persistentAlerts } = value as CalendarSelection;
   return typeof id === 'string' && /^source-[0-9a-f]{24}$/.test(id)
     && (persistentAlerts === undefined || persistentAlertModes.includes(persistentAlerts))
+    && (school === undefined || typeof school === 'boolean')
     && (meals === undefined || typeof meals === 'boolean')
     && typeof showInCalendar === 'boolean' && countdownCalendarModes.includes(countdown);
 }
@@ -73,6 +74,7 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
       return {
         id, label, connected: isConnected,
         persistentAlerts: isConnected ? preference.persistentAlerts ?? 'off' : 'off',
+        school: isConnected && !!preference.school,
         meals: isConnected && !!preference.meals,
         showInCalendar: isConnected && preference.enabled,
         countdown: isConnected ? countdownCalendarMode(preference, label === legacyCountdown) : 'off' as const,
@@ -168,13 +170,17 @@ export function openCalendarIntegration(env: ICloudEnvironment, layout: ReturnTy
         enabled: selection.showInCalendar,
         countdown: selection.countdown,
         persistentAlerts: selection.persistentAlerts ?? agenda.calendarPreferences?.[calendar.id]?.persistentAlerts,
+        school: selection.school ?? agenda.calendarPreferences?.[calendar.id]?.school,
         meals: selection.meals ?? agenda.calendarPreferences?.[calendar.id]?.meals,
       };
     }
 
     for (const { id } of connected) {
       const previous = agenda.calendarPreferences?.[id];
-      if (!preferences[id] && previous?.meals) preferences[id] = { ...previous, meals: false };
+      if (!preferences[id] && (previous?.meals || previous?.school)) preferences[id] = { ...previous, meals: false, school: false };
+    }
+    if (Object.values(preferences).filter(item => item.school).length > 1) {
+      return send(400, { error: 'Choose one school calendar.' });
     }
     if (!layout.saveCalendarSettings(connection.account, names, preferences, revision)) return conflict();
     layout.reminders.restrict(alertModes());
