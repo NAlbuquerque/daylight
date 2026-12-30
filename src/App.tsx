@@ -464,7 +464,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
           thermostatHistory={thermostatHistory} controls={home} preferences={configuration.regionalPreferences} />}
         sonos={sonosEnabled ? <Sonos {...sonos} showSleeves={moduleSettings.sonos?.showSleeves} /> : undefined}
         status={showStatus && wallApp !== 'dashboard' && wallApp !== 'letter-board' ? layoutStatus : undefined} keepDockOpen={settingsOpen} />
-      {idle.active && screenSaver && <WallScreenSaver onDialog={setSaverDialog} style={screenSaver.style} photoSources={screenSaver.photoIds.map(screenSaverPhotoUrl)}
+      {idle.active && screenSaver && <WallScreenSaver onDialog={setSaverDialog} style={screenSaver.style} triviaTopics={screenSaver.triviaTopics} photoSources={screenSaver.photoIds.map(screenSaverPhotoUrl)}
         board={applied.moduleSettings.letterBoard} boardSource={screenSaver.boardSource} protection={screenSaver.protection} shufflePhotos={screenSaver.shufflePhotos}
         preferences={applied.regionalPreferences} showClock={screenSaver.showClock}
         agenda={{ calendar: calendarSnapshot, settings: applied.moduleSettings.agenda }} dismiss={idle.dismiss} />}

@@ -31,3 +31,16 @@ it('requires distinct valid preset IDs and a randomization choice', () => {
   }
   expect(isScreenSaverSettings({ ...defaultScreenSaver, boardSource: { ...selection, randomize: 'yes' } })).toBe(false);
 });
+
+it('allows trivia without photos or a board selection', () => {
+  expect(isScreenSaverSettings({ ...defaultScreenSaver, enabled: true, style: 'trivia' })).toBe(true);
+});
+
+it('allows one or both trivia topics and rejects empty, duplicate or unknown selections', () => {
+  const settings = { ...defaultScreenSaver, style: 'trivia' };
+  expect(isScreenSaverSettings({ ...settings, triviaTopics: ['world-events'] })).toBe(true);
+  expect(isScreenSaverSettings({ ...settings, triviaTopics: ['pop-culture', 'world-events'] })).toBe(true);
+  for (const triviaTopics of [[], ['other'], ['pop-culture', 'pop-culture'], 'world-events', null]) {
+    expect(isScreenSaverSettings({ ...settings, triviaTopics })).toBe(false);
+  }
+});

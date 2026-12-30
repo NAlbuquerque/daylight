@@ -5,7 +5,7 @@ import { openDeliveries } from './front-door.ts';
 import { castPreferences } from './cast.ts';
 import { openWhiteboard } from './whiteboard.ts';
 import { handlesPhotos, openPhotos } from './photos.ts';
-import { availableBoardSource } from '../src/domain/screenSaver.ts';
+import { availableBoardSource, defaultScreenSaver, isNotificationDuration } from '../src/domain/screenSaver.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -181,7 +181,8 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
     const preferencesRequest = request.url === '/api/preferences';
     function preferencesSnapshot() {
       const { configuration, revision } = snapshot();
-      return { preferences: configuration.regionalPreferences, wallAppearance: configuration.wallAppearance, revision };
+      return { preferences: configuration.regionalPreferences, wallAppearance: configuration.wallAppearance,
+        notificationSeconds: configuration.screenSaver?.notificationSeconds, revision };
     }
     function sendActivity() {
       syncActivity?.();
@@ -223,7 +224,7 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
 
     let body = '';
     let payload: {
-      revision?: unknown; overrides?: unknown; configuration?: unknown; preferences?: unknown; wallAppearance?: unknown;
+      revision?: unknown; overrides?: unknown; configuration?: unknown; preferences?: unknown; wallAppearance?: unknown; notificationSeconds?: unknown;
       pin?: unknown; action?: unknown; id?: unknown; orientation?: unknown; previewId?: unknown;
     };
     try {
@@ -312,7 +313,11 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
         }
         next.wallAppearance = theme || accent || textSize || appClock || appTransition ? { theme, accent, textSize, appClock, appTransition } : undefined;
       }
-      if (payload.preferences === undefined && payload.wallAppearance === undefined) return send(400, { error: 'No system preferences were supplied.' });
+      if (payload.notificationSeconds !== undefined) {
+        if (!isNotificationDuration(payload.notificationSeconds)) return send(400, { error: 'Invalid notification duration.' });
+        next.screenSaver = { ...previous.screenSaver ?? defaultScreenSaver, notificationSeconds: payload.notificationSeconds };
+      }
+      if (payload.preferences === undefined && payload.wallAppearance === undefined && payload.notificationSeconds === undefined) return send(400, { error: 'No system preferences were supplied.' });
       configuration = next;
     }
     if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
@@ -327,7 +332,7 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
     if (!preferencesRequest && appearanceChanged && revision === previousRevision) {
       return send(403, { error: 'Change appearance directly on the wall under Appearance.' });
     }
-    const saver = previous.screenSaver;
+    const saver = preferencesRequest ? configuration.screenSaver : previous.screenSaver;
     const nextConfiguration = {
       ...configuration,
       screenSaver: saver && {

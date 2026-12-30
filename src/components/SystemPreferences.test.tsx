@@ -31,7 +31,7 @@ it.each([
     ?? Array.from(container.querySelectorAll('button')).find(button => button.textContent === label)!;
   try {
     await act(async () => {
-      root.render(<SystemPreferences displayOnly admin={{ configured: true, unlocked: false, requestUnlock: vi.fn(),
+      root.render(<SystemPreferences section="appearance" admin={{ configured: true, unlocked: false, requestUnlock: vi.fn(),
         authorize, lock: vi.fn(), error: '' }} />);
     });
     expect(container.textContent).not.toContain('Save settings');
@@ -53,6 +53,33 @@ it.each([
     expect(container.textContent).toContain('Settings changed.');
   } finally {
     act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it('loads the existing notification duration and saves just the new duration', async () => {
+  const initial = { revision: 4, preferences: defaultConfiguration.regionalPreferences, notificationSeconds: 8 };
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(initial))
+    .mockResolvedValueOnce(Response.json({ ...initial, revision: 5, notificationSeconds: 'default' }));
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', request);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<SystemPreferences section="notifications" admin={{ configured: true, unlocked: true,
+      authorize: (action) => action(), requestUnlock: vi.fn(), lock: vi.fn(), error: '' }} />));
+    const select = container.querySelector('select')!;
+    expect(select.value).toBe('8');
+    act(() => {
+      select.value = 'default';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await act(async () => container.querySelector('button')!.click());
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({ revision: 4, notificationSeconds: 'default' });
+  } finally {
+    act(() => root.unmount());
+    container.remove();
     vi.unstubAllGlobals();
   }
 });

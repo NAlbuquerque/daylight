@@ -1,3 +1,4 @@
+import { isNotificationDuration, notificationDurations } from '../domain/screenSaver';
 import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useState, type FormEvent } from 'react';
 import { isRegionalPreferences, type RegionalPreferences } from '../domain/dashboard';
@@ -10,7 +11,7 @@ import { readTextSize } from '../ui/textSize';
 import type { AdminControls } from './useAdminAccess';
 import './system-preferences.css';
 
-type Preferences = { preferences: RegionalPreferences; wallAppearance?: WallAppearance };
+type Preferences = { preferences: RegionalPreferences; wallAppearance?: WallAppearance; notificationSeconds?: (typeof notificationDurations)[number] };
 type PreferencesSnapshot = Preferences & { revision: number };
 const timeZones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [
   'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
@@ -26,13 +27,17 @@ const timeFormatOptions = [{ value: '12h', label: '12 hr' }, { value: '24h', lab
 
 function readSnapshot(next: Partial<PreferencesSnapshot>): PreferencesSnapshot {
   if (typeof next.revision !== 'number' || !Number.isSafeInteger(next.revision) || !isRegionalPreferences(next.preferences)
+    || (next.notificationSeconds !== undefined && !isNotificationDuration(next.notificationSeconds))
     || (next.wallAppearance !== undefined && !isWallAppearance(next.wallAppearance))) {
     throw new Error('System preferences are unavailable.');
   }
-  return { revision: next.revision, preferences: next.preferences, wallAppearance: next.wallAppearance };
+  return { revision: next.revision, preferences: next.preferences, wallAppearance: next.wallAppearance, notificationSeconds: next.notificationSeconds };
 }
 
-export function SystemPreferences({ admin, displayOnly = false }: { admin: AdminControls; displayOnly?: boolean }) {
+export function SystemPreferences({ admin, section = 'regional' }: {
+  admin: AdminControls; section?: 'appearance' | 'regional' | 'notifications';
+}) {
+  const displayOnly = section === 'appearance';
   const [saved, setSaved] = useState<PreferencesSnapshot>();
   const [draft, setDraft] = useState<Preferences>();
   const [busy, setBusy] = useState(false);
@@ -88,6 +93,9 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
   const regionalChanged = preferences.temperatureUnit !== saved.preferences.temperatureUnit
     || preferences.timeFormat !== saved.preferences.timeFormat || preferences.timeZone !== saved.preferences.timeZone;
 
+  const notificationSeconds = draft.notificationSeconds ?? 'default';
+  const changed = section === 'notifications' ? notificationSeconds !== (saved.notificationSeconds ?? 'default') : regionalChanged;
+
   function changeRegional(changes: Partial<RegionalPreferences>) {
     setDraft((current) => current && { ...current, preferences: { ...current.preferences, ...changes } });
     setStatus('');
@@ -101,8 +109,8 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (displayOnly || !saved || !regionalChanged || busy) return;
-    admin.authorize(() => void save(saved.revision, { preferences }));
+    if (displayOnly || !saved || !changed || busy) return;
+    admin.authorize(() => void save(saved.revision, section === 'notifications' ? { notificationSeconds } : { preferences }));
   }
 
   return <form className="system-preferences" onSubmit={apply}>
@@ -117,7 +125,22 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
       <SettingChoices label="App transition" value={wallAppearance?.appTransition ?? defaultAppTransition}
         options={transitionOptions} onChange={(appTransition) => changeAppearance('appTransition', appTransition)} />
     </fieldset>}
-    {!displayOnly && <fieldset className="system-preferences-fields" disabled={busy}>
+    {section === 'notifications' && <fieldset className="system-preferences-fields" disabled={busy}>
+      <label>Temporary notification duration
+        <Select value={notificationSeconds} onChange={(event) => {
+          const duration = notificationDurations.find((value) => String(value) === event.currentTarget.value);
+          if (duration === undefined) return;
+          setDraft({ ...draft, notificationSeconds: duration });
+          setStatus('');
+        }}>
+          {notificationDurations.map((value) => <option key={value} value={value}>
+            {value === 'default' ? 'Default' : `${value} seconds`}
+          </option>)}
+        </Select>
+      </label>
+      <p>By default, Sonos notifications stay on the wall for 6 seconds and delivery alerts for 10 seconds. Calendar and departure reminders keep their own timing.</p>
+    </fieldset>}
+    {section === 'regional' && <fieldset className="system-preferences-fields" disabled={busy}>
       <SettingChoices label="Temperature unit" value={preferences.temperatureUnit}
         options={temperatureOptions} onChange={(temperatureUnit) => changeRegional({ temperatureUnit })} />
       <SettingChoices label="Time format" value={preferences.timeFormat}
@@ -129,7 +152,7 @@ export function SystemPreferences({ admin, displayOnly = false }: { admin: Admin
         </Select>
       </label>
     </fieldset>}
-    {!displayOnly && <Button type="submit" variant="primary" disabled={busy || !regionalChanged}>
+    {!displayOnly && <Button type="submit" variant="primary" disabled={busy || !changed}>
       {busy ? 'Saving…' : 'Save settings'}
     </Button>}
     {status && <p role="status">{status}</p>}

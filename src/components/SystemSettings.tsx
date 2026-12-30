@@ -13,7 +13,7 @@ import { ShutdownControl } from './ShutdownControl';
 import { AppLock, ReleaseControls, UpdateBadge } from './AdminSettings';
 import { useSoftwareUpdate } from './useSoftwareUpdate';
 import type { AdminControls } from './useAdminAccess';
-import { AppWindow, Bell, Dock, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, Power, RotateCw, Server, Settings, Shield, Volume2, Smartphone, Video } from 'lucide-react';
+import { AppWindow, Bell, BellRing, Dock, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, Power, RotateCw, Server, Settings, Shield, Volume2, Smartphone, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences, SonosSettings } from '../domain/dashboard';
@@ -37,6 +37,7 @@ const groups = [
     { id: 'appearance', label: 'Appearance', title: 'Appearance', Icon: Monitor },
     { id: 'tray', label: 'App Tray', title: 'App Tray', Icon: Dock },
     { id: 'orientation', label: 'Wall display', title: 'Wall display', Icon: RotateCw },
+    { id: 'notifications', label: 'Notifications', title: 'Notifications', Icon: BellRing },
     { id: 'audio', label: 'Sound & Bluetooth', title: 'Sound & Bluetooth', Icon: Volume2 },
     { id: 'screen-saver', label: 'Screen saver', title: 'Screen saver', Icon: Moon },
     { id: 'browser', label: 'Browser', title: 'Browser', Icon: AppWindow },
@@ -158,6 +159,9 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
             aria-labelledby={`${idPrefix}-tab-${id}`} hidden={page !== id} tabIndex={page === id ? 0 : -1}>
             {page === id && <>
               <h3>{title}</h3>
+              {open && page === 'notifications' && <div className="system-settings-rows">
+                <SystemPreferences admin={admin} section="notifications" />
+              </div>}
               {open && page === 'screen-saver' && <div className="system-settings-rows">
                 <ScreenSaverSettings agenda={agenda} admin={admin} />
               </div>}
@@ -206,7 +210,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
                 </fieldset>
               )}
               {page === 'appearance' && <div className="system-settings-rows">
-                {open && (onWall ? <SystemPreferences admin={admin} displayOnly /> : <p>Change appearance directly on the wall.</p>)}
+                {open && (onWall ? <SystemPreferences admin={admin} section="appearance" /> : <p>Change appearance directly on the wall.</p>)}
               </div>}
               {page === 'tray' && <AppTraySettings tray={tray} />}
             </>}

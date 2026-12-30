@@ -2,7 +2,7 @@ import { HelpGuide } from '../help/HelpGuide';
 import { Skeleton } from '../ui/Skeleton';
 import { AboutDaylight } from './AboutDaylight';
 import {
-  Activity, Bell, ChevronLeft, ChevronRight, CloudDownload, Cpu, Globe, Images, Info, LayoutGrid,
+  Activity, Bell, BellRing, ChevronLeft, ChevronRight, CloudDownload, Cpu, Globe, Images, Info, LayoutGrid,
   List, Lock, Monitor, Moon, Plug, Power, RotateCw, Server, SlidersHorizontal, Smartphone, Tv, Volume2, Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -47,6 +47,7 @@ const settingsGroups = [
   ] },
   { label: 'Wall', items: [
     { id: 'display', label: 'Wall display', Icon: Monitor },
+    { id: 'notifications', label: 'Notifications', Icon: BellRing },
     { id: 'audio', label: 'Sound & Bluetooth', Icon: Volume2 },
     { id: 'saver', label: 'Screen saver', Icon: Moon },
     { id: 'photos', label: 'Photos', Icon: Images },
@@ -284,6 +285,10 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
       {topic === 'photos' && <Panel as="section" className="phone-console-panel">
         <h2>Photos</h2>
         <PhotoUpload />
+      </Panel>}
+      {topic === 'notifications' && <Panel as="section" className="phone-console-panel" aria-labelledby="notifications-heading">
+        <h2 id="notifications-heading">Notifications</h2>
+        <SystemPreferences admin={admin} section="notifications" />
       </Panel>}
       {topic === 'saver' && <Panel as="section" className="phone-console-panel" aria-labelledby="system-screen-saver-heading">
         <h2 id="system-screen-saver-heading">Screen saver</h2>

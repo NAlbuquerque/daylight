@@ -135,8 +135,8 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
       uploads.set(id, bytes);
       photoIds.push(id);
     }
-    const { enabled, delayMinutes, style, boardSource, protection, showClock, shufflePhotos, showNotifications, notificationSeconds } = (settings ?? {}) as Record<string, unknown>;
-    const replacement = applying ? { enabled, delayMinutes, style, photoIds, boardSource, protection, showClock, shufflePhotos, showNotifications, notificationSeconds } : undefined;
+    const { enabled, delayMinutes, style, boardSource, protection, showClock, shufflePhotos, showNotifications, notificationSeconds, triviaTopics } = (settings ?? {}) as Record<string, unknown>;
+    const replacement = applying ? { enabled, delayMinutes, style, photoIds, boardSource, protection, showClock, shufflePhotos, showNotifications, notificationSeconds, triviaTopics } : undefined;
     if (replacement && !isScreenSaverSettings(replacement)) return send(400, { error: 'Invalid screen saver settings.' });
 
     database.exec('BEGIN IMMEDIATE');
@@ -155,6 +155,7 @@ export function openScreenSaver(database: DatabaseSync, snapshot: () => LayoutSn
             ...replacement,
             protection: replacement.protection ?? previous.protection,
             boardSource: replacement.boardSource ?? previous.boardSource,
+            triviaTopics: replacement.triviaTopics ?? previous.triviaTopics,
             showNotifications: replacement.showNotifications ?? previous.showNotifications,
             notificationSeconds: replacement.notificationSeconds ?? previous.notificationSeconds,
             showClock: replacement.showClock ?? previous.showClock,

@@ -291,7 +291,16 @@ it('saves screen saver settings and private photos together and rejects stale ch
     expect((await client.readScreenSaver(path)).status).toBe(200);
     const hiddenClock = await client.writeScreenSaver(2, { ...settings, showClock: false, shufflePhotos: undefined, protection: undefined }, [photoId], cookie);
     expect(await hiddenClock.json()).toMatchObject({ revision: 3, settings: { showClock: false, shufflePhotos: true, protection, photoIds: [photoId] } });
-    expect((await client.writeScreenSaver(3, defaultScreenSaver, [], cookie)).status).toBe(200);
+    expect(await (await client.readPreferences()).json()).toMatchObject({ notificationSeconds: 15 });
+    expect((await client.writePreferences({ revision: 3, notificationSeconds: -1 }, cookie)).status).toBe(400);
+    const duration = await client.writePreferences({ revision: 3, notificationSeconds: 8 }, cookie, network);
+    expect(await duration.json()).toMatchObject({ revision: 4, notificationSeconds: 8 });
+    expect(await (await client.readScreenSaver()).json()).toMatchObject({
+      settings: { ...settings, notificationSeconds: 8, showClock: false, photoIds: [photoId] },
+    });
+    const trivia = { ...defaultScreenSaver, style: 'trivia', triviaTopics: ['world-events'] };
+    const changed = await client.writeScreenSaver(4, trivia, [], cookie);
+    expect(await changed.json()).toMatchObject({ settings: { ...trivia, notificationSeconds: 8 } });
     expect((await client.readScreenSaver(path)).status).toBe(404);
   } finally {
     await client.close();

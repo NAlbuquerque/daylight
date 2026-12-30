@@ -9,7 +9,7 @@ import mountains from '../assets/screen-saver/mountains.jpg';
 import waterfall from '../assets/screen-saver/waterfall.jpg';
 import wildflowers from '../assets/screen-saver/wildflowers.jpg';
 import {
-  notificationDurations, boardRotationMinutes, defaultBoardProtection, type BoardProtection,
+  triviaTopics, defaultTriviaTopics, type TriviaTopic, boardRotationMinutes, defaultBoardProtection, type BoardProtection,
   boardSelection, isScreenSaverSettings, missingBoardPreset, maxScreenSaverPhotoBytes, maxScreenSaverPhotos, screenSaverDelays,
   screenSaverEndpoint, screenSaverPhotoUrl, type ScreenSaverSettings as Settings,
 } from '../domain/screenSaver';
@@ -22,7 +22,7 @@ import type { AdminControls } from './useAdminAccess';
 import './screen-saver.css';
 
 type Snapshot = { settings: Settings; board: BoardSettings; preferences: RegionalPreferences; revision: number };
-type Draft = Pick<Settings, 'enabled' | 'delayMinutes' | 'style' | 'boardSource' | 'showNotifications' | 'notificationSeconds'> & { protection: BoardProtection; photos: string[]; showClock: boolean; shufflePhotos: boolean };
+type Draft = Pick<Settings, 'enabled' | 'delayMinutes' | 'style' | 'boardSource' | 'showNotifications'> & { triviaTopics: TriviaTopic[]; protection: BoardProtection; photos: string[]; showClock: boolean; shufflePhotos: boolean };
 const samplePhotos = [
   { url: coast, name: 'coast.jpg' }, { url: forest, name: 'forest.jpg' }, { url: mountains, name: 'mountains.jpg' },
   { url: dunes, name: 'dunes.jpg' }, { url: waterfall, name: 'waterfall.jpg' }, { url: wildflowers, name: 'wildflowers.jpg' },
@@ -36,17 +36,17 @@ function readSnapshot(value: Snapshot): Snapshot {
   return value;
 }
 
-function toDraft({ settings: { enabled, delayMinutes, style, photoIds, protection = defaultBoardProtection, boardSource, showClock, shufflePhotos, showNotifications, notificationSeconds } }: Snapshot): Draft {
-  return { enabled, delayMinutes, style, protection, boardSource: boardSource ?? 'current', photos: photoIds,
-    showNotifications: showNotifications ?? false, notificationSeconds: notificationSeconds ?? 'default', showClock: showClock ?? false, shufflePhotos: shufflePhotos ?? false };
+function toDraft({ settings: { enabled, delayMinutes, style, photoIds, triviaTopics = defaultTriviaTopics, protection = defaultBoardProtection, boardSource, showClock, shufflePhotos, showNotifications } }: Snapshot): Draft {
+  return { enabled, delayMinutes, style, triviaTopics, protection, boardSource: boardSource ?? 'current', photos: photoIds,
+    showNotifications: showNotifications ?? false, showClock: showClock ?? false, shufflePhotos: shufflePhotos ?? false };
 }
 
 function sameChoices(a: Draft | Settings, b: Settings) {
   return a.enabled === b.enabled && a.delayMinutes === b.delayMinutes && a.style === b.style
+    && triviaTopics.every((topic) => (a.triviaTopics ?? defaultTriviaTopics).includes(topic) === (b.triviaTopics ?? defaultTriviaTopics).includes(topic))
     && JSON.stringify(a.protection ?? defaultBoardProtection) === JSON.stringify(b.protection ?? defaultBoardProtection)
     && JSON.stringify(a.boardSource ?? 'current') === JSON.stringify(b.boardSource ?? 'current')
     && (a.showNotifications ?? false) === (b.showNotifications ?? false)
-    && (a.notificationSeconds ?? 'default') === (b.notificationSeconds ?? 'default')
     && (a.showClock ?? false) === (b.showClock ?? false)
     && (a.shufflePhotos ?? false) === (b.shufflePhotos ?? false);
 }
@@ -111,7 +111,8 @@ export function ScreenSaverSettings({ admin, agenda }: { admin: AdminControls; a
     change({ protection: { ...protection, ...changes } });
   }
   const needsPreset = draft.style === 'letter-board' && selection !== undefined && !selection.presetIds.length;
-  const canApply = dirty && !working && !needsPhotos && !needsPreset;
+  const needsTopic = draft.style === 'trivia' && !draft.triviaTopics.length;
+  const canApply = !needsTopic && dirty && !working && !needsPhotos && !needsPreset;
 
   function change(changes: Partial<Draft>) {
     setDraft((current) => current && { ...current, ...changes });
@@ -257,28 +258,32 @@ export function ScreenSaverSettings({ admin, agenda }: { admin: AdminControls; a
             onChange={(event) => change({ showNotifications: event.currentTarget.checked })} />
           Show notifications over the screen saver
         </label>
-        <label>Temporary notification duration
-          <Select value={draft.notificationSeconds} onChange={(event) => {
-            const notificationSeconds = notificationDurations.find((value) => String(value) === event.currentTarget.value);
-            if (notificationSeconds) change({ notificationSeconds });
-          }}>
-            {notificationDurations.map((value) => <option key={value} value={value}>
-              {value === 'default' ? 'Default' : `${value} seconds`}
-            </option>)}
-          </Select>
-        </label>
-        <p>Applies across the wall. Sonos defaults to 6 seconds and deliveries to 10 seconds.</p>
       </fieldset>
       <label>Style
         <Select value={draft.style} onChange={(event) => change({
           style: event.currentTarget.value as Settings['style'],
+          triviaTopics: needsTopic ? settings.triviaTopics ?? defaultTriviaTopics : draft.triviaTopics,
           boardSource: needsPreset ? 'current' : draft.boardSource,
         })}>
           <option value="letter-board">Letter Board</option>
           <option value="photos">Photos</option>
           <option value="clock">Clock &amp; upcoming events</option>
+          <option value="trivia">Trivia</option>
         </Select>
       </label>
+      {draft.style === 'trivia' && <fieldset className="screen-saver-section">
+        <legend>Trivia topics</legend>
+        {triviaTopics.map((topic) => (
+          <label key={topic} className="screen-saver-toggle">
+            <input type="checkbox" checked={draft.triviaTopics.includes(topic)} onChange={(event) => {
+              const checked = event.currentTarget.checked;
+              change({ triviaTopics: triviaTopics.filter((id) => id === topic ? checked : draft.triviaTopics.includes(id)) });
+            }} />
+            {topic === 'pop-culture' ? 'Pop culture' : 'World events'}
+          </label>
+        ))}
+        <p role="status">{needsTopic ? 'Choose at least one topic.' : 'Guess the answer in 15 seconds. The clock and date stay on screen.'}</p>
+      </fieldset>}
       {draft.style === 'clock' && <p className="screen-saver-note">
         Show the time, date, and up to three upcoming events from the wall’s visible calendars.
       </p>}
@@ -381,7 +386,7 @@ export function ScreenSaverSettings({ admin, agenda }: { admin: AdminControls; a
       </fieldset>}
     </fieldset>
     <div className="screen-saver-settings-actions">
-      <Button disabled={working || emptyPhotos || needsPreset} onClick={() => setPreviewOpen(true)}>Preview Screen Saver</Button>
+      <Button disabled={working || emptyPhotos || needsPreset || needsTopic} onClick={() => setPreviewOpen(true)}>Preview Screen Saver</Button>
       <Button variant="primary" type="submit" disabled={!canApply}>{busy ? 'Applying…' : 'Apply'}</Button>
     </div>
     {(preparing || uploading || emptyPhotos || status) && <p role="status">
@@ -389,7 +394,7 @@ export function ScreenSaverSettings({ admin, agenda }: { admin: AdminControls; a
         : status || (draft.style === 'photos' ? 'Add a photo to preview or enable the Photos screen saver.' : 'Choose Photos under Style to add photos, then switch back to Letter Board.')}
     </p>}
   </form>
-  {previewOpen && <WallScreenSaver preview protection={protection} style={draft.style} boardSource={draft.boardSource} board={board} photoSources={draft.photos.map(screenSaverPhotoUrl)}
+  {previewOpen && <WallScreenSaver preview protection={protection} style={draft.style} triviaTopics={draft.triviaTopics} boardSource={draft.boardSource} board={board} photoSources={draft.photos.map(screenSaverPhotoUrl)}
     shufflePhotos={draft.shufflePhotos} agenda={agenda} preferences={preferences} showClock={draft.showClock} dismiss={() => setPreviewOpen(false)} />}
   </>;
 }

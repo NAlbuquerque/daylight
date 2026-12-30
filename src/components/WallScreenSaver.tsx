@@ -13,6 +13,7 @@ import {
   photoCompositionAt, photoOrder, photoRows, portraitColumnShare, portraitTileCount,
   replacePhotoSet, rotatePhotos, sixPhotoLayouts,
 } from './screenSaverPhotos';
+import { Trivia } from './Trivia';
 import './screen-saver.css';
 
 const clockPositionInterval = 5 * 60_000;
@@ -164,7 +165,7 @@ function PhotoPrints({ order, landscapes, ratios }: {
   </>;
 }
 
-function PhotoClock({ preferences }: { preferences: RegionalPreferences }) {
+function SaverClock({ preferences }: { preferences: RegionalPreferences }) {
   const now = useClockTime();
   const display = formatClock(now, preferences);
   const [edge, setEdge] = useState<'top' | 'bottom'>('top');
@@ -216,7 +217,7 @@ function ShiftingBoard({ settings, enabled }: { settings: BoardSettings; enabled
   </div>;
 }
 
-type SaverProps = Pick<ScreenSaverSettings, 'style' | 'boardSource' | 'shufflePhotos' | 'protection'> & {
+type SaverProps = Pick<ScreenSaverSettings, 'style' | 'triviaTopics' | 'boardSource' | 'shufflePhotos' | 'protection'> & {
   photoSources: string[];
   preview?: boolean;
   board: BoardSettings;
@@ -228,7 +229,7 @@ type SaverProps = Pick<ScreenSaverSettings, 'style' | 'boardSource' | 'shufflePh
 function SaverPhotos({ photoSources, shufflePhotos = false, preferences, showClock }: SaverProps) {
   return <>
     <PhotoMasonry sources={photoSources} shuffle={shufflePhotos} />
-    {showClock && <PhotoClock preferences={preferences} />}
+    {showClock && <SaverClock preferences={preferences} />}
   </>;
 }
 
@@ -328,6 +329,10 @@ export function WallScreenSaver({ dismiss, onDialog, ...props }: SaverProps & {
     }}
     onCancel={(event) => { event.preventDefault(); dismiss(); }}>
     {style === 'clock' ? <AgendaClock {...props} />
+      : style === 'trivia' ? <div className="trivia-saver">
+        <Trivia topics={props.triviaTopics} />
+        <SaverClock preferences={props.preferences} />
+      </div>
       : style === 'photos' ? <SaverPhotos {...props} /> : <SaverBoard {...props} />}
     <button type="button" className="screen-saver-dismiss" onClick={dismiss}
       aria-label={preview ? 'Close screen saver preview' : 'Dismiss screen saver'} />
