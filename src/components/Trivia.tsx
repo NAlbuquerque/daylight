@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { defaultTriviaTopics, type TriviaTopic } from '../domain/screenSaver';
-import { popCulture, worldEvents, type Card } from './triviaDeck';
+import { popCulture, worldEvents } from './triviaDeck';
+import { advanceRotation, readHistory, saveHistory, startRotation } from './triviaRotation';
 import './trivia.css';
 
 const guessSeconds = 15;
@@ -8,30 +9,29 @@ const answerSeconds = 8;
 
 const decks = { 'pop-culture': popCulture, 'world-events': worldEvents };
 
-function draw(deck: Card[], remaining = deck, previous?: Card) {
-  const pool = remaining.length ? [...remaining] : [...deck];
-  let index = Math.floor(Math.random() * pool.length);
-  if (pool[index] === previous) index = (index + 1) % pool.length;
-  const [card] = pool.splice(index, 1);
-  return { card, remaining: pool, revealed: false };
+type Props = { topics?: TriviaTopic[]; preview?: boolean };
+
+export function Trivia({ topics = defaultTriviaTopics, preview = false }: Props) {
+  const historyKey = preview ? 'daylight.trivia-preview' : 'daylight.trivia';
+  return <TriviaRounds key={historyKey + topics.join()} topics={topics} historyKey={historyKey} />;
 }
 
-export function Trivia({ topics = defaultTriviaTopics }: { topics?: TriviaTopic[] }) {
-  return <TriviaRounds key={topics.join()} topics={topics} />;
-}
-
-function TriviaRounds({ topics }: { topics: TriviaTopic[] }) {
+function TriviaRounds({ topics, historyKey }: { topics: TriviaTopic[]; historyKey: string }) {
   const [deck] = useState(() => topics.flatMap((topic) => decks[topic]));
-  const [round, setRound] = useState(() => draw(deck));
-  const { card, remaining, revealed } = round;
+  const [rotation, setRotation] = useState(() => startRotation(deck, readHistory(historyKey)));
+  const [revealed, setRevealed] = useState(false);
+  const card = rotation.order[rotation.index];
+
+  useEffect(() => saveHistory(historyKey, rotation.seen), [historyKey, rotation]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setRound(round.revealed ? draw(deck, round.remaining, round.card) : { ...round, revealed: true });
-    }, (round.revealed ? answerSeconds : guessSeconds) * 1000);
+      if (revealed) setRotation(advanceRotation(deck, rotation));
+      setRevealed(!revealed);
+    }, (revealed ? answerSeconds : guessSeconds) * 1000);
     return () => window.clearTimeout(timer);
-  }, [deck, round]);
+  }, [deck, rotation, revealed]);
 
-  return <section className="trivia" aria-label="Trivia" data-tone={remaining.length % 5}
+  return <section className="trivia" aria-label="Trivia" data-tone={rotation.index % 5}
     data-revealed={revealed} style={{ '--answer-duration': `${answerSeconds}s` } as CSSProperties}>
     <div className="trivia-art" aria-hidden="true">
       <card.icon strokeWidth={1.65} />

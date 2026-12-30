@@ -32,7 +32,42 @@ it.each([
     expect(seen.size).toBe(triviaDeck.length);
   } finally {
     act(() => root.unmount());
+    localStorage.clear();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps all questions distinct across both topics', () => {
+  expect(popCulture).toHaveLength(264);
+  for (const category of ['Movies', 'Music']) {
+    expect(popCulture.filter((card) => card.category === category)).toHaveLength(66);
+  }
+  expect(worldEvents).toHaveLength(120);
+  const cards = [...popCulture, ...worldEvents];
+  expect(new Set(cards.map(({ question }) => question.toLowerCase())).size).toBe(cards.length);
+});
+
+it('resumes across dismissals without counting preview questions against the wall', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const play = (preview: boolean) => {
+    act(() => root.render(<Trivia topics={['world-events']} preview={preview} />));
+    const question = container.querySelector('.trivia-question')!.textContent;
+    act(() => root.render(null));
+    return question;
+  };
+  try {
+    const questions = worldEvents.map(() => {
+      play(true);
+      return play(false);
+    });
+    expect(new Set(questions).size).toBe(worldEvents.length);
+    expect(play(false)).not.toBe(questions.at(-1));
+  } finally {
+    act(() => root.unmount());
+    localStorage.clear();
     vi.unstubAllGlobals();
   }
 });

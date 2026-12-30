@@ -330,7 +330,7 @@ export function WallScreenSaver({ dismiss, onDialog, ...props }: SaverProps & {
     onCancel={(event) => { event.preventDefault(); dismiss(); }}>
     {style === 'clock' ? <AgendaClock {...props} />
       : style === 'trivia' ? <div className="trivia-saver">
-        <Trivia topics={props.triviaTopics} />
+        <Trivia preview={preview} topics={props.triviaTopics} />
         <SaverClock preferences={props.preferences} />
       </div>
       : style === 'photos' ? <SaverPhotos {...props} /> : <SaverBoard {...props} />}
