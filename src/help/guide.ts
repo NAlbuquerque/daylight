@@ -93,7 +93,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'photos',
     title: 'Photos',
-    summary: 'Open Apps → Photos. On the same network, scan the + tile with your phone and choose one or more photos. You can also upload from Settings → Photos in the phone console.\nTap a photo to fit it on a black screen. Tap again to return. The trash icon moves photos to Removed, where you can restore them. The optional dashboard card shows the latest photo.',
+    summary: 'Open Apps → Photos. On the same network, scan the + tile with your phone and choose one or more photos. You can also upload from Settings → Photos in the phone console.\nTap a photo to fit it on a black screen. Tap again to return. The trash icon moves photos to Removed, where you can restore them. The optional dashboard card shows the latest photo. Photos and Party Mode have no photo count limit. Images in Removed still use disk space.\nTap Party Mode and choose NYE 2027 under Theme. Preview party uses sample photos and lets you rehearse the final ten seconds. Choose Start party on the Pi with phone access and an edit PIN configured. Guests on the same Wi-Fi scan the code to share photos, add messages and vote by photo number. Only party uploads appear, immediately. The countdown takes over for the final minute.\nTap End party and enter your edit PIN to close the link. Photos stay in the library. Before the next party, download the album and guestbook under Settings → Photos in the phone console.',
   },
   {
     id: 'tic-tac-toe',

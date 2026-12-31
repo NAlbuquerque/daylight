@@ -1,7 +1,9 @@
+import { Readable } from 'node:stream';
+import { openParty } from './photo-party.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
-import { photoBytes, photoLimit, photosEndpoint, type PhotoLibrary } from '../src/domain/photos.ts';
+import { defaultPartyTheme, isPartyTheme, photoBytes, photosEndpoint, type PhotoLibrary } from '../src/domain/photos.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 import { jpegAspectRatio } from './photo-orientation.ts';
 
@@ -14,28 +16,65 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
   const list = database.prepare('SELECT id FROM photos WHERE removed = ? ORDER BY rowid');
   const read = database.prepare('SELECT jpeg FROM photos WHERE id = ?');
   const add = database.prepare('INSERT INTO photos (id, jpeg) VALUES (?, ?)');
-  const count = database.prepare('SELECT COUNT(*) AS total FROM photos WHERE removed = 0');
   const change = database.prepare('UPDATE photos SET removed = ? WHERE id = ?');
+  const party = openParty(database);
+  let revision = randomUUID();
   const uploadKey = randomBytes(18).toString('base64url');
 
   return async (request: IncomingMessage, response: ServerResponse, path: string) => {
     const id = path.slice(photosEndpoint.length + 1);
     const owner = onThisDevice(request) || unlocked(request);
     const upload = request.method === 'POST' && path === photosEndpoint;
+    const token = request.headers['x-upload-key'];
+    const guest = party.accepts(token);
+    const voting = request.method === 'POST' && id === 'vote';
     response.setHeader('Cache-Control', 'no-store');
-    if (!owner && !(upload && request.headers['x-upload-key'] === uploadKey)) return response.writeHead(401).end();
+    if (upload && token && token !== uploadKey && !guest) return response.writeHead(401).end();
+    if (voting && !guest) return response.writeHead(401).end();
+    if (!owner && !voting && !(upload && token)) return response.writeHead(401).end();
     try {
       if (request.method === 'GET') {
         if (path === photosEndpoint) {
+          const wall = onThisDevice(request);
+          const tag = `"${revision}-${wall ? 'wall' : 'console'}"`;
+          response.setHeader('ETag', tag);
+          if (request.headers['if-none-match'] === tag) return response.writeHead(304).end();
           const ids = (removed: number) => list.all(removed).map(row => String(row.id));
           const library: PhotoLibrary = { photos: ids(0), removed: ids(1), uploadKey };
+          if (party.hasAlbum()) library.hasPartyAlbum = true;
+          if (wall) library.party = party.wall();
           return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(library));
+        }
+        if (id === 'party.zip') {
+          const entries = party.snapshots();
+          if (!entries.length) return response.writeHead(404).end();
+          response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="Party.zip"' });
+          const stream = Readable.from(party.album(entries), { objectMode: false });
+          response.on('close', () => stream.destroy());
+          stream.on('error', () => response.destroy()).pipe(response);
+          return;
         }
         const jpeg = read.get(id)?.jpeg;
         if (!(jpeg instanceof Uint8Array)) return response.writeHead(404).end();
         return response.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).end(jpeg);
       }
       if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
+      if (id === 'party') {
+        if (!onThisDevice(request)) return response.writeHead(403).end();
+        if (request.method === 'PUT') {
+          const theme = request.headers['x-party-theme'] ?? defaultPartyTheme;
+          if (!isPartyTheme(theme)) return response.writeHead(400).end();
+          party.start(theme);
+        } else if (request.method === 'DELETE') party.end();
+        else return response.writeHead(405).end();
+        revision = randomUUID();
+        return response.writeHead(204).end();
+      }
+      if (voting) {
+        const valid = party.vote(String(request.headers['x-voter']), String(request.headers['x-award']), Number(request.headers['x-entry']));
+        if (valid) revision = randomUUID();
+        return response.writeHead(valid ? 204 : 400).end();
+      }
       if (upload) {
         if (request.headers['content-type'] !== 'image/jpeg') return response.writeHead(415).end();
         const chunks: Buffer[] = [];
@@ -50,12 +89,36 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
         }
         const jpeg = Buffer.concat(chunks);
         if (!jpegAspectRatio(jpeg)) return response.writeHead(415).end();
-        if (Number(count.get()?.total) >= photoLimit) return response.writeHead(409).end();
-        add.run(randomUUID(), jpeg);
+        if (guest && !party.accepts(token)) return response.writeHead(401).end();
+        let message = '';
+        if (guest) {
+          try {
+            message = decodeURIComponent(String(request.headers['x-message'] ?? '')).replace(/\s+/g, ' ').trim();
+          } catch {
+            return response.writeHead(400).end();
+          }
+          if (message.length > 80) return response.writeHead(400).end();
+        }
+        const photoId = randomUUID();
+        database.exec('BEGIN');
+        try {
+          add.run(photoId, jpeg);
+          if (guest) party.add(photoId, message);
+          database.exec('COMMIT');
+        } catch (error) {
+          if (database.isTransaction) database.exec('ROLLBACK');
+          if (error instanceof Error && 'errcode' in error && error.errcode === 13) {
+            // SQLITE_FULL can roll back the transaction automatically.
+            return response.writeHead(507).end();
+          }
+          throw error;
+        }
+        revision = randomUUID();
         return response.writeHead(201).end();
       }
       if (id && (request.method === 'DELETE' || request.method === 'PUT')) {
         const result = change.run(request.method === 'DELETE' ? 1 : 0, id);
+        if (result.changes) revision = randomUUID();
         return response.writeHead(result.changes ? 204 : 404).end();
       }
       return response.writeHead(405).end();

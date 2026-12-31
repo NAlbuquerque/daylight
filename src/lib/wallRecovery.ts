@@ -57,7 +57,7 @@ export function watchWall(root: HTMLElement, reload = () => location.replace('/'
 
   function check() {
     if (failed) return report('paused');
-    if (root.querySelector('.wall-app-shell')) {
+    if (root.querySelector('.wall-app-shell, .party-wall')) {
       started = true;
       report('ready');
     } else if (started || Date.now() >= deadline) {

@@ -452,3 +452,112 @@ it('protects music overrides, handles conflicting edits and restores them indepe
     rmSync(directory, { recursive: true });
   }
 });
+
+it('isolates party entries, swaps votes, revokes guest links and archives the last party', async () => {
+  const { unzipSync } = await import('fflate');
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-party-'));
+  let client = await startTestServer(directory);
+  const request = (path = '', method = 'GET', headers = {}, body?: Uint8Array<ArrayBuffer>) =>
+    fetch(client.origin + '/api/photos' + path, { method, headers: { Origin: client.origin, ...headers }, body });
+  const library = async () => (await request()).json() as Promise<PhotoLibrary>;
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 8, 8, 0, 7, 0, 5, 0, 0xff, 0xd9]);
+  const phone = { 'X-Forwarded-For': '192.168.1.10', 'Content-Type': 'image/jpeg' };
+  try {
+    expect((await request('', 'POST', { 'Content-Type': 'image/jpeg' }, jpeg)).status).toBe(201);
+    expect((await request('/party', 'PUT', phone)).status).toBe(401);
+    expect((await request('/party', 'PUT', { 'X-Party-Theme': 'invalid' })).status).toBe(400);
+    expect((await request('/party', 'PUT', { 'X-Party-Theme': 'nye-2027' })).status).toBe(204);
+    const party = (await library()).party!;
+    expect(party.photos).toEqual([]);
+    const qr = { ...phone, 'X-Upload-Key': party.key, 'X-Message': encodeURIComponent('Cheers 🥂') };
+    expect((await request('', 'GET', qr)).status).toBe(401);
+    expect((await request('/party.zip', 'GET', qr)).status).toBe(401);
+    expect((await request('/party', 'DELETE', qr)).status).toBe(401);
+    for (let n = 0; n < 2; n++) expect((await request('', 'POST', qr, jpeg)).status).toBe(201);
+    const vote = (number: string) => request('/vote', 'POST', {
+      ...qr, 'X-Entry': number, 'X-Voter': 'a'.repeat(32), 'X-Award': 'Best props',
+    });
+    expect((await vote('3')).status).toBe(400);
+    expect((await vote('1')).status).toBe(204);
+    expect((await vote('2')).status).toBe(204);
+    const entries = (await library()).party!.photos;
+    expect(entries).toMatchObject([{ awards: [] }, { number: 2, message: 'Cheers 🥂', awards: ['Best props'] }]);
+    await client.close();
+    client = await startTestServer(directory);
+    const resumed = (await library()).party!;
+    expect(resumed.theme).toBe('nye-2027');
+    expect(resumed.photos).toEqual(entries);
+    expect(resumed.key).not.toBe(party.key);
+    expect((await vote('1')).status).toBe(401);
+    expect((await request('/' + entries[0].id, 'DELETE')).status).toBe(204);
+    expect((await request('/party', 'DELETE')).status).toBe(204);
+    expect((await request('', 'POST', { ...qr, 'X-Upload-Key': resumed.key }, jpeg)).status).toBe(401);
+    expect((await library()).party).toBeUndefined();
+    const archive = unzipSync(new Uint8Array(await (await request('/party.zip')).arrayBuffer()));
+    expect(Object.keys(archive)).toEqual(['002.jpg', 'Guestbook.txt']);
+    expect(archive['002.jpg']).toEqual(jpeg);
+    expect(new TextDecoder().decode(archive['Guestbook.txt'])).toContain('Best props · Cheers 🥂');
+    await request('/party', 'PUT');
+    expect((await library()).party!.photos).toEqual([]);
+    expect((await library()).photos).toHaveLength(2);
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('keeps accepting regular and party uploads past 100 and includes later entries in votes and downloads', async () => {
+  const { unzipSync } = await import('fflate');
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-large-party-'));
+  const client = await startTestServer(directory);
+  const url = client.origin + '/api/photos';
+  const Origin = client.origin;
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 8, 8, 0, 7, 0, 5, 0, 0xff, 0xd9]);
+  try {
+    await fetch(url + '/party', { method: 'PUT', headers: { Origin } });
+    const initial = await fetch(url);
+    const { party, uploadKey } = await initial.json() as PhotoLibrary;
+    const conditional = () => fetch(url, { headers: { 'If-None-Match': initial.headers.get('etag')! } });
+    expect((await conditional()).status).toBe(304);
+    const guest = { Origin, 'X-Forwarded-For': '192.168.1.10', 'X-Upload-Key': party!.key };
+    for (let i = 1; i <= 102; i++) {
+      const headers = { ...guest, 'Content-Type': 'image/jpeg', 'X-Upload-Key': i === 102 ? uploadKey : party!.key };
+      expect((await fetch(url, { method: 'POST', headers, body: jpeg })).status).toBe(201);
+    }
+    const updated = await conditional();
+    const library = await updated.json() as PhotoLibrary;
+    expect(library.photos).toHaveLength(102);
+    expect(library.party?.photos).toHaveLength(101);
+    const vote = await fetch(url + '/vote', { method: 'POST', headers: {
+      ...guest, 'X-Voter': 'b'.repeat(32), 'X-Entry': '101', 'X-Award': 'Funniest',
+    } });
+    expect(vote.status).toBe(204);
+    expect((await fetch(url, { headers: { 'If-None-Match': updated.headers.get('etag')! } })).status).toBe(200);
+    const archive = unzipSync(new Uint8Array(await (await fetch(url + '/party.zip')).arrayBuffer()));
+    expect(archive['101.jpg']).toEqual(jpeg);
+    expect(new TextDecoder().decode(archive['Guestbook.txt'])).toContain('101.jpg · Funniest');
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('preserves an active party when upgrading from the original schema', async () => {
+  const { openParty } = await import('./photo-party.ts');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`
+      CREATE TABLE photos (id TEXT PRIMARY KEY, jpeg BLOB, removed INTEGER);
+      CREATE TABLE photo_party (started INTEGER NOT NULL);
+      CREATE TABLE party_photos (id TEXT PRIMARY KEY);
+      INSERT INTO photos VALUES ('saved', NULL, 0);
+      INSERT INTO photo_party VALUES (123);
+      INSERT INTO party_photos VALUES ('saved');
+    `);
+    expect(openParty(db).wall()).toMatchObject({
+      started: 123, theme: 'nye-2027', photos: [{ id: 'saved', message: '' }],
+    });
+  } finally {
+    db.close();
+  }
+});

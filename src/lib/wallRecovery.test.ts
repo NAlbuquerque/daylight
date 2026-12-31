@@ -61,3 +61,11 @@ it('gives startup time to finish before recovery', () => {
   expect(request).toHaveBeenCalledWith(expect.stringContaining('wall=startup'), expect.anything());
   expect(reload).toHaveBeenCalledOnce();
 });
+
+it('keeps the full-screen party running across wall health checks', () => {
+  const { request, root, reload } = setup();
+  root.innerHTML = '<main class="party-wall"></main>';
+  vi.advanceTimersByTime(60_000);
+  expect(request).toHaveBeenLastCalledWith(expect.stringContaining('wall=ready'), expect.anything());
+  expect(reload).not.toHaveBeenCalled();
+});

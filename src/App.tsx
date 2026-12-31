@@ -1,7 +1,8 @@
+import { PartyWall } from './modules/photos/PartyWall';
 import { WallNotifications } from './components/WallNotifications';
 import { Photos } from './modules/photos/Photos';
 import { usePhotos } from './modules/photos/usePhotos';
-import { photosEndpoint } from './domain/photos';
+import { photosEndpoint, type PartyThemeId } from './domain/photos';
 import { boardSelection, screenSaverPhotoUrl } from './domain/screenSaver';
 import { WallScreenSaver } from './components/WallScreenSaver';
 import { initialRetryMs } from './lib/useInitialRetry';
@@ -127,14 +128,15 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const needsSettingsPin = !!saved?.requiresPin && !unlocked;
   const frontDoor = useFrontDoor(!mockWall, mockDeliveryAt);
   const applied = saved?.configuration ?? cached;
-  const screenSaver = applied.screenSaver;
+  const [party, setParty] = useState<boolean | PartyThemeId>(() => onWall && !mockWall && localStorage.getItem('daylight.party') === 'on');
+  const screenSaver = party ? undefined : applied.screenSaver;
   const durationMs = typeof screenSaver?.notificationSeconds === 'number' ? screenSaver.notificationSeconds * 1000 : undefined;
   const deliveryNotice = frontDoor.status.delivery?.notice;
   const idle = useWallIdle(
     !mockWall && onWall && screenSaver?.enabled ? screenSaver.delayMinutes * 60_000 : undefined,
     screenSaver?.showNotifications ? undefined : deliveryNotice && deliveryNotice + (durationMs ?? 10_000),
   );
-  const wallVisible = !idle.active;
+  const wallVisible = !party && !idle.active;
   const notificationsVisible = wallVisible || !!screenSaver?.showNotifications;
   const weather = useWeather(wallVisible);
   const homeVisible = wallVisible && (wallApp === 'home' || (wallApp === 'dashboard'
@@ -151,7 +153,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const showCountdown = !!saved && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
   const photosActive = wallVisible && wallApp === 'photos';
   const showPhotos = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'photos' && enabled);
-  const photos = usePhotos(photosActive ? 3000 : showPhotos ? 30000 : undefined);
+  const photos = usePhotos(party === true ? 2000 : photosActive ? 3000 : showPhotos ? 30000 : undefined);
   const latestPhoto = photos.library?.photos.at(-1);
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
@@ -413,6 +415,21 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
       }}
     />
   );
+  async function changeParty(theme: PartyThemeId | false) {
+    if (!await photos.changeParty(theme)) return;
+    if (theme) localStorage.setItem('daylight.party', 'on');
+    else localStorage.removeItem('daylight.party');
+    setParty(!!theme);
+    setWallApp('photos');
+  }
+
+  if (party) return <>
+    <AdminUnlockDialog prompt={prompt} touch />
+    <PartyWall previewTheme={party === true ? undefined : party} library={photos.library} addresses={phoneAddresses} error={photos.error}
+      timeZone={applied.regionalPreferences.timeZone} pending={photos.pending}
+      onEnd={() => party !== true ? setParty(false) : admin.authorize(() => void changeParty(false), true)} />
+  </>;
+
   const dashboard = (
     <Dashboard prepareBriefing={dashboardActive && !mockWall && !draft && !settingsOpen} weather={weather} home={homeSnapshot} homeControls={home} frontDoor={frontDoor} thermostatHistory={thermostatHistory}
       photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : photos.library || photos.error ? undefined : null} onOpenPhotos={() => switchWallApp('photos')}
@@ -456,7 +473,12 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
       <WallApps admin={mockWall || draft ? undefined : admin} transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} overlayRef={setWallOverlays}
         tray={tray} paused={!wallVisible} appClock={wallAppearance?.appClock} preferences={applied.regionalPreferences}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
-        photos={<Photos {...photos} addresses={phoneAddresses} />}
+        photos={<Photos {...photos} addresses={phoneAddresses}
+          onPreview={setParty}
+          partySetup={mockWall || !onWall ? 'Start a live party on the Pi wall.' : !saved ? 'Waiting for the Pi connection.'
+            : !saved.requiresPin ? 'Set an edit PIN and enable phone access on the Pi to start a live party.'
+            : 'No phone address is available. Connect the Pi to your network and enable LAN access to start a live party.'}
+          onParty={!mockWall && saved?.requiresPin && phoneAddresses?.length ? theme => void changeParty(theme) : undefined} />}
         weather={<WeatherStationApp preferences={configuration.regionalPreferences} data={weather} active={wallVisible && wallApp === 'weather'} />}
         calendar={<CalendarApp agenda={calendarSnapshot} active={wallVisible && wallApp === 'calendar'} preferences={configuration.regionalPreferences}
           settings={configuration.moduleSettings.agenda} weather={weather} persistView={!mockWall} />}

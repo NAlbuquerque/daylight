@@ -166,7 +166,15 @@ The icon opens the console directly. Keep the Pi reachable for sign-in and contr
 
 Open **Apps → Photos** on the Pi or visit `?view=photos` on the wall. The + tile uses the phone console’s LAN or HTTPS address. Scan the code to upload without entering an edit PIN. Anyone with the link can add photos until Daylight restarts. Only the wall and unlocked console can read or manage saved photos. You can also upload from **Phone console → Settings → Photos**.
 
-The browser converts images up to 30 MB each to JPEG at up to 2560 pixels on the longer side. The Pi stores these display copies in `layout.sqlite`, separately from screen saver photos. Keep originals elsewhere. Uploads pause at 100 active photos. Removing a photo moves it to **Removed** and keeps the saved copy on disk.
+The browser converts images up to 30 MB each to JPEG at up to 2560 pixels on the longer side. The Pi stores these display copies in `layout.sqlite`, separately from screen saver photos. Keep originals elsewhere. Photos has no count limit. Available disk space determines how many images the Pi can store. Removing a photo moves it to **Removed** and keeps the saved copy on disk.
+
+### Party Mode
+
+On the Pi wall, open **Apps → Photos → Party Mode**, select **NYE 2027** under **Theme**, then tap **Start party**. Choose **Preview party** to try the countdown with sample photos on any wall. Starting a live party requires the phone console’s LAN or HTTPS address and an edit PIN. Check the Pi clock, Daylight time zone, display power schedule and free disk space before guests arrive. Try scanning the code from the party Wi-Fi. Guest networks with client isolation may block the Pi.
+
+Guests scan the party QR code, optionally write a message, then choose photos. Anyone with the link on the network can post directly to the wall and vote by photo number. The link grants no library access. Each browser can change its choice for each award. The earliest entry leads a tie. The wall shows only party uploads, hides the usual apps and notifications, and pauses the screen saver. The last minute before January 1, 2027 takes over the screen, followed by a 30-second celebration. Daylight uses the configured time zone.
+
+Choose **End party** and enter the edit PIN to revoke the code. Restarting Daylight changes the code but keeps the party. Party photos stay in Photos. Before starting another party, open **Phone console → Settings → Photos → Download latest party album** for a ZIP of active party JPEGs, guestbook messages and award results. A new party replaces the previous album and votes.
 
 ## Connect Apple Family Calendar
 

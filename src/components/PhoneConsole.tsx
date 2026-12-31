@@ -22,7 +22,7 @@ import { WallAudioControl } from './WallAudioControl';
 import { OrientationControl } from './OrientationControl';
 import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
 import { useAdminAccess, type AdminControls } from './useAdminAccess';
-import { PhotoUpload } from '../modules/photos/PhotoUpload';
+import { PartyAlbum, PhotoUpload } from '../modules/photos/PhotoUpload';
 import { VideoRemoteControls } from './VideoRemote';
 import { PhonePreferences, usePhoneInstall } from './PhonePreferences';
 import './phone-console.css';
@@ -285,6 +285,7 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
       {topic === 'photos' && <Panel as="section" className="phone-console-panel">
         <h2>Photos</h2>
         <PhotoUpload />
+        <PartyAlbum />
       </Panel>}
       {topic === 'notifications' && <Panel as="section" className="phone-console-panel" aria-labelledby="notifications-heading">
         <h2 id="notifications-heading">Notifications</h2>

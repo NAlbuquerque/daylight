@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { photosEndpoint, type PhotoLibrary } from '../../domain/photos';
+import { photosEndpoint, type PartyThemeId, type PhotoLibrary } from '../../domain/photos';
 
 export function usePhotos(interval?: number) {
   const [library, setLibrary] = useState<PhotoLibrary>();
@@ -11,15 +11,21 @@ export function usePhotos(interval?: number) {
     if (!interval) return;
     const controller = new AbortController();
     let timer: number;
+    let tag: string | null = null;
     async function refresh() {
       try {
         const response = await fetch(photosEndpoint, {
+          headers: tag ? { 'If-None-Match': tag } : undefined,
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
         });
-        if (!response.ok) throw new Error();
-        const data: PhotoLibrary = await response.json();
         if (controller.signal.aborted) return;
-        setLibrary(data);
+        if (response.status !== 304) {
+          if (!response.ok) throw new Error();
+          const data: PhotoLibrary = await response.json();
+          if (controller.signal.aborted) return;
+          tag = response.headers.get('ETag');
+          setLibrary(data);
+        }
         setError('');
       } catch {
         if (controller.signal.aborted) return;
@@ -47,5 +53,24 @@ export function usePhotos(interval?: number) {
     }
   }
 
-  return { library, error, pending, setRemoved };
+  async function changeParty(theme: PartyThemeId | false) {
+    setPending(true);
+    try {
+      const response = await fetch(photosEndpoint + '/party', {
+        method: theme ? 'PUT' : 'DELETE',
+        headers: theme ? { 'X-Party-Theme': theme } : undefined,
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) throw new Error();
+      setRevision(value => value + 1);
+      return true;
+    } catch {
+      setError('Couldn’t change Party Mode. Check the connection and try again.');
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return { library, error, pending, setRemoved, changeParty };
 }
