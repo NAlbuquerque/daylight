@@ -1,3 +1,4 @@
+import { ShortcutPrompt } from './HomeScreenPrompt';
 import { Skeleton } from '../ui/Skeleton';
 import { Clapperboard, Lock, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -45,6 +46,7 @@ export function VideoRemote() {
           ? <Button variant="primary" onClick={() => requestUnlock()}>Unlock with PIN</Button>
           : <p>Set an edit PIN on the Pi to enable the video remote.</p>}
       </Panel>}
+    {unlocked && <ShortcutPrompt scope="video" />}
     <AdminUnlockDialog prompt={prompt} />
   </main>;
 }

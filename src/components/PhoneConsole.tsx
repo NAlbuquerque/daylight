@@ -1,9 +1,10 @@
+import { GuestWifiSettings } from './GuestWifi';
 import { HelpGuide } from '../help/HelpGuide';
 import { Skeleton } from '../ui/Skeleton';
 import { AboutDaylight } from './AboutDaylight';
 import {
   Activity, Bell, BellRing, ChevronLeft, ChevronRight, CloudDownload, Cpu, Globe, Images, Info, LayoutGrid,
-  List, Lock, Monitor, Moon, Plug, Power, RotateCw, Server, SlidersHorizontal, Smartphone, Tv, Volume2, Users,
+  List, Lock, Monitor, Moon, Plug, Power, RotateCw, Server, SlidersHorizontal, Smartphone, Tv, Wifi, Volume2, Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Controls';
@@ -22,9 +23,12 @@ import { WallAudioControl } from './WallAudioControl';
 import { OrientationControl } from './OrientationControl';
 import { ShutdownControl, type ShutdownStatus } from './ShutdownControl';
 import { useAdminAccess, type AdminControls } from './useAdminAccess';
-import { PartyAlbum, PhotoUpload } from '../modules/photos/PhotoUpload';
+import { PhonePartyAlbums } from '../modules/photos/PartyAlbums';
+import { PhotoUpload } from '../modules/photos/PhotoUpload';
 import { VideoRemoteControls } from './VideoRemote';
-import { PhonePreferences, usePhoneInstall } from './PhonePreferences';
+import { HomeScreenPrompt } from './HomeScreenPrompt';
+import { usePhoneInstall } from './usePhoneInstall';
+import { PhonePreferences } from './PhonePreferences';
 import './phone-console.css';
 
 const pages = [
@@ -53,6 +57,7 @@ const settingsGroups = [
     { id: 'photos', label: 'Photos', Icon: Images },
   ] },
   { label: 'System', items: [
+    { id: 'wifi', label: 'Guest Wi-Fi', Icon: Wifi },
     { id: 'integrations', label: 'Integrations', Icon: Plug },
   ] },
 ] as const;
@@ -220,6 +225,7 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
         <ChevronLeft size={20} aria-hidden="true" />Back to {page === 'overview' ? 'Overview' : 'Settings'}
       </Button>}
       {page === 'overview' && !topic && <>
+        <HomeScreenPrompt scope="console" installation={installation} />
         <Panel as="section" className="phone-console-panel" aria-labelledby="system-status-heading">
           <header>
             <h2 id="system-status-heading"><Cpu aria-hidden="true" />System status</h2>
@@ -282,10 +288,14 @@ function UnlockedConsole({ admin, setUnlocked, installation }: {
         <h2>Sound &amp; Bluetooth</h2>
         <WallAudioControl admin={admin} />
       </Panel>}
+      {topic === 'wifi' && <Panel as="section" className="phone-console-panel">
+        <h2>Guest Wi-Fi</h2>
+        <GuestWifiSettings admin={admin} />
+      </Panel>}
       {topic === 'photos' && <Panel as="section" className="phone-console-panel">
         <h2>Photos</h2>
         <PhotoUpload />
-        <PartyAlbum />
+        <PhonePartyAlbums />
       </Panel>}
       {topic === 'notifications' && <Panel as="section" className="phone-console-panel" aria-labelledby="notifications-heading">
         <h2 id="notifications-heading">Notifications</h2>

@@ -1,3 +1,4 @@
+import { phoneOrigin } from './phone-origin.ts';
 import { musicDefaults } from './music-settings.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -7,13 +8,9 @@ import { homeAssistantSetup } from './home-assistant.ts';
 import { readWeatherLocation } from './weather.ts';
 
 export function openUiConfigRoute(env: Record<string, string | undefined>, readInterfaces = networkInterfaces,
-  unlocked: (request: IncomingMessage) => boolean = () => false, musicSettings = () => musicDefaults(env)) {
-  const consoleAddress = env.HOMECALENDAR_CONSOLE_ORIGIN?.trim();
-  const consoleURL = consoleAddress ? new URL(consoleAddress) : undefined;
-  if (consoleURL && (consoleURL.protocol !== 'https:' || consoleURL.username || consoleURL.password
-    || consoleURL.pathname !== '/' || consoleURL.search || consoleURL.hash)) {
-    throw new Error('HOMECALENDAR_CONSOLE_ORIGIN must be an HTTPS origin.');
-  }
+  unlocked: (request: IncomingMessage) => boolean = () => false, musicSettings = () => musicDefaults(env),
+  device?: string) {
+  const origin = phoneOrigin(env, device);
   const location = readWeatherLocation(env);
   const arrangeHoldMs = readArrangeHoldMs(env.HOMECALENDAR_ARRANGE_HOLD_MS);
   const status = (configured: unknown) => configured ? 'Configured' : 'Not configured';
@@ -49,12 +46,10 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
       const uniqueAddresses = [...new Set(addresses)];
       rows.unshift({ label: 'LAN IPv4 address', value: uniqueAddresses.join(', ') || 'No IPv4 network connection' });
       const host = env.HOMECALENDAR_HOST || '127.0.0.1';
-      const port = env.HOMECALENDAR_PORT || '4173';
-      phoneConsole = /^\d{6,}$/.test(env.HOMECALENDAR_PIN?.trim() ?? '')
-        ? uniqueAddresses.filter((address) => host === '0.0.0.0' || host === '::' || host === address)
-            .map((address) => `http://${address}:${port}/?view=manage`)
-        : [];
-      if (consoleURL && env.HOMECALENDAR_PIN) phoneConsole = [consoleURL.origin + '/?view=manage'];
+      const reachable = origin?.startsWith('https:') ||
+        uniqueAddresses.some(address => host === '0.0.0.0' || host === '::' || host === address);
+      phoneConsole = origin && reachable && /^\d{6,}$/.test(env.HOMECALENDAR_PIN?.trim() ?? '')
+        ? [origin + '/?view=manage'] : [];
     }
     const body = JSON.stringify({ arrangeHoldMs, ...((local || unlocked(request)) && { setup: rows, music }), phoneConsole });
     response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(body);

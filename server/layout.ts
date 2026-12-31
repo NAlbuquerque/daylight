@@ -1,3 +1,6 @@
+import { openGuestWifi } from './guest-wifi.ts';
+import { guestWifiEndpoint } from '../src/domain/guestWifi.ts';
+import { phoneOrigin } from './phone-origin.ts';
 import { openMusicSettings } from './music-settings.ts';
 import { whiteboardEndpoint } from '../src/domain/whiteboard.ts';
 import { openRemotePlay } from './remotePlay.ts';
@@ -84,7 +87,8 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
   }
 
   const whiteboard = openWhiteboard(database, unlocked);
-  const photos = openPhotos(database, unlocked);
+  const wifi = openGuestWifi(database);
+  const photos = openPhotos(database, unlocked, () => snapshot().configuration.regionalPreferences.timeZone, phoneOrigin(env), wifi.wallRevision);
   const screenSaver = openScreenSaver(database, snapshot,
     (configuration, revision) => !!update.run(JSON.stringify(configuration), revision).changes,
     unlocked, Boolean(pinHash));
@@ -174,6 +178,16 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
     if (handlesPhotos(path)) return photos(request, response, path);
     if (handlesScreenSaver(path)) return screenSaver(request, response, path);
 
+    if (path === guestWifiEndpoint) {
+      if (request.method === 'POST') {
+        const wall = request.headers['x-party-wall'] === '1';
+        if (!sameDaylightOrigin(request) || !(wall ? onThisDevice(request) : unlocked(request))) return send(403, {});
+        const code = wifi.code(wall);
+        return code ? send(200, code) : send(404, {});
+      }
+      if (!unlocked(request)) return send(401, { error: 'Unlock Daylight to manage Guest Wi-Fi.' });
+      if (request.method === 'GET') return send(200, wifi.settings());
+    }
     const musicRequest = path === '/api/music-settings';
     const orientationRequest = path === '/api/orientation';
     const activityRequest = request.url === '/api/activity';
@@ -225,6 +239,7 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
     let body = '';
     let payload: {
       revision?: unknown; overrides?: unknown; configuration?: unknown; preferences?: unknown; wallAppearance?: unknown; notificationSeconds?: unknown;
+      ssid?: unknown; password?: unknown; showOnWall?: unknown;
       pin?: unknown; action?: unknown; id?: unknown; orientation?: unknown; previewId?: unknown;
     };
     try {
@@ -242,6 +257,10 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
       return send(400, { error: 'Invalid layout request.' });
     }
 
+    if (path === guestWifiEndpoint) {
+      const { code, body } = wifi.apply(payload);
+      return send(code, body);
+    }
     if (accessRequest && payload.action === 'lock') {
       const token = session(request);
       if (token) forgetSession.run(sessionKey(token));

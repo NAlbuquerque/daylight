@@ -1,3 +1,4 @@
+import { guestWifiEndpoint } from '../src/domain/guestWifi.ts';
 import { whiteboardEndpoint } from '../src/domain/whiteboard.ts';
 import { onThisDevice } from './device-access.ts';
 import { openBriefingRoute } from './briefing.ts';
@@ -92,7 +93,7 @@ const server = createServer((request, response) => {
   if (handlesCalendar(path)) return void calendar(request, response);
   if (path === '/api/activity') return layout.handle(request, response, appUpdate.syncUpdateResult);
   if (path === '/api/layout' && wallScript) response.setHeader('X-Daylight-Script', wallScript);
-  if (path === whiteboardEndpoint || handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/music-settings' || path === '/api/preferences' || path === '/api/orientation') return layout.handle(request, response);
+  if (path === guestWifiEndpoint || path === whiteboardEndpoint || handlesPhotos(path) || handlesScreenSaver(path) || path === '/api/layout' || path === '/api/access' || path === '/api/music-settings' || path === '/api/preferences' || path === '/api/orientation') return layout.handle(request, response);
   const consoleAsset = path === '/console.webmanifest' || path === '/console-worker.js';
   if (!['GET', 'HEAD'].includes(request.method ?? '') || (path !== '/' && !consoleAsset && !assetPattern.test(path))) {
     response.writeHead(404).end();

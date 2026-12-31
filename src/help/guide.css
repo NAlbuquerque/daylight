@@ -6,8 +6,6 @@
 }
 
 .system-settings[open] { display: flex; flex-direction: column; }
-.server-setup, .system-settings-detail > p[role="status"] { padding: 12px 16px 16px; }
-.system-settings-detail > p[role="status"] { margin: 0; }
 .server-setup dl { margin: 0; }
 .server-setup dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line-subtle); }
 .server-setup dl > div:first-child { padding-block-start: 0; }
@@ -40,18 +38,19 @@
   border-inline-end: 1px solid var(--line-subtle);
   background: var(--surface-muted);
 }
+/* Each topic, including loading and locked states, shares the title’s inset. */
 .system-settings-detail {
   min-width: 0;
+  padding: 16px;
   overflow: auto;
   overscroll-behavior: contain;
 }
 .system-settings-detail > h3 {
-  margin: 0;
-  padding: 14px 16px 8px;
+  margin: 0 0 16px;
   font-size: var(--type-section-title);
 }
-.system-settings-rows { display: grid; gap: 16px; padding: 8px 16px 16px; }
-.system-settings-video { padding: 0 16px 16px; }
+.system-settings-detail > p, .system-settings-rows > p { margin: 0; }
+.system-settings-rows { display: grid; gap: 16px; }
 .system-settings-video p { margin: 0; }
 .system-settings-group + .system-settings-group { margin-top: 12px; }
 .system-settings-group-label {
@@ -90,7 +89,6 @@
   .system-settings-detail { padding-top: 12px; }
 }
 
-.activity-list { padding: 12px 16px; }
 .activity-list > p { margin: 6px 0; }
 .activity-list ul { padding: 0; margin: 0; list-style: none; }
 .activity-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
@@ -114,7 +112,7 @@
 .system-settings-footer .layout-sync form { margin-inline-start: auto; }
 .system-settings-footer .layout-sync label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 
-.system-module-fields { min-width: 0; margin: 0; padding: 0 16px 16px; border: 0; }
+.system-module-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 
 .system-settings-save-announcement {
   position: absolute;
@@ -124,7 +122,7 @@
   clip-path: inset(50%);
 }
 
-.admin-settings { display: grid; justify-items: start; gap: 10px; padding: 0 16px 16px; }
+.admin-settings { display: grid; justify-items: start; gap: 10px; }
 .admin-settings > :is(h4, p) { margin: 0; }
 .admin-settings > h4:not(:first-child) { margin-top: 12px; }
 .shutdown-actions { display: flex; flex-wrap: wrap; gap: 8px; }

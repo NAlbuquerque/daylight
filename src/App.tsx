@@ -417,9 +417,13 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   );
   async function changeParty(theme: PartyThemeId | false) {
     if (!await photos.changeParty(theme)) return;
-    if (theme) localStorage.setItem('daylight.party', 'on');
+    showParty(theme !== false);
+  }
+
+  function showParty(visible: boolean) {
+    if (visible) localStorage.setItem('daylight.party', 'on');
     else localStorage.removeItem('daylight.party');
-    setParty(!!theme);
+    setParty(visible);
     setWallApp('photos');
   }
 
@@ -427,6 +431,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
     <AdminUnlockDialog prompt={prompt} touch />
     <PartyWall previewTheme={party === true ? undefined : party} library={photos.library} addresses={phoneAddresses} error={photos.error}
       timeZone={applied.regionalPreferences.timeZone} pending={photos.pending}
+      onBackground={() => admin.authorize(() => showParty(false), true)}
       onEnd={() => party !== true ? setParty(false) : admin.authorize(() => void changeParty(false), true)} />
   </>;
 
@@ -475,6 +480,8 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
         photos={<Photos {...photos} addresses={phoneAddresses}
           onPreview={setParty}
+          onResume={() => showParty(true)}
+          onEnd={() => admin.authorize(() => void changeParty(false), true)}
           partySetup={mockWall || !onWall ? 'Start a live party on the Pi wall.' : !saved ? 'Waiting for the Pi connection.'
             : !saved.requiresPin ? 'Set an edit PIN and enable phone access on the Pi to start a live party.'
             : 'No phone address is available. Connect the Pi to your network and enable LAN access to start a live party.'}

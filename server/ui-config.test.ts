@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { expect, it } from 'vitest';
+import { phoneOrigin } from './phone-origin';
 import { openUiConfigRoute } from './ui-config';
 
 it('shows current IPv4 addresses on the wall and requires LAN sessions for setup details', async () => {
@@ -13,7 +14,7 @@ it('shows current IPv4 addresses on the wall and requires LAN sessions for setup
     lo: [ipv4],
     eth0: [{ ...ipv4, address, internal: false }],
     wlan0: [{ ...ipv4, address, internal: false }],
-  }), (request) => request.headers.cookie === 'admin=test')).listen(0, '127.0.0.1');
+  }), (request) => request.headers.cookie === 'admin=test', undefined, 'daylight')).listen(0, '127.0.0.1');
   try {
     await once(server, 'listening');
     const endpoint = server.address();
@@ -27,7 +28,7 @@ it('shows current IPv4 addresses on the wall and requires LAN sessions for setup
     expect((await getConfig()).setup).toContainEqual({ label: 'LAN IPv4 address', value: address });
     address = '192.168.7.51';
     expect((await getConfig()).setup).toContainEqual({ label: 'LAN IPv4 address', value: address });
-    expect((await getConfig()).phoneConsole).toEqual([`http://${address}:4190/?view=manage`]);
+    expect((await getConfig()).phoneConsole).toEqual(['http://daylight.local:4190/?view=manage']);
     const network = await getConfig({ 'X-Forwarded-For': '192.168.7.10' });
     expect(network.phoneConsole).toBeUndefined();
     expect(network.setup).toBeUndefined();
@@ -60,4 +61,10 @@ it('uses the configured HTTPS origin for the phone QR code with a loopback serve
   } finally {
     server.close();
   }
+});
+
+it('uses a single local suffix for the configured Pi hostname and keeps HTTPS overrides', () => {
+  expect(phoneOrigin({}, 'Daylight.local')).toBe('http://daylight.local:4173');
+  expect(phoneOrigin({}, 'kitchen')).toBe('http://kitchen.local:4173');
+  expect(phoneOrigin({ HOMECALENDAR_CONSOLE_ORIGIN: 'https://wall.example.test' }, 'daylight')).toBe('https://wall.example.test');
 });

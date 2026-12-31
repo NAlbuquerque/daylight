@@ -11,7 +11,7 @@ export function handlesPhotos(path?: string) {
   return path === photosEndpoint || path?.startsWith(photosEndpoint + '/');
 }
 
-export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingMessage) => boolean) {
+export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingMessage) => boolean, timeZone: () => string, origin?: string, wallRevision = () => 0) {
   database.exec('CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, jpeg BLOB NOT NULL, removed INTEGER NOT NULL DEFAULT 0)');
   const list = database.prepare('SELECT id FROM photos WHERE removed = ? ORDER BY rowid');
   const read = database.prepare('SELECT jpeg FROM photos WHERE id = ?');
@@ -29,31 +29,59 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
     const guest = party.accepts(token);
     const voting = request.method === 'POST' && id === 'vote';
     response.setHeader('Cache-Control', 'no-store');
-    if (id === 'destination' && request.method === 'POST') {
-      if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
-      if (!guest && token !== uploadKey) return response.writeHead(401).end();
-      const destination = guest ? { theme: party.currentTheme() } : { theme: null };
-      return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(destination));
-    }
-    if (upload && token && token !== uploadKey && !guest) return response.writeHead(401).end();
-    if (voting && !guest) return response.writeHead(401).end();
-    if (!owner && !voting && !(upload && token)) return response.writeHead(401).end();
     try {
+      if (id === 'destination' && request.method === 'POST') {
+        if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
+        if (!guest && token !== uploadKey) return response.writeHead(401).end();
+        const destination = guest ? { theme: party.currentTheme() } : { theme: null };
+        return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(destination));
+      }
+      if (request.method === 'POST' && (id === 'shared' || id.startsWith('shared/'))) {
+        if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
+        const shared = party.shared(request.headers['x-album-key']);
+        if (!shared) return response.writeHead(403).end();
+        if (id === 'shared') {
+          const zone = timeZone();
+          const tag = `"${revision}-shared-${shared.id}-${zone}"`;
+          response.setHeader('ETag', tag);
+          if (request.headers['x-album-revision'] === tag) return response.writeHead(204).end();
+          const photos = party.snapshots(shared.id).map(({ id, number, awards }) => ({ id, number, awards }));
+          return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ theme: shared.theme, live: shared.live, started: shared.started, timeZone: zone, photos }));
+        }
+        const jpeg = party.sharedPhoto(shared.id, id.slice('shared/'.length));
+        if (!(jpeg instanceof Uint8Array)) return response.writeHead(404).end();
+        return response.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).end(jpeg);
+      }
+      if (upload && token && token !== uploadKey && !guest) return response.writeHead(401).end();
+      if (voting && !guest) return response.writeHead(401).end();
+      if (!owner && !voting && !(upload && token)) return response.writeHead(401).end();
       if (request.method === 'GET') {
         if (path === photosEndpoint) {
           const wall = onThisDevice(request);
-          const tag = `"${revision}-${wall ? 'wall' : 'console'}"`;
+          const canShare = !wall || unlocked(request);
+          const wifiRevision = wall ? wallRevision() : 0;
+          const tag = `"${wifiRevision}-${revision}-${wall ? 'wall' : 'console'}-${canShare}"`;
           response.setHeader('ETag', tag);
           if (request.headers['if-none-match'] === tag) return response.writeHead(304).end();
           const ids = (removed: number) => list.all(removed).map(row => String(row.id));
           const library: PhotoLibrary = { photos: ids(0), removed: ids(1), uploadKey };
-          if (party.hasAlbum()) library.hasPartyAlbum = true;
+          const albums = party.albums();
+          if (albums.length) library.albums = !canShare ? albums.map(({ id, theme, started, count, live }) =>
+            ({ id, theme, started, count, live })) : albums;
+          if (canShare && albums.some(album => album.shareKey)) library.shareOrigin = origin;
           if (wall) library.party = party.wall();
+          if (library.party && wifiRevision) library.party.wifiRevision = wifiRevision;
           return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(library));
         }
-        if (id === 'party.zip') {
-          const entries = party.snapshots();
+        const album = /^albums\/(\d+)(\.zip)?$/.exec(id);
+        if (id === 'party.zip' || album) {
+          const albumId = album ? Number(album[1]) : party.albums()[0]?.id;
+          if (!albumId || !Number.isSafeInteger(albumId)) return response.writeHead(404).end();
+          const entries = party.snapshots(albumId);
           if (!entries.length) return response.writeHead(404).end();
+          if (album && !album[2]) {
+            return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(entries));
+          }
           response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="Party.zip"' });
           const stream = Readable.from(party.album(entries), { objectMode: false });
           response.on('close', () => stream.destroy());
@@ -65,6 +93,14 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
         return response.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).end(jpeg);
       }
       if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
+      const sharing = /^albums\/(\d+)\/sharing$/.exec(id);
+      if (sharing && (request.method === 'PUT' || request.method === 'DELETE')) {
+        if (!unlocked(request)) return response.writeHead(401).end();
+        const albumId = Number(sharing[1]);
+        if (!Number.isSafeInteger(albumId) || !party.setSharing(albumId, request.method === 'PUT')) return response.writeHead(404).end();
+        revision = randomUUID();
+        return response.writeHead(204).end();
+      }
       if (id === 'party') {
         if (!onThisDevice(request)) return response.writeHead(403).end();
         if (request.method === 'PUT') {

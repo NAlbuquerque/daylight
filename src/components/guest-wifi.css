@@ -1,0 +1,26 @@
+.wifi-settings, .wifi-settings fieldset, .wifi-settings label { display: grid; gap: .8rem; min-width: 0; }
+.wifi-settings p { margin: 0; }
+.wifi-settings fieldset { padding: 0; margin: 0; border: 0; }
+.wifi-settings fieldset > div, .wifi-settings label:has([type=checkbox]) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .75rem;
+}
+.wifi-settings label:has([type=checkbox]) { flex-wrap: nowrap; min-height: 48px; }
+.wifi-settings .ui-field:not([type=checkbox]) { width: 100%; min-width: 0; }
+dialog.wifi-code[open] {
+  display: grid; gap: 1rem; text-align: center; overflow: auto;
+  width: min(90vw, 30rem); max-height: 92dvh; margin: auto; padding: 1.4rem;
+}
+.wifi-code h2 { overflow-wrap: anywhere; white-space: pre-wrap; }
+.wifi-code img { width: min(100%, 50dvh); justify-self: center; image-rendering: pixelated; -webkit-touch-callout: default; user-select: auto; }
+.wifi-code a { color: inherit; padding: .75rem; }
+.party-scan .ui-button { margin-top: .6em; }
+dialog.wifi-code[data-wall=true] {
+  width: min(78vw, 68dvh); font-size: min(3vw, 1.9dvh); padding: 1.4em; gap: .8em;
+  background: #170f0d; border: 1px solid #ebc57a; color: #fff5df;
+}
+dialog.wifi-code[data-wall=true]:modal:not([data-maximized]) { --dialog-anchor: 50dvh; }
+.wifi-code[data-wall=true] h2 { color: #ebc57a; font-family: Georgia, serif; }
+.wifi-code[data-wall=true] :is(p, h2) { margin: 0; }
+.wifi-code[data-wall=true] .ui-button, .party-scan .ui-button {
+  background: #ebc57a; color: #170f0d; font-size: .84em; padding-inline: 1.15em; min-height: 2.5em;
+}

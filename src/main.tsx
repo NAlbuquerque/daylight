@@ -15,7 +15,7 @@ const container = document.getElementById('root')!;
 const query = new URLSearchParams(window.location.search);
 const view = query.get('view');
 const recovery = import.meta.env.PROD && window === window.top && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-  && !['touch', 'upload', 'video', 'manage', 'edit'].includes(view ?? '') ? watchWall(container) : undefined;
+  && !['touch', 'album', 'upload', 'video', 'manage', 'edit'].includes(view ?? '') ? watchWall(container) : undefined;
 const root = createRoot(container, recovery ? {
   onUncaughtError(error) {
     console.error(error);
@@ -40,7 +40,7 @@ if (import.meta.env.DEV && view === 'games-preview' && query.has('frame') && win
   void import('./components/TouchTest').then(({ TouchTest }) => {
     root.render(<StrictMode><TouchTest /></StrictMode>);
   });
-} else if (view === 'upload') {
+} else if (view === 'upload' || view === 'album') {
   void import('./modules/photos/PhotoUpload').then(({ UploadPage }) => {
     root.render(<StrictMode><UploadPage /></StrictMode>);
   });

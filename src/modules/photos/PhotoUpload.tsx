@@ -1,8 +1,10 @@
+import { ShortcutPrompt } from '../../components/HomeScreenPrompt';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { awards, isPartyTheme, photoBytes, photosEndpoint, type PartyThemeId } from '../../domain/photos';
 import { acceptedPhotos, preparePhoto } from '../../lib/preparePhoto';
 import { Button, Input, Select } from '../../ui/Controls';
+import { SharedAlbum } from './PartyAlbums';
 import { Fireworks, Confetti } from './PartyDecor';
 import { partyThemes } from './party';
 import './photos.css';
@@ -78,7 +80,7 @@ export function PhotoUpload({ destination, compact }: { destination?: Destinatio
   }
 
   return <div className="photo-upload">
-    {!compact && <p>{party ? 'Everyone at the party will see your photos and message. The host keeps a copy.'
+    {!compact && <p>{party ? 'Everyone at the party will see your photos and message. The host keeps a copy and can share the album with guests.'
       : destination ? 'This code adds photos to the regular library. To join a party, scan the code on the live party wall.'
       : 'Select one or more images to show on the wall.'}</p>}
     {party && <label>Guestbook message (optional)
@@ -111,19 +113,6 @@ export function PhotoUpload({ destination, compact }: { destination?: Destinatio
       </section>
     </>}
   </div>;
-}
-
-export function PartyAlbum() {
-  const [available, setAvailable] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch(photosEndpoint, { signal: controller.signal })
-      .then(response => response.ok && response.json())
-      .then(data => setAvailable(!!data?.hasPartyAlbum))
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
-  return available && <a href={photosEndpoint + '/party.zip'} download>Download latest party album</a>;
 }
 
 function Ballot({ token }: { token: string }) {
@@ -173,6 +162,11 @@ function subscribeToLink(update: () => void) {
 
 export function UploadPage() {
   const token = useSyncExternalStore(subscribeToLink, currentToken);
+  if (new URLSearchParams(location.search).get('view') === 'album') {
+    return <main className="photo-upload-page party-upload">
+      <Fireworks /><div><SharedAlbum key={token} token={token} /><ShortcutPrompt scope="album" /></div>
+    </main>;
+  }
   return <UploadDestination key={token} token={token} />;
 }
 
@@ -211,10 +205,12 @@ function UploadDestination({ token }: { token: string }) {
     <div>{destination ? <>
       {party ? <header><span>✦ &nbsp; Party photo wall &nbsp; ✦</span><h1>{party}</h1></header> : <h1>Photos</h1>}
       <PhotoUpload destination={destination} />
+      {party && <SharedAlbum token={token} upload />}
       {party && <details>
         <summary>Vote in the photo awards</summary>
         <Ballot token={token} />
       </details>}
+      <ShortcutPrompt scope={party ? 'party' : 'photos'} />
     </> : error ? <>
       <p role="alert">{error}</p>
       <Button onClick={() => { setError(''); setRetry(value => value + 1); }}>Try again</Button>

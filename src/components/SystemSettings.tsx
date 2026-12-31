@@ -1,3 +1,4 @@
+import { GuestWifiSettings } from './GuestWifi';
 import { AppTraySettings } from './AppTraySettings';
 import type { AppTray } from './useAppTray';
 import type { ClockAgenda } from './clockAgenda';
@@ -13,7 +14,7 @@ import { ShutdownControl } from './ShutdownControl';
 import { AppLock, ReleaseControls, UpdateBadge } from './AdminSettings';
 import { useSoftwareUpdate } from './useSoftwareUpdate';
 import type { AdminControls } from './useAdminAccess';
-import { AppWindow, Bell, BellRing, Dock, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, Power, RotateCw, Server, Settings, Shield, Volume2, Smartphone, Video } from 'lucide-react';
+import { AppWindow, Bell, BellRing, Dock, CalendarDays, CloudDownload, House, Info, List, Monitor, Moon, Music2, Power, RotateCw, Server, Settings, Shield, Wifi, Volume2, Smartphone, Video } from 'lucide-react';
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { moduleCatalog } from '../domain/moduleCatalog';
 import type { RegionalPreferences, SonosSettings } from '../domain/dashboard';
@@ -48,6 +49,7 @@ const groups = [
     { id: 'sonos', label: 'Sonos', title: 'Sonos settings', Icon: Music2 },
   ] },
   { label: 'Access & remotes', items: [
+    { id: 'wifi', label: 'Guest Wi-Fi', title: 'Guest Wi-Fi', Icon: Wifi },
     { id: 'lock', label: 'App lock', title: 'App lock', Icon: Shield },
     { id: 'phone', label: 'Phone console', title: 'Phone console', Icon: Smartphone },
     { id: 'video', label: 'Video', title: 'Video', Icon: Video },
@@ -175,6 +177,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
                 <KioskControl admin={admin} />
                 <Button onClick={() => window.location.reload()}>Reload browser</Button>
               </div>}
+              {open && page === 'wifi' && <GuestWifiSettings admin={admin} />}
               {page === 'lock' && <div className="admin-settings"><AppLock admin={admin} /></div>}
               {page === 'phone' && <div className="admin-settings">
                 <PhoneConsoleAccess addresses={phoneAddresses} />

@@ -13,11 +13,21 @@ export interface PhotoLibrary {
   photos: string[];
   removed: string[];
   uploadKey: string;
-  hasPartyAlbum?: boolean;
-  party?: { theme: PartyThemeId; started: number; key: string; photos: PartyPhoto[] };
+  albums?: PartyAlbumSummary[];
+  shareOrigin?: string;
+  party?: { wifiRevision?: number; theme: PartyThemeId; started: number; key: string; photos: PartyPhoto[] };
 }
 
 export const awards = ['Funniest', 'Best props', 'Best group'] as const;
+
+export interface PartyAlbumSummary {
+  id: number;
+  theme: PartyThemeId;
+  started: number;
+  live: boolean;
+  shareKey?: string;
+  count: number;
+}
 
 export interface PartyPhoto {
   id: string;

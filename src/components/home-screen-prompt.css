@@ -1,0 +1,27 @@
+.home-screen-prompt {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+  text-align: left;
+  color: var(--text);
+  padding: 8px 12px;
+  background: var(--surface);
+  border-radius: 16px;
+}
+.home-screen-prompt > details { flex: 1; min-width: 0; }
+.home-screen-prompt > details > summary, .home-screen-prompt > .ui-button[data-variant="soft"] {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  gap: 8px;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+}
+.home-screen-prompt summary::-webkit-details-marker { display: none; }
+.home-screen-prompt details p { margin: 6px 0 12px; font-size: 15px; line-height: 1.45; }
+.home-screen-prompt .ui-button[data-shape="circle"] { --button-size: 48px; min-height: 48px; padding: 0; }
+.party-upload .home-screen-prompt { margin-top: 16px; background: #21180dcc; }
+.party-upload .home-screen-prompt details { margin: 0; border: 0; }

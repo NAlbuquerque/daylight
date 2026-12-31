@@ -1,3 +1,4 @@
+import type { WifiCode } from '../src/domain/guestWifi.ts';
 import type { PhotoLibrary } from '../src/domain/photos.ts';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -565,5 +566,148 @@ it('preserves an active party when upgrading from the original schema', async ()
     });
   } finally {
     db.close();
+  }
+});
+
+it('keeps separate albums and limits guest sharing to the chosen party until revoked', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-albums-'));
+  let client = await startTestServer(directory);
+  const request = (path = '', method = 'GET', headers = {}, body?: Uint8Array<ArrayBuffer>) =>
+    fetch(client.origin + '/api/photos' + path, { method, headers: { Origin: client.origin, ...headers }, body });
+  const library = async (headers = {}) => (await request('', 'GET', headers)).json() as Promise<PhotoLibrary>;
+  const phone = { 'X-Forwarded-For': '192.168.1.10' };
+  async function unlock() {
+    const response = await client.access({ action: 'unlock', pin: '123456' });
+    return { ...phone, Cookie: response.headers.get('set-cookie')!.split(';')[0] };
+  }
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 8, 8, 0, 7, 0, 5, 0, 0xff, 0xd9]);
+  async function postPhoto() {
+    const key = (await library()).party!.key;
+    const headers = { ...phone, 'X-Upload-Key': key, 'Content-Type': 'image/jpeg', 'X-Message': 'Private note' };
+    expect((await request('', 'POST', headers, jpeg)).status).toBe(201);
+    return key;
+  }
+  const shared = (key: string, path = '') => request('/shared' + path, 'POST', { ...phone, 'X-Album-Key': key });
+  try {
+    await request('/party', 'PUT');
+    const key = await postPhoto();
+    const first = (await library()).party!.photos[0];
+    const album = (await library()).albums![0];
+    const endpoint = '/albums/' + album.id;
+    expect((await shared(key)).status).toBe(403);
+    const host = await unlock();
+    expect((await request(endpoint + '/sharing', 'PUT', phone)).status).toBe(401);
+    expect((await request(endpoint + '/sharing', 'PUT', host)).status).toBe(204);
+    const link = (await library(host)).albums![0].shareKey!;
+    expect(link).toMatch(/^album-/);
+    const liveView = await shared(key);
+    const poll = () => request('/shared', 'POST', {
+      ...phone, 'X-Album-Key': key, 'X-Album-Revision': liveView.headers.get('etag')!,
+    });
+    expect((await poll()).status).toBe(204);
+    expect(await liveView.json()).toEqual({
+      theme: 'nye-2027', live: true, started: album.started, timeZone: defaultConfiguration.regionalPreferences.timeZone,
+      photos: [{ id: first.id, number: 1, awards: [] }],
+    });
+    expect((await shared(link, '/' + first.id)).status).toBe(200);
+    expect((await request('/vote', 'POST', {
+      ...phone, 'X-Upload-Key': key, 'X-Voter': 'c'.repeat(32), 'X-Entry': '1', 'X-Award': 'Best props',
+    })).status).toBe(204);
+    expect(await (await poll()).json()).toMatchObject({ photos: [{ awards: ['Best props'] }] });
+    first.awards.push('Best props');
+    expect((await request(endpoint + '.zip', 'GET', { ...phone, 'X-Album-Key': link })).status).toBe(401);
+    await request('/party', 'DELETE');
+    expect((await shared(key)).status).toBe(403);
+    await request('/party', 'PUT');
+    const newKey = await postPhoto();
+    const second = (await library()).party!.photos[0];
+    expect(second.number).toBe(1);
+    expect((await shared(newKey)).status).toBe(403);
+    expect((await shared(link, '/' + second.id)).status).toBe(404);
+    expect((await library()).albums).toMatchObject([{ live: true, count: 1 }, { live: false, count: 1 }]);
+    await client.close();
+    client = await startTestServer(directory);
+    expect(await (await request(endpoint)).json()).toEqual([first]);
+    expect((await request(endpoint + '.zip')).status).toBe(200);
+    expect((await shared(link)).status).toBe(200);
+    await request('/' + first.id, 'DELETE');
+    expect((await shared(link, '/' + first.id)).status).toBe(404);
+    await request('/' + first.id, 'PUT');
+    expect((await request(endpoint + '/sharing', 'DELETE', await unlock())).status).toBe(204);
+    expect((await shared(link)).status).toBe(403);
+    expect((await shared(link, '/' + first.id)).status).toBe(403);
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('recovers the last ended party on upgrade without reopening its guest link', async () => {
+  const { openParty } = await import('./photo-party.ts');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`
+      CREATE TABLE photos (id TEXT PRIMARY KEY, jpeg BLOB, removed INTEGER);
+      CREATE TABLE party_photos (id TEXT PRIMARY KEY, message TEXT NOT NULL);
+      CREATE TABLE party_votes (voter TEXT, category TEXT, entry INTEGER);
+      INSERT INTO photos VALUES ('saved', NULL, 0);
+      INSERT INTO party_photos VALUES ('saved', 'Hello');
+      INSERT INTO party_votes VALUES ('v', 'Funniest', 1);
+    `);
+    const party = openParty(db);
+    expect(party.wall()).toBeUndefined();
+    expect(party.albums()).toMatchObject([{ live: false, count: 1, started: 0 }]);
+    expect(party.snapshots(1)).toMatchObject([{ message: 'Hello', awards: ['Funniest'] }]);
+    expect(openParty(db).albums()).toHaveLength(1);
+  } finally {
+    db.close();
+  }
+});
+
+it('limits Guest Wi-Fi to unlocked hosts and an explicitly enabled live wall', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-wifi-'));
+  const client = await startTestServer(directory);
+  const origin = client.origin;
+  const wifi = (method: string, headers = {}, data?: object) => fetch(origin + '/api/guest-wifi', {
+    method, headers: { Origin: origin, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(data),
+  });
+  const wall = { 'X-Party-Wall': '1' };
+  const network = { revision: 0, ssid: 'Fête;NYE', password: 'Party:2027!', showOnWall: false };
+  try {
+    expect((await wifi('GET')).status).toBe(401);
+    expect((await wifi('PUT', {}, network)).status).toBe(401);
+    const access = await client.access({ action: 'unlock', pin: '123456' });
+    const host = { Cookie: access.headers.get('set-cookie')!.split(';')[0] };
+    expect((await wifi('PUT', { ...host, Origin: 'https://other.example' }, network)).status).toBe(403);
+    expect((await wifi('PUT', host, { ...network, password: '' })).status).toBe(400);
+    const saved = await wifi('PUT', host, network);
+    expect(await saved.json()).toEqual({ revision: 1, ssid: network.ssid, showOnWall: false });
+    const qr = await wifi('POST', host);
+    expect(qr.headers.get('cache-control')).toBe('no-store');
+    const code = await qr.json() as WifiCode;
+    expect(code.rows[0]).toMatch(/^11111110/);
+    expect((await wifi('PUT', host, network)).status).toBe(409);
+    const enable = { ...network, revision: 1, password: '', showOnWall: true };
+    expect((await wifi('PUT', host, { ...enable, ssid: 'different' })).status).toBe(400);
+    expect((await wifi('PUT', host, enable)).status).toBe(200);
+    expect((await wifi('POST', wall)).status).toBe(404);
+    const photos = origin + '/api/photos';
+    await fetch(photos + '/party', { method: 'PUT', headers: { Origin: origin, 'X-Party-Theme': 'nye-2027' } });
+    const live = await fetch(photos);
+    const library = await live.json() as PhotoLibrary;
+    expect(library.party?.wifiRevision).toBe(2);
+    expect(JSON.stringify(library)).not.toContain(network.ssid);
+    expect((await wifi('POST', { ...wall, 'X-Forwarded-For': '192.168.1.10', 'X-Upload-Key': library.party!.key })).status).toBe(403);
+    expect(await (await wifi('POST', wall)).json()).toEqual(code);
+    expect((await wifi('PUT', host, { ...enable, revision: 2, showOnWall: false })).status).toBe(200);
+    expect((await wifi('POST', wall)).status).toBe(404);
+    const hidden = await fetch(photos, { headers: { 'If-None-Match': live.headers.get('etag')! } });
+    expect(hidden.status).toBe(200);
+    expect((await hidden.json() as PhotoLibrary).party?.wifiRevision).toBeUndefined();
+    expect((await wifi('PUT', host, { revision: 3, action: 'forget' })).status).toBe(200);
+    expect((await wifi('POST', host)).status).toBe(404);
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
   }
 });

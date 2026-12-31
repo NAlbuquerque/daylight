@@ -66,3 +66,27 @@ it('rechecks a reused tab, drops previous selections and shares only after confi
     vi.unstubAllGlobals();
   }
 });
+
+it('shows shortcut guidance for a verified party and remembers dismissal without saving the link', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ theme: 'nye-2027' })));
+  const original = location.href;
+  const node = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(node);
+  const key = 'daylight.hideShortcut.party';
+  try {
+    history.replaceState(null, '', '/?view=upload&party=1#party-example');
+    await act(async () => root.render(<UploadPage />));
+    expect(node.querySelector('.home-screen-prompt summary')?.textContent).toContain('Add to Home Screen');
+    expect(node.querySelector('.home-screen-prompt')?.textContent).toContain('expires');
+    await act(async () => node.querySelector<HTMLButtonElement>('[aria-label="Dismiss Home Screen suggestion"]')!.click());
+    expect(node.querySelector('.home-screen-prompt')).toBeNull();
+    expect(localStorage.getItem(key)).toBe('1');
+  } finally {
+    await act(async () => root.unmount());
+    node.remove();
+    localStorage.removeItem(key);
+    history.replaceState(null, '', original);
+    vi.unstubAllGlobals();
+  }
+});

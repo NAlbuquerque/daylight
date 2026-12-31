@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { Zip, ZipPassThrough } from 'fflate';
-import { awards, defaultPartyTheme, isPartyTheme, type PartyThemeId, type PartyPhoto } from '../src/domain/photos.ts';
+import { awards, defaultPartyTheme, isPartyTheme, type PartyThemeId, type PartyAlbumSummary, type PartyPhoto } from '../src/domain/photos.ts';
 
 export function openParty(db: DatabaseSync) {
   db.exec(`
@@ -18,27 +18,82 @@ export function openParty(db: DatabaseSync) {
   if (!db.prepare('PRAGMA table_info(party_photos)').all().some(column => column.name === 'message')) {
     db.exec("ALTER TABLE party_photos ADD COLUMN message TEXT NOT NULL DEFAULT ''");
   }
-  const list = db.prepare(`SELECT id, party_photos.rowid AS entry, message
-    FROM party_photos JOIN photos USING(id) WHERE removed = 0 ORDER BY entry`);
-  const available = db.prepare('SELECT 1 FROM party_photos JOIN photos USING(id) WHERE removed = 0 LIMIT 1');
-  const insert = db.prepare('INSERT INTO party_photos VALUES (?, ?)');
-  const vote = db.prepare(`INSERT OR REPLACE INTO party_votes
-    SELECT ?, ?, party_photos.rowid FROM party_photos JOIN photos USING(id)
-    WHERE party_photos.rowid = ? AND removed = 0`);
-  const tally = db.prepare(`SELECT category, entry, COUNT(*) AS votes FROM party_votes
-    GROUP BY category, entry ORDER BY votes DESC, entry`);
+  // Older releases kept one set of entries, even after the party ended.
+  // Preserve that album with its original vote numbers. A missing start time
+  // means it had already ended when the database was upgraded.
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='party_albums'").get()) {
+    db.exec('BEGIN');
+    try {
+      db.exec(`
+        CREATE TABLE party_albums (
+          album INTEGER PRIMARY KEY, started INTEGER NOT NULL, theme TEXT NOT NULL, live INTEGER NOT NULL
+        );
+        CREATE UNIQUE INDEX party_one_live ON party_albums(live) WHERE live = 1;
+        CREATE TABLE party_entries (
+          album INTEGER NOT NULL REFERENCES party_albums, entry INTEGER NOT NULL,
+          id TEXT UNIQUE NOT NULL REFERENCES photos(id), message TEXT NOT NULL,
+          PRIMARY KEY (album, entry)
+        );
+        CREATE TABLE party_ballots (
+          album INTEGER NOT NULL, voter TEXT NOT NULL, category TEXT NOT NULL, entry INTEGER NOT NULL,
+          PRIMARY KEY (album, voter, category),
+          FOREIGN KEY (album, entry) REFERENCES party_entries(album, entry)
+        );
+        INSERT INTO party_albums SELECT 1, started, theme, 1 FROM photo_party;
+        INSERT INTO party_albums SELECT 1, 0, 'nye-2027', 0
+          WHERE NOT EXISTS (SELECT 1 FROM party_albums) AND EXISTS (SELECT 1 FROM party_photos);
+        INSERT INTO party_entries SELECT 1, rowid, id, message FROM party_photos;
+        INSERT INTO party_ballots SELECT 1, voter, category, entry FROM party_votes
+          WHERE entry IN (SELECT entry FROM party_entries);
+        DELETE FROM party_votes;
+        DELETE FROM party_photos;
+        DELETE FROM photo_party;
+        COMMIT;
+      `);
+    } catch (error) {
+      if (db.isTransaction) db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  if (!db.prepare('PRAGMA table_info(party_albums)').all().some(column => column.name === 'share_key')) {
+    db.exec('ALTER TABLE party_albums ADD COLUMN share_key TEXT');
+  }
+  const list = db.prepare(`SELECT id, entry, message FROM party_entries JOIN photos USING(id)
+    WHERE album = ? AND removed = 0 ORDER BY entry`);
+  const summaries = db.prepare(`SELECT album, started, theme, live, share_key, COUNT(photos.id) AS total
+    FROM party_albums LEFT JOIN party_entries USING(album) LEFT JOIN photos ON photos.id = party_entries.id AND removed = 0
+    GROUP BY album HAVING live = 1 OR total > 0 OR share_key IS NOT NULL ORDER BY album DESC`);
+  const insert = db.prepare(`INSERT INTO party_entries (album, entry, id, message)
+    SELECT ?, COALESCE(MAX(entry), 0) + 1, ?, ? FROM party_entries WHERE album = ?`);
+  const vote = db.prepare(`INSERT OR REPLACE INTO party_ballots
+    SELECT album, ?, ?, entry FROM party_entries JOIN photos USING(id)
+    WHERE album = ? AND entry = ? AND removed = 0`);
+  const tally = db.prepare(`SELECT category, entry, COUNT(*) AS votes FROM party_ballots
+    WHERE album = ? GROUP BY category, entry ORDER BY votes DESC, entry`);
   const image = db.prepare('SELECT jpeg FROM photos WHERE id = ? AND removed = 0');
-  const saved = db.prepare('SELECT started, theme FROM photo_party').get();
+  const shared = db.prepare('SELECT album, theme, started, live FROM party_albums WHERE share_key = ? OR (album = ? AND share_key IS NOT NULL)');
+  const sharedPhoto = db.prepare(`SELECT jpeg FROM party_entries JOIN photos USING(id)
+    WHERE album = ? AND id = ? AND removed = 0`);
+  const saved = db.prepare('SELECT * FROM party_albums WHERE live = 1').get();
+  let active = Number(saved?.album ?? 0);
   let started = Number(saved?.started ?? 0);
   let theme = isPartyTheme(saved?.theme) ? saved.theme : defaultPartyTheme;
   const newKey = () => 'party-' + randomBytes(18).toString('base64url');
   let key = newKey();
 
-  function snapshots(): PartyPhoto[] {
-    const photos = list.all().map(row => ({
+  function albums(): PartyAlbumSummary[] {
+    return summaries.all().map(row => ({
+      id: Number(row.album), started: Number(row.started), live: !!row.live, count: Number(row.total),
+      ...(typeof row.share_key === 'string' && { shareKey: row.share_key }),
+      theme: isPartyTheme(row.theme) ? row.theme : defaultPartyTheme,
+    }));
+  }
+
+  function snapshots(id: number): PartyPhoto[] {
+    const photos = list.all(id).map(row => ({
       id: String(row.id), number: Number(row.entry), message: String(row.message), awards: [] as string[],
     }));
-    const results = tally.all();
+    const results = tally.all(id);
     for (const category of awards) {
       const leader = results.find(row => row.category === category && photos.some(photo => photo.number === row.entry));
       photos.find(photo => photo.number === leader?.entry)?.awards.push(category);
@@ -73,33 +128,39 @@ export function openParty(db: DatabaseSync) {
 
   return {
     start(selected: PartyThemeId) {
-      if (started) return;
+      if (active) return;
       const now = Date.now();
-      db.exec('BEGIN');
-      try {
-        db.exec('DELETE FROM party_votes; DELETE FROM party_photos');
-        db.prepare('INSERT INTO photo_party (started, theme) VALUES (?, ?)').run(now, selected);
-        db.exec('COMMIT');
-        theme = selected;
-        started = now;
-      } catch (error) {
-        db.exec('ROLLBACK');
-        throw error;
-      }
+      const result = db.prepare('INSERT INTO party_albums (started, theme, live) VALUES (?, ?, 1)').run(now, selected);
+      active = Number(result.lastInsertRowid);
+      theme = selected;
+      started = now;
     },
     end() {
-      db.exec('DELETE FROM photo_party');
-      started = 0;
+      db.prepare('UPDATE party_albums SET live = 0 WHERE album = ?').run(active);
+      active = 0;
       key = newKey();
     },
     currentTheme: () => theme,
-    accepts: (token: unknown) => !!started && token === key,
-    add: (id: string, message: string) => insert.run(id, message),
+    accepts: (token: unknown) => !!active && token === key,
+    add: (id: string, message: string) => insert.run(active, id, message, active),
     vote(voter: string, category: string, number: number) {
       if (!/^[0-9a-f]{32}$/.test(voter) || !awards.some(name => name === category) || !Number.isSafeInteger(number)) return false;
-      return !!vote.run(voter, category, number).changes;
+      return !!vote.run(voter, category, active, number).changes;
     },
-    wall: () => started ? { started, theme, key, photos: snapshots() } : undefined,
-    snapshots, album, hasAlbum: () => !!available.get(),
+    wall: () => active ? { started, theme, key, photos: snapshots(active) } : undefined,
+    setSharing(id: number, enabled: boolean) {
+      if (enabled) {
+        const token = 'album-' + randomBytes(24).toString('base64url');
+        return !!db.prepare('UPDATE party_albums SET share_key = COALESCE(share_key, ?) WHERE album = ?').run(token, id).changes;
+      }
+      return !!db.prepare('UPDATE party_albums SET share_key = NULL WHERE album = ?').run(id).changes;
+    },
+    shared(token: unknown) {
+      if (typeof token !== 'string' || !token) return;
+      const row = shared.get(token, token === key ? active : 0);
+      if (row && isPartyTheme(row.theme)) return { id: Number(row.album), theme: row.theme, started: Number(row.started), live: !!row.live };
+    },
+    sharedPhoto: (album: number, id: string) => sharedPhoto.get(album, id)?.jpeg,
+    snapshots, album, albums,
   };
 }

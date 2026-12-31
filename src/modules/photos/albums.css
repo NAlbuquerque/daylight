@@ -1,0 +1,86 @@
+.background-party, .party-albums {
+  margin: 0 0 20px;
+  padding: 16px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  min-width: 0;
+}
+.background-party, .album-actions, .album-actions a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.party-albums summary { font-weight: 700; cursor: pointer; padding: 12px 0; }
+.party-albums .ui-select, .party-albums .ui-field { width: 100%; max-width: 100%; }
+.party-albums .ui-select { margin-top: 12px; }
+.party-albums label, .party-albums small { display: grid; gap: 8px; }
+.party-albums .album-actions { margin: 14px 0; justify-content: center; }
+.album-actions a { color: var(--accent); min-height: 48px; }
+.party-album-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.party-album-grid button {
+  position: relative;
+  color: inherit;
+  background: var(--surface-muted);
+  border: 0;
+  border-radius: 10px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  cursor: pointer;
+  padding: 0;
+}
+.party-album-grid button:focus-visible { outline: 3px solid var(--accent); }
+.party-album-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.party-album-grid span:last-child {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  background: #000c;
+  color: white;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+dialog.party-slides[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  background: #080708;
+  color: #fff6df;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  text-align: center;
+}
+.album-frame { min-height: 0; display: grid; place-items: center; grid-template-rows: minmax(0, 1fr); }
+.album-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.party-slides p { margin: 12px 16px 0; overflow-wrap: anywhere; }
+.party-slides .ui-button { --button-size: 54px; padding: 0; min-height: 54px; }
+.party-upload .party-albums { margin: 0; padding: 8px 0; border: none; background: transparent; }
+.party-upload .party-albums h2 { font: 24px Georgia, serif; color: var(--gold); }
+.party-upload details + details { margin-top: 0; border-top: none; }
+.guest-actions { justify-content: center; margin-top: 20px; }
+.guest-actions .ui-button { flex: 1 1 125px; padding: 6px 10px; }
+dialog.guest-live[open] {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  background: #0c0a0b;
+}
+.guest-live .party-wall {
+  padding-block: max(4dvh, env(safe-area-inset-top)) max(2dvh, env(safe-area-inset-bottom));
+  font-size: clamp(13px, 3.6vw, 2dvh);
+}
+.guest-live .party-wall footer { font-size: max(14px, .85em); }
+.guest-live .party-wall footer .ui-button { border-color: currentColor; }
+.guest-live .party-feature { overflow: hidden; }
+.guest-live .party-feature > span, .guest-live figure > span { display: grid; height: 100%; place-items: center; }
+.guest-live figure > span { color: #1b1510; }

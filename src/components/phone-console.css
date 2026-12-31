@@ -145,7 +145,7 @@
 .phone-console-details dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 .phone-console-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .phone-console-actions > p { flex-basis: 100%; }
-.phone-console :is(.server-setup, .activity-list) { padding: 0; }
+.phone-console .admin-settings { padding: 0 16px 16px; }
 .phone-console-error { color: var(--orange); }
 
 .phone-wall-video { display: grid; gap: 0.5rem; }

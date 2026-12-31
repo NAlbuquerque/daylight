@@ -9,16 +9,24 @@ import { partyThemes } from './party';
 import { Button, Select } from '../../ui/Controls';
 import { useWallPageActive } from '../../lib/wallPageActivity';
 import type { usePhotos } from './usePhotos';
+import { PartyAlbums } from './PartyAlbums';
 import { PhotoUpload } from './PhotoUpload';
 import './photos.css';
 
-type Props = ReturnType<typeof usePhotos> & { addresses?: string[]; onPreview: (theme: PartyThemeId) => void; partySetup: string; onParty?: (theme: PartyThemeId) => void };
+type Props = ReturnType<typeof usePhotos> & {
+  addresses?: string[];
+  onPreview: (theme: PartyThemeId) => void;
+  partySetup: string;
+  onParty?: (theme: PartyThemeId) => void;
+  onResume: () => void;
+  onEnd: () => void;
+};
 
 export function Photos(props: Props) {
   return useWallPageActive() ? <Gallery {...props} /> : null;
 }
 
-function Gallery({ addresses, onParty, onPreview, partySetup, library, pending, error, setRemoved }: Props) {
+function Gallery({ addresses, onParty, onResume, onEnd, onPreview, partySetup, library, pending, error, setRemoved }: Props) {
   const [removed, showRemoved] = useState(false);
   const [selected, select] = useState<string>();
   const [failure, setFailure] = useState('');
@@ -36,7 +44,10 @@ function Gallery({ addresses, onParty, onPreview, partySetup, library, pending, 
   return <section className="photos-app">
     <header>
       <h1>{removed ? 'Removed photos' : 'Photos'}</h1>
-      {!removed && <Button variant="primary" onClick={() => start.current?.showModal()}>
+      {!removed && library?.party && <Button variant="primary" disabled={pending} onClick={onResume}>
+        <PartyPopper /> Resume party
+      </Button>}
+      {!removed && !library?.party && <Button variant="primary" onClick={() => start.current?.showModal()}>
         <PartyPopper /> Party Mode
       </Button>}
       {removed ? <Button onClick={() => showRemoved(false)}><ArrowLeft /> Photos</Button>
@@ -44,6 +55,11 @@ function Gallery({ addresses, onParty, onPreview, partySetup, library, pending, 
           <Trash2 size={20} /> Removed
         </Button>}
     </header>
+    {!removed && library?.party && <div className="background-party">
+      <span>{partyThemes[library.party.theme].label} · Uploads and voting are open</span>
+      <Button disabled={pending} onClick={onEnd}>End party</Button>
+    </div>}
+    {!removed && library?.albums && <PartyAlbums albums={library.albums} livePhotos={library.party?.photos} />}
     <DialogPanel ref={start} className="party-start" aria-label="Party Mode">
       <h2>Party Mode</h2>
       <label className="party-theme">Theme
@@ -54,13 +70,12 @@ function Gallery({ addresses, onParty, onPreview, partySetup, library, pending, 
         </Select>
       </label>
       <p>{partyThemes[theme].description}</p>
-      <p>Only photos sent through the party code appear on the wall. Photos and messages go live immediately. Use your edit PIN to end the party.</p>
+      <p>Only photos sent through the party code appear on the wall. Photos and messages go live immediately. Use your edit PIN to run the party in the background or end it.</p>
       {!onParty && <p>{partySetup}</p>}
-      {onParty && library?.hasPartyAlbum && !library.party && <p><strong>Save the previous album first.</strong> Starting a new party replaces the ZIP, guestbook and votes. The pictures stay in Photos.</p>}
       <Button onClick={() => start.current?.close()}>Cancel</Button>
       <Button variant={onParty ? 'secondary' : 'primary'} onClick={() => { start.current?.close(); onPreview(theme); }}>Preview party</Button>
       {onParty && <Button variant="primary" disabled={pending || !library} onClick={() => { start.current?.close(); onParty(theme); }}>
-        {library?.party ? 'Resume party' : 'Start party'}
+        Start party
       </Button>}
     </DialogPanel>
     {(failure || error) && <p role="alert">{failure || error}</p>}

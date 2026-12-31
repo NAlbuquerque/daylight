@@ -72,5 +72,5 @@ export function usePhotos(interval?: number) {
     }
   }
 
-  return { library, error, pending, setRemoved, changeParty };
+  return { library, error, pending, setRemoved, changeParty, refresh: () => setRevision(value => value + 1) };
 }
