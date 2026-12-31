@@ -1,3 +1,4 @@
+import { usePartyUpload } from './usePartyUpload';
 import { PartyStandings } from './PartyStandings';
 import { WifiCodeButton } from '../../components/GuestWifi';
 import { AlbumPhoto } from './AlbumPhoto';
@@ -20,24 +21,17 @@ const samples: PartyPhoto[] = [coast, mountains, flowers].map((id, index) => ({
 
 type WallPhoto = Omit<PartyPhoto, 'message'> & { message?: string };
 
-function Booth({ photos, elapsed, paused, preview, token }: {
+function Booth({ photos, elapsed, paused, preview, token, firstPhoto }: {
+  firstPhoto?: string;
   preview: boolean; photos: WallPhoto[]; elapsed: number; paused: boolean; token?: string;
 }) {
-  const [previous, setPrevious] = useState(photos);
-  const [queue, setQueue] = useState<string[]>([]);
-  if (previous !== photos) {
-    setPrevious(photos);
-    const known = new Set(previous.map(photo => photo.id));
-    const active = new Set(photos.map(photo => photo.id));
-    const added = photos.filter(photo => !known.has(photo.id)).map(photo => photo.id);
-    setQueue([...queue.filter(id => active.has(id)), ...added]);
-  }
-  const featured = paused ? undefined : queue[0];
-  useEffect(() => {
-    if (!featured) return;
-    const timer = setTimeout(() => setQueue(items => items.slice(1)), 6000);
-    return () => clearTimeout(timer);
-  }, [featured]);
+  const featured = usePartyUpload(photos, paused ? 'paused' : 'playing');
+  const [offset] = useState(() => {
+    if (!firstPhoto) return 0;
+    // The last print in the stack is the one facing the viewer.
+    const index = photos.findIndex(photo => photo.id === firstPhoto);
+    return index < 0 ? 0 : index + photos.length - Math.min(2, photos.length - 1);
+  });
   if (paused) return null;
   const current = photos.find(photo => photo.id === featured);
   if (current) return <div className="party-feature" key={featured}>
@@ -51,7 +45,7 @@ function Booth({ photos, elapsed, paused, preview, token }: {
     <strong>First shot of the night?</strong>
     <span>{token ? 'New photos will appear here.' : 'Scan below to start the photo wall.'}</span>
   </div>;
-  const start = Math.floor(elapsed / 9000);
+  const start = offset + Math.floor(elapsed / 9000);
   const front = photos[(start + Math.min(2, photos.length - 1)) % photos.length];
   const caption = front.awards.length ? '★ ' + front.awards.join(' · ') : front.message;
   return <div className="party-prints">
@@ -70,6 +64,7 @@ function Booth({ photos, elapsed, paused, preview, token }: {
 
 type Props = {
   previewTheme?: PartyThemeId;
+  firstPhoto?: string;
   library?: PhotoLibrary;
   timeZone: string;
   addresses?: string[];
@@ -80,7 +75,7 @@ type Props = {
   onEnd: () => void;
 };
 
-export function PartyWall({ guest, previewTheme, library, timeZone, addresses, error, pending, onBackground, onEnd }: Props) {
+export function PartyWall({ guest, previewTheme, firstPhoto, library, timeZone, addresses, error, pending, onBackground, onEnd }: Props) {
   const [now, setNow] = useState(Date.now);
   const [showStandings, setShowStandings] = useState(false);
   const [opened] = useState(Date.now);
@@ -113,7 +108,8 @@ export function PartyWall({ guest, previewTheme, library, timeZone, addresses, e
         <h1>{standings ? 'Live standings' : countdown ? clock.seconds : theme.title}</h1>
         {clock?.phase === 'party' && <div className="party-time">{clock.time}</div>}
       </header>
-      <Booth token={guest?.token} preview={preview} photos={party.photos} elapsed={elapsed} paused={countdown || toast || standings} />
+      <Booth token={guest?.token} preview={preview} photos={party.photos} firstPhoto={firstPhoto}
+        elapsed={firstPhoto ? Math.max(0, now - opened) : elapsed} paused={countdown || toast || standings} />
       {toast && <Confetti />}
       {!countdown && !toast && <>
         {standings ? <PartyStandings photos={party.photos} preview={preview} /> : <section className="party-challenge">

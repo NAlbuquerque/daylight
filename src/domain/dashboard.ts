@@ -1,13 +1,13 @@
 import { isScreenSaverSettings, type ScreenSaverSettings } from './screenSaver.ts';
 import { isWallAppearance, type WallAppearance } from './wallAppearance.ts';
-import { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
+import { moduleCatalog, moduleIds, moduleSizes, sizesForModule, type ModuleId, type ModuleSize } from './moduleCatalog.ts';
 import { defaultTodaySettings, isTodaySettings, type TodaySettings } from '../modules/today/settings.ts';
 import { defaultBoardMessage, isBoardSettings, upgradeBoardFinishes, type BoardSettings } from '../modules/letter-board/message.ts';
 import { isHomeSettings, type HomeSettings } from '../modules/home/settings.ts';
 import { isLibrary, type Library } from '../modules/sonos/library.ts';
 import type { SonosLayout } from '../modules/sonos/types.ts';
 
-export { moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize };
+export { moduleCatalog, moduleIds, moduleSizes, sizesForModule, type ModuleId, type ModuleSize };
 
 export interface DashboardModule {
   id: ModuleId;
@@ -73,7 +73,7 @@ export function isDashboardConfiguration(value: unknown): value is DashboardConf
   for (const module of value.modules) {
     if (!record(module) || typeof module.id !== 'string' || !remaining.delete(module.id)
       || typeof module.enabled !== 'boolean'
-      || !moduleSizes.some((size) => size === module.size)) return false;
+      || !sizesForModule(module.id as ModuleId).some((size) => size === module.size)) return false;
   }
   return isRegionalPreferences(value.regionalPreferences)
     && (value.wallAppearance === undefined || isWallAppearance(value.wallAppearance))
@@ -95,7 +95,9 @@ export function isRegionalPreferences(value: unknown): value is RegionalPreferen
 export function readDashboardConfiguration(value: unknown): DashboardConfiguration | null {
   if (isDashboardConfiguration(value)) return value;
   if (!record(value) || !Array.isArray(value.modules)) return null;
-  let modules = value.modules;
+  let modules = value.modules.map(module => record(module) && module.id === 'photos'
+    && (module.size === 'small' || module.size === 'medium')
+    ? { ...module, size: moduleCatalog.photos.defaultSize } : module);
   if (!modules.some((module: unknown) => record(module) && module.id === 'time-weather')) {
     modules = [...modules, { id: 'time-weather', enabled: false, size: moduleCatalog['time-weather'].defaultSize }];
   }

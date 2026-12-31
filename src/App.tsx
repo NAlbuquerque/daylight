@@ -2,7 +2,7 @@ import { PartyWall } from './modules/photos/PartyWall';
 import { WallNotifications } from './components/WallNotifications';
 import { Photos } from './modules/photos/Photos';
 import { usePhotos } from './modules/photos/usePhotos';
-import { photosEndpoint, type PartyThemeId } from './domain/photos';
+import type { PartyThemeId } from './domain/photos';
 import { boardSelection, screenSaverPhotoUrl } from './domain/screenSaver';
 import { WallScreenSaver } from './components/WallScreenSaver';
 import { initialRetryMs } from './lib/useInitialRetry';
@@ -129,6 +129,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const frontDoor = useFrontDoor(!mockWall, mockDeliveryAt);
   const applied = saved?.configuration ?? cached;
   const [party, setParty] = useState<boolean | PartyThemeId>(() => onWall && !mockWall && localStorage.getItem('daylight.party') === 'on');
+  const [firstPartyPhoto, setFirstPartyPhoto] = useState<string>();
   const screenSaver = party ? undefined : applied.screenSaver;
   const durationMs = typeof screenSaver?.notificationSeconds === 'number' ? screenSaver.notificationSeconds * 1000 : undefined;
   const deliveryNotice = frontDoor.status.delivery?.notice;
@@ -154,9 +155,10 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const [choosingWallpaper, setChoosingWallpaper] = useState(false);
   const wallpaper = applied.wallAppearance?.wallpaper;
   const photosActive = wallVisible && wallApp === 'photos';
-  const showPhotos = dashboardActive && (wallpaper || configuration.modules.some(({ id, enabled }) => id === 'photos' && enabled));
-  const photos = usePhotos(party === true ? 2000 : photosActive ? 3000 : showPhotos || (wallVisible && choosingWallpaper) ? 30000 : undefined);
-  const latestPhoto = photos.library?.photos.at(-1);
+  const showPhotos = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'photos' && enabled);
+  const photos = usePhotos(party === true ? 2000 : photosActive ? 3000 : showPhotos ? 'dashboard'
+    : (dashboardActive && wallpaper) || (wallVisible && choosingWallpaper) ? 30000 : undefined);
+  const liveParty = photos.library?.party;
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
   const calendarActive = settingsOpen || (!!saved && (notificationsVisible || screenSaver?.style === 'clock'));
@@ -422,16 +424,17 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
     showParty(theme !== false);
   }
 
-  function showParty(visible: boolean) {
+  function showParty(visible: boolean, photoId?: string) {
     if (visible) localStorage.setItem('daylight.party', 'on');
     else localStorage.removeItem('daylight.party');
+    setFirstPartyPhoto(photoId);
     setParty(visible);
     setWallApp('photos');
   }
 
   if (party) return <>
     <AdminUnlockDialog prompt={prompt} touch />
-    <PartyWall previewTheme={party === true ? undefined : party} library={photos.library} addresses={phoneAddresses} error={photos.error}
+    <PartyWall previewTheme={party === true ? undefined : party} firstPhoto={firstPartyPhoto} library={photos.library} addresses={phoneAddresses} error={photos.error}
       timeZone={applied.regionalPreferences.timeZone} pending={photos.pending}
       onBackground={() => admin.authorize(() => showParty(false), true)}
       onEnd={() => party !== true ? setParty(false) : admin.authorize(() => void changeParty(false), true)} />
@@ -439,7 +442,9 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
 
   const dashboard = (
     <Dashboard prepareBriefing={dashboardActive && !mockWall && !draft && !settingsOpen} weather={weather} home={homeSnapshot} homeControls={home} frontDoor={frontDoor} thermostatHistory={thermostatHistory}
-      photo={latestPhoto ? photosEndpoint + '/' + latestPhoto : photos.library || photos.error ? undefined : null} onOpenPhotos={() => switchWallApp('photos')}
+      photos={{ ids: photos.library?.photos, failed: !!photos.error,
+        party: liveParty && { theme: liveParty.theme, started: liveParty.started, photos: liveParty.photos } }}
+      onOpenPhotos={photoId => liveParty && !photos.error ? showParty(true, photoId) : switchWallApp('photos')}
       onOpenHome={() => switchWallApp('home')}
       sonos={sonosConfig === 'loading' ? undefined : sonosConfig === 'enabled' ? sonos.dashboard : { status: sonosConfig }}
       sonosControls={sonosEnabled ? sonos : undefined}

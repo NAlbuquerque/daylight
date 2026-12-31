@@ -53,7 +53,7 @@ export function createMockWallFetch(scenarios: WallScenarios, origin: string, fo
       { id: 'agenda', enabled: true, size: 'tall' },
       { id: 'home', enabled: true, size: 'medium' },
       { id: 'countdown', enabled: true, size: 'medium' },
-      { id: 'photos', enabled: false, size: 'medium' },
+      { id: 'photos', enabled: false, size: 'tall' },
       { id: 'word', enabled: false, size: 'medium' },
     ] },
   };

@@ -10,9 +10,13 @@ export const moduleCatalog = {
   sonos: { label: 'Sonos', defaultSize: 'medium' },
   'time-weather': { label: 'Time & Weather', defaultSize: 'wide' },
   meals: { label: 'Meals', defaultSize: 'wide' },
-  photos: { label: 'Photos', defaultSize: 'medium' },
+  photos: { label: 'Photos', defaultSize: 'tall' },
   word: { label: 'Word of the Day', defaultSize: 'medium' },
 } as const satisfies Record<string, { label: string; defaultSize: ModuleSize }>;
 
 export type ModuleId = keyof typeof moduleCatalog;
 export const moduleIds = Object.keys(moduleCatalog) as ModuleId[];
+
+export function sizesForModule(id: ModuleId): readonly ModuleSize[] {
+  return id === 'photos' ? ['tall', 'wide'] : moduleSizes;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { photosEndpoint, type PartyThemeId, type PhotoLibrary } from '../../domain/photos';
 
-export function usePhotos(interval?: number) {
+export function usePhotos(interval?: number | 'dashboard') {
   const [library, setLibrary] = useState<PhotoLibrary>();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -12,6 +12,7 @@ export function usePhotos(interval?: number) {
     const controller = new AbortController();
     let timer: number;
     let tag: string | null = null;
+    let live = false;
     async function refresh() {
       try {
         const response = await fetch(photosEndpoint, {
@@ -20,10 +21,16 @@ export function usePhotos(interval?: number) {
         });
         if (controller.signal.aborted) return;
         if (response.status !== 304) {
+          if (response.status === 401 || response.status === 403) {
+            setLibrary(undefined);
+            tag = null;
+            live = false;
+          }
           if (!response.ok) throw new Error();
           const data: PhotoLibrary = await response.json();
           if (controller.signal.aborted) return;
           tag = response.headers.get('ETag');
+          live = !!data.party;
           setLibrary(data);
         }
         setError('');
@@ -31,7 +38,8 @@ export function usePhotos(interval?: number) {
         if (controller.signal.aborted) return;
         setError('Can’t refresh Photos. Retrying…');
       }
-      timer = window.setTimeout(refresh, interval);
+      const delay = interval === 'dashboard' ? (live ? 2000 : 30000) : interval;
+      timer = window.setTimeout(refresh, delay);
     }
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };

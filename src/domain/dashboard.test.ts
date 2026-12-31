@@ -76,8 +76,15 @@ describe('dashboard layout', () => {
   it('adds Photos without changing saved modules or settings', () => {
     const modules = defaultConfiguration.modules.filter(({ id }) => id !== 'photos').reverse();
     expect(readDashboardConfiguration({ ...defaultConfiguration, modules })).toEqual({
-      ...defaultConfiguration, modules: [...modules, { id: 'photos', enabled: false, size: 'medium' }],
+      ...defaultConfiguration, modules: [...modules, { id: 'photos', enabled: false, size: 'tall' }],
     });
+  });
+
+  it.each(['small', 'medium', 'tall', 'wide'])('keeps the placement of a saved %s Photos card', size => {
+    const modules = [...defaultConfiguration.modules].reverse().map(module =>
+      module.id === 'photos' ? { ...module, enabled: true, size } : module);
+    expect(readDashboardConfiguration({ ...defaultConfiguration, modules })?.modules).toEqual(
+      modules.map(module => module.id === 'photos' ? { ...module, size: size === 'wide' ? 'wide' : 'tall' } : module));
   });
 
   it('adds Meals hidden and wide while preserving saved calendar settings and order', () => {

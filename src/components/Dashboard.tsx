@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom';
 import {
   moduleCatalog,
+  sizesForModule,
   moveModuleTo,
   type DashboardConfiguration,
   type DashboardModule,
@@ -21,7 +22,7 @@ import {
 } from '../domain/dashboard';
 import type { TravelEstimate } from '../modules/today/travel';
 import type { CalendarSnapshot } from '../modules/today/events';
-import { DashboardModuleView } from './DashboardModuleView';
+import { DashboardModuleView, type DashboardModuleData } from './DashboardModuleView';
 import { ModuleGrid, ModuleSlot } from './ModuleLayout';
 import type { WeatherData } from '../modules/weather/forecast';
 
@@ -31,8 +32,8 @@ interface Props {
   configuration: DashboardConfiguration;
   calendar?: CalendarSnapshot;
   countdown?: CalendarSnapshot;
-  photo?: string | null;
-  onOpenPhotos?: () => void;
+  photos?: DashboardModuleData['photos'];
+  onOpenPhotos?: (photoId?: string) => void;
   meals?: MealPlan;
   home?: HomeSnapshot;
   thermostatHistory?: ThermostatHistory | null;
@@ -69,7 +70,7 @@ function arrangeSize(size: ModuleSize) {
   return size === 'small' ? 'medium' : size;
 }
 
-export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, frontDoor, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
+export function Dashboard({ prepareBriefing, configuration, photos, onOpenPhotos, meals, calendar, countdown, travel, weather, home, thermostatHistory, homeControls, frontDoor, onOpenHome, onChange, onOpenWeather, onOpenCalendar, onOpenSonos, sonos, sonosControls, layoutLocked, status, onArrangeChange, renderTrayActions, wall, arrangeHoldMs = defaultArrangeHoldMs, overlayHost }: Props) {
   const active = useWallPageActive();
   const devices = useDashboardSnapshot(home, 30 * 60_000);
   const playback = useDashboardSnapshot(sonos, 5 * 60_000);
@@ -365,7 +366,7 @@ export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos,
                   onOpenSonos={onOpenSonos}
                   sonosControls={playback !== sonos ? undefined : sonosControls}
                   data={module.id === 'weather' || module.id === 'time-weather' ? { weather }
-                    : module.id === 'photos' ? { photo }
+                    : module.id === 'photos' ? { photos }
                     : module.id === 'meals' ? { meals }
                     : module.id === 'sonos' ? { sonos: playback } : module.id === 'home' ? { home: devices, thermostatHistory }
                     : module.id === 'countdown' && countdown ? { agenda: countdown.data, refreshFailed: countdown.refreshFailed,
@@ -380,7 +381,7 @@ export function Dashboard({ prepareBriefing, configuration, photo, onOpenPhotos,
               {isArranging ? (
                 <Panel surface="overlay" className="module-actions">
                   <div className="module-size-group" role="group" aria-label={`${moduleCatalog[module.id].label} size`}>
-                    {arrangeSizes.map(({ size, label }) => (
+                    {arrangeSizes.filter(({ size }) => sizesForModule(module.id).includes(size)).map(({ size, label }) => (
                       <Button key={size} variant="secondary"
                         aria-pressed={arrangeSize(module.size) === size}
                         onClick={() => {

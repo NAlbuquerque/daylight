@@ -2,8 +2,8 @@ import '../modules/countdown/countdown.css';
 import { DailyWord } from '../modules/word/DailyWord';
 import type { Word } from '../modules/word/deck';
 import { Skeleton } from '../ui/Skeleton';
-import '../modules/photos/photos.css';
-import { CalendarDays, Cake, Ghost, Heart, Images, Sparkles, TreePine } from 'lucide-react';
+import { PhotosCard, type PhotosCardData } from '../modules/photos/PhotosCard';
+import { CalendarDays, Cake, Ghost, Heart, Sparkles, TreePine } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { HomeCard } from '../modules/home/HomeCard';
 import type { DoorControls, HomeControls, HomeSnapshot, ThermostatHistory } from '../modules/home/types';
@@ -43,7 +43,7 @@ export interface DashboardModuleData {
   calendars?: readonly CalendarInfo[];
   upcoming?: UpcomingData;
   week?: WeekAhead;
-  photo?: string | null;
+  photos?: PhotosCardData;
   meals?: MealPlan;
 }
 
@@ -139,7 +139,7 @@ function Countdown({ data, size, settings, preferences }: {
 export function DashboardModuleView({ id, size, preferences, data, moduleSettings, onOpenPhotos, onOpenHome, homeControls, frontDoor, onOpenWeather, onOpenCalendar, onOpenSonos, sonosControls }: {
   id: ModuleId;
   size: ModuleSize;
-  onOpenPhotos?: () => void;
+  onOpenPhotos?: (photoId?: string) => void;
   onOpenHome?: () => void;
   homeControls?: HomeControls;
   frontDoor?: Pick<DoorControls, 'status' | 'open'>;
@@ -163,11 +163,7 @@ export function DashboardModuleView({ id, size, preferences, data, moduleSetting
       settings={moduleSettings?.agenda ?? defaultTodaySettings} onOpen={onOpenCalendar} />;
     case 'home': return <HomeCard door={frontDoor} preferences={preferences} snapshot={data?.home} settings={moduleSettings?.home}
       controls={homeControls} onOpen={onOpenHome} thermostatHistory={data?.thermostatHistory} />;
-    case 'photos': return <Panel as="article" className="module photos-card">
-      {data?.photo === null ? <Skeleton label="Loading photos" /> : data?.photo ? <img src={data.photo} alt="" /> : <Images size={36} aria-hidden="true" />}
-      <h2>Photos</h2>
-      {onOpenPhotos && <Button className="ui-module-trigger" variant="quiet" aria-label="Open Photos" onClick={onOpenPhotos} />}
-    </Panel>;
+    case 'photos': return <PhotosCard data={data?.photos} onOpen={onOpenPhotos} />;
     case 'meals': return <MealsCard plan={data?.meals} size={size} locale={preferences.locale} />;
     case 'countdown': return <Countdown data={data} size={size} preferences={preferences} settings={moduleSettings?.agenda ?? defaultTodaySettings} />;
   }

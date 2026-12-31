@@ -1,4 +1,5 @@
 import { familyEvents } from './familyEvents';
+import mountains from '../assets/screen-saver/mountains.jpg';
 import coast from '../assets/screen-saver/coast.jpg';
 import { mealFixtures } from '../modules/meals/fixtures';
 import { Sonos } from '../modules/sonos/Sonos';
@@ -10,7 +11,7 @@ import { Workspace } from './Workspace';
 import { useState } from 'react';
 import { DashboardModuleView, type DashboardModuleData } from '../components/DashboardModuleView';
 import { ModuleGrid, ModuleSlot } from '../components/ModuleLayout';
-import { defaultConfiguration, moduleCatalog, moduleIds, moduleSizes, type ModuleId, type ModuleSize } from '../domain/dashboard';
+import { defaultConfiguration, moduleCatalog, moduleIds, sizesForModule, type ModuleId, type ModuleSize } from '../domain/dashboard';
 import { LetterBoard } from '../modules/letter-board/LetterBoard';
 import { defaultBoardMessage, type BoardSettings } from '../modules/letter-board/message';
 import type { CountdownEventType } from '../modules/countdown/eventTypes';
@@ -37,7 +38,14 @@ const fixtures: Record<ModuleId, Record<string, Fixture>> = {
     typical: { label: 'Illustrated', data: { word: 'flabbergasted' } },
     long: { label: 'Long word', data: { word: 'higgledy-piggledy' } },
   },
-  photos: { typical: { label: 'Latest photo', data: { photo: coast } }, empty: { label: 'Empty' } },
+  photos: {
+    typical: { label: 'Photo rotation', data: { photos: { ids: [coast, mountains], imageUrl: id => id } } },
+    waiting: { label: 'Party · Waiting for photos', data: { photos: { party: { started: 1, theme: 'nye-2027', photos: [] } } } },
+    party: { label: 'Party · Guest upload', data: { photos: { imageUrl: id => id, party: {
+      started: 1, theme: 'nye-2027', photos: [{ id: mountains, number: 18, message: 'The midnight crew!', awards: [] }],
+    } } } },
+    empty: { label: 'Empty', data: { photos: { ids: [] } } },
+  },
   meals: mealFixtures,
   clock: { typical: { ...typical, data: { clock: new Date('2026-12-06T07:42:00-05:00') } } },
   'time-weather': {
@@ -275,12 +283,12 @@ export function ModuleLab() {
         </section>}
         {moduleId ? (
         <div className="module-lab-previews" data-preview-width={previewWidth}>
-          {moduleSizes.map((size) => (
+          {sizesForModule(moduleId).map((size) => (
             <section key={size} aria-labelledby={`lab-${size}`}>
-              <h2 id={`lab-${size}`}>{sizeLabels[size]}</h2>
+              <h2 id={`lab-${size}`}>{moduleId === 'photos' && size === 'wide' ? 'Wide (2 rows)' : sizeLabels[size]}</h2>
               <div className="wall-preview module-lab-stage">
                 <ModuleGrid>
-                  <ModuleSlot size={size}>
+                  <ModuleSlot size={size} data-module-id={moduleId}>
                     <div className="module-content"><div>
                       <DashboardModuleView id={moduleId} size={size} preferences={regionalPreferences}
                         data={moduleId === 'sonos' ? { sonos: previewSonos } : data} moduleSettings={{ agenda: todaySettings, sonos: { layout: sonosLayout } }}

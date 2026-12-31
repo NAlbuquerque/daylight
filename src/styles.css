@@ -115,7 +115,8 @@
   .wall-preview.arranging .module-shell { transition: opacity 140ms ease; }
   .wall-preview.arranging .module-shell > .module-content { transition: scale 140ms ease; }
 }
-.wall-preview .size-tall {
+.wall-preview .size-tall,
+.wall-preview .size-wide[data-module-id="photos"] {
   --module-slot-height: calc(2 * var(--module-row-height) + var(--module-row-gap));
   grid-row: span 2;
 }

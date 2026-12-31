@@ -114,7 +114,7 @@
   [data-phase="toast"] .party-sky use:nth-of-type(even) { animation-delay: -1.4s; }
   .party-prints figure { transition: top .5s, left .5s, transform .5s; }
 }
-@keyframes party-fall { to { transform: translate(-5vw, 110dvh) rotate(760deg) rotateY(540deg); } }
+@keyframes party-fall { to { transform: translate(-5vw, var(--fall-distance, 110dvh)) rotate(760deg) rotateY(540deg); } }
 @keyframes party-bloom { from { transform: scale(.05); } 50% { opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .party-wall:has(.party-feature) :is(header, .party-challenge) { display: none; }
 .party-feature {
