@@ -2216,6 +2216,7 @@ it('rotates sourced stories with playback and distinguishes a peak from weeks at
 });
 
 it('allows names only within 50 ms and ranks five times by absolute error', () => {
+  vi.spyOn(gameEffects, 'celebrate').mockImplementation(() => undefined);
   const show = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   const storage = 'daylight.one-second.top-five';
