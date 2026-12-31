@@ -14,6 +14,14 @@ export function saveHistory(key: string, seen: Set<string>) {
   try { localStorage.setItem(key, JSON.stringify([...seen])); } catch { /* Keep playing in memory. */ }
 }
 
+export function shuffle<T>(order: T[]) {
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
 // Shuffle only unseen questions, keeping progress for topics that are temporarily off.
 export function startRotation(deck: Card[], history: Set<string>) {
   const seen = new Set(history);
@@ -22,10 +30,7 @@ export function startRotation(deck: Card[], history: Set<string>) {
     order = [...deck];
     for (const { question } of deck) seen.delete(question);
   }
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
+  shuffle(order);
   const previous = [...history].at(-1);
   if (order.length > 1 && order[0].question === previous) {
     [order[0], order[1]] = [order[1], order[0]];

@@ -9,6 +9,7 @@ import { DialogPanel, Panel } from '../ui/Panel';
 import { apps, isGame, type AppTray, type WallApp } from './useAppTray';
 import { WallPageActivity } from '../lib/wallPageActivity';
 import { GameGuide, type GameId } from './GameGuide';
+import { TriviaGame } from './Trivia';
 import { Boxing } from './Boxing';
 import { Plinko } from './Plinko';
 import { Shuffleboard } from './Shuffleboard';
@@ -173,6 +174,7 @@ export function WallApps({ admin, appClock = 'off', preferences, active, onSwitc
     'tic-tac-toe': <TicTacToe onHelp={() => setGuide('tic-tac-toe')} />,
     'four-in-a-row': <FourInARow onHelp={() => setGuide('four-in-a-row')} />,
     whiteboard: <Whiteboard admin={admin} />,
+    trivia: active === 'trivia' ? <TriviaGame /> : null,
     boxing: <Boxing onHelp={() => setGuide('boxing')} />,
     plinko: <Plinko onHelp={() => setGuide('plinko')} />,
     shuffleboard: <Shuffleboard onHelp={() => setGuide('shuffleboard')} />,
@@ -198,7 +200,7 @@ export function WallApps({ admin, appClock = 'off', preferences, active, onSwitc
             data-fade={transition !== 'instant' && appChange.previous ? (id === active ? 'incoming' : id === appChange.previous ? 'outgoing' : undefined) : undefined}
             onScroll={({ currentTarget }) => currentTarget.toggleAttribute('data-scrolled', currentTarget.scrollTop > 0)}
             inert={paused || id !== active}>
-            <WallPageActivity value={!paused && id === active && guide !== id && !(playing && gamesOpen)}>{pages[id]}</WallPageActivity>
+            <WallPageActivity value={!paused && id === active && guide !== id && !(playing && gamesOpen) && !(id === 'trivia' && (pickerOpen || keepDockOpen))}>{pages[id]}</WallPageActivity>
           </div>
         ))}
       </section>
@@ -275,7 +277,7 @@ export function WallApps({ admin, appClock = 'off', preferences, active, onSwitc
           <form method="dialog"><DialogCloseButton /></form>
         </header>
         <div className="wall-app-grid">
-          {trayApps.map(({ id, label, Icon }) => (
+          {trayApps.filter(({ id }) => id !== 'dashboard').map(({ id, label, Icon }) => (
             <Button key={id} variant="quiet"
               onClick={() => {
                 picker.current?.close();

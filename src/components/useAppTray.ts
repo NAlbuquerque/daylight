@@ -26,7 +26,7 @@ function loadPins(persist: boolean): WallApp[] {
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(pinsKey) ?? 'null');
       if (Array.isArray(saved) && saved.every((id) => defaultOrder.includes(id))) {
-        return defaultOrder.filter((id) => !isGame(id) && saved.includes(id));
+        return defaultOrder.filter((id) => !isGame(id) && (id === 'dashboard' || saved.includes(id)));
       }
     } catch { /* Storage is optional. */ }
   }
@@ -56,6 +56,7 @@ export function useAppTray(persist = true) {
   }
 
   function togglePin(id: WallApp) {
+    if (id === 'dashboard') return;
     savePins(pins.includes(id) ? pins.filter(pin => pin !== id) : [...pins, id]);
   }
 

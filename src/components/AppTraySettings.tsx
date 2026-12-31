@@ -47,7 +47,7 @@ export function AppTraySettings({ tray }: { tray: AppTray }) {
   return <div className="system-settings-rows tray-settings">
     <SettingChoices label="Position" value={tray.edge} options={trayPositions} onChange={tray.saveEdge} />
     <h4>Pinned apps</h4>
-    <p>Check an app to keep it in the tray. Unchecked apps appear while open. Drag a handle or focus it and press ↑ or ↓ to reorder.</p>
+    <p>Dashboard is always pinned. Check an app to keep it in the tray. Unchecked apps appear while open. Drag a handle or focus it and press ↑ or ↓ to reorder.</p>
     <div className="tray-settings-list" ref={list} onPointerMove={move}
       onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)}
       onLostPointerCapture={event => { if (event.target === event.currentTarget) finish(event, false); }}
@@ -73,7 +73,7 @@ export function AppTraySettings({ tray }: { tray: AppTray }) {
             <GripVertical size={22} aria-hidden="true" />
           </Button>
           <label>
-            <Input type="checkbox" checked={tray.pins.includes(id)} onChange={() => tray.togglePin(id)} />
+            <Input type="checkbox" disabled={id === 'dashboard'} checked={tray.pins.includes(id)} onChange={() => tray.togglePin(id)} />
             <Icon size={21} aria-hidden="true" />{label}
           </label>
         </div>;

@@ -83,7 +83,7 @@ export const guideTopics: readonly GuideTopic[] = [
   {
     id: 'app-tray-order',
     title: 'Customize the App Tray',
-    summary: 'Open Settings → App Tray. Check the apps to keep in the tray. Other apps appear while open. Drag a handle or focus it and press Up or Down to reorder. Games, Apps, and Settings stay at the end. Changes are saved on this browser. Reset to defaults restores the top position, original pins, and order.\nYou can also press and hold an app in the tray and drag it left or right, or focus it and press Alt + Left or Right.',
+    summary: 'Open Settings → App Tray. Dashboard stays pinned. Check the apps to keep in the tray. Other apps appear while open. Drag a handle or focus it and press Up or Down to reorder. Games, Apps, and Settings stay at the end. Changes are saved on this browser. Reset to defaults restores the top position, original pins, and order.\nYou can also press and hold an app in the tray and drag it left or right, or focus it and press Alt + Left or Right.',
   },
   {
     id: 'word',
@@ -119,6 +119,11 @@ export const guideTopics: readonly GuideTopic[] = [
     id: 'boxing',
     title: 'Box against Pulse',
     summary: 'Open Games → Boxing. Tap the ring or press Space to start. Swipe on either side for that glove. Up, sideways and down target high, mid and low. One finger throws a light punch, two a slower heavy punch. Swipe two up for an uppercut. In the middle third, swipe two fingers sideways to sway or down to duck hooks. Drag one finger from the middle to match the side and height of an attack. Green means covered. A block costs 2 health, a hit costs 10. Dodge for free and counter. Use Q/A/Z or P/L/M with Shift for heavy punches, arrows to dodge and Space + arrows to guard. Pulse steps back before combinations. Hit the gold opening for stars and 6 extra damage. Mix heights. Two blocked punches in a row turn your gloves amber and halve punch power. Rest briefly or dodge to recover. Land a punch to gain one Super notch. Lose one when Pulse blocks. At eight, swipe both sides up together or press Q and P, then keep punching until the gold line runs out. Charge clears on use, knockdowns and at the bell. Drop Pulse with a Super or heavy counter for a KO. Tap or press Space repeatedly to beat the ten-count. Three knockdowns in one round mean a TKO. After three 60-second rounds, total damage decides the match. Big hits draw cheers and camera flashes. Tap the speaker to mute the crowd, punches and round bells. Reduced motion turns off camera flashes.',
+  },
+  {
+    id: 'trivia',
+    title: 'Play Trivia',
+    summary: 'Open Games → Trivia and choose a category, Pop culture, or All topics. Tap one of three answers within 15 seconds to see the result right away. If time runs out, the answer appears automatically. Tap Next question or wait 8 seconds to advance automatically. Tap Topics to switch decks.',
   },
   {
     id: 'plinko',

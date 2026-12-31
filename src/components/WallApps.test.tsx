@@ -1043,8 +1043,8 @@ it('peeks at tomorrow while dragging and opens Weather only on a tap', () => {
   expect(onOpen).toHaveBeenCalledOnce();
 });
 
-it('lists all five games and launches Tic Tac Toe from Games without Pi access and ignores old game pins', () => {
-  localStorage.setItem('daylight.app-tray-pins', JSON.stringify(['dashboard', 'boxing']));
+it('lists all six games and launches Tic Tac Toe from Games without Pi access and ignores old game pins', () => {
+  localStorage.setItem('daylight.app-tray-pins', JSON.stringify(['boxing']));
   onTestFinished(() => localStorage.removeItem('daylight.app-tray-pins'));
   const show = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
@@ -1059,7 +1059,7 @@ it('lists all five games and launches Tic Tac Toe from Games without Pi access a
   const dialog = document.querySelector<HTMLDialogElement>('.games-launch-dialog')!;
   dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new Event('close')); };
   const tiles = [...dialog.querySelectorAll<HTMLButtonElement>('.wall-app-grid button')];
-  expect(tiles.map(tile => tile.textContent)).toEqual(['Tic Tac Toe', 'Four in a Row', 'Shuffleboard', 'Plinko', 'Boxing']);
+  expect(tiles.map(tile => tile.textContent)).toEqual(['Tic Tac Toe', 'Four in a Row', 'Shuffleboard', 'Plinko', 'Boxing', 'Trivia']);
   act(() => tiles[0].click());
   expect(onSwitch).toHaveBeenCalledWith('tic-tac-toe');
   expect(dialog.open).toBe(false);
@@ -1081,6 +1081,7 @@ it('opens unpinned apps temporarily and remembers tray edits without losing save
     dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new Event('close')); };
     click('nav', 'Apps');
     expect(dialog.open).toBe(true);
+    expect(dialog.textContent).not.toContain('Dashboard');
     expect(dialog.textContent).not.toContain('Sonos');
     expect(dialog.textContent).not.toContain('Tic Tac Toe');
     click('dialog', 'Home');
@@ -1112,6 +1113,7 @@ it('reorders tray settings by touch and keyboard, cancels drags and resets local
   const list = container.querySelector<HTMLDivElement>('.tray-settings-list')!;
   const tray = () => [...container.querySelectorAll('nav button')].map(button => button.textContent);
   const handle = list.querySelector<HTMLButtonElement>('[aria-label="Move Dashboard"]')!;
+  expect(handle.parentElement!.querySelector('input')!.disabled).toBe(true);
   list.setPointerCapture = vi.fn();
   for (const row of list.children) {
     row.getBoundingClientRect = () => new DOMRect(0, [...list.children].indexOf(row) * 60, 300, 60);
@@ -1402,7 +1404,7 @@ it('shifts icons on hold and drag, persists the order, and keeps Settings fixed'
       .toEqual(['letter-board', 'dashboard']);
     touch(row, 'pointerup', 130, 25, 400);
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(
-      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard', 'plinko', 'boxing', 'whiteboard'],
+      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard', 'plinko', 'boxing', 'trivia', 'whiteboard'],
     );
     expect(row.nextElementSibling?.textContent).toBe('Games');
     expect(row.parentElement?.lastElementChild?.textContent).toBe('Settings');

@@ -2,7 +2,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { Trivia } from './Trivia';
+import { WallPageActivity } from '../lib/wallPageActivity';
+import { Trivia, TriviaGame } from './Trivia';
 import { popCulture, worldEvents } from './triviaDeck';
 
 it.each([
@@ -68,6 +69,67 @@ it('resumes across dismissals without counting preview questions against the wal
   } finally {
     act(() => root.unmount());
     localStorage.clear();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('offers three distinct options on every card', () => {
+  for (const { question, answer, alternatives } of [...popCulture, ...worldEvents]) {
+    expect(new Set([answer, ...alternatives]).size, question).toBe(3);
+  }
+});
+
+it('shows Next question immediately after either answer, pauses and advances on timeout', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const render = (active: boolean) => act(() => root.render(
+    <WallPageActivity value={active}><TriviaGame /></WallPageActivity>,
+  ));
+  const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+  const button = (label: string) => [...container.querySelectorAll('button')].find(item => item.textContent?.trim() === label)!;
+  const current = () => worldEvents.find(card => card.question === container.querySelector('.trivia-question')?.textContent)!;
+  try {
+    render(true);
+    expect(localStorage.getItem('daylight.trivia-game')).toBeNull();
+    act(() => button('World events').click());
+    for (const correct of [true, false]) {
+      const card = current();
+      const choices = [...container.querySelectorAll<HTMLButtonElement>('.trivia-choices button')];
+      expect(choices).toHaveLength(3);
+      expect(button('Next question')).toBeUndefined();
+      advance(10_000);
+      act(() => choices.find(choice => choice.textContent?.slice(1) === (correct ? card.answer : card.alternatives[0]))!.click());
+      expect(container.querySelector('strong')?.textContent).toBe(correct ? 'Correct!' : 'Not quite!');
+      expect(choices.every(choice => choice.disabled)).toBe(true);
+      expect(container.querySelector('[data-correct="true"]')?.textContent).toBe(card.answer);
+      expect(button('Next question').disabled).toBe(false);
+      advance(6000);
+      expect(container.textContent).toContain('Advances automatically in 2s');
+      act(() => button('Next question').click());
+      expect(current()).not.toBe(card);
+    }
+    const card = current();
+    advance(5000);
+    render(false);
+    advance(30000);
+    render(true);
+    advance(9999);
+    expect(container.querySelector('strong')).toBeNull();
+    advance(1);
+    expect(container.textContent).toContain('Time’s up!');
+    advance(7999);
+    expect(current()).toBe(card);
+    advance(1);
+    expect(current()).not.toBe(card);
+    act(() => button('Topics').click());
+    expect(button('Movies')).toBeTruthy();
+    expect(localStorage.getItem('daylight.trivia')).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    localStorage.clear();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   }
 });

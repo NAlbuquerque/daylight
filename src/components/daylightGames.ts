@@ -1,4 +1,4 @@
-import { BicepsFlexed, createLucideIcon, Dices, Disc3, Grid3X3 } from 'lucide-react';
+import { BicepsFlexed, Brain, createLucideIcon, Dices, Disc3, Grid3X3 } from 'lucide-react';
 
 const TicTacToeIcon = createLucideIcon('TicTacToe', [
   ['path', { d: 'M8 2v20M16 2v20M2 8h20M2 16h20', key: 'board', strokeWidth: 1.5 }],
@@ -13,6 +13,7 @@ export const daylightGames = [
   { id: 'shuffleboard', label: 'Shuffleboard', Icon: Disc3 },
   { id: 'plinko', label: 'Plinko', Icon: Dices },
   { id: 'boxing', label: 'Boxing', Icon: BicepsFlexed },
+  { id: 'trivia', label: 'Trivia', Icon: Brain },
 ] as const;
 
 export type DaylightGame = (typeof daylightGames)[number]['id'];

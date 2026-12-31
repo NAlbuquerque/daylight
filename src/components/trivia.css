@@ -145,3 +145,78 @@
 @keyframes trivia-reveal {
   from { opacity: 0; transform: translateY(.3em) scale(.94); }
 }
+
+.wall-app-page[data-app="trivia"] { padding-bottom: 0; }
+
+.trivia-game {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding-block: var(--wall-tray-clearance);
+  background: #101122;
+  color: #fff9ef;
+}
+
+.trivia-game .trivia-art { font-size: calc(19 * var(--unit)); }
+.trivia-game .trivia-question { font-size: calc(4.9 * var(--unit)); }
+.trivia-game .trivia-result { font-size: calc(4.5 * var(--unit)); }
+.trivia-game .trivia-track { width: 78%; }
+.trivia[data-paused="true"], .trivia[data-paused="true"] * { animation-play-state: paused; }
+.trivia-announcement { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+
+.trivia-game .ui-button {
+  display: flex;
+  align-items: center;
+  gap: .75em;
+  border: 1px solid #fff3;
+  background: #ffffff0d;
+  color: inherit;
+  font-size: calc(3 * var(--unit, min(1vi, .6dvh)));
+  font-weight: 700;
+  text-align: left;
+  padding: .8em 1em;
+  border-radius: .85em;
+}
+
+.trivia-game .ui-button:focus-visible { outline: 4px solid #fff9ef; outline-offset: 5px; }
+.trivia-game .ui-button:enabled:is(:hover, :active) { border-color: var(--pop, #ffb56e); background: #ffffff19; }
+.trivia-game .ui-button svg { width: 1.1em; height: 1.1em; flex: none; }
+.trivia-game .trivia-back { position: absolute; top: var(--wall-tray-clearance); left: 6.5vi; font-size: min(2.5vi, 1.5dvh); }
+
+.trivia-launch h1 { margin: 0; font-size: calc(9 * var(--unit)); letter-spacing: -.04em; }
+.trivia-launch p { margin: .3em 0 1.8em; font-size: calc(3 * var(--unit)); }
+.trivia-topics, .trivia-choices { display: grid; gap: calc(1.8 * var(--unit)); }
+.trivia-topics { grid-template-columns: repeat(2, 1fr); }
+.trivia-topics .ui-button { min-height: calc(11 * var(--unit)); }
+.trivia-topics svg:first-child { color: var(--pop); }
+.trivia-topics svg:last-child { margin-left: auto; opacity: .65; }
+.trivia-topics .ui-button:first-child { grid-column: 1 / -1; background: var(--pop); color: var(--ink); }
+.trivia-topics .ui-button:first-child svg { color: inherit; }
+.trivia-choices .ui-button { font-size: calc(3.6 * var(--unit)); }
+.trivia-choices span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.8em;
+  height: 1.8em;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--pop);
+}
+.trivia-choices [data-correct="true"] { --pop: #75e2cb; background: #75e2cb26; }
+.trivia-choices [data-wrong="true"] { --pop: #ffa1bc; background: #ffa1bc20; }
+.trivia-choices .ui-button:is([data-correct="true"], [data-wrong="true"]) { border-color: var(--pop); opacity: 1; }
+
+.trivia-advance {
+  height: calc(17 * var(--unit));
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: var(--unit);
+  font-size: calc(2.5 * var(--unit));
+  font-variant-numeric: tabular-nums;
+}
+.trivia-advance .ui-button { background: var(--pop); color: var(--ink); padding-inline: 1.6em; }
+.trivia-game :is(.trivia-advance .ui-button, .trivia-topics .ui-button:first-child):enabled:is(:hover, :active) {
+  background: #fff9ef;
+}
