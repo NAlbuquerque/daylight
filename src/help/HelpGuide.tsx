@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../ui/Controls';
+import { FeatureTour } from './FeatureTour';
 import { guideTopics } from './guide';
 import { Reader, ReaderPages } from './Reader';
 
@@ -13,9 +14,14 @@ const chapters = [
   { id: 'admin', title: 'Updates & maintenance', topics: ['administration', 'update-troubleshooting', 'pi-shutdown', 'kiosk-mode', 'wall-recovery', 'activity', 'server-setup', 'demo-modules'] },
 ];
 
-function Manual() {
-  const [index, setIndex] = useState(0);
+function Manual({ topic: initialTopic }: { topic?: string }) {
+  const [index, setIndex] = useState(() => initialTopic ? chapters.findIndex(chapter => chapter.topics.includes(initialTopic)) : 0);
+  const target = useRef<HTMLHeadingElement>(null);
   const chapter = chapters[index];
+  useLayoutEffect(() => {
+    target.current?.focus();
+    target.current?.scrollIntoView({ block: 'start' });
+  }, []);
   return <ReaderPages label="Contents" pages={chapters} selected={chapter.id}
     onSelect={(id) => setIndex(chapters.findIndex((item) => item.id === id))}>
     <small>Chapter {index + 1} of {chapters.length}</small>
@@ -23,7 +29,7 @@ function Manual() {
     {chapter.topics.map((id) => {
       const topic = guideTopics.find((topic) => topic.id === id)!;
       return <section key={id}>
-        <h3>{topic.title}</h3>
+        <h3 tabIndex={-1} ref={id === initialTopic ? target : undefined}>{topic.title}</h3>
         {topic.summary.split('\n').map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
       </section>;
     })}
@@ -34,6 +40,17 @@ function Manual() {
   </ReaderPages>;
 }
 
-export function HelpGuide() {
-  return <Reader><Manual /></Reader>;
+export function HelpGuide({ tour = false }: { tour?: boolean }) {
+  const [manual, setManual] = useState<{ topic?: string }>();
+  if (!tour) return <Reader><Manual /></Reader>;
+
+  return <Reader onClose={() => setManual(undefined)} navigation={
+    <nav aria-label="Daylight sections" className="tour-navigation">
+      <Button variant="quiet" aria-pressed={!manual} onClick={() => setManual(undefined)}>Feature tour</Button>
+      <Button variant="quiet" aria-pressed={!!manual} onClick={() => setManual({})}>Help manual</Button>
+    </nav>
+  }>
+    <FeatureTour hidden={!!manual} onRead={topic => setManual({ topic })} />
+    {manual && <Manual topic={manual.topic} />}
+  </Reader>;
 }

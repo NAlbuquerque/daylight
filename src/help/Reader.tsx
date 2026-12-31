@@ -4,7 +4,12 @@ import { Button, DialogCloseButton, Select } from '../ui/Controls';
 import { DialogPanel } from '../ui/Panel';
 import './reader.css';
 
-export function Reader({ history = false, children }: { history?: boolean; children: ReactNode }) {
+export function Reader({ history = false, navigation, onClose, children }: {
+  history?: boolean;
+  navigation?: ReactNode;
+  onClose?: () => void;
+  children: ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const titleId = useId();
@@ -15,10 +20,11 @@ export function Reader({ history = false, children }: { history?: boolean; child
       <Icon size={20} aria-hidden="true" />{history ? 'Release history' : 'Help'}
     </Button>
     <DialogPanel ref={dialog} className="daylight-reader" data-maximized="true" aria-labelledby={titleId}
-      onClose={() => setOpen(false)}>
+      onClose={() => { setOpen(false); onClose?.(); }}>
       <header className="reader-header">
         {history ? <History aria-hidden="true" /> : <img src="/assets/horizon.svg" width="32" height="32" alt="" />}
-        <h2 id={titleId}>{history ? 'Release history' : 'Daylight manual'}</h2>
+        <h2 id={titleId}>{history ? 'Release history' : navigation ? 'Daylight' : 'Daylight manual'}</h2>
+        {navigation}
         <form method="dialog"><DialogCloseButton /></form>
       </header>
       {open && children}

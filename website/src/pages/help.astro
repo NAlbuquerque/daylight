@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import { ChevronDown, Search, ArrowUpRight } from '@lucide/astro';
 import Layout from '../Layout.astro';
-import { tour } from '../tour';
+import { previews, tour } from '../tour';
 import { guideTopics } from '../../../src/help/guide';
 
 const categories = [
@@ -49,6 +49,7 @@ const categories = [
       'shuffleboard',
       'boxing', 'trivia',
       'quick-turn',
+      'remote-play',
       'batocera',
     ],
   ],
@@ -105,7 +106,7 @@ if (topics.size) throw new Error('Uncategorized help topics ' + [...topics.keys(
       <input type="search" aria-label="Search help" placeholder="Search for a task, app or setting" />
     </label>
     <div class="shortcuts">
-      {tour.slice(0, 3).map(({ id, image }, index) => (
+      {[previews.dashboard, previews.calendar, previews.weather].map(({ id, image }, index) => (
         <a href={'#' + id}>
           <Image src={image} alt="" width={400} />
           {['Arrange the dashboard', 'Browse the calendar', 'Check the forecast'][index]}

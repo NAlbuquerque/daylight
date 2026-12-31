@@ -360,3 +360,5 @@ footer {
     width: 100%;
   }
 }
+
+#features > section + section { margin-top: 64px; }

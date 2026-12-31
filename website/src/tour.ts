@@ -1,58 +1,126 @@
-import { LayoutGrid, CalendarDays, CloudSun, Disc3, MessageSquareText, House } from '@lucide/astro';
-import dashboard from './images/Dashboard.png';
-import calendar from './images/Calendar.png';
-import weather from './images/Weather.png';
-import sonos from './images/Sonos.png';
-import letter from './images/Letter.png';
-import apps from './images/Apps.png';
+import dashboard from './images/Dashboard.webp';
+import calendar from './images/Calendar.webp';
+import alerts from './images/Alerts.webp';
+import weather from './images/Weather.webp';
+import sonos from './images/Sonos.webp';
+import home from './images/Home.webp';
+import letter from './images/Letter.webp';
+import boxing from './images/Boxing.webp';
+import plinko from './images/Plinko.webp';
+import shuffleboard from './images/Shuffleboard.webp';
 
-export const tour = [
-  {
+export const introduction = 'From the morning school run to a round of Plinko after dinner, Daylight brings the family together around one touchscreen.';
+
+export const previews = {
+  dashboard: {
     name: 'Dashboard',
-    icon: LayoutGrid,
+    icon: 'LayoutGrid',
     image: dashboard,
     id: 'arrange',
-    alt: 'Wall dashboard with a forecast, record player, meals, events, thermostat and birthday countdown',
-    text: 'Put school pickup, dinner plans and the next birthday on one screen. Press and hold a card to move it, resize it or make room for another.',
+    alt: 'Dashboard with music, meals, family events, climate, a birthday countdown and Word of the Day',
+    text: 'Put dinner plans beside the family calendar and count down to a birthday. Tap the dashboard pet’s speech bubble for a briefing on the day ahead.',
   },
-  {
+  calendar: {
     name: 'Family calendar',
-    icon: CalendarDays,
+    icon: 'CalendarDays',
     image: calendar,
     id: 'calendar-app',
-    alt: 'Three-day calendar with school, softball practice and dinner',
-    text: 'See shared calendars together. Check for clashes across three, five or seven days, or zoom out to the whole month.',
+    alt: 'May calendar with a seasonal banner and color-coded school, practice and dinner events',
+    text: 'Scan the month, then tap a day to see the hours. Family profiles show who’s going, and a forecast above each day helps you plan around the weather.',
   },
-  {
-    name: 'Weather',
-    icon: CloudSun,
-    image: weather,
-    id: 'weather-app',
-    alt: 'Hourly temperatures and a seven-day forecast',
-    text: 'Check the temperature before the school run, then look ahead to the weekend with hourly conditions and a seven-day forecast.',
+  alerts: {
+    name: 'Reminders & travel',
+    icon: 'BellRing',
+    image: alerts,
+    id: 'wall-notifications',
+    alt: 'A departure alert for softball practice above a recycling reminder',
+    text: 'Get a heads-up when it’s time to leave for practice. Keep a recycling reminder on the wall until someone takes the bins out and dismisses it.',
   },
-  {
+  sonos: {
     name: 'Music',
-    icon: Disc3,
+    icon: 'Disc3',
     image: sonos,
     id: 'sonos',
-    alt: 'Sonos turntable with a playback queue and favorites',
-    text: 'Start a Sonos favorite in the kitchen, adjust the volume and see what’s playing next while the record spins.',
+    alt: 'Sonos vinyl player with a queue, liner notes and favorites',
+    text: 'Pick a Sonos favorite, then drag the needle to your favorite part of the song. Lift the arm onto its rest to pause, or open the liner notes while you listen.',
   },
-  {
+  weather: {
+    name: 'Weather',
+    icon: 'CloudSun',
+    image: weather,
+    id: 'weather-app',
+    alt: 'Hourly rain chart with precipitation, UV, sunrise and sunset details',
+    text: 'Will it rain at pickup? Drag across the hourly chart to check. Play the past hour of radar or look ahead at the next 12 hours of precipitation.',
+  },
+  home: {
+    name: 'Home controls',
+    icon: 'House',
+    image: home,
+    id: 'indoor-home',
+    alt: 'Thermostat history and light switches grouped by room',
+    text: 'See when the heat kicked in and turn off the kitchen lights from the hallway. Browse Home Assistant devices by room or type.',
+  },
+  letter: {
     name: 'Letter Board',
-    icon: MessageSquareText,
+    icon: 'MessageSquareText',
     image: letter,
     id: 'letter-board',
-    alt: 'A message spelled out in white letters on black felt',
-    text: 'Leave a note for the morning crew. Choose the lettering, felt and frame, then save favorite messages to bring back later.',
+    alt: 'A framed felt board spelling out Make today weird!',
+    text: 'Leave a message for the early risers. Mix lettering, felt and frames, then save a favorite to bring back on special days.',
   },
-  {
-    name: 'Home controls & apps',
-    icon: House,
-    image: apps,
-    id: 'indoor-home',
-    alt: 'App picker with Home, Photos, Whiteboard and games',
-    text: 'Open Home to check the thermostat and control lights through Home Assistant. The same tray opens photos, a whiteboard and two-player games.',
+  boxing: {
+    name: 'Boxing',
+    icon: 'Zap',
+    image: boxing,
+    id: 'boxing',
+    alt: 'Blue gloves facing Pulse in a neon boxing ring',
+    text: 'Take on Pulse in the ring. Swipe to throw a punch, use two fingers for an uppercut, then duck before Pulse swings back.',
   },
+  plinko: {
+    name: 'Plinko',
+    icon: 'Gamepad2',
+    image: plinko,
+    id: 'plinko',
+    alt: 'Plinko board with glowing party slots and a blue puck ready to drop',
+    text: 'Gather up to four players. Aim along the rail and let the puck bounce through the pins. Play for points or try Party mode for surprise prompts.',
+  },
+  shuffleboard: {
+    name: 'Shuffleboard',
+    icon: 'Target',
+    image: shuffleboard,
+    id: 'shuffleboard',
+    alt: 'Shuffleboard scoring zones with the first puck ready to launch',
+    text: 'Pull back to aim and release to slide. Land in a scoring zone or knock a rival’s puck off the edge before the round ends.',
+  },
+} as const;
+
+export const tourGroups = [
+  { title: 'Plan the day', features: [previews.calendar, previews.alerts, previews.dashboard] },
+  { title: 'Around the house', features: [previews.sonos, previews.weather, previews.home, previews.letter] },
+  { title: 'Game night', features: [previews.boxing, previews.plinko, previews.shuffleboard] },
 ];
+
+export const tour = Object.values(previews);
+
+export const hardware = [
+  [
+    'Cpu',
+    'Raspberry Pi 5',
+    'The Pi runs Daylight and stores your layout and settings at home. Add a compatible power supply.',
+  ],
+  [
+    'Monitor',
+    'Portrait touchscreen',
+    'Connect HDMI for video and USB for touch. Daylight is designed around a 24.5-inch, 1440 × 2560 display.',
+  ],
+  [
+    'HardDrive',
+    'microSD card',
+    'Install Raspberry Pi OS (64-bit) with Desktop. Have a keyboard handy for first boot.',
+  ],
+  [
+    'Smartphone',
+    'Phone on home Wi-Fi',
+    'For remote management, scan the wall’s QR code with a phone on the same network. Enter your edit PIN to open the console.',
+  ],
+] as const;

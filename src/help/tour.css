@@ -1,0 +1,75 @@
+@import '../../website/src/tour-motion.css';
+.tour-navigation { display: flex; gap: 8px; }
+.feature-tour {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+.feature-tour > section, .tour-features { padding: 5vi; }
+.daylight-reader .feature-tour h2 {
+  margin: 0;
+  font-size: var(--type-app-title);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  line-height: 1.1;
+}
+.feature-tour p { margin: 16px 0; color: var(--text-muted); }
+.feature-tour .ui-button { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; padding-inline: 20px; }
+.tour-sky, .tour-features {
+  display: grid;
+  grid-template-columns: 1fr 46%;
+  align-items: center;
+  gap: 4vi;
+}
+.tour-sky {
+  color: #20252e;
+  background:
+    url('../../website/public/hills.svg') center bottom/100% 42% no-repeat,
+    radial-gradient(circle at 74% 55%, #ffbf25 0 24%, transparent 24.1%),
+    linear-gradient(#fffbf2 15%, #fff1cb 70%, #ffd277);
+}
+.tour-sky > div { padding-bottom: 16%; }
+.daylight-reader .tour-sky h2 { font-size: calc(1.28 * var(--type-app-title)); }
+.tour-sky p { color: #444b58; margin-block: 24px; }
+.feature-tour img {
+  width: 100%;
+  border: 8px solid #20201e;
+  border-radius: 22px;
+  box-shadow: 0 16px 36px -10px #321b1255;
+}
+.tour-sky img { width: 82%; justify-self: center; }
+.tour-groups:focus-visible { outline-offset: -4px; }
+.tour-features:nth-child(even) { background: var(--surface-muted); }
+.tour-screen { height: auto; }
+@media (min-width: 741px) {
+  .tour-features:nth-child(even) { grid-template-columns: 46% 1fr; }
+  .tour-features:nth-child(even) .tour-screen { grid-column: 1; grid-row: 1; }
+}
+.daylight-reader .tour-features h2 { margin-bottom: 24px; }
+.tour-feature { border-top: 1px solid var(--line-subtle); padding: 8px 0; }
+.tour-feature > .ui-button {
+  width: 100%;
+  padding: 12px 0;
+  border-radius: 8px;
+  font-size: var(--type-module-title);
+  text-align: start;
+  color: var(--text);
+}
+.tour-feature > .ui-button[aria-expanded="true"], .tour-kit svg { color: var(--accent); }
+.tour-feature p { margin-top: 0; }
+.tour-feature > div { padding-bottom: 16px; }
+.feature-tour .tour-more { padding-top: 0; }
+.tour-more > div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.tour-kit { background: var(--surface-muted); }
+.tour-kit > div { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px 5vi; margin-top: 32px; }
+.tour-kit h3 { margin: 8px 0; font-size: var(--type-section-title); }
+.tour-kit article p { margin: 0; font-size: var(--type-list); }
+.reader-page h3 { scroll-margin-top: 32px; }
+@media (max-width: 740px) {
+  .reader-header:has(.tour-navigation) { flex-wrap: wrap; }
+  .tour-navigation { order: 1; width: 100%; justify-content: center; }
+  .tour-sky, .tour-features, .tour-kit > div { grid-template-columns: 1fr; }
+  .tour-sky > div { padding: 0; }
+  .feature-tour img { width: 75%; justify-self: center; }
+}

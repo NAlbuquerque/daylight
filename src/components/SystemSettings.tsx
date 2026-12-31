@@ -124,7 +124,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
       <header className="system-settings-header">
         <Settings className="system-settings-cog" size={24} aria-hidden="true" />
         <h2 id="system-settings-title">System Settings</h2>
-        <HelpGuide />
+        <HelpGuide tour />
         <form method="dialog"><DialogCloseButton /></form>
       </header>
       <div className="system-settings-layout">

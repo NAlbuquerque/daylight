@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import { previews, tour } from '../../website/src/tour';
 import { HelpGuide } from './HelpGuide';
 import { guideTopics } from './guide';
 import { ReleaseHistory } from '../components/ReleaseHistory';
@@ -24,6 +25,42 @@ it('makes every guide topic accessible once across the full-screen chapters', ()
     expect(topics.sort()).toEqual(guideTopics.map(({ title }) => title).sort());
   } finally {
     act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it('opens the wall tour, links previews to their instructions and resets on close', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  const scroll = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  try {
+    act(() => root.render(<HelpGuide tour />));
+    const dialog = container.querySelector('dialog')!;
+    dialog.showModal = () => { dialog.open = true; };
+    const click = (label: string) => {
+      const button = [...container.querySelectorAll('button')].find(item => item.textContent?.trim() === label || item.getAttribute('aria-label') === label)!;
+      act(() => button.click());
+    };
+    click('Help');
+    expect(dialog.querySelector('.reader-body')).toBeNull();
+    for (const feature of tour) {
+      click(feature.name);
+      click(`Read the guide for ${feature.name}`);
+      expect(document.activeElement?.textContent).toBe(guideTopics.find(topic => topic.id === feature.id)!.title);
+      click('Feature tour');
+      expect([...dialog.querySelectorAll('.tour-screen')].map(image => image.getAttribute('alt'))).toContain(feature.alt);
+    }
+    click('Help manual');
+    expect(dialog.querySelector('article h2')?.textContent).toBe('Getting started');
+    act(() => { dialog.dispatchEvent(new Event('close')); });
+    click('Help');
+    expect(dialog.querySelector('.tour-features img')?.getAttribute('alt')).toBe(previews.calendar.alt);
+  } finally {
+    HTMLElement.prototype.scrollIntoView = scroll;
+    act(() => root.unmount());
+    container.remove();
     vi.unstubAllGlobals();
   }
 });
