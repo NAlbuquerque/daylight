@@ -150,6 +150,8 @@ dialog.photo-viewer {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+/* Safari extends the document background behind its status and address bars. */
+:root:has(.photo-upload-page) { color-scheme: dark; }
 .photo-upload-page { min-height: 100dvh; display: grid; place-items: center; text-align: center; padding: 24px; }
 .photo-upload { display: grid; gap: 14px; }
 .photo-upload small { color: var(--text-muted); }

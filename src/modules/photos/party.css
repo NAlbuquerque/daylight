@@ -1,3 +1,5 @@
+:root:has(.party-upload) { --canvas: #0c0a0b; }
+
 .party-wall[data-theme="nye-2027"], .party-wall:not([data-theme]), .photo-upload-page.party-upload {
   --gold: #ebc57a;
   --cream: #fff6df;
