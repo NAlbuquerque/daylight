@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { previews, tour } from '../../website/src/tour';
+import { previews, tour } from './tour';
 import { HelpGuide } from './HelpGuide';
 import { guideTopics } from './guide';
 import { ReleaseHistory } from '../components/ReleaseHistory';

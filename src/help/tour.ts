@@ -1,13 +1,13 @@
-import dashboard from './images/Dashboard.webp';
-import calendar from './images/Calendar.webp';
-import alerts from './images/Alerts.webp';
-import weather from './images/Weather.webp';
-import sonos from './images/Sonos.webp';
-import home from './images/Home.webp';
-import letter from './images/Letter.webp';
-import boxing from './images/Boxing.webp';
-import plinko from './images/Plinko.webp';
-import shuffleboard from './images/Shuffleboard.webp';
+import dashboard from '../../website/src/images/Dashboard.webp';
+import calendar from '../../website/src/images/Calendar.webp';
+import alerts from '../../website/src/images/Alerts.webp';
+import weather from '../../website/src/images/Weather.webp';
+import sonos from '../../website/src/images/Sonos.webp';
+import home from '../../website/src/images/Home.webp';
+import letter from '../../website/src/images/Letter.webp';
+import boxing from '../../website/src/images/Boxing.webp';
+import plinko from '../../website/src/images/Plinko.webp';
+import shuffleboard from '../../website/src/images/Shuffleboard.webp';
 
 export const introduction = 'From the morning school run to a round of Plinko after dinner, Daylight brings the family together around one touchscreen.';
 

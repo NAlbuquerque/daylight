@@ -3,7 +3,7 @@ import {
   LayoutGrid, MessageSquareText, Monitor, Smartphone,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { hardware, introduction, previews, tour, tourGroups } from '../../website/src/tour';
+import { hardware, introduction, previews, tour, tourGroups } from './tour';
 import { Button } from '../ui/Controls';
 import './tour.css';
 
