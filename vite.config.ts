@@ -1,3 +1,4 @@
+import { blockPrivateRequest } from './server/browser-access.ts';
 import { guestWifiEndpoint } from './src/domain/guestWifi.ts';
 import { whiteboardEndpoint } from './src/domain/whiteboard.ts';
 import { openBriefingRoute } from './server/briefing.ts';
@@ -32,6 +33,7 @@ export default defineConfig(({ mode }) => {
           const briefing = openBriefingRoute(env);
           const weather = openWeatherRoute(env, fetch, layout.activity);
           server.middlewares.use((request, response, next) => {
+            if (blockPrivateRequest(request, response, layout.unlocked)) return;
             const path = request.url?.split('?')[0];
             if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/releases' || path === '/api/system') void appUpdate.handle(request, response);
             else if (path === '/api/remote-play') void layout.remotePlay.handle(request, response);

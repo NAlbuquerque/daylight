@@ -204,7 +204,7 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
     }
     if (request.method === 'GET') {
       if (accessRequest) return send(200, { configured: !!pinHash, unlocked: unlocked(request) });
-      if ((musicRequest || activityRequest || preferencesRequest || orientationRequest) && !onThisDevice(request) && !unlocked(request)) {
+      if (!onThisDevice(request) && !unlocked(request)) {
         return send(401, { error: 'Unlock Daylight to continue.' });
       }
       if (musicRequest) return send(200, music.snapshot());

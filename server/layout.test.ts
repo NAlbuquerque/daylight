@@ -199,6 +199,9 @@ it('saves only regional preferences with the shared revision and protects LAN di
   const client = await startTestServer(directory);
   try {
     const network = { 'X-Forwarded-For': '192.168.1.10' };
+    for (const path of ['/api/layout', '/api/layout?view=manage', '/api/access?view=manage']) {
+      expect((await fetch(client.origin + path, { headers: network })).status).toBe(401);
+    }
     expect((await client.readActivity(network)).status).toBe(401);
     expect((await client.readPreferences(network)).status).toBe(401);
     const unlocked = await client.access({ action: 'unlock', pin: '123456' });

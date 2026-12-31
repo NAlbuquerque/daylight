@@ -67,6 +67,28 @@ try {
     assert.equal(icon.status, 200);
     assert.equal(icon.headers.get('content-type'), file.endsWith('.svg') ? 'image/svg+xml' : 'image/png');
   }
+  // Simulate a phone behind a local reverse proxy, including a stripped party URL.
+  const phone = { 'X-Forwarded-For': '192.0.2.10' };
+  for (const path of ['/', '/?party=1', '/?view=photos', '/?view=wall', '/?view=unknown', '/?view=upload&view=photos']) {
+    const denied = await fetch(base + path, { headers: phone });
+    assert.equal(denied.status, 403, path);
+    assert.equal(denied.headers.get('cache-control'), 'no-store');
+    const body = await denied.text();
+    assert.match(body, /Scan the QR code/);
+    assert.doesNotMatch(body, /<script/i);
+  }
+  for (const view of ['upload', 'album', 'manage', 'edit', 'video']) {
+    const allowed = await fetch(base + '/?view=' + view, { headers: phone });
+    assert.equal(allowed.status, 200, view);
+    assert.equal(await allowed.text(), html);
+  }
+  for (const path of ['layout', 'layout?view=upload', 'access?view=manage', 'calendars', 'home-assistant',
+    'briefing', 'weather', 'photos', 'guest-wifi', 'sonos', 'ui-config', 'activity', 'system', 'wall-video']) {
+    const denied = await fetch(base + '/api/' + path, { headers: phone });
+    assert.equal(denied.status, 401, path);
+    assert.equal(denied.headers.get('cache-control'), 'no-store');
+  }
+  assert.equal((await fetch(base + '/api/access', { headers: phone })).status, 200);
   const manifest = await fetch(base + '/console.webmanifest');
   assert.equal(manifest.headers.get('content-type'), 'application/manifest+json');
   const app = await manifest.json();

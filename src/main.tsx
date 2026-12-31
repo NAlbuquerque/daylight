@@ -1,3 +1,4 @@
+import { isPhoneLink } from './domain/phoneViews';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { applyAccent, applyAppearance, readAccent, readAppearance } from './ui/appearance';
@@ -14,7 +15,8 @@ applyTextSize(readTextSize());
 const container = document.getElementById('root')!;
 const query = new URLSearchParams(window.location.search);
 const view = query.get('view');
-const recovery = import.meta.env.PROD && window === window.top && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const recovery = import.meta.env.PROD && window === window.top && local
   && !['touch', 'album', 'upload', 'video', 'manage', 'edit'].includes(view ?? '') ? watchWall(container) : undefined;
 const root = createRoot(container, recovery ? {
   onUncaughtError(error) {
@@ -22,7 +24,10 @@ const root = createRoot(container, recovery ? {
     recovery('render', error);
   },
 } : undefined);
-if (import.meta.env.DEV && view === 'games-preview' && query.has('frame') && window.parent !== window) {
+// Also fail closed when a static host or development SPA fallback serves the app shell.
+if (!local && !isPhoneLink(query)) {
+  root.render(<main className="daylight-start">Scan the QR code</main>);
+} else if (import.meta.env.DEV && view === 'games-preview' && query.has('frame') && window.parent !== window) {
   void Promise.all([import('./dev/GamesLaunchPreview'), import('./dev/gamesLaunchFixture')]).then(
     ([{ GamesLaunchPreview }, { createGamesLaunchFetch }]) => {
       window.fetch = createGamesLaunchFetch(query.get('library'));

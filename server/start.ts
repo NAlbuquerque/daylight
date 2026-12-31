@@ -1,3 +1,4 @@
+import { blockPrivateRequest } from './browser-access.ts';
 import { guestWifiEndpoint } from '../src/domain/guestWifi.ts';
 import { whiteboardEndpoint } from '../src/domain/whiteboard.ts';
 import { onThisDevice } from './device-access.ts';
@@ -77,6 +78,7 @@ const assetTypes: Record<string, string> = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css', '.js': 'text/javascript', '.woff': 'font/woff', '.woff2': 'font/woff2',
 };
 const server = createServer((request, response) => {
+  if (blockPrivateRequest(request, response, layout.unlocked)) return;
   const path = request.url?.split('?')[0] ?? '/';
   if (path === '/api/remote-play') return void layout.remotePlay.handle(request, response);
   if (path === '/api/update' || path === '/api/restart' || path === '/api/shutdown' || path === '/api/reboot' || path === '/api/games' || path === '/api/games-library' || path === '/api/games-artwork' || path === '/api/releases' || path === '/api/system') {
