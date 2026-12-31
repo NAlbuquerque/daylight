@@ -184,6 +184,8 @@ Choose **Run in background** and enter the edit PIN to return to normal wall app
 
 On the wall or in **Phone console → Settings → Photos**, open **Party albums**. Pick a party by date to browse its photos or start a full-screen slideshow. The phone console also offers **Download ZIP** with the display copies, guestbook and awards. Starting a new party keeps earlier albums. Upgrading preserves the previous version’s last album, including an active party. Removed photos stay out of albums until restored.
 
+In the unlocked phone console, select an ended party under Settings → Photos → Party albums and tap Delete album. Choose Keep photos (the default) or Delete album and photos, enter your edit PIN again and confirm. Both options erase messages and votes and disable the guest link. Deleting photos permanently erases all photos from that party, including those in Removed.
+
 Albums start private. In the unlocked phone console, choose an album and tap **Share with guests**. On the same network, guests can use **Watch live** on the upload page, or open the guest link for a read-only view. The live view follows new uploads, challenges and the countdown while the party runs in the foreground or background. The guest link opens the gallery after the party ends. It grants access to that album’s photos and award labels only. Messages, ZIP downloads and other albums stay private. **Stop sharing** revokes guest viewing without stopping uploads. Anyone who already saved a photo keeps their copy.
 
 ## Connect Apple Family Calendar

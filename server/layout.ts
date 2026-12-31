@@ -56,6 +56,24 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
   const activity = openActivity(database);
   const failures = new Map<string, { count: number; until: number }>();
 
+  function verifyPin(request: IncomingMessage, pinEntry: unknown) {
+    if (!pinHash) return 401;
+    const address = request.socket.remoteAddress ?? '';
+    const now = Date.now();
+    for (const [key, failure] of failures) {
+      if (failure.until <= now) failures.delete(key);
+    }
+    const prior = failures.get(address);
+    if (prior && prior.count >= 5) return 429;
+    const submitted = createHash('sha256').update(typeof pinEntry === 'string' ? pinEntry : '').digest();
+    if (!timingSafeEqual(pinHash, submitted)) {
+      failures.set(address, { count: (prior?.count ?? 0) + 1, until: prior?.until ?? now + 60_000 });
+      return 401;
+    }
+    failures.delete(address);
+    return 200;
+  }
+
   let cachedLayout: {
     revision: number;
     source: string;
@@ -88,7 +106,7 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
 
   const whiteboard = openWhiteboard(database, unlocked);
   const wifi = openGuestWifi(database);
-  const photos = openPhotos(database, unlocked, () => snapshot().configuration.regionalPreferences.timeZone, phoneOrigin(env), wifi.wallRevision);
+  const photos = openPhotos(database, unlocked, verifyPin, () => snapshot().configuration.regionalPreferences.timeZone, phoneOrigin(env), wifi.wallRevision);
   const screenSaver = openScreenSaver(database, snapshot,
     (configuration, revision) => !!update.run(JSON.stringify(configuration), revision).changes,
     unlocked, Boolean(pinHash));
@@ -270,19 +288,11 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
     if (accessRequest && (payload.action !== 'unlock' || !pinHash)) return send(403, { error: 'Configure an edit PIN to unlock Daylight.' });
     if (pinHash && (accessRequest || !unlocked(request))) {
       if (!accessRequest && typeof payload.pin !== 'string') return send(401, { error: 'Unlock Daylight to continue.' });
-      const now = Date.now();
-      for (const [key, failure] of failures) {
-        if (failure.until <= now) failures.delete(key);
-      }
-      const prior = failures.get(address);
-      if (prior && prior.count >= 5) return send(429, { error: 'Too many attempts. Try again in one minute.' });
-      const submitted = createHash('sha256').update(typeof payload.pin === 'string' ? payload.pin : '').digest();
-      if (!timingSafeEqual(pinHash, submitted)) {
-        failures.set(address, { count: (prior?.count ?? 0) + 1, until: prior?.until ?? now + 60_000 });
-        return send(401, { error: 'Incorrect edit PIN.' });
-      }
-      failures.delete(address);
+      const status = verifyPin(request, payload.pin);
+      if (status === 429) return send(status, { error: 'Too many attempts. Try again in one minute.' });
+      if (status !== 200) return send(status, { error: 'Incorrect edit PIN.' });
       if (accessRequest) {
+        const now = Date.now();
         const priorToken = session(request);
         if (priorToken) forgetSession.run(sessionKey(priorToken));
         const token = randomBytes(32).toString('hex');

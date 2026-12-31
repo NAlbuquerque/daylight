@@ -28,6 +28,8 @@ export interface PartyAlbumSummary {
   live: boolean;
   shareKey?: string;
   count: number;
+  removedCount: number;
+  deleteRevision?: string;
 }
 
 export interface PartyPhoto {

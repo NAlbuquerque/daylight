@@ -64,7 +64,7 @@ export function openParty(db: DatabaseSync) {
   }
   const list = db.prepare(`SELECT id, entry, message FROM party_entries JOIN photos USING(id)
     WHERE album = ? AND removed = 0 ORDER BY entry`);
-  const summaries = db.prepare(`SELECT album, started, theme, live, share_key, COUNT(photos.id) AS total
+  const summaries = db.prepare(`SELECT album, started, theme, live, share_key, COUNT(photos.id) AS total, COUNT(party_entries.id) - COUNT(photos.id) AS removed_count
     FROM party_albums LEFT JOIN party_entries USING(album) LEFT JOIN photos ON photos.id = party_entries.id AND removed = 0
     GROUP BY album HAVING live = 1 OR total > 0 OR share_key IS NOT NULL ORDER BY album DESC`);
   const insert = db.prepare(`INSERT INTO party_entries (album, entry, id, message)
@@ -88,7 +88,7 @@ export function openParty(db: DatabaseSync) {
 
   function albums(): PartyAlbumSummary[] {
     return summaries.all().map(row => ({
-      id: Number(row.album), started: Number(row.started), live: !!row.live, count: Number(row.total),
+      id: Number(row.album), started: Number(row.started), live: !!row.live, count: Number(row.total), removedCount: Number(row.removed_count),
       ...(typeof row.share_key === 'string' && { shareKey: row.share_key }),
       theme: isPartyTheme(row.theme) ? row.theme : defaultPartyTheme,
     }));
@@ -161,6 +161,28 @@ export function openParty(db: DatabaseSync) {
       return !!vote.run(voter, category, active, number).changes;
     },
     wall: () => active ? { started, theme, key, photos: snapshots(active) } : undefined,
+    deleteAlbum(id: number, deletePhotos: boolean) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const row = db.prepare('SELECT live FROM party_albums WHERE album = ?').get(id);
+        if (!row || row.live) {
+          db.exec('ROLLBACK');
+          return row ? 409 : 404;
+        }
+        db.prepare('DELETE FROM party_ballots WHERE album = ?').run(id);
+        const entries = db.prepare('DELETE FROM party_entries WHERE album = ? RETURNING id').all(id);
+        if (deletePhotos) {
+          const remove = db.prepare('DELETE FROM photos WHERE id = ?');
+          for (const entry of entries) remove.run(entry.id);
+        }
+        db.prepare('DELETE FROM party_albums WHERE album = ?').run(id);
+        db.exec('COMMIT');
+        return 204;
+      } catch (error) {
+        if (db.isTransaction) db.exec('ROLLBACK');
+        throw error;
+      }
+    },
     setSharing(id: number, enabled: boolean) {
       if (enabled) {
         const token = 'album-' + randomBytes(24).toString('base64url');

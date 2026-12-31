@@ -759,3 +759,55 @@ it('limits Guest Wi-Fi to unlocked hosts and an explicitly enabled live wall', a
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+it.each(['keep', 'delete'])('requires a fresh PIN to delete an ended album and %s its photos', async mode => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-delete-album-'));
+  const client = await startTestServer(directory);
+  try {
+    const login = await client.access({ action: 'unlock', pin: '123456' });
+    const host = { 'X-Forwarded-For': '192.168.1.10', Cookie: login.headers.get('set-cookie')!.split(';')[0] };
+    const request = (path: string, method: string, headers = {}, body?: Uint8Array<ArrayBuffer>) =>
+      fetch(client.origin + '/api/photos' + path, { method, headers: { Origin: client.origin, ...headers }, body });
+    const library = async (headers = {}) => (await request('', 'GET', headers)).json() as Promise<PhotoLibrary>;
+    await request('/party', 'PUT');
+    const live = await library();
+    const album = live.albums![0];
+    const path = '/albums/' + album.id;
+    const guest = { 'X-Upload-Key': live.party!.key };
+    const jpeg = new Uint8Array([255, 216, 255, 192, 0, 8, 8, 0, 7, 0, 5, 0, 255, 217]);
+    for (const headers of [{}, guest, guest]) {
+      expect((await request('', 'POST', { ...headers, 'Content-Type': 'image/jpeg', 'X-Message': 'Hello' }, jpeg)).status).toBe(201);
+    }
+    await request('/vote', 'POST', { ...guest, 'X-Voter': 'a'.repeat(32), 'X-Award': 'Best props', 'X-Entry': '1' });
+    await request(path + '/sharing', 'PUT', host);
+    const remove = (revision: string, extra = {}) => request(path, 'DELETE', {
+      ...host, 'X-Album-Revision': revision, 'X-Album-Photos': mode, 'X-Edit-Pin': '123456', ...extra,
+    });
+    expect((await remove(album.id + '-' + live.removedRevision)).status).toBe(409);
+    await request('/party', 'DELETE');
+    const before = await library(host);
+    const [other, visible, removed] = before.photos;
+    const link = before.albums![0].shareKey!;
+    await request('/' + removed, 'DELETE');
+    expect((await remove(before.albums![0].deleteRevision!)).status).toBe(409);
+    const current = (await library(host)).albums![0];
+    expect(current).toMatchObject({ count: 1, removedCount: 1 });
+    const revision = current.deleteRevision!;
+    expect((await remove(revision, { Cookie: '' })).status).toBe(401);
+    expect((await remove(revision, { 'X-Album-Photos': 'unknown' })).status).toBe(400);
+    expect((await remove(revision, { 'X-Edit-Pin': '' })).status).toBe(401);
+    expect((await remove(revision, { 'X-Edit-Pin': '000000' })).status).toBe(401);
+    expect(await (await request(path, 'GET')).json()).toMatchObject([{ message: 'Hello', awards: ['Best props'] }]);
+    expect((await remove(revision)).status).toBe(204);
+    const after = await library();
+    expect(after.albums).toBeUndefined();
+    expect(after.photos).toEqual(mode === 'keep' ? [other, visible] : [other]);
+    expect(after.removed).toEqual(mode === 'keep' ? [removed] : []);
+    expect((await request('/shared', 'POST', { 'X-Album-Key': link })).status).toBe(403);
+    expect((await request(path, 'GET')).status).toBe(404);
+    expect((await remove(revision)).status).toBe(409);
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

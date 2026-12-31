@@ -14,6 +14,9 @@
   justify-content: space-between;
   gap: 10px;
 }
+.album-delete { width: min(90vw, 28rem); padding: 20px; box-sizing: border-box; }
+.album-delete h2 { margin: 0; }
+.album-delete .edit-pin-field label { width: 100%; }
 .party-albums summary { font-weight: 700; cursor: pointer; padding: 12px 0; }
 .party-albums .ui-select, .party-albums .ui-field { width: 100%; max-width: 100%; }
 .party-albums .ui-select { margin-top: 12px; }

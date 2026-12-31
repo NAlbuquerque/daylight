@@ -11,7 +11,8 @@ export function handlesPhotos(path?: string) {
   return path === photosEndpoint || path?.startsWith(photosEndpoint + '/');
 }
 
-export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingMessage) => boolean, timeZone: () => string, origin?: string, wallRevision = () => 0) {
+export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingMessage) => boolean,
+  verifyPin: (request: IncomingMessage, pin: unknown) => number, timeZone: () => string, origin?: string, wallRevision = () => 0) {
   database.exec('CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, jpeg BLOB NOT NULL, removed INTEGER NOT NULL DEFAULT 0)');
   const list = database.prepare('SELECT id FROM photos WHERE removed = ? ORDER BY rowid');
   const read = database.prepare('SELECT jpeg FROM photos WHERE id = ?');
@@ -21,6 +22,8 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
   const purge = database.prepare('DELETE FROM photos WHERE removed = 1 AND (? IS NULL OR id = ?)');
   let removedRevision = randomUUID();
   let revision = randomUUID();
+  // Ended albums cannot gain uploads. Removing, restoring or purging photos changes this token.
+  const deleteRevision = (id: number) => id + '-' + removedRevision;
   const uploadKey = randomBytes(18).toString('base64url');
 
   return async (request: IncomingMessage, response: ServerResponse, path: string) => {
@@ -68,8 +71,11 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
           const ids = (removed: number) => list.all(removed).map(row => String(row.id));
           const library: PhotoLibrary = { photos: ids(0), removed: ids(1), removedRevision, uploadKey };
           const albums = party.albums();
-          if (albums.length) library.albums = !canShare ? albums.map(({ id, theme, started, count, live }) =>
-            ({ id, theme, started, count, live })) : albums;
+          if (albums.length) library.albums = albums.map(album => {
+            if (!canShare) delete album.shareKey;
+            else if (!album.live) album.deleteRevision = deleteRevision(album.id);
+            return album;
+          });
           if (canShare && albums.some(album => album.shareKey)) library.shareOrigin = origin;
           if (wall) library.party = party.wall();
           if (library.party && wifiRevision) library.party.wifiRevision = wifiRevision;
@@ -95,6 +101,23 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
         return response.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).end(jpeg);
       }
       if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
+      const deletion = /^albums\/(\d+)$/.exec(id);
+      if (deletion && request.method === 'DELETE') {
+        if (!unlocked(request)) return response.writeHead(401).end();
+        const albumId = Number(deletion[1]);
+        const mode = request.headers['x-album-photos'];
+        if (!Number.isSafeInteger(albumId) || (mode !== 'keep' && mode !== 'delete')) return response.writeHead(400).end();
+        if (request.headers['x-album-revision'] !== deleteRevision(albumId)) return response.writeHead(409).end();
+        const auth = verifyPin(request, request.headers['x-edit-pin']);
+        if (auth !== 200) return response.writeHead(auth).end();
+        const status = party.deleteAlbum(albumId, mode === 'delete');
+        if (status === 204) {
+          // SQLite can reuse the deleted album ID. Invalidate outstanding confirmations too.
+          removedRevision = randomUUID();
+          revision = randomUUID();
+        }
+        return response.writeHead(status).end();
+      }
       const sharing = /^albums\/(\d+)\/sharing$/.exec(id);
       if (sharing && (request.method === 'PUT' || request.method === 'DELETE')) {
         if (!unlocked(request)) return response.writeHead(401).end();

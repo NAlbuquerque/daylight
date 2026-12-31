@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Pause, Play, X } from 'lucide-react';
 import { photosEndpoint, type PartyAlbumSummary, type PartyPhoto, type PartyThemeId } from '../../domain/photos';
 import { Button, Input, Select } from '../../ui/Controls';
+import { EditPinField } from '../../components/EditPinField';
+import { DialogPanel } from '../../ui/Panel';
 import { partyThemes } from './party';
 import { usePhotos } from './usePhotos';
 import './albums.css';
@@ -70,6 +72,73 @@ function Gallery({ photos, token }: { photos: Picture[]; token?: string }) {
   </>;
 }
 
+function DeleteAlbum({ album, refresh }: { album: PartyAlbumSummary; refresh: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [target, setTarget] = useState<PartyAlbumSummary>();
+  const [mode, setMode] = useState('keep');
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const changed = target && target.deleteRevision !== album.deleteRevision;
+
+  useEffect(() => {
+    if (target) dialog.current?.showModal();
+  }, [target]);
+
+  async function remove() {
+    if (!target?.deleteRevision || changed || busy || !pin) return;
+    setBusy(true);
+    setPin('');
+    setError('');
+    try {
+      const response = await fetch(photosEndpoint + '/albums/' + target.id, {
+        method: 'DELETE',
+        headers: { 'X-Album-Photos': mode, 'X-Album-Revision': target.deleteRevision, 'X-Edit-Pin': pin },
+      });
+      if (response.ok) dialog.current?.close();
+      else if (response.status === 401) setError('Check your edit PIN and make sure the console is unlocked.');
+      else if (response.status === 429) setError('Too many attempts. Try again in one minute.');
+      else if (response.status === 409) setError('Photos changed. Close this dialog and review the album.');
+      else setError('Couldn’t delete the album. Try again.');
+    } catch {
+      setError('Check your connection and review the album before trying again.');
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  }
+
+  return <>
+    <Button disabled={busy} onClick={() => {
+      setTarget(album);
+      setMode('keep');
+      setError('');
+    }}>Delete album</Button>
+    <DialogPanel ref={dialog} className="album-delete" aria-label="Delete party album"
+      onClose={() => { setPin(''); setTarget(undefined); }}>
+      {target && <>
+        <h2>Delete {partyThemes[target.theme].label}?</h2>
+        <p>{target.started ? new Date(target.started).toLocaleString() : 'Previous party'}</p>
+        <p>Both options permanently delete the album, messages and votes, and disable its guest link.</p>
+        <Select aria-label="What to delete" disabled={busy} value={mode} onChange={event => setMode(event.target.value)}>
+          <option value="keep">Keep photos</option>
+          <option value="delete">Delete album and photos</option>
+        </Select>
+        <p>{mode === 'keep' ? 'Photos stay in the library or in Removed.'
+          : `Permanently erase all photos in this album (${target.count + target.removedCount}), including ${target.removedCount} in Removed. You can’t undo this.`}</p>
+        <EditPinField value={pin} onChange={setPin} />
+        {(changed || error) && <p role="alert">{changed ? 'Photos changed. Close this dialog and review the album.' : error}</p>}
+        <div className="album-actions">
+          <Button onClick={() => dialog.current?.close()}>Cancel</Button>
+          <Button variant="primary" disabled={busy || !pin || changed} onClick={() => void remove()}>
+            {mode === 'keep' ? 'Delete album only' : 'Delete album and photos'}
+          </Button>
+        </div>
+      </>}
+    </DialogPanel>
+  </>;
+}
+
 function AlbumContent({ album, livePhotos, refresh, shareOrigin }: {
   album: PartyAlbumSummary; livePhotos?: PartyPhoto[]; refresh?: () => void; shareOrigin?: string;
 }) {
@@ -111,6 +180,7 @@ function AlbumContent({ album, livePhotos, refresh, shareOrigin }: {
       <div className="album-actions">
         {album.count > 0 && <a href={endpoint + '.zip'} download><Download size={18} /> Download ZIP</a>}
         <Button disabled={busy} onClick={() => void toggleSharing()}>{album.shareKey ? 'Stop sharing' : 'Share with guests'}</Button>
+        {album.deleteRevision && !album.live && <DeleteAlbum album={album} refresh={refresh} />}
       </div>
       {album.shareKey ? <label>Guest link · Stays open until you stop sharing
         <Input readOnly onFocus={event => event.target.select()} value={(shareOrigin ?? location.origin) + '/?view=album#' + album.shareKey} />
