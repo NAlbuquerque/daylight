@@ -1059,7 +1059,7 @@ it('lists all six games and launches Tic Tac Toe from Games without Pi access an
   const dialog = document.querySelector<HTMLDialogElement>('.games-launch-dialog')!;
   dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new Event('close')); };
   const tiles = [...dialog.querySelectorAll<HTMLButtonElement>('.wall-app-grid button')];
-  expect(tiles.map(tile => tile.textContent)).toEqual(['Tic Tac Toe', 'Four in a Row', 'Shuffleboard', 'Plinko', 'Boxing', 'Trivia']);
+  expect(tiles.map(tile => tile.textContent)).toEqual(['Tic Tac Toe', 'Four in a Row', 'Shuffleboard', 'Plinko', 'Boxing', 'Trivia', 'One Second']);
   act(() => tiles[0].click());
   expect(onSwitch).toHaveBeenCalledWith('tic-tac-toe');
   expect(dialog.open).toBe(false);
@@ -1404,7 +1404,7 @@ it('shifts icons on hold and drag, persists the order, and keeps Settings fixed'
       .toEqual(['letter-board', 'dashboard']);
     touch(row, 'pointerup', 130, 25, 400);
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(
-      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard', 'plinko', 'boxing', 'trivia', 'whiteboard'],
+      ['letter-board', 'dashboard', 'weather', 'calendar', 'sonos', 'home', 'photos', 'tic-tac-toe', 'four-in-a-row', 'shuffleboard', 'plinko', 'boxing', 'trivia', 'one-second', 'whiteboard'],
     );
     expect(row.nextElementSibling?.textContent).toBe('Games');
     expect(row.parentElement?.lastElementChild?.textContent).toBe('Settings');
@@ -2213,4 +2213,41 @@ it('rotates sourced stories with playback and distinguishes a peak from weeks at
   expect(mark()).toBe('24Weeks');
   await render(54);
   expect(mark()).toBe('#6Peak');
+});
+
+it('allows names only within 50 ms and ranks five times by absolute error', () => {
+  vi.spyOn(gameEffects, 'celebrate').mockImplementation(() => undefined);
+  const show = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const storage = 'daylight.one-second.top-five';
+  onTestFinished(() => {
+    HTMLDialogElement.prototype.showModal = show;
+    localStorage.removeItem(storage);
+    localStorage.removeItem('daylight.one-second');
+  });
+  localStorage.setItem(storage, JSON.stringify([1, 7, 15, 30, 50].map(ms =>
+    ({ name: 'Player', ms: 1000 + ms, date: Date.now() }))));
+  renderApps('one-second');
+  const target = container.querySelector<HTMLButtonElement>('.second-dial button')!;
+  function play(ms: number) {
+    for (const timeStamp of [100, 100 + ms]) {
+      const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true });
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      act(() => target.dispatchEvent(event));
+    }
+  }
+  play(949);
+  expect(container.querySelector('.second-scores')).toBeNull();
+  play(1050);
+  const dialog = container.querySelector('dialog.second-scores')!;
+  expect(dialog.querySelector('input')).toBeTruthy();
+  act(() => dialog.dispatchEvent(new Event('close')));
+  play(980);
+  const key = container.querySelector<HTMLButtonElement>('.letter-board-key-row button')!;
+  act(() => key.click());
+  act(() => container.querySelector<HTMLButtonElement>('.second-scores button[type="submit"]')!.click());
+  const rows = [...container.querySelectorAll('.second-scores tbody tr')];
+  expect(rows.map(row => row.children[3].textContent)).toEqual(['1 ms', '7 ms', '15 ms', '20 ms', '30 ms']);
+  expect(rows[3].children[1].textContent).toBe('1');
+  expect(rows[3].children[4].textContent).toBeTruthy();
 });

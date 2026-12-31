@@ -1,4 +1,5 @@
-import { Bookmark, ChevronLeft, ChevronRight, CornerDownLeft, Delete, Pencil, Type, SwatchBook } from 'lucide-react';
+import { TouchKeyboard } from '../../ui/TouchKeyboard';
+import { Bookmark, Pencil, Type, SwatchBook } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Input, Select, Textarea } from '../../ui/Controls';
 import { SettingChoices } from '../../ui/SettingChoices';
@@ -16,10 +17,6 @@ import '@fontsource/kalam/700.css';
 import '@fontsource/amatic-sc/400.css';
 import '@fontsource/courier-prime/400.css';
 import './letter-board.css';
-
-const keyboardRows = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM!?'];
-
-const symbolRows = ['☺☻☹♡♥☆★☀☾☁', '♪♫♬♩←↑→↓↔↕', '@#$%&*+-=/', '.,:;()“”’_'];
 
 const finishLabels = {
   original: 'Match board style', natural: 'Natural wood', rustic: 'Rustic white', dark: 'Dark wood', black: 'Black',
@@ -378,22 +375,7 @@ export function LetterBoard({ as: Container = 'main', settings, revision, screen
                 field?.select();
               }}>{naming ? 'Select name' : 'Select all'}</Button>
             </div>
-            <div className="letter-board-keyboard" role="group" aria-label="Touch keyboard"
-              onMouseDown={(event) => event.preventDefault()}>
-              {(symbols ? symbolRows : keyboardRows).map((row) => <div key={row} className="letter-board-key-row">
-                {Array.from(row, (letter) => <Button key={letter} onClick={() => typeKey(letter)}>{letter}</Button>)}
-              </div>)}
-              <div className="letter-board-key-row letter-board-key-actions">
-                <Button aria-label={symbols ? 'Show letters' : 'Show symbols'} onClick={() => setSymbols(!symbols)}>
-                  {symbols ? 'ABC' : '☺♪'}
-                </Button>
-                <Button aria-label="Move cursor left" onClick={() => moveCursor('left')}><ChevronLeft aria-hidden="true" /></Button>
-                <Button aria-label="Move cursor right" onClick={() => moveCursor('right')}><ChevronRight aria-hidden="true" /></Button>
-                <Button className="letter-board-space" onClick={() => typeKey(' ')}>Space</Button>
-                <Button disabled={naming} aria-label="New line" onClick={() => typeKey('\n')}><CornerDownLeft aria-hidden="true" /></Button>
-                <Button aria-label="Backspace" onClick={() => typeKey('')}><Delete aria-hidden="true" /></Button>
-              </div>
-            </div>
+            <TouchKeyboard {...{ symbols, setSymbols, naming, moveCursor, typeKey }} />
           </div>
           <section className="letter-board-palette-body" id={editorId + '-appearance'}
             aria-label="Board appearance" hidden={confirmDiscard || panel !== 'appearance'}>
