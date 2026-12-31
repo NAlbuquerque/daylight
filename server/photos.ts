@@ -18,6 +18,8 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
   const add = database.prepare('INSERT INTO photos (id, jpeg) VALUES (?, ?)');
   const change = database.prepare('UPDATE photos SET removed = ? WHERE id = ?');
   const party = openParty(database);
+  const purge = database.prepare('DELETE FROM photos WHERE removed = 1 AND (? IS NULL OR id = ?)');
+  let removedRevision = randomUUID();
   let revision = randomUUID();
   const uploadKey = randomBytes(18).toString('base64url');
 
@@ -64,7 +66,7 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
           response.setHeader('ETag', tag);
           if (request.headers['if-none-match'] === tag) return response.writeHead(304).end();
           const ids = (removed: number) => list.all(removed).map(row => String(row.id));
-          const library: PhotoLibrary = { photos: ids(0), removed: ids(1), uploadKey };
+          const library: PhotoLibrary = { photos: ids(0), removed: ids(1), removedRevision, uploadKey };
           const albums = party.albums();
           if (albums.length) library.albums = !canShare ? albums.map(({ id, theme, started, count, live }) =>
             ({ id, theme, started, count, live })) : albums;
@@ -158,9 +160,32 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
         revision = randomUUID();
         return response.writeHead(201).end();
       }
+      if (request.method === 'DELETE' && (id === 'removed' || id.startsWith('removed/'))) {
+        const target = id === 'removed' ? null : id.slice('removed/'.length);
+        // Never empty a different set of photos from the one the user confirmed.
+        if (target === null && request.headers['x-removed-revision'] !== removedRevision) {
+          return response.writeHead(409).end();
+        }
+        database.exec('BEGIN IMMEDIATE');
+        try {
+          party.forgetRemoved(target);
+          const result = purge.run(target, target);
+          database.exec('COMMIT');
+          if (!result.changes) return response.writeHead(404).end();
+        } catch (error) {
+          if (database.isTransaction) database.exec('ROLLBACK');
+          throw error;
+        }
+        removedRevision = randomUUID();
+        revision = randomUUID();
+        return response.writeHead(204).end();
+      }
       if (id && (request.method === 'DELETE' || request.method === 'PUT')) {
         const result = change.run(request.method === 'DELETE' ? 1 : 0, id);
-        if (result.changes) revision = randomUUID();
+        if (result.changes) {
+          removedRevision = randomUUID();
+          revision = randomUUID();
+        }
         return response.writeHead(result.changes ? 204 : 404).end();
       }
       return response.writeHead(405).end();

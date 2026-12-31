@@ -516,6 +516,51 @@ it('isolates party entries, swaps votes, revokes guest links and archives the la
   }
 });
 
+it('permanently deletes only confirmed removed photos and retires their party numbers', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'daylight-delete-'));
+  const client = await startTestServer(directory);
+  const url = client.origin + '/api/photos';
+  const library = async () => (await fetch(url)).json() as Promise<PhotoLibrary>;
+  const remove = async (path: string, headers = {}) =>
+    (await fetch(url + '/' + path, { method: 'DELETE', headers: { Origin: client.origin, ...headers } })).status;
+  const revision = async () => ({ 'X-Removed-Revision': (await library()).removedRevision });
+  try {
+    await fetch(url + '/party', { method: 'PUT', headers: { Origin: client.origin } });
+    const guest = { Origin: client.origin, 'X-Forwarded-For': '192.168.1.10', 'X-Upload-Key': (await library()).party!.key };
+    const upload = () => fetch(url, { method: 'POST', headers: { ...guest, 'Content-Type': 'image/jpeg' },
+      body: new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 8, 8, 0, 7, 0, 5, 0, 0xff, 0xd9]) });
+    for (let i = 0; i < 4; i++) await upload();
+    const [keep, first, second, last] = (await library()).photos;
+    expect((await fetch(url + '/vote', { method: 'POST', headers: {
+      ...guest, 'X-Voter': 'a'.repeat(32), 'X-Award': 'Funniest', 'X-Entry': '4',
+    } })).status).toBe(204);
+    expect(await remove('removed/' + keep)).toBe(404);
+    await remove(first);
+    await remove(last);
+    expect(await remove('removed/' + last, guest)).toBe(401);
+    const access = await client.access({ action: 'unlock', pin: '123456' });
+    const Cookie = access.headers.get('set-cookie')!.split(';')[0];
+    expect(await remove('removed/' + last, { Cookie, Origin: 'https://other.example' })).toBe(403);
+    expect(await remove('removed/' + last)).toBe(204);
+    expect((await fetch(url + '/' + last)).status).toBe(404);
+    expect((await library()).removed).toEqual([first]);
+    await upload();
+    expect((await library()).party!.photos.at(-1)).toMatchObject({ number: 5, awards: [] });
+    const stale = await revision();
+    await remove(second);
+    expect(await remove('removed', stale)).toBe(409);
+    expect((await library()).removed).toEqual([first, second]);
+    expect(await remove('removed', await revision())).toBe(204);
+    expect((await fetch(url + '/' + first)).status).toBe(404);
+    expect((await fetch(url + '/' + second)).status).toBe(404);
+    expect((await fetch(url + '/' + keep)).status).toBe(200);
+    expect((await library()).removed).toEqual([]);
+  } finally {
+    await client.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 it('keeps accepting regular and party uploads past 100 and includes later entries in votes and downloads', async () => {
   const { unzipSync } = await import('fflate');
   const directory = mkdtempSync(join(tmpdir(), 'daylight-large-party-'));

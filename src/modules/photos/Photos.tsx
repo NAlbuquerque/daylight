@@ -26,15 +26,23 @@ export function Photos(props: Props) {
   return useWallPageActive() ? <Gallery {...props} /> : null;
 }
 
-function Gallery({ addresses, onParty, onResume, onEnd, onPreview, partySetup, library, pending, error, setRemoved }: Props) {
+function Gallery({ addresses, onParty, onResume, onEnd, onPreview, partySetup, library, pending, error, setRemoved, deleteForever }: Props) {
   const [removed, showRemoved] = useState(false);
   const [selected, select] = useState<string>();
   const [failure, setFailure] = useState('');
   const [selection, setSelection] = useState<PartyThemeId>(defaultPartyTheme);
   const theme = library?.party?.theme ?? selection;
   const start = useRef<HTMLDialogElement>(null);
+  const confirmation = useRef<HTMLDialogElement>(null);
+  const [target, setTarget] = useState<{ id: string } | { removedRevision: string; count: number }>();
   const viewer = useRef<HTMLDialogElement>(null);
   const ids = removed ? library?.removed : library?.photos;
+
+  function confirmDeletion(selection: NonNullable<typeof target>) {
+    setFailure('');
+    setTarget(selection);
+    confirmation.current?.showModal();
+  }
 
   async function move(id: string) {
     setFailure('');
@@ -50,6 +58,10 @@ function Gallery({ addresses, onParty, onResume, onEnd, onPreview, partySetup, l
       {!removed && !library?.party && <Button variant="primary" onClick={() => start.current?.showModal()}>
         <PartyPopper /> Party Mode
       </Button>}
+      {removed && library && library.removed.length > 0 &&
+        <Button disabled={pending} onClick={() => confirmDeletion({
+          removedRevision: library.removedRevision, count: library.removed.length,
+        })}><Trash2 /> Delete all</Button>}
       {removed ? <Button onClick={() => showRemoved(false)}><ArrowLeft /> Photos</Button>
         : !!library?.removed.length && <Button variant="quiet" onClick={() => showRemoved(true)}>
           <Trash2 size={20} /> Removed
@@ -60,6 +72,19 @@ function Gallery({ addresses, onParty, onResume, onEnd, onPreview, partySetup, l
       <Button disabled={pending} onClick={onEnd}>End party</Button>
     </div>}
     {!removed && library?.albums && <PartyAlbums albums={library.albums} livePhotos={library.party?.photos} />}
+    <DialogPanel ref={confirmation} className="photo-confirm" aria-labelledby="photo-confirm-title"
+      onClose={() => setTarget(undefined)}>
+      <h2 id="photo-confirm-title">{target && 'count' in target
+        ? `Delete everything in Removed (${target.count})?` : 'Delete this photo?'}</h2>
+      {target && 'id' in target && <img src={photosEndpoint + '/' + target.id} alt="Photo to delete" />}
+      <p>This permanently deletes the selected photos and any attached party messages and votes from the Pi. You can’t undo this.</p>
+      <Button onClick={() => confirmation.current?.close()}>Cancel</Button>
+      <Button variant="primary" disabled={pending || !target} onClick={async () => {
+        if (!target) return;
+        confirmation.current?.close();
+        setFailure(await deleteForever(target));
+      }}>Delete forever</Button>
+    </DialogPanel>
     <DialogPanel ref={start} className="party-start" aria-label="Party Mode">
       <h2>Party Mode</h2>
       <label className="party-theme">Theme
@@ -89,6 +114,10 @@ function Gallery({ addresses, onParty, onResume, onEnd, onPreview, partySetup, l
         }}>
           <img src={photosEndpoint + '/' + id} alt="" loading="lazy" draggable={false} />
         </button>
+        {removed && <Button className="photo-move photo-delete" shape="circle" disabled={pending}
+          aria-label={`Permanently delete photo ${index + 1}`} onClick={() => confirmDeletion({ id })}>
+          <Trash2 size={21} />
+        </Button>}
         <Button className="photo-move" shape="circle" disabled={pending}
           aria-label={`${removed ? 'Restore' : 'Remove'} photo ${index + 1}`} onClick={() => void move(id)}>
           {removed ? <RotateCcw size={21} /> : <Trash2 size={21} />}

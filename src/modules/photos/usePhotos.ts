@@ -53,6 +53,24 @@ export function usePhotos(interval?: number) {
     }
   }
 
+  async function deleteForever(target: { id: string } | { removedRevision: string }) {
+    setPending(true);
+    try {
+      const path = 'id' in target ? '/' + target.id : '';
+      const response = await fetch(photosEndpoint + '/removed' + path, {
+        method: 'DELETE',
+        headers: 'removedRevision' in target ? { 'X-Removed-Revision': target.removedRevision } : undefined,
+      });
+      if (!response.ok) return response.status === 409 ? 'Removed photos changed. Review them and try again.' : 'Couldn’t delete photos. Try again.';
+      return '';
+    } catch {
+      return 'Check the connection and review Removed before trying again.';
+    } finally {
+      setRevision(value => value + 1);
+      setPending(false);
+    }
+  }
+
   async function changeParty(theme: PartyThemeId | false) {
     setPending(true);
     try {
@@ -72,5 +90,5 @@ export function usePhotos(interval?: number) {
     }
   }
 
-  return { library, error, pending, setRemoved, changeParty, refresh: () => setRevision(value => value + 1) };
+  return { library, error, pending, setRemoved, deleteForever, changeParty, refresh: () => setRevision(value => value + 1) };
 }

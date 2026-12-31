@@ -12,6 +12,7 @@ export function isPartyTheme(value: unknown): value is PartyThemeId {
 export interface PhotoLibrary {
   photos: string[];
   removed: string[];
+  removedRevision: string;
   uploadKey: string;
   albums?: PartyAlbumSummary[];
   shareOrigin?: string;

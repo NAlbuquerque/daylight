@@ -58,13 +58,18 @@ export function openParty(db: DatabaseSync) {
   if (!db.prepare('PRAGMA table_info(party_albums)').all().some(column => column.name === 'share_key')) {
     db.exec('ALTER TABLE party_albums ADD COLUMN share_key TEXT');
   }
+  // A guest may still have a voting number on screen after its photo is deleted.
+  if (!db.prepare('PRAGMA table_info(party_albums)').all().some(column => column.name === 'last_entry')) {
+    db.exec('ALTER TABLE party_albums ADD COLUMN last_entry INTEGER NOT NULL DEFAULT 0');
+  }
   const list = db.prepare(`SELECT id, entry, message FROM party_entries JOIN photos USING(id)
     WHERE album = ? AND removed = 0 ORDER BY entry`);
   const summaries = db.prepare(`SELECT album, started, theme, live, share_key, COUNT(photos.id) AS total
     FROM party_albums LEFT JOIN party_entries USING(album) LEFT JOIN photos ON photos.id = party_entries.id AND removed = 0
     GROUP BY album HAVING live = 1 OR total > 0 OR share_key IS NOT NULL ORDER BY album DESC`);
   const insert = db.prepare(`INSERT INTO party_entries (album, entry, id, message)
-    SELECT ?, COALESCE(MAX(entry), 0) + 1, ?, ? FROM party_entries WHERE album = ?`);
+    SELECT album, MAX(last_entry, COALESCE((SELECT MAX(entry) FROM party_entries WHERE album = ?), 0)) + 1, ?, ?
+    FROM party_albums WHERE album = ?`);
   const vote = db.prepare(`INSERT OR REPLACE INTO party_ballots
     SELECT album, ?, ?, entry FROM party_entries JOIN photos USING(id)
     WHERE album = ? AND entry = ? AND removed = 0`);
@@ -143,6 +148,14 @@ export function openParty(db: DatabaseSync) {
     currentTheme: () => theme,
     accepts: (token: unknown) => !!active && token === key,
     add: (id: string, message: string) => insert.run(active, id, message, active),
+    forgetRemoved(id: string | null) {
+      const targets = 'SELECT id FROM photos WHERE removed = 1 AND (? IS NULL OR id = ?)';
+      db.prepare(`UPDATE party_albums SET last_entry = MAX(last_entry, COALESCE(
+        (SELECT MAX(entry) FROM party_entries WHERE album = party_albums.album), 0)) WHERE live = 1`).run();
+      db.prepare(`DELETE FROM party_ballots WHERE (album, entry) IN
+        (SELECT album, entry FROM party_entries WHERE id IN (${targets}))`).run(id, id);
+      db.prepare(`DELETE FROM party_entries WHERE id IN (${targets})`).run(id, id);
+    },
     vote(voter: string, category: string, number: number) {
       if (!/^[0-9a-f]{32}$/.test(voter) || !awards.some(name => name === category) || !Number.isSafeInteger(number)) return false;
       return !!vote.run(voter, category, active, number).changes;

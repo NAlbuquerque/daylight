@@ -172,7 +172,7 @@ The icon opens the console directly. Keep the Pi reachable for sign-in and contr
 
 Open **Apps → Photos** on the Pi or visit `?view=photos` on the wall. The + tile uses the phone console’s LAN or HTTPS address. Scan the code to upload without entering an edit PIN. Anyone with the link can add photos until Daylight restarts. Only the wall and unlocked console can read or manage saved photos. You can also upload from **Phone console → Settings → Photos**.
 
-The browser converts images up to 30 MB each to JPEG at up to 2560 pixels on the longer side. The Pi stores these display copies in `layout.sqlite`, separately from screen saver photos. Keep originals elsewhere. Photos has no count limit. Available disk space determines how many images the Pi can store. Removing a photo moves it to **Removed** and keeps the saved copy on disk.
+The browser converts images up to 30 MB each to JPEG at up to 2560 pixels on the longer side. The Pi stores these display copies in `layout.sqlite`, separately from screen saver photos. Keep originals elsewhere. Photos has no count limit. Available disk space determines how many images the Pi can store. Removing a photo moves it to **Removed** and keeps the saved copy on disk. On the wall, open Removed and tap a photo’s trash icon or Delete all. Confirm with Delete forever to erase the photos and their party messages and votes. SQLite can reuse the space even if the database file stays the same size.
 
 ### Party Mode
 
