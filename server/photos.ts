@@ -29,6 +29,12 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
     const guest = party.accepts(token);
     const voting = request.method === 'POST' && id === 'vote';
     response.setHeader('Cache-Control', 'no-store');
+    if (id === 'destination' && request.method === 'POST') {
+      if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
+      if (!guest && token !== uploadKey) return response.writeHead(401).end();
+      const destination = guest ? { theme: party.currentTheme() } : { theme: null };
+      return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(destination));
+    }
     if (upload && token && token !== uploadKey && !guest) return response.writeHead(401).end();
     if (voting && !guest) return response.writeHead(401).end();
     if (!owner && !voting && !(upload && token)) return response.writeHead(401).end();

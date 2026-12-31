@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+import { UploadPage } from './PhotoUpload';
+
+vi.mock('../../lib/preparePhoto', () => ({
+  acceptedPhotos: 'image/jpeg', preparePhoto: async (file: File) => file,
+}));
+
+it('rechecks a reused tab, drops previous selections and shares only after confirmation', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = () => 'blob:photo';
+    static revokeObjectURL = revoke;
+  });
+  const requests = vi.fn(async (path: string, init: RequestInit) => {
+    const key = new Headers(init.headers).get('X-Upload-Key');
+    if (path === '/api/photos/destination') {
+      if (key === 'expired') return new Response(null, { status: 401 });
+      return Response.json({ theme: key === 'regular' ? null : 'nye-2027' });
+    }
+    return new Response(null, { status: 201 });
+  });
+  vi.stubGlobal('fetch', requests);
+  const node = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(node);
+  const original = location.href;
+  async function scan(key: string) {
+    await act(async () => {
+      history.replaceState(null, '', '/?view=upload#' + key);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+  }
+  async function select() {
+    const input = node.querySelector('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['jpeg'], 'photo.jpg')] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  }
+  try {
+    await scan('regular');
+    await act(async () => root.render(<UploadPage />));
+    await select();
+    expect(node.textContent).toContain('Add to regular Photos');
+    await scan('party-example');
+    expect(node.querySelector('h1')?.textContent).toBe('NYE 2027');
+    expect(node.textContent).not.toContain('selected');
+    await select();
+    expect(requests).toHaveBeenCalledTimes(2);
+    expect(node.querySelector('.party-recent')).toBeNull();
+    await act(async () => node.querySelector<HTMLButtonElement>('.photo-upload button')!.click());
+    expect(requests).toHaveBeenLastCalledWith('/api/photos', expect.objectContaining({
+      headers: expect.objectContaining({ 'X-Upload-Key': 'party-example' }),
+    }));
+    expect(node.textContent).toContain('Added 1 of 1 to NYE 2027');
+    expect(node.querySelector('.party-recent img')).toBeTruthy();
+    await scan('expired');
+    expect(revoke).toHaveBeenCalledWith('blob:photo');
+    expect(node.textContent).toContain('expired');
+    expect(node.querySelector('input[type=file]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    node.remove();
+    history.replaceState(null, '', original);
+    vi.unstubAllGlobals();
+  }
+});

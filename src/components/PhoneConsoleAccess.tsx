@@ -27,6 +27,8 @@ export function PhoneConsoleAccess({ addresses, view = 'manage', uploadKey }: {
     if (!address) return;
     const link = new URL(address);
     link.searchParams.set('view', view);
+    // Force a separate navigation from a regular Photos tab, including older upload pages.
+    if (view === 'upload' && uploadKey?.startsWith('party-')) link.searchParams.set('party', '1');
     if (uploadKey) link.hash = uploadKey;
     return link.href;
   }, [address, view, uploadKey]);

@@ -472,6 +472,11 @@ it('isolates party entries, swaps votes, revokes guest links and archives the la
     const qr = { ...phone, 'X-Upload-Key': party.key, 'X-Message': encodeURIComponent('Cheers 🥂') };
     expect((await request('', 'GET', qr)).status).toBe(401);
     expect((await request('/party.zip', 'GET', qr)).status).toBe(401);
+    const destination = (headers: Record<string, string>) => request('/destination', 'POST', headers);
+    expect(await (await destination(qr)).json()).toEqual({ theme: 'nye-2027' });
+    expect(await (await destination({ ...phone, 'X-Upload-Key': (await library()).uploadKey })).json()).toEqual({ theme: null });
+    expect((await destination(phone)).status).toBe(401);
+    expect((await destination({ ...qr, Origin: 'https://other.example' })).status).toBe(403);
     expect((await request('/party', 'DELETE', qr)).status).toBe(401);
     for (let n = 0; n < 2; n++) expect((await request('', 'POST', qr, jpeg)).status).toBe(201);
     const vote = (number: string) => request('/vote', 'POST', {
@@ -488,6 +493,7 @@ it('isolates party entries, swaps votes, revokes guest links and archives the la
     expect(resumed.theme).toBe('nye-2027');
     expect(resumed.photos).toEqual(entries);
     expect(resumed.key).not.toBe(party.key);
+    expect((await destination(qr)).status).toBe(401);
     expect((await vote('1')).status).toBe(401);
     expect((await request('/' + entries[0].id, 'DELETE')).status).toBe(204);
     expect((await request('/party', 'DELETE')).status).toBe(204);

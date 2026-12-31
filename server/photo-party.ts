@@ -92,6 +92,7 @@ export function openParty(db: DatabaseSync) {
       started = 0;
       key = newKey();
     },
+    currentTheme: () => theme,
     accepts: (token: unknown) => !!started && token === key,
     add: (id: string, message: string) => insert.run(id, message),
     vote(voter: string, category: string, number: number) {

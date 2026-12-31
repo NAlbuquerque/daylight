@@ -1,4 +1,4 @@
-.party-wall[data-theme="nye-2027"], .party-wall:not([data-theme]), .party-upload {
+.party-wall[data-theme="nye-2027"], .party-wall:not([data-theme]), .photo-upload-page.party-upload {
   --gold: #ebc57a;
   --cream: #fff6df;
   color-scheme: dark;
@@ -26,7 +26,7 @@
   pointer-events: none;
 }
 .party-sky { z-index: -1; color: var(--gold); opacity: .33; }
-.party-wall header span, .party-challenge span {
+.party-wall header span, .party-upload header span, .party-challenge span {
   text-transform: uppercase;
   letter-spacing: .26em;
   font-weight: 800;
@@ -37,7 +37,7 @@
   font-weight: 400;
   line-height: 1.09;
 }
-.party-wall h1 {
+.party-wall h1, .party-upload header h1 {
   font-size: min(24vw, 13dvh);
   letter-spacing: -.05em;
   padding-right: .05em;
@@ -116,10 +116,6 @@
 }
 @keyframes party-fall { to { transform: translate(-5vw, 110dvh) rotate(760deg) rotateY(540deg); } }
 @keyframes party-bloom { from { transform: scale(.05); } 50% { opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
-.photo-upload-page.party-upload { background-color: #0c0a0b; color: var(--cream); }
-.party-upload h1 { color: var(--gold); font-size: 3rem; }
-.party-upload .photo-upload small { color: var(--cream); }
-.party-upload .ui-button { background: var(--gold); color: #171008; }
 .party-wall:has(.party-feature) :is(header, .party-challenge) { display: none; }
 .party-feature {
   width: 100%;
@@ -150,13 +146,56 @@
   overflow-wrap: anywhere;
   font-size: .9em;
 }
-.party-upload form, .party-upload label { display: grid; gap: 12px; }
-.party-upload form { margin-top: 24px; border-top: 1px solid var(--gold); padding-top: 16px; }
-.party-upload form h2 { margin: 0; }
-.party-upload > div { max-width: 350px; }
 .party-start { max-width: min(90vw, 32em); font-size: var(--type-body); }
 .party-start .ui-button + .ui-button { margin-left: 1em; }
 
 .party-start .party-theme { display: grid; gap: 8px; font-weight: 700; }
 .party-start .party-theme select, .party-start .ui-button, .party-scan .ui-button { min-height: 56px; }
 .party-start .ui-button { margin-top: 8px; }
+
+.photo-upload-page.party-upload {
+  --accent: var(--gold);
+  --accent-soft: #382910;
+  --accent-fill: var(--gold);
+  --accent-on: #1a0f04;
+  --text: var(--cream);
+  --surface: #20190f;
+  --surface-muted: #15100c;
+  --line: #ebc57a75;
+  --type-control: 17px;
+  --touch-target: 52px;
+  isolation: isolate;
+  position: relative;
+  padding: max(32px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+  font-size: 16px;
+  line-height: 1.45;
+}
+.party-upload .party-sky, .party-upload .party-confetti { position: fixed; overflow: hidden; }
+.party-upload .party-sky { opacity: .22; }
+.party-upload > div:not(.party-confetti) { width: min(100%, 380px); min-width: 0; }
+.party-upload header span { font-size: 12px; }
+.party-upload header h1 { margin: 6px 0 18px; font-size: clamp(44px, 16vw, 72px); }
+.party-upload .photo-upload { max-width: none; }
+.party-upload .photo-upload p { margin: 0; text-wrap: balance; }
+.party-upload .photo-upload small, .party-upload form small { color: #e2d4bc; }
+.party-upload .ui-button { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; }
+.party-upload .ui-button[data-variant="primary"] { background: linear-gradient(110deg, #d6a452, #ffedbd, #ebbd67); }
+.party-upload label, .party-upload form { display: grid; gap: 10px; }
+.party-upload label { text-align: left; font-size: 15px; margin-top: 6px; }
+.party-upload .ui-field { width: 100%; }
+.party-upload .ui-field::placeholder { color: #cfbfa4; }
+.party-upload [role="status"] { color: var(--gold); font-weight: bold; }
+.party-upload details { margin-top: 24px; border-block: 1px solid var(--line); }
+.party-upload summary { color: var(--gold); cursor: pointer; padding: 16px 0; font-weight: 700; }
+.party-recent h2 { font: italic 26px Georgia, serif; margin: 10px 0 16px; }
+.party-recent > div { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.party-recent img {
+  width: 29%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  background: #fff9eb;
+  padding: 5px 5px 14px;
+  box-shadow: 0 4px 10px #0008;
+  transform: rotate(-4deg);
+}
+.party-recent img:nth-child(even) { transform: rotate(4deg); }
