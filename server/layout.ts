@@ -17,7 +17,7 @@ import { handlesScreenSaver, openScreenSaver } from './screen-saver.ts';
 import { openOrientation } from './orientation.ts';
 import { openActivity } from './activity.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
-import { isWallAppearance } from '../src/domain/wallAppearance.ts';
+import { isWallAppearance, sameWallpaper } from '../src/domain/wallAppearance.ts';
 import { openReminders } from './calendar/reminders.ts';
 import { DatabaseSync } from 'node:sqlite';
 import type { CalendarPreference, FamilyProfile } from '../src/modules/today/settings.ts';
@@ -336,11 +336,11 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
       if (payload.wallAppearance !== undefined) {
         if (!onThisDevice(request)) return send(403, { error: 'Change appearance directly on the wall.' });
         if (!isWallAppearance(payload.wallAppearance)) return send(400, { error: 'The wall appearance settings are invalid.' });
-        const { theme, accent, textSize, appClock, appTransition } = payload.wallAppearance;
+        const { theme, accent, textSize, appClock, appTransition, wallpaper } = payload.wallAppearance;
         if (revision === previousRevision && theme !== previous.wallAppearance?.theme && theme !== 'light' && theme !== 'dark') {
           return send(400, { error: 'Choose Light or Dark for the wall theme.' });
         }
-        next.wallAppearance = theme || accent || textSize || appClock || appTransition ? { theme, accent, textSize, appClock, appTransition } : undefined;
+        next.wallAppearance = theme || accent || textSize || appClock || appTransition || wallpaper ? { theme, accent, textSize, appClock, appTransition, wallpaper } : undefined;
       }
       if (payload.notificationSeconds !== undefined) {
         if (!isNotificationDuration(payload.notificationSeconds)) return send(400, { error: 'Invalid notification duration.' });
@@ -357,6 +357,7 @@ export function openLayout(dataDirectory: string, pin?: string, env: Record<stri
       || previous.wallAppearance?.accent !== configuration.wallAppearance?.accent
       || previous.wallAppearance?.textSize !== configuration.wallAppearance?.textSize
       || previous.wallAppearance?.appClock !== configuration.wallAppearance?.appClock
+      || !sameWallpaper(previous.wallAppearance?.wallpaper, configuration.wallAppearance?.wallpaper)
       || previous.wallAppearance?.appTransition !== configuration.wallAppearance?.appTransition;
     if (!preferencesRequest && appearanceChanged && revision === previousRevision) {
       return send(403, { error: 'Change appearance directly on the wall under Appearance.' });

@@ -151,9 +151,11 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const player = useSonos(notificationsVisible && sonosEnabled, wallVisible && wallApp === 'sonos');
   const dashboardActive = !!saved && wallVisible && wallApp === 'dashboard';
   const showCountdown = !!saved && configuration.modules.some(({ id, enabled }) => id === 'countdown' && enabled);
+  const [choosingWallpaper, setChoosingWallpaper] = useState(false);
+  const wallpaper = applied.wallAppearance?.wallpaper;
   const photosActive = wallVisible && wallApp === 'photos';
-  const showPhotos = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'photos' && enabled);
-  const photos = usePhotos(party === true ? 2000 : photosActive ? 3000 : showPhotos ? 30000 : undefined);
+  const showPhotos = dashboardActive && (wallpaper || configuration.modules.some(({ id, enabled }) => id === 'photos' && enabled));
+  const photos = usePhotos(party === true ? 2000 : photosActive ? 3000 : showPhotos || (wallVisible && choosingWallpaper) ? 30000 : undefined);
   const latestPhoto = photos.library?.photos.at(-1);
   const showMeals = dashboardActive && configuration.modules.some(({ id, enabled }) => id === 'meals' && enabled);
   const meals = useMeals(configuration.regionalPreferences.timeZone, showMeals, configuration.moduleSettings.agenda);
@@ -459,7 +461,8 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
           collect={frontDoor.collect} failed={frontDoor.failed} offline={frontDoor.status.offline} />}
       </FrontDoor>}
       <AdminUnlockDialog prompt={prompt} touch onCancel={() => setSettingsDraft(null)} />
-      <SystemSettings agenda={{ calendar: calendarSnapshot, settings: moduleSettings.agenda }} admin={admin} phoneAddresses={phoneAddresses} open={settingsOpen}
+      <SystemSettings wallpaperSource={{ ids: photos.library?.photos, error: photos.error, setActive: setChoosingWallpaper }}
+        agenda={{ calendar: calendarSnapshot, settings: moduleSettings.agenda }} admin={admin} phoneAddresses={phoneAddresses} open={settingsOpen}
         preferences={configuration.regionalPreferences} dialogRef={settingsDialog}
         layoutStatus={settingsOpen ? renderSettingsStatus() : undefined}
         savingSettings={settingsOpen && !!settingsDraft && !needsSettingsPin && connected}
@@ -475,7 +478,8 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
         <WallNotifications dismissReminder={dismissReminder} overlayHost={idle.active ? saverDialog : null} durationMs={durationMs}
           delivery={frontDoor.status.delivery} onCamera={frontDoor.open} persist={!mockWall} calendar={calendar} preferences={applied.regionalPreferences}
           sonos={wallVisible && wallApp === 'sonos' ? undefined : sonos.state} travel={travel} travelEnabled={travelEnabled} />}
-      <WallApps admin={mockWall || draft ? undefined : admin} transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} overlayRef={setWallOverlays}
+      <WallApps wallpaper={wallpaper && photos.library?.photos.includes(wallpaper.photoId) ? wallpaper : undefined}
+        admin={mockWall || draft ? undefined : admin} transition={wallAppearance?.appTransition} active={wallApp} onSwitch={switchWallApp} overlayRef={setWallOverlays}
         tray={tray} paused={!wallVisible} appClock={wallAppearance?.appClock} preferences={applied.regionalPreferences}
         onSettings={openSettings} dashboard={dashboard} letterBoard={letterBoard}
         photos={<Photos {...photos} addresses={phoneAddresses}

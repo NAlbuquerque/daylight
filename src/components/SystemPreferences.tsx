@@ -1,4 +1,5 @@
 import { isNotificationDuration, notificationDurations } from '../domain/screenSaver';
+import { WallpaperSettings, type WallpaperSource } from './WallpaperSettings';
 import { Skeleton } from '../ui/Skeleton';
 import { useEffect, useState, type FormEvent } from 'react';
 import { isRegionalPreferences, type RegionalPreferences } from '../domain/dashboard';
@@ -34,7 +35,8 @@ function readSnapshot(next: Partial<PreferencesSnapshot>): PreferencesSnapshot {
   return { revision: next.revision, preferences: next.preferences, wallAppearance: next.wallAppearance, notificationSeconds: next.notificationSeconds };
 }
 
-export function SystemPreferences({ admin, section = 'regional' }: {
+export function SystemPreferences({ wallpaperSource, admin, section = 'regional' }: {
+  wallpaperSource?: WallpaperSource;
   admin: AdminControls; section?: 'appearance' | 'regional' | 'notifications';
 }) {
   const displayOnly = section === 'appearance';
@@ -119,6 +121,8 @@ export function SystemPreferences({ admin, section = 'regional' }: {
       <AccentChoices value={wallAppearance?.accent ?? defaultAccent} onChange={(accent) => changeAppearance('accent', accent)} />
       <SettingChoices label="Wall text size" value={wallAppearance?.textSize ?? readTextSize()}
         options={textSizeOptions} onChange={(textSize) => changeAppearance('textSize', textSize)} />
+      {wallpaperSource && <WallpaperSettings key={JSON.stringify(wallAppearance?.wallpaper)} source={wallpaperSource}
+        saved={wallAppearance?.wallpaper} onApply={value => changeAppearance('wallpaper', value)} />}
       <SettingChoices label="App date and time (experimental)" value={wallAppearance?.appClock ?? 'off'}
         options={[{ value: 'off', label: 'Off' }, { value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }] as const}
         onChange={(appClock) => changeAppearance('appClock', appClock)} />

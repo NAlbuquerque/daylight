@@ -83,3 +83,45 @@ it('loads the existing notification duration and saves just the new duration', a
     vi.unstubAllGlobals();
   }
 });
+
+it('previews wallpaper locally, discards changes and applies a single photo with the existing theme', async () => {
+  const photoId = '31ca4728-87ad-42be-865a-7970566f3720';
+  const preferences = defaultConfiguration.regionalPreferences;
+  const wallpaper = { photoId, dimming: 25, opacity: 80 };
+  const wallAppearance = { theme: 'dark', wallpaper };
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ revision: 3, preferences, wallAppearance: { theme: 'dark' } }))
+    .mockResolvedValueOnce(Response.json({ revision: 4, preferences, wallAppearance }))
+    .mockResolvedValueOnce(Response.json({ revision: 5, preferences, wallAppearance: { theme: 'dark' } }));
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', request);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const setActive = vi.fn();
+  const click = (label: string) => act(async () => {
+    Array.from(container.querySelectorAll('button')).find(button => (button.ariaLabel ?? button.textContent) === label)!.click();
+  });
+  try {
+    await act(async () => root.render(<SystemPreferences section="appearance"
+      wallpaperSource={{ ids: [photoId], error: '', setActive }}
+      admin={{ configured: true, unlocked: true, requestUnlock: vi.fn(), authorize: action => action(), lock: vi.fn(), error: '' }} />));
+    expect(setActive).not.toHaveBeenCalled();
+    await click('Frosted glass');
+    expect(setActive).toHaveBeenCalledWith(true);
+    await click('Wallpaper photo 1');
+    expect(container.querySelectorAll('input[type="range"]')).toHaveLength(2);
+    await click('Discard');
+    expect(setActive).toHaveBeenLastCalledWith(false);
+    expect(request).toHaveBeenCalledTimes(1);
+    await click('Frosted glass');
+    await click('Wallpaper photo 1');
+    await click('Apply');
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({ revision: 3, wallAppearance });
+    await click('Default');
+    await click('Apply');
+    expect(JSON.parse(String(request.mock.calls[2][1]?.body))).toEqual({ revision: 4, wallAppearance: { theme: 'dark' } });
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

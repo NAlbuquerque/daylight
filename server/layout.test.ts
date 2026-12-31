@@ -222,7 +222,8 @@ it('saves only regional preferences with the shared revision and protects LAN di
     const stale = await client.writePreferences(draft, cookie);
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ latest: { revision: 1, preferences } });
-    const wallAppearance = { theme: 'dark', accent: 'sage', textSize: 'xx-large', appTransition: 'fade', appClock: 'bottom' };
+    const wallpaper = { photoId: '31ca4728-87ad-42be-865a-7970566f3720', dimming: 25, opacity: 80 };
+    const wallAppearance = { theme: 'dark', accent: 'sage', textSize: 'xx-large', appTransition: 'fade', appClock: 'bottom', wallpaper };
     expect((await client.writePreferences({ revision: 1, wallAppearance })).status).toBe(401);
     expect((await client.writePreferences({ revision: 1, wallAppearance: { theme: 'neon' } }, cookie)).status).toBe(400);
     expect((await client.writePreferences({ revision: 1, wallAppearance: { theme: 'system' } }, cookie)).status).toBe(400);
@@ -234,6 +235,10 @@ it('saves only regional preferences with the shared revision and protects LAN di
     expect((await client.write({ revision: 1, configuration: { ...layout.configuration, wallAppearance: { appTransition: 'instant' } } }, undefined, cookie)).status).toBe(403);
     expect((await client.writePreferences({ revision: 1, wallAppearance: { accent: 'neon' } }, cookie)).status).toBe(400);
     expect((await client.write({ revision: 1, configuration: { ...layout.configuration, wallAppearance: { accent: 'rose' } } }, undefined, cookie)).status).toBe(403);
+    for (const invalid of [{ photoId: '../layout' }, { dimming: -1 }, { dimming: 101 }, { opacity: 64 }, { opacity: 100.5 }]) {
+      expect((await client.writePreferences({ revision: 1, wallAppearance: { wallpaper: { ...wallpaper, ...invalid } } }, cookie)).status).toBe(400);
+    }
+    expect((await client.write({ revision: 1, configuration: { ...layout.configuration, wallAppearance: { wallpaper } } }, undefined, cookie)).status).toBe(403);
     const appearance = await client.writePreferences({ revision: 1, wallAppearance }, cookie);
     expect(await appearance.json()).toEqual({ revision: 2, preferences, wallAppearance });
     expect((await client.read().then((response) => response.json()))).toMatchObject({

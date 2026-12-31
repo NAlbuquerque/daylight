@@ -1,10 +1,11 @@
 import { ArrowLeft, Grip, LayoutDashboard, Settings } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { wallpaperStyle } from './wallpaperStyle';
 import { Button, DialogCloseButton } from '../ui/Controls';
 import type { RegionalPreferences } from '../domain/dashboard';
 import { useClockTime } from '../lib/useClockTime';
 import { formatClock } from '../lib/format';
-import { type AppClockPosition, defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
+import { type Wallpaper, type AppClockPosition, defaultAppTransition, type AppTransition } from '../domain/wallAppearance';
 import { DialogPanel, Panel } from '../ui/Panel';
 import { apps, isGame, type AppTray, type WallApp } from './useAppTray';
 import { WallPageActivity } from '../lib/wallPageActivity';
@@ -50,8 +51,9 @@ const AppClock = memo(function AppClock({ preferences }: { preferences: Regional
   </time>;
 });
 
-export function WallApps({ admin, appClock = 'off', preferences, active, onSwitch, onSettings, dashboard, letterBoard, photos, weather, calendar, sonos, home, status, keepDockOpen, transition = defaultAppTransition, overlayRef, tray, paused = false }: {
+export function WallApps({ wallpaper, admin, appClock = 'off', preferences, active, onSwitch, onSettings, dashboard, letterBoard, photos, weather, calendar, sonos, home, status, keepDockOpen, transition = defaultAppTransition, overlayRef, tray, paused = false }: {
   admin?: AdminControls;
+  wallpaper?: Wallpaper;
   transition?: AppTransition;
   appClock?: AppClockPosition;
   preferences?: RegionalPreferences;
@@ -199,6 +201,8 @@ export function WallApps({ admin, appClock = 'off', preferences, active, onSwitc
         }}>
         {available.map(({ id }) => (
           <div key={id} className="wall-app-page" data-app={id} data-touch-scroll={id === 'calendar' ? true : undefined} data-position={id === active ? 'active' : 'inactive'}
+            style={id === 'dashboard' && wallpaper ? wallpaperStyle(wallpaper) : undefined}
+            data-wallpaper={id === 'dashboard' && wallpaper ? true : undefined}
             data-fade={transition !== 'instant' && appChange.previous ? (id === active ? 'incoming' : id === appChange.previous ? 'outgoing' : undefined) : undefined}
             onScroll={({ currentTarget }) => currentTarget.toggleAttribute('data-scrolled', currentTarget.scrollTop > 0)}
             inert={paused || id !== active}>

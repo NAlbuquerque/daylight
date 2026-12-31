@@ -29,6 +29,7 @@ import type { HomeSnapshot } from '../modules/home/types';
 import { DialogPanel } from '../ui/Panel';
 import { ActivityList } from './ActivityList';
 import { ServerSetup } from './ServerSetup';
+import type { WallpaperSource } from './WallpaperSettings';
 import { SystemPreferences } from './SystemPreferences';
 import { ScreenSaverSettings } from './ScreenSaverSettings';
 
@@ -73,9 +74,10 @@ const sonosLayouts = [
   { value: 'vinyl', label: 'Vinyl' },
 ] as const;
 
-export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef, onClose, preferences, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, tray, sonosSettings, onSonosSettingsChange }: {
+export function SystemSettings({ wallpaperSource, agenda, admin, phoneAddresses, open, dialogRef, onClose, preferences, onTodaySettingsChange, layoutLocked, layoutStatus, savingSettings, homeSnapshot, homeSettings, onHomeSettingsChange, tray, sonosSettings, onSonosSettingsChange }: {
   agenda: ClockAgenda;
   admin: AdminControls;
+  wallpaperSource?: WallpaperSource;
   phoneAddresses?: string[];
   open: boolean;
   homeSnapshot?: HomeSnapshot;
@@ -213,7 +215,7 @@ export function SystemSettings({ agenda, admin, phoneAddresses, open, dialogRef,
                 </fieldset>
               )}
               {page === 'appearance' && <div className="system-settings-rows">
-                {open && (onWall ? <SystemPreferences admin={admin} section="appearance" /> : <p>Change appearance directly on the wall.</p>)}
+                {open && (onWall ? <SystemPreferences wallpaperSource={wallpaperSource} admin={admin} section="appearance" /> : <p>Change appearance directly on the wall.</p>)}
               </div>}
               {page === 'tray' && <AppTraySettings tray={tray} />}
             </>}

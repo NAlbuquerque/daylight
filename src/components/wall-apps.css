@@ -462,3 +462,18 @@
   transform: none;
   transition-property: opacity, visibility;
 }
+
+.wall-app-page[data-wallpaper], .wallpaper-sample {
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.wall-app-page[data-wallpaper] .module-content > div > .module:not(.weather, .weather-window, .photos-card, .sonos-vinyl),
+.wall-app-page[data-wallpaper] :is(.dashboard-empty, .dashboard-empty-drop),
+.wallpaper-sample span {
+  background-color: color-mix(in srgb, var(--glass-tint, var(--surface)) var(--glass-opacity), transparent);
+  backdrop-filter: blur(18px) saturate(120%);
+  border: 1px solid rgb(255 255 255 / 24%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+}
+.wall-app-page[data-wallpaper] :is(.clock, .time-weather) { --glass-tint: var(--clock-surface); }
