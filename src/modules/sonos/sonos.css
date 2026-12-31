@@ -44,6 +44,7 @@
   padding: clamp(12px, 2vw, 22px);
 }
 .sonos-player {
+  position: relative;
   display: grid;
   overflow-wrap: anywhere;
 }
@@ -220,44 +221,47 @@
 .sonos-card-header .sonos-room-icon .sonos-speaker-count { background: var(--text); color: var(--surface); }
 .sonos-speaker-pill.ui-button:hover { background: #303030; }
 .sonos-speaker-pill[aria-expanded="true"] .sonos-speaker-expand { rotate: 180deg; }
+/* Overlay the measured queue preview so opening Speakers never resizes it. */
 .sonos-room-tray {
-  display: grid;
-  grid-template-rows: 0fr;
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 2;
   visibility: hidden;
+  opacity: 0;
 }
-.sonos-room-tray[data-open="true"] {
-  grid-template-rows: 1fr;
-  visibility: visible;
-}
-.sonos-room-tray-inset { min-block-size: 0; min-inline-size: 0; overflow: clip; }
+.sonos-room-tray[data-open="true"] { visibility: visible; opacity: 1; }
 .sonos-room-panel {
   display: grid;
-  grid-template-columns: minmax(0, 960px);
-  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: clamp(12px, 2vw, 22px) var(--wall-app-inset-right) clamp(12px, 2vw, 22px) var(--wall-app-inset-left);
-  margin-block-end: 6px;
   border: 1px solid var(--line);
   border-radius: 0 0 var(--radius, 14px) var(--radius, 14px);
   background: var(--surface);
+  box-shadow: 0 8px 28px var(--shadow);
 }
-.sonos-room-toolbar, .sonos-room-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
-.sonos-room-actions { justify-content: flex-end; }
+.sonos-room-toolbar, .sonos-room-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.sonos-room-actions { margin-inline-start: auto; }
 .sonos-room-actions .ui-button[data-variant="primary"] { min-width: 132px; }
 .sonos-group-picker {
   display: grid;
-  flex: 1 1 200px;
-  max-width: 400px;
-  gap: 6px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  flex: 1 1 360px;
+  max-width: 760px;
+  gap: 12px;
   min-width: 0;
   font-size: var(--type-supporting);
   color: var(--text-muted);
 }
-.sonos-group-picker .ui-select, .sonos-group-picker select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.sonos-group-picker select { white-space: nowrap; overflow: hidden; }
 .sonos-speaker-shelf {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(clamp(45%, 380px, 100%), 1fr));
   column-gap: 32px;
+  max-block-size: 32dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
   padding: 0;
   margin: 0;
@@ -330,12 +334,8 @@ span.sonos-speaker-icon {
 .sonos-speaker-slot .sonos-volume input { min-block-size: var(--touch-target); }
 .sonos-room-volume-placeholder { display: grid; align-items: center; }
 @media (prefers-reduced-motion: no-preference) {
-  .sonos-room-tray {
-    transition: grid-template-rows 260ms cubic-bezier(.22, .7, .28, 1), visibility 260ms;
-  }
-  .sonos-room-panel { opacity: .6; transition: opacity 180ms ease-out; }
-  .sonos-room-tray[data-open="true"] .sonos-room-panel { opacity: 1; }
-  .sonos-speaker-expand { transition: rotate 260ms ease; }
+  .sonos-room-tray { transition: opacity 150ms ease-out, visibility 150ms; }
+  .sonos-speaker-expand { transition: rotate 150ms ease; }
 }
 .sonos-app .sonos-app-error { color: #ffe6db; }
 .sonos-player:has(.sonos-speaker-pill[aria-expanded="true"]) .sonos-app-error { display: none; }

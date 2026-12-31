@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { Sonos, SonosCard } from './Sonos';
+import { SonosRooms } from './SonosRooms';
 import { useSonos } from './useSonos';
 
 it('can switch to a favorite playlist when the playback status is unavailable', async () => {
@@ -99,6 +100,44 @@ it.each(['compact', 'vinyl', 'full'] as const)('shows playback progress in the %
   }
 });
 
+it('keeps the speaker tray open for playback controls and dismisses it when leaving the player', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const roomControls = { setVolumesVisible: vi.fn(), selectRoom: vi.fn(), applyRooms: vi.fn() };
+  const system = { rooms: [{ id: 'k', name: 'Kitchen' }], selected: 'k', groups: [{ id: 'k', members: ['k'] }] };
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  try {
+    act(() => root.render(<>
+      <SonosRooms current={system} roomControls={roomControls} pending={false} error="" send={vi.fn()} player={null}>
+        <button>Play</button>
+      </SonosRooms>
+      <button>View queue</button>
+    </>));
+    const trigger = host.querySelector<HTMLButtonElement>('.sonos-speaker-pill')!;
+    const close = host.querySelector<HTMLButtonElement>('[aria-label="Close speaker tray"]')!;
+    const outside = host.lastElementChild as HTMLButtonElement;
+    act(() => trigger.click());
+    act(() => host.querySelector<HTMLButtonElement>('.sonos-player-controls button:last-child')!.focus());
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    act(() => close.click());
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    act(() => trigger.click());
+    act(() => outside.focus());
+    expect(document.activeElement).toBe(outside);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    act(() => trigger.click());
+    act(() => { outside.dispatchEvent(new Event('pointerdown', { bubbles: true })); });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(roomControls.setVolumesVisible).toHaveBeenLastCalledWith(false);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('stages speaker checkboxes separately from volume and rejects stale group edits', async () => {
   const host = document.createElement('div');
   const root = createRoot(host);
@@ -122,14 +161,26 @@ it('stages speaker checkboxes separately from volume and rejects stale group edi
     expect(roomControls.setVolumesVisible).toHaveBeenCalledWith(true);
     expect(box('Kitchen').checked).toBe(true);
     expect(box('Office').checked).toBe(false);
+    expect(button('Apply')).toBeUndefined();
+    const volume = host.querySelector<HTMLInputElement>('input[aria-label="Office volume"]')!;
+    await act(async () => {
+      volume.value = '18';
+      volume.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(send).toHaveBeenCalledWith({ room: 'o', volume: 18 });
+    expect(button('Apply')).toBeUndefined();
+    act(() => box('Office').click());
+    expect(button('Apply').disabled).toBe(false);
+    act(() => box('Office').click());
+    expect(button('Apply')).toBeUndefined();
     act(() => box('Kitchen').click());
     expect(button('Apply').disabled).toBe(true);
     act(() => button('Cancel').click());
+    expect(button('Apply')).toBeUndefined();
     expect(box('Kitchen').checked).toBe(true);
     act(() => button('All speakers').click());
     expect(box('Office').checked).toBe(true);
     expect(host.querySelector('select')?.disabled).toBe(true);
-    const volume = host.querySelector<HTMLInputElement>('input[aria-label="Office volume"]')!;
     await act(async () => {
       volume.value = '24';
       volume.dispatchEvent(new Event('change', { bubbles: true }));
@@ -146,7 +197,7 @@ it('stages speaker checkboxes separately from volume and rejects stale group edi
     roomControls.applyRooms.mockResolvedValue(true);
     await act(async () => button('Apply').click());
     expect(roomControls.applyRooms).toHaveBeenLastCalledWith('k', ['k', 'o'], ['k']);
-    expect(button('Apply').disabled).toBe(true);
+    expect(button('Apply')).toBeUndefined();
     act(() => host.querySelector<HTMLButtonElement>('.sonos-speaker-pill')!.click());
     expect(roomControls.setVolumesVisible).toHaveBeenLastCalledWith(false);
   } finally {

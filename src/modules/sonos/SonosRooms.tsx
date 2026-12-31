@@ -1,5 +1,5 @@
 import { Skeleton } from '../../ui/Skeleton';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useWallPageActive } from '../../lib/wallPageActivity';
 import { Button, Select } from '../../ui/Controls';
@@ -18,6 +18,7 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
 } & Pick<SonosControls, 'pending' | 'error' | 'send'>) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<GroupDraft>();
+  const playerArea = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const active = useWallPageActive();
@@ -46,6 +47,11 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
     setOpen(true);
   }
 
+  function closeTray() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+
   useEffect(() => {
     if (!active) setOpen(false);
   }, [active]);
@@ -56,13 +62,25 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
     return () => setVolumesVisible?.(false);
   }, [setVolumesVisible, visible]);
 
+  useEffect(() => {
+    if (!visible) return;
+    const dismiss = (event: Event) => {
+      if (!playerArea.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [visible]);
+
   return (
-    <div onKeyDown={(event) => {
+    <div ref={playerArea} onKeyDown={(event) => {
       if (!visible || event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
+      closeTray();
     }}>
       <div className="sonos-player-console" data-wall-bleed="top">
         {player}
@@ -79,60 +97,63 @@ export function SonosRooms({ roomControls, current, roomCount, pending, error, s
         </div>
       </div>
       {roomControls && <div id={id} className="sonos-room-tray" data-open={visible} inert={!visible}>
-        <div className="sonos-room-tray-inset">
-          <section className="sonos-room-panel" aria-label="Speaker tray">
-            <div className="sonos-room-toolbar">
-              {system && system.groups.length > 1 && <label className="sonos-group-picker">
-                Playback group
-                <Select disabled={pending || !!draft} value={selected?.id ?? ''}
-                  onChange={(event) => roomControls.selectRoom(event.currentTarget.value)}>
-                  <option value="" disabled>Select a speaker group</option>
-                  {system.groups.map(({ id, members }) => (
-                    <option key={id} value={id}>{rooms.filter((room) => members.includes(room.id)).map(({ name }) => name).join(', ')}</option>
-                  ))}
-                </Select>
-              </label>}
-              <Button variant="soft" disabled={disabled || allChecked} onClick={() => edit(rooms.map(({ id }) => id))}>
-                All speakers
+        <section className="sonos-room-panel" aria-label="Speaker tray">
+          <div className="sonos-room-toolbar">
+            {system && system.groups.length > 1 && <label className="sonos-group-picker">
+              Playback group
+              <Select disabled={pending || !!draft} value={selected?.id ?? ''}
+                onChange={(event) => roomControls.selectRoom(event.currentTarget.value)}>
+                <option value="" disabled>Select a speaker group</option>
+                {system.groups.map(({ id, members }) => (
+                  <option key={id} value={id}>{rooms.filter((room) => members.includes(room.id)).map(({ name }) => name).join(', ')}</option>
+                ))}
+              </Select>
+            </label>}
+            <Button variant="soft" disabled={disabled || allChecked} onClick={() => edit(rooms.map(({ id }) => id))}>
+              All speakers
+            </Button>
+            <div className="sonos-room-actions">
+              {draft && <>
+                <Button variant="quiet" disabled={pending} onClick={() => setDraft(undefined)}>
+                  {matches ? 'Cancel' : 'Reset edits'}
+                </Button>
+                <Button variant="primary" disabled={disabled || !checked.length} onClick={async () => {
+                  if (await roomControls.applyRooms(draft.group, draft.base, draft.selected)) setDraft(undefined);
+                }}>Apply</Button>
+              </>}
+              <Button variant="quiet" shape="circle" aria-label="Close speaker tray" onClick={closeTray}>
+                <X size={22} aria-hidden="true" />
               </Button>
             </div>
-            <ul className="sonos-speaker-shelf" aria-label="Playback speakers">
-              {rooms.map((room) => {
-                const included = checked.includes(room.id);
-                return <li key={room.id} className="sonos-speaker-slot">
-                  <label className="sonos-speaker-choice">
-                    <SpeakerIcon model={room.model} />
-                    <span className="sonos-speaker-details">
-                      <strong>{room.name}</strong>
-                      {room.model && room.model !== room.name && <small>{room.model}</small>}
-                    </span>
-                    <span className="sonos-room-check">
-                      <input type="checkbox" aria-label={room.name} checked={included} disabled={disabled}
-                        onChange={() => edit(included ? checked.filter((id) => id !== room.id) : [...checked, room.id])} />
-                      <Check size={18} strokeWidth={3} aria-hidden="true" />
-                    </span>
-                  </label>
-                  {room.volume === undefined ? (
-                    <small className="sonos-room-volume-placeholder">
-                      {current && roomControls.volumesReady === false ? <Skeleton label="Loading volume" rows={1} /> : 'Volume unavailable'}
-                    </small>
-                  ) : <GroupVolume volume={room.volume} room={room} pending={pending || !current} send={send} />}
-                </li>;
-              })}
-            </ul>
-            {!matches && <p role="status">The group changed. Reset your edits to continue.</p>}
-            {matches && draft && !checked.length && <p role="status">Select at least one speaker.</p>}
-            <div className="sonos-room-actions">
-              {draft && <Button variant="quiet" disabled={pending} onClick={() => setDraft(undefined)}>
-                {matches ? 'Cancel' : 'Reset edits'}
-              </Button>}
-              <Button variant="primary" disabled={disabled || !draft || !checked.length} onClick={async () => {
-                if (draft && await roomControls.applyRooms(draft.group, draft.base, draft.selected)) setDraft(undefined);
-              }}>Apply</Button>
-            </div>
-            {error && <p role="alert">{error}</p>}
-          </section>
-        </div>
+          </div>
+          <ul className="sonos-speaker-shelf" aria-label="Playback speakers">
+            {rooms.map((room) => {
+              const included = checked.includes(room.id);
+              return <li key={room.id} className="sonos-speaker-slot">
+                <label className="sonos-speaker-choice">
+                  <SpeakerIcon model={room.model} />
+                  <span className="sonos-speaker-details">
+                    <strong>{room.name}</strong>
+                    {room.model && room.model !== room.name && <small>{room.model}</small>}
+                  </span>
+                  <span className="sonos-room-check">
+                    <input type="checkbox" aria-label={room.name} checked={included} disabled={disabled}
+                      onChange={() => edit(included ? checked.filter((id) => id !== room.id) : [...checked, room.id])} />
+                    <Check size={18} strokeWidth={3} aria-hidden="true" />
+                  </span>
+                </label>
+                {room.volume === undefined ? (
+                  <small className="sonos-room-volume-placeholder">
+                    {current && roomControls.volumesReady === false ? <Skeleton label="Loading volume" rows={1} /> : 'Volume unavailable'}
+                  </small>
+                ) : <GroupVolume volume={room.volume} room={room} pending={pending || !current} send={send} />}
+              </li>;
+            })}
+          </ul>
+          {!matches && <p role="status">The group changed. Reset your edits to continue.</p>}
+          {matches && draft && !checked.length && <p role="status">Select at least one speaker.</p>}
+          {error && <p role="alert">{error}</p>}
+        </section>
       </div>}
     </div>
   );
