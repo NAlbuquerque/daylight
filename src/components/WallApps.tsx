@@ -9,6 +9,7 @@ import { DialogPanel, Panel } from '../ui/Panel';
 import { apps, isGame, type AppTray, type WallApp } from './useAppTray';
 import { WallPageActivity } from '../lib/wallPageActivity';
 import { GameGuide, type GameId } from './GameGuide';
+import { OneSecond } from './OneSecond';
 import { TriviaGame } from './Trivia';
 import { Boxing } from './Boxing';
 import { Plinko } from './Plinko';
@@ -174,6 +175,7 @@ export function WallApps({ admin, appClock = 'off', preferences, active, onSwitc
     'tic-tac-toe': <TicTacToe onHelp={() => setGuide('tic-tac-toe')} />,
     'four-in-a-row': <FourInARow onHelp={() => setGuide('four-in-a-row')} />,
     whiteboard: <Whiteboard admin={admin} />,
+    'one-second': active === 'one-second' ? <OneSecond preferences={preferences} onHelp={() => setGuide('one-second')} /> : null,
     trivia: active === 'trivia' ? <TriviaGame /> : null,
     boxing: <Boxing onHelp={() => setGuide('boxing')} />,
     plinko: <Plinko onHelp={() => setGuide('plinko')} />,

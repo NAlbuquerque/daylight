@@ -1,0 +1,21 @@
+.letter-board-keyboard {
+  --key-gap: clamp(3px, .8cqi, 9px);
+  display: grid;
+  gap: var(--key-gap);
+  padding: clamp(4px, 1cqi, 12px);
+  border-radius: 20px;
+  background: var(--surface-muted);
+}
+.letter-board-key-row { display: flex; justify-content: center; gap: var(--key-gap); }
+.letter-board-key-row .ui-button {
+  min-block-size: clamp(var(--touch-target), 8.5cqi, 78px);
+  flex: 0 1 calc((100% - 9 * var(--key-gap)) / 10);
+  min-inline-size: 0;
+  padding: 0;
+  border-radius: clamp(8px, 1.7cqi, 18px);
+  background: var(--surface);
+  font-size: var(--type-body);
+}
+.letter-board-key-row .ui-button:active { background: var(--accent-soft); color: var(--accent); }
+.letter-board-key-actions .ui-button { flex-basis: 12%; }
+.letter-board-key-actions .letter-board-space { flex: 1; }

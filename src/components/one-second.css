@@ -1,0 +1,65 @@
+.one-second { text-align: center; font-variant-numeric: tabular-nums; }
+.second-reading { font-size: var(--type-section-title); color: var(--text-muted); }
+.second-reading strong {
+  display: block;
+  color: var(--text);
+  font-size: min(14vw, 9dvh);
+  line-height: 1.2;
+  letter-spacing: -.045em;
+  font-weight: var(--type-heading-weight);
+}
+.second-reading small { font-size: .5em; }
+.second-dial { width: min(86vw, 62dvh); }
+.second-dial button {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--type-heading-weight);
+  font-size: var(--type-section-title);
+  touch-action: manipulation;
+  user-select: none;
+  cursor: pointer;
+}
+.second-dial svg { display: block; width: 100%; pointer-events: none; }
+.second-dial button:active .second-cap { transform: translateY(15px); }
+@media (prefers-reduced-motion: no-preference) {
+  .second-cap { transition: transform 85ms ease-out; }
+  .second-eyes { transform-origin: center; transform-box: fill-box; animation: second-blink 4s infinite; }
+}
+@keyframes second-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(.09); }
+}
+.one-second dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: min(92vw, 800px);
+  margin: 0;
+}
+.one-second dl div + div { border-left: 1px solid var(--line-subtle); }
+.one-second dt { font-size: var(--type-body); color: var(--text-muted); }
+.one-second dd { margin: 8px 0 0; font-size: var(--type-section-title); font-weight: var(--type-heading-weight); }
+dialog.second-scores.ui-panel:modal {
+  --dialog-anchor: 50dvh;
+  width: min(920px, 94vw);
+  max-width: none;
+  padding: clamp(16px, 4vw, 40px);
+  overflow: auto;
+  text-align: center;
+  font-size: var(--type-body);
+  container-type: inline-size;
+}
+.second-scores h2 { margin: 0 0 24px; font-size: var(--type-app-title); }
+.second-scores label { display: grid; text-align: left; gap: 8px; margin-bottom: 16px; }
+.second-scores input { width: 100%; font-size: var(--type-section-title); }
+.second-scores footer { display: flex; justify-content: center; gap: 16px; margin-top: 24px; }
+.second-scores table { width: 100%; margin-top: 16px; border-collapse: collapse; text-align: left; }
+.second-scores :is(th, td) { padding: 16px 6px; border-bottom: 1px solid var(--line-subtle); }
+.second-scores td:nth-child(2) { max-width: 12em; overflow-wrap: anywhere; font-weight: 650; }
+.second-scores tbody tr:first-child { color: var(--accent); }
+.second-scores form[method="dialog"] { margin-top: 24px; }

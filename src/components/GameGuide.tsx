@@ -71,6 +71,14 @@ const guides = {
       </>],
     ],
   },
+  'one-second': {
+    title: 'One Second',
+    steps: [
+      ['Start the clock', 'Tap the button. The time stays hidden while you count.', <Timer x={48} y={20} size={64} />],
+      ['Stop at one second', 'Tap again when you think one second has passed. With a keyboard, focus the button and press Space twice.', <text x="80" y="70">1.000</text>],
+      ['Beat your best', 'See how early or late you were. Get within 50 milliseconds to enter your name for the top five. Tap the button again to try for a closer time.', <path d="M40 60l25 25 55-60" />],
+    ],
+  },
   boxing: {
     title: 'Boxing',
     steps: [
