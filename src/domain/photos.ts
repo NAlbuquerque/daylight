@@ -19,7 +19,12 @@ export interface PhotoLibrary {
   party?: { wifiRevision?: number; theme: PartyThemeId; started: number; key: string; photos: PartyPhoto[] };
 }
 
-export const awards = ['Funniest', 'Best props', 'Best group'] as const;
+export const awards = [
+  'Funniest', 'Best props', 'Best group', 'Most photogenic', 'Best pose',
+  'Most likely to pass out on the couch', 'Most likely to slay it in 2028',
+] as const;
+
+export type BallotEntry = { number: number; id?: string };
 
 export interface PartyAlbumSummary {
   id: number;
@@ -37,4 +42,5 @@ export interface PartyPhoto {
   number: number;
   message: string;
   awards: string[];
+  votes?: Partial<Record<typeof awards[number], number>>;
 }

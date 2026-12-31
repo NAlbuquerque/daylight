@@ -64,6 +64,10 @@ export function openParty(db: DatabaseSync) {
   }
   const list = db.prepare(`SELECT id, entry, message FROM party_entries JOIN photos USING(id)
     WHERE album = ? AND removed = 0 ORDER BY entry`);
+  // Private parties expose only the visible voting numbers, never photo IDs or messages.
+  const choices = db.prepare(`SELECT entry AS number, CASE WHEN share_key IS NOT NULL THEN id END AS photo
+    FROM party_entries JOIN photos USING(id) JOIN party_albums USING(album)
+    WHERE album = ? AND live = 1 AND removed = 0 ORDER BY entry DESC`);
   const summaries = db.prepare(`SELECT album, started, theme, live, share_key, COUNT(photos.id) AS total, COUNT(party_entries.id) - COUNT(photos.id) AS removed_count
     FROM party_albums LEFT JOIN party_entries USING(album) LEFT JOIN photos ON photos.id = party_entries.id AND removed = 0
     GROUP BY album HAVING live = 1 OR total > 0 OR share_key IS NOT NULL ORDER BY album DESC`);
@@ -94,14 +98,24 @@ export function openParty(db: DatabaseSync) {
     }));
   }
 
-  function snapshots(id: number): PartyPhoto[] {
-    const photos = list.all(id).map(row => ({
+  function snapshots(id: number, includeVotes = false): PartyPhoto[] {
+    const photos: PartyPhoto[] = list.all(id).map(row => ({
       id: String(row.id), number: Number(row.entry), message: String(row.message), awards: [] as string[],
     }));
+    const byEntry = new Map(photos.map(photo => [photo.number, photo]));
     const results = tally.all(id);
     for (const category of awards) {
-      const leader = results.find(row => row.category === category && photos.some(photo => photo.number === row.entry));
-      photos.find(photo => photo.number === leader?.entry)?.awards.push(category);
+      let best = 0;
+      for (const row of results) {
+        if (row.category !== category) continue;
+        const photo = byEntry.get(Number(row.entry));
+        if (!photo) continue;
+        const count = Number(row.votes);
+        if (includeVotes) (photo.votes ??= {})[category] = count;
+        // Tallies are descending. Ignore removed photos and recognize every tied leader.
+        if (!best) best = count;
+        if (count === best) photo.awards.push(category);
+      }
     }
     return photos;
   }
@@ -156,11 +170,14 @@ export function openParty(db: DatabaseSync) {
         (SELECT album, entry FROM party_entries WHERE id IN (${targets}))`).run(id, id);
       db.prepare(`DELETE FROM party_entries WHERE id IN (${targets})`).run(id, id);
     },
+    ballot: () => choices.all(active).map(row => ({
+      number: Number(row.number), ...(typeof row.photo === 'string' && { id: row.photo }),
+    })),
     vote(voter: string, category: string, number: number) {
       if (!/^[0-9a-f]{32}$/.test(voter) || !awards.some(name => name === category) || !Number.isSafeInteger(number)) return false;
       return !!vote.run(voter, category, active, number).changes;
     },
-    wall: () => active ? { started, theme, key, photos: snapshots(active) } : undefined,
+    wall: () => active ? { started, theme, key, photos: snapshots(active, true) } : undefined,
     deleteAlbum(id: number, deletePhotos: boolean) {
       db.exec('BEGIN IMMEDIATE');
       try {

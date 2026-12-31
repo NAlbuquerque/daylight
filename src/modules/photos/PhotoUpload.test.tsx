@@ -90,3 +90,37 @@ it('shows shortcut guidance for a verified party and remembers dismissal without
     vi.unstubAllGlobals();
   }
 });
+
+it('lets a guest tap a voting number and a long award without typing', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const requests = vi.fn(async (path: string) => {
+    if (path === '/api/photos/ballot') return Response.json([{ number: 12 }]);
+    if (path === '/api/photos/vote') return new Response(null, { status: 204 });
+    return Response.json({ theme: 'nye-2027' });
+  });
+  vi.stubGlobal('fetch', requests);
+  const node = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(node);
+  const original = location.href;
+  const button = (label: string) => Array.from(node.querySelectorAll('button')).find(b => b.textContent?.trim() === label)!;
+  try {
+    history.replaceState(null, '', '/?view=upload#party-example');
+    await act(async () => root.render(<UploadPage />));
+    await act(async () => button('Vote in the photo awards').click());
+    expect(node.querySelector('.party-ballot img')).toBeNull();
+    await act(async () => button('#12').click());
+    expect(node.querySelectorAll('.party-ballot > button')).toHaveLength(8);
+    const category = 'Most likely to pass out on the couch';
+    await act(async () => button(category).click());
+    expect(requests).toHaveBeenLastCalledWith('/api/photos/vote', expect.objectContaining({
+      headers: expect.objectContaining({ 'X-Entry': '12', 'X-Award': category, 'X-Upload-Key': 'party-example' }),
+    }));
+    expect(node.textContent).toContain('Vote saved for #12');
+  } finally {
+    await act(async () => root.unmount());
+    node.remove();
+    localStorage.removeItem('daylight.voter');
+    history.replaceState(null, '', original);
+    vi.unstubAllGlobals();
+  }
+});

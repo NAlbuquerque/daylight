@@ -1,3 +1,4 @@
+import { PartyStandings } from './PartyStandings';
 import { WifiCodeButton } from '../../components/GuestWifi';
 import { AlbumPhoto } from './AlbumPhoto';
 import { Fireworks, Confetti } from './PartyDecor';
@@ -5,15 +6,16 @@ import coast from '../../assets/screen-saver/coast.jpg';
 import mountains from '../../assets/screen-saver/mountains.jpg';
 import flowers from '../../assets/screen-saver/wildflowers.jpg';
 import { useEffect, useMemo, useState } from 'react';
-import { LockKeyhole, Martini, Sparkles } from 'lucide-react';
+import { LockKeyhole, Martini, Sparkles, Trophy, Images } from 'lucide-react';
 import { PhoneConsoleAccess } from '../../components/PhoneConsoleAccess';
-import { defaultPartyTheme, photosEndpoint, type PartyThemeId, type PartyPhoto, type PhotoLibrary } from '../../domain/photos';
+import { awards, defaultPartyTheme, photosEndpoint, type PartyThemeId, type PartyPhoto, type PhotoLibrary } from '../../domain/photos';
 import { Button } from '../../ui/Controls';
 import { partyClock, partyMidnight, partyThemes } from './party';
 import './party.css';
 
 const samples: PartyPhoto[] = [coast, mountains, flowers].map((id, index) => ({
   id, number: index + 1, message: '', awards: [],
+  votes: Object.fromEntries(awards.map((name, i) => [name, [7, 4, 2][(index + i) % 3]])),
 }));
 
 type WallPhoto = Omit<PartyPhoto, 'message'> & { message?: string };
@@ -80,6 +82,7 @@ type Props = {
 
 export function PartyWall({ guest, previewTheme, library, timeZone, addresses, error, pending, onBackground, onEnd }: Props) {
   const [now, setNow] = useState(Date.now);
+  const [showStandings, setShowStandings] = useState(false);
   const [opened] = useState(Date.now);
   const [rehearsal, setRehearsal] = useState<number>();
   const preview = !!previewTheme;
@@ -101,21 +104,22 @@ export function PartyWall({ guest, previewTheme, library, timeZone, addresses, e
   const elapsed = Math.max(0, now - (party?.started ?? now));
   const countdown = clock?.phase === 'countdown';
   const toast = clock?.phase === 'toast';
-  return <main className="party-wall" data-theme={party?.theme} data-phase={clock?.phase}>
+  const standings = showStandings && !guest && !countdown && !toast;
+  return <main data-standings={standings} className="party-wall" data-theme={party?.theme} data-phase={clock?.phase}>
     {theme.fireworks && <Fireworks />}
     {party && <>
       <header>
-        <span>{clock && clock.seconds <= 0 ? theme.celebration : theme.heading}</span>
-        <h1>{countdown ? clock.seconds : theme.title}</h1>
+        <span>{standings ? theme.label : clock && clock.seconds <= 0 ? theme.celebration : theme.heading}</span>
+        <h1>{standings ? 'Live standings' : countdown ? clock.seconds : theme.title}</h1>
         {clock?.phase === 'party' && <div className="party-time">{clock.time}</div>}
       </header>
-      <Booth token={guest?.token} preview={preview} photos={party.photos} elapsed={elapsed} paused={countdown || toast} />
+      <Booth token={guest?.token} preview={preview} photos={party.photos} elapsed={elapsed} paused={countdown || toast || standings} />
       {toast && <Confetti />}
       {!countdown && !toast && <>
-        <section className="party-challenge">
+        {standings ? <PartyStandings photos={party.photos} preview={preview} /> : <section className="party-challenge">
           <span>✦ &nbsp; Photo challenge &nbsp; ✦</span>
           <p>{challenges[Math.floor(elapsed / 120000) % challenges.length]}</p>
-        </section>
+        </section>}
         {!guest && <section className="party-scan">
           {preview ? clock && <Button onClick={() => setRehearsal(Date.now() + 10000)}>Preview final 10 seconds</Button> : addresses?.length ? <>
             <PhoneConsoleAccess addresses={addresses.slice(0, 1)} view="upload" uploadKey={'key' in party ? party.key : undefined} />
@@ -130,6 +134,9 @@ export function PartyWall({ guest, previewTheme, library, timeZone, addresses, e
     {!party && <p>{library && !pending ? 'Waiting for the party session…' : 'Opening the photo wall…'}</p>}
     <footer>
       <span role="status">{preview ? 'Preview · Sample photos' : error || (party && `${party.photos.length} ${party.photos.length === 1 ? 'photo' : 'photos'}`)}</span>
+      {party && !guest && !countdown && !toast && <Button className="party-results-toggle" onClick={() => setShowStandings(value => !value)}>
+        {standings ? <><Images aria-hidden /> Back to photos</> : <><Trophy aria-hidden /> Live standings</>}
+      </Button>}
       {onBackground && !preview && <Button variant="quiet" disabled={pending} onClick={onBackground}>
         <LockKeyhole size={18} /> Run in background
       </Button>}

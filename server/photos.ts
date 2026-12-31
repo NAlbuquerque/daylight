@@ -35,6 +35,13 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
     const voting = request.method === 'POST' && id === 'vote';
     response.setHeader('Cache-Control', 'no-store');
     try {
+      if (id === 'ballot' && request.method === 'POST') {
+        if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
+        if (!guest) return response.writeHead(401).end();
+        if (request.headers['x-ballot-revision'] === revision) return response.writeHead(204).end();
+        return response.writeHead(200, { 'Content-Type': 'application/json', 'X-Ballot-Revision': revision })
+          .end(JSON.stringify(party.ballot()));
+      }
       if (id === 'destination' && request.method === 'POST') {
         if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
         if (!guest && token !== uploadKey) return response.writeHead(401).end();

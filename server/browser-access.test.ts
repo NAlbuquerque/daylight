@@ -85,6 +85,10 @@ it('keeps kiosk, admin, active participant and shared reader permissions separat
     expect((await vote()).status).toBe(204);
     const snapshot = await library();
     const photo = snapshot.party!.photos[0];
+    expect(photo.votes).toEqual({ 'Best props': 1 });
+    const ballot = () => api('photos/ballot', 'POST', guest);
+    expect((await api('photos/ballot', 'POST', phone)).status).toBe(401);
+    expect(await (await ballot()).json()).toEqual([{ number: 1 }]);
     const album = 'photos/albums/' + snapshot.albums![0].id;
     for (const path of ['layout', 'photos', 'photos/' + photo.id, album + '.zip', 'guest-wifi', 'screen-saver']) {
       expect((await api(path, 'GET', guest)).status, path).toBe(401);
@@ -96,16 +100,22 @@ it('keeps kiosk, admin, active participant and shared reader permissions separat
     const owner = await (await api('photos', 'GET', host)).json() as PhotoLibrary;
     const link = owner.albums![0].shareKey!;
     expect((await shared(link, '/' + photo.id)).status).toBe(200);
+    const options = await ballot();
+    expect(await options.json()).toEqual([{ number: 1, id: photo.id }]);
+    const poll = () => api('photos/ballot', 'POST', { ...guest, 'X-Ballot-Revision': options.headers.get('x-ballot-revision')! });
+    expect((await poll()).status).toBe(204);
     const live = await shared(key);
     expect(live.headers.get('cache-control')).toBe('no-store');
     const data = await live.json() as { photos: unknown };
     expect(data.photos).toEqual([{ id: photo.id, number: 1, awards: ['Best props'] }]);
     expect((await api('photos/destination', 'POST', { ...phone, 'X-Upload-Key': link })).status).toBe(401);
     expect((await api(album + '/sharing', 'DELETE', host)).status).toBe(204);
+    expect(await (await poll()).json()).toEqual([{ number: 1 }]);
     expect((await shared(link, '/' + photo.id)).status).toBe(403);
     expect((await shared(key)).status).toBe(403);
     expect((await vote()).status).toBe(204);
     expect((await api('photos/party', 'DELETE', {})).status).toBe(204);
+    expect((await ballot()).status).toBe(401);
     expect((await vote()).status).toBe(401);
     expect((await upload()).status).toBe(401);
     expect((await access('lock', host)).status).toBe(200);

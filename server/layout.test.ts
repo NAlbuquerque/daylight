@@ -811,3 +811,34 @@ it.each(['keep', 'delete'])('requires a fresh PIN to delete an ended album and %
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+it('ranks active party votes independently, shares first place and drops removed photos', async () => {
+  const { openParty } = await import('./photo-party.ts');
+  const { awards } = await import('../src/domain/photos.ts');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`CREATE TABLE photos (id TEXT PRIMARY KEY, jpeg BLOB, removed INTEGER);
+      INSERT INTO photos VALUES ('first', NULL, 0), ('second', NULL, 0);`);
+    const party = openParty(db);
+    party.start('nye-2027');
+    party.add('first', '');
+    party.add('second', '');
+    const a = 'a'.repeat(32);
+    const b = 'b'.repeat(32);
+    for (const award of awards) expect(party.vote(a, award, 1)).toBe(true);
+    expect(party.vote(b, 'Most photogenic', 2)).toBe(true);
+    expect(party.wall()?.photos).toMatchObject([
+      { awards, votes: { 'Most photogenic': 1, 'Most likely to slay it in 2028': 1 } },
+      { awards: ['Most photogenic'], votes: { 'Most photogenic': 1 } },
+    ]);
+    expect(party.vote(a, 'Most photogenic', 2)).toBe(true);
+    expect(party.wall()?.photos[1].votes).toEqual({ 'Most photogenic': 2 });
+    expect(party.wall()?.photos[0].awards).not.toContain('Most photogenic');
+    db.exec("UPDATE photos SET removed=1 WHERE id='second'");
+    expect(party.ballot()).toEqual([{ number: 1 }]);
+    expect(party.wall()?.photos[0].votes).not.toHaveProperty('Most photogenic');
+    expect(party.snapshots(1)[0]).not.toHaveProperty('votes');
+  } finally {
+    db.close();
+  }
+});

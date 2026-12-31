@@ -28,7 +28,7 @@ export function blockPrivateRequest(request: IncomingMessage, response: ServerRe
     // Match the exact sign-in URL because other URLs can fall through to the layout handler.
     if (url === '/api/access' || onThisDevice(request) || unlocked(request)) return false;
     if (request.method === 'POST' && (path === photosEndpoint || path === photosEndpoint + '/destination'
-      || path === photosEndpoint + '/vote' || path === photosEndpoint + '/shared'
+      || path === photosEndpoint + '/ballot' || path === photosEndpoint + '/vote' || path === photosEndpoint + '/shared'
       || path.startsWith(photosEndpoint + '/shared/'))) return false;
     response.writeHead(401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     response.end(JSON.stringify({ error: 'Unlock Daylight to continue.' }));

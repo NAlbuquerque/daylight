@@ -1,9 +1,9 @@
 import { ShortcutPrompt } from '../../components/HomeScreenPrompt';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ImagePlus } from 'lucide-react';
-import { awards, isPartyTheme, photoBytes, photosEndpoint, type PartyThemeId } from '../../domain/photos';
+import { isPartyTheme, photoBytes, photosEndpoint, type PartyThemeId } from '../../domain/photos';
 import { acceptedPhotos, preparePhoto } from '../../lib/preparePhoto';
-import { Button, Input, Select } from '../../ui/Controls';
+import { Button, Input } from '../../ui/Controls';
 import { SharedAlbum } from './PartyAlbums';
 import { Fireworks, Confetti } from './PartyDecor';
 import { partyThemes } from './party';
@@ -115,38 +115,6 @@ export function PhotoUpload({ destination, compact }: { destination?: Destinatio
   </div>;
 }
 
-function Ballot({ token }: { token: string }) {
-  const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function vote(form: FormData) {
-    setBusy(true);
-    try {
-      const voter = localStorage.getItem('daylight.voter') ??
-        Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
-      localStorage.setItem('daylight.voter', voter);
-      const response = await fetch(photosEndpoint + '/vote', {
-        method: 'POST', signal: AbortSignal.timeout(5000),
-        headers: { 'X-Upload-Key': token, 'X-Voter': voter, 'X-Award': String(form.get('award')), 'X-Entry': String(form.get('entry')) },
-      });
-      setStatus(response.ok ? `Vote saved for #${form.get('entry')}!` : response.status === 400
-        ? 'Check the photo number on the wall.' : 'Scan the party code again.');
-    } catch {
-      setStatus('Couldn’t vote. Try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <form onSubmit={event => { event.preventDefault(); void vote(new FormData(event.currentTarget)); }}>
-    <Select name="award" aria-label="Award">{awards.map(name => <option key={name}>{name}</option>)}</Select>
-    <Input name="entry" aria-label="Photo number" placeholder="Photo # on the wall" type="number" inputMode="numeric" min="1" required />
-    <Button variant="primary" type="submit" disabled={busy}>Vote</Button>
-    <small>Vote again to change your pick in each category.</small>
-    <span role="status">{status}</span>
-  </form>;
-}
-
 function currentToken() {
   return window.location.hash.slice(1);
 }
@@ -206,10 +174,6 @@ function UploadDestination({ token }: { token: string }) {
       {party ? <header><span>✦ &nbsp; Party photo wall &nbsp; ✦</span><h1>{party}</h1></header> : <h1>Photos</h1>}
       <PhotoUpload destination={destination} />
       {party && <SharedAlbum token={token} upload />}
-      {party && <details>
-        <summary>Vote in the photo awards</summary>
-        <Ballot token={token} />
-      </details>}
       <ShortcutPrompt scope={party ? 'party' : 'photos'} />
     </> : error ? <>
       <p role="alert">{error}</p>

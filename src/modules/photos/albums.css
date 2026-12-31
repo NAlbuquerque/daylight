@@ -87,3 +87,19 @@ dialog.guest-live[open] {
 .guest-live .party-feature { overflow: hidden; }
 .guest-live .party-feature > span, .guest-live figure > span { display: grid; height: 100%; place-items: center; }
 .guest-live figure > span { color: #1b1510; }
+.party-ballot {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #130e09ed;
+  border: 1px solid #ebc57a66;
+}
+.party-ballot :is(h2, p) { margin: 0; }
+.party-ballot p:empty { display: none; }
+.party-ballot > img { width: 100%; height: 20dvh; object-fit: contain; }
+.party-ballot .ui-button { white-space: normal; min-height: 48px; height: auto; padding: 10px 14px; }
+.party-ballot .ui-button span, .party-ballot b { color: var(--gold); }
+.party-ballot b { font-size: 1.4rem; }
+.guest-actions .ui-button:has(.lucide-trophy) { flex-basis: 100%; color: var(--gold); }

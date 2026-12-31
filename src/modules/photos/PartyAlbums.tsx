@@ -1,8 +1,9 @@
+import { Ballot } from './Ballot';
 import { createPortal } from 'react-dom';
 import { PartyWall } from './PartyWall';
 import { AlbumPhoto } from './AlbumPhoto';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Pause, Play, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Pause, Play, Trophy, X } from 'lucide-react';
 import { photosEndpoint, type PartyAlbumSummary, type PartyPhoto, type PartyThemeId } from '../../domain/photos';
 import { Button, Input, Select } from '../../ui/Controls';
 import { EditPinField } from '../../components/EditPinField';
@@ -233,7 +234,7 @@ function LiveViewer({ data, token, close }: { data: AlbumData; token: string; cl
 }
 
 export function SharedAlbum({ token, upload = false }: { token: string; upload?: boolean }) {
-  const [view, setView] = useState<'live' | 'album' | 'closed'>(upload ? 'closed' : 'live');
+  const [view, setView] = useState<'live' | 'album' | 'vote' | 'closed'>(upload ? 'closed' : 'live');
   const [data, setData] = useState<AlbumData>();
   const [status, setStatus] = useState('Opening album…');
   const [visible, setVisible] = useState(!document.hidden);
@@ -246,7 +247,7 @@ export function SharedAlbum({ token, upload = false }: { token: string; upload?:
     return () => document.removeEventListener('visibilitychange', sync);
   }, []);
   useEffect(() => {
-    if (!visible || view === 'closed') return;
+    if (!visible || view === 'closed' || view === 'vote') return;
     const controller = new AbortController();
     let timer: number;
     let tag: string | null = null;
@@ -290,11 +291,15 @@ export function SharedAlbum({ token, upload = false }: { token: string; upload?:
     <div className="album-actions guest-actions">
       {(!data || data.live) && view !== 'live' &&
         <Button onClick={() => setView('live')}><Play size={18} /> Watch live</Button>}
+      {upload && view !== 'vote' && <Button onClick={() => { setData(undefined); setView('vote'); }}>
+        <Trophy size={18} aria-hidden /> Vote in the photo awards
+      </Button>}
       {upload && (view === 'closed'
         ? <Button onClick={() => setView('album')}>View party album</Button>
         : <Button onClick={close}>Close</Button>)}
     </div>
-    {view !== 'closed' && (data ? view === 'live' && data.live
+    {view === 'vote' && visible && <Ballot token={token} />}
+    {view !== 'closed' && view !== 'vote' && (data ? view === 'live' && data.live
       ? <LiveViewer data={data} token={token} close={close} />
       : <section className="party-albums">
           <h2>{partyThemes[data.theme].label} · {data.photos.length} photos</h2>
