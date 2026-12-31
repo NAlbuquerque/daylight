@@ -1,28 +1,30 @@
 import { ShortcutPrompt } from '../../components/HomeScreenPrompt';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ImagePlus } from 'lucide-react';
+import { ImagePlus, Images, Play, Trophy } from 'lucide-react';
 import { isPartyTheme, photoBytes, photosEndpoint, type PartyThemeId } from '../../domain/photos';
 import { acceptedPhotos, preparePhoto } from '../../lib/preparePhoto';
 import { Button, Input } from '../../ui/Controls';
 import { SharedAlbum } from './PartyAlbums';
-import { Fireworks, Confetti } from './PartyDecor';
+import { Ballot, type Picks } from './Ballot';
+import { Fireworks } from './PartyDecor';
 import { partyThemes } from './party';
 import './photos.css';
 import './party.css';
 
-type Destination = { token: string; theme: PartyThemeId | null };
+type Destination = { token: string; theme: PartyThemeId | null; sharing?: boolean };
 
-function RecentPhoto({ photo }: { photo: File }) {
+function LocalPhoto({ photo }: { photo: File }) {
+  const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(photo);
     if (ref.current) ref.current.src = url;
     return () => URL.revokeObjectURL(url);
   }, [photo]);
-  return <img ref={ref} alt="Your uploaded photo" />;
+  return failed ? <span>{photo.name}</span> : <img ref={ref} loading="lazy" alt={photo.name} onError={() => setFailed(true)} />;
 }
 
-export function PhotoUpload({ destination, compact }: { destination?: Destination; compact?: boolean }) {
+function usePhotoUpload(destination?: Destination) {
   const uploadKey = destination?.token;
   const party = destination?.theme && partyThemes[destination.theme].label;
   const [selected, setSelected] = useState<File[]>([]);
@@ -41,14 +43,20 @@ export function PhotoUpload({ destination, compact }: { destination?: Destinatio
     const batch = new AbortController();
     controller.current = batch;
     setBusy(true);
-    setSelected([]);
     let saved = 0;
     let message = '';
     for (const [index, file] of files.entries()) {
       if (batch.signal.aborted) return;
       setStatus(`Adding ${index + 1} of ${files.length}…`);
+      let body: File;
       try {
-        const body = await preparePhoto(file, 2560, photoBytes);
+        body = await preparePhoto(file, 2560, photoBytes);
+      } catch {
+        message = 'Choose JPEG, PNG, WebP or HEIC photos up to 30 MB each.';
+        continue;
+      }
+      if (batch.signal.aborted) return;
+      try {
         const response = await fetch(photosEndpoint, {
           method: 'POST', body, signal: AbortSignal.any([batch.signal, AbortSignal.timeout(60000)]),
           headers: {
@@ -74,45 +82,107 @@ export function PhotoUpload({ destination, compact }: { destination?: Destinatio
         message = 'Check the connection and try the missing photos again.';
       }
     }
-    setStatus(`Added ${saved} of ${files.length} to ${party || 'Photos'}. ${message}`);
+    setSelected([]);
+    setStatus(party && saved === files.length
+      ? `Shared ${saved} ${saved === 1 ? 'photo' : 'photos'} with ${party}.`
+      : `Added ${saved} of ${files.length} to ${party || 'Photos'}. ${message}`);
     if (saved === files.length) setNote('');
     setBusy(false);
   }
 
+  const picker = <input hidden type="file" accept={acceptedPhotos} multiple ref={input} onChange={event => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    if (!files.length) return;
+    if (destination) {
+      setStatus('');
+      setSelected(files);
+    } else void upload(files);
+  }} />;
+  function cancel() {
+    setNote('');
+    setSelected([]);
+  }
+  return { picker, choose: () => input.current?.click(), selected, cancel, share: () => upload(selected),
+    busy, status, recent, note, setNote };
+}
+
+export function PhotoUpload({ destination, compact }: { destination?: Destination; compact?: boolean }) {
+  const { picker, choose, selected, cancel, share, busy, status } = usePhotoUpload(destination);
   return <div className="photo-upload">
-    {!compact && <p>{party ? 'Everyone at the party will see your photos and message. The host keeps a copy and can share the album with guests.'
-      : destination ? 'This code adds photos to the regular library. To join a party, scan the code on the live party wall.'
+    {!compact && <p>{destination ? 'This code adds photos to the regular library. To join a party, scan the code on the live party wall.'
       : 'Select one or more images to show on the wall.'}</p>}
-    {party && <label>Guestbook message (optional)
-      <Input value={note} maxLength={80} disabled={busy} onChange={event => setNote(event.target.value)} />
-    </label>}
-    <input hidden type="file" accept={acceptedPhotos} multiple ref={input} onChange={event => {
-      const files = Array.from(event.currentTarget.files ?? []);
-      event.currentTarget.value = '';
-      if (destination) {
-        setStatus('');
-        setSelected(files);
-      } else void upload(files);
-    }} />
+    {picker}
     {selected.length > 0 ? <>
       <strong>{selected.length} {selected.length === 1 ? 'photo' : 'photos'} selected</strong>
-      <Button variant="primary" onClick={() => void upload(selected)}>
-        {party ? `Share with ${party}` : 'Add to regular Photos'}
-      </Button>
-      <Button onClick={() => setSelected([])}>Cancel</Button>
-    </> : <Button variant="primary" disabled={busy} onClick={() => input.current?.click()}>
-      <ImagePlus aria-hidden="true" /> Choose photos
+      <Button variant="primary" disabled={busy} onClick={share}>Add to regular Photos</Button>
+      <Button disabled={busy} onClick={cancel}>Cancel</Button>
+    </> : <Button variant="primary" disabled={busy} onClick={choose}>
+      <ImagePlus aria-hidden /> Choose photos
     </Button>}
     {!compact && <small>JPEG, PNG, WebP or HEIC · Up to 30 MB each</small>}
     {status && <p role="status">{status}</p>}
-    {party && recent.length > 0 && <>
-      <Confetti key={recent[0].id} />
-      <section className="party-recent" aria-label="Your recent photos">
-        <h2>Your recent photos</h2>
-        <div>{recent.map(item => <RecentPhoto key={item.id} photo={item.photo} />)}</div>
-      </section>
-    </>}
   </div>;
+}
+
+function PartyGuest({ destination, party, refresh }: {
+  destination: Destination; party: string; refresh: () => void;
+}) {
+  const [view, setView] = useState<'home' | 'vote' | 'album' | 'live'>('home');
+  const [picks, setPicks] = useState<Picks>({});
+  const { picker, choose, selected, cancel, share, busy, status, recent, note, setNote } = usePhotoUpload(destination);
+  const review = selected.length > 0;
+  useEffect(() => {
+    if (view !== 'home' || review) return;
+    function resume() {
+      if (!document.hidden) refresh();
+    }
+    document.addEventListener('visibilitychange', resume);
+    return () => document.removeEventListener('visibilitychange', resume);
+  }, [view, review, refresh]);
+
+  function back() {
+    setView('home');
+    refresh();
+  }
+
+  if (view === 'album' || view === 'live') {
+    return <SharedAlbum token={destination.token} initialView={view} onBack={back} />;
+  }
+  return <>
+    {picker}
+    <header>
+      <span>✦ &nbsp; Party photo wall &nbsp; ✦</span>
+      <h1>{party}</h1>
+    </header>
+    {review ? <div className="photo-upload party-review">
+      <strong>{selected.length} {selected.length === 1 ? 'photo' : 'photos'} selected</strong>
+      <div className="party-preview">
+        {selected.map((photo, index) => <LocalPhoto key={index} photo={photo} />)}
+      </div>
+      <Input aria-label="Guestbook message" placeholder="Add a message (optional)" value={note} maxLength={80}
+        disabled={busy} onChange={event => setNote(event.target.value)} />
+      <small>Everyone at the party can see your photos and message. The host keeps a copy and can share the album.</small>
+      <Button variant="primary" aria-live="polite" disabled={busy} onClick={async () => { await share(); setView('home'); }}>
+        {busy ? status : `Share with ${party}`}
+      </Button>
+      <Button variant="quiet" disabled={busy} onClick={cancel}>Cancel</Button>
+    </div> : view === 'vote' ? <Ballot token={destination.token} picks={picks} onBack={back} onUpload={choose}
+      onVote={(award, number) => setPicks(previous => ({ ...previous, [award]: number }))} />
+    : <div className="photo-upload party-home">
+      <Button variant="primary" onClick={() => setView('vote')}><Trophy aria-hidden /> Vote for photos</Button>
+      <Button onClick={choose}><ImagePlus aria-hidden /> Upload photos</Button>
+      {destination.sharing && <div className="party-links">
+        <Button variant="quiet" onClick={() => setView('live')}><Play size={18} aria-hidden /> Watch live</Button>
+        <Button variant="quiet" onClick={() => setView('album')}><Images size={18} aria-hidden /> Album</Button>
+      </div>}
+      {status && <p role="status">{status}</p>}
+      {recent.length > 0 && <section className="party-recent" aria-label="Your recent photos">
+        {recent.map(item => <LocalPhoto key={item.id} photo={item.photo} />)}
+      </section>}
+      <ShortcutPrompt scope="party" />
+    </div>}
+  </>;
 }
 
 function currentToken() {
@@ -152,13 +222,17 @@ function UploadDestination({ token }: { token: string }) {
           method: 'POST', headers: { 'X-Upload-Key': token },
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
         });
-        if (response.status === 401) return setError(invalid);
+        if (controller.signal.aborted) return;
+        if (response.status === 401) {
+          setDestination(undefined);
+          return setError(invalid);
+        }
         if (!response.ok) throw new Error();
-        const { theme } = await response.json();
+        const { theme, sharing } = await response.json();
         if (controller.signal.aborted) return;
         if (theme !== null && !isPartyTheme(theme)) return setError(invalid);
         if (theme === null && new URLSearchParams(location.search).has('party')) return setError(invalid);
-        setDestination({ token, theme });
+        setDestination({ token, theme, sharing: sharing === true });
       } catch {
         if (!controller.signal.aborted) setError('Couldn’t confirm the destination. Check your Wi-Fi and try again.');
       }
@@ -168,16 +242,16 @@ function UploadDestination({ token }: { token: string }) {
   }, [token, retry]);
 
   const party = destination?.theme && partyThemes[destination.theme].label;
+  const refresh = () => setRetry(value => value + 1);
   return <main className={party ? 'photo-upload-page party-upload' : 'photo-upload-page'} data-theme={destination?.theme}>
     {party && <Fireworks />}
-    <div>{destination ? <>
-      {party ? <header><span>✦ &nbsp; Party photo wall &nbsp; ✦</span><h1>{party}</h1></header> : <h1>Photos</h1>}
+    <div>{destination && party ? <PartyGuest destination={destination} party={party} refresh={refresh} /> : destination ? <>
+      <h1>Photos</h1>
       <PhotoUpload destination={destination} />
-      {party && <SharedAlbum token={token} upload />}
-      <ShortcutPrompt scope={party ? 'party' : 'photos'} />
+      <ShortcutPrompt scope="photos" />
     </> : error ? <>
       <p role="alert">{error}</p>
-      <Button onClick={() => { setError(''); setRetry(value => value + 1); }}>Try again</Button>
+      <Button onClick={() => { setError(''); refresh(); }}>Try again</Button>
     </> : <p role="status">Checking where your photos will go…</p>}</div>
   </main>;
 }

@@ -46,14 +46,25 @@ it('rechecks a reused tab, drops previous selections and shares only after confi
     await scan('party-example');
     expect(node.querySelector('h1')?.textContent).toBe('NYE 2027');
     expect(node.textContent).not.toContain('selected');
+    expect(node.querySelector('input[aria-label="Guestbook message"]')).toBeNull();
+    expect(node.textContent).not.toContain('Watch live');
+    expect(node.textContent).toContain('Vote for photos');
+    expect(node.textContent).toContain('Upload photos');
     await select();
+    expect(node.querySelector('.party-preview img')).toBeTruthy();
+    expect(node.textContent).not.toContain('Vote for photos');
+    const message = node.querySelector<HTMLInputElement>('[aria-label="Guestbook message"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(message, 'Happy New Year!');
+      message.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     expect(requests).toHaveBeenCalledTimes(2);
     expect(node.querySelector('.party-recent')).toBeNull();
     await act(async () => node.querySelector<HTMLButtonElement>('.photo-upload button')!.click());
     expect(requests).toHaveBeenLastCalledWith('/api/photos', expect.objectContaining({
-      headers: expect.objectContaining({ 'X-Upload-Key': 'party-example' }),
+      headers: expect.objectContaining({ 'X-Upload-Key': 'party-example', 'X-Message': 'Happy%20New%20Year!' }),
     }));
-    expect(node.textContent).toContain('Added 1 of 1 to NYE 2027');
+    expect(node.textContent).toContain('Shared 1 photo with NYE 2027');
     expect(node.querySelector('.party-recent img')).toBeTruthy();
     await scan('expired');
     expect(revoke).toHaveBeenCalledWith('blob:photo');
@@ -91,10 +102,10 @@ it('shows shortcut guidance for a verified party and remembers dismissal without
   }
 });
 
-it('lets a guest tap a voting number and a long award without typing', async () => {
+it('lets guests vote by wall number, return and change their pick for a long award', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const requests = vi.fn(async (path: string) => {
-    if (path === '/api/photos/ballot') return Response.json([{ number: 12 }]);
+    if (path === '/api/photos/ballot') return Response.json([{ number: 12 }, { number: 11 }]);
     if (path === '/api/photos/vote') return new Response(null, { status: 204 });
     return Response.json({ theme: 'nye-2027' });
   });
@@ -106,20 +117,75 @@ it('lets a guest tap a voting number and a long award without typing', async () 
   try {
     history.replaceState(null, '', '/?view=upload#party-example');
     await act(async () => root.render(<UploadPage />));
-    await act(async () => button('Vote in the photo awards').click());
-    expect(node.querySelector('.party-ballot img')).toBeNull();
-    await act(async () => button('#12').click());
-    expect(node.querySelectorAll('.party-ballot > button')).toHaveLength(8);
+    await act(async () => button('Vote for photos').click());
+    expect(node.querySelector('.photo-upload')).toBeNull();
+    expect(node.querySelectorAll('.party-awards button')).toHaveLength(7);
     const category = 'Most likely to pass out on the couch';
     await act(async () => button(category).click());
+    expect(node.querySelector('.party-ballot img')).toBeNull();
+    expect(requests).toHaveBeenCalledTimes(2);
+    await act(async () => button('#12').click());
     expect(requests).toHaveBeenLastCalledWith('/api/photos/vote', expect.objectContaining({
       headers: expect.objectContaining({ 'X-Entry': '12', 'X-Award': category, 'X-Upload-Key': 'party-example' }),
     }));
     expect(node.textContent).toContain('Vote saved for #12');
+    await act(async () => button('Back').click());
+    await act(async () => button('Vote for photos').click());
+    const pick = node.querySelector<HTMLButtonElement>('.party-awards button:has(span)')!;
+    expect(pick.textContent).toContain('#12');
+    await act(async () => pick.click());
+    expect(button('#12').getAttribute('aria-pressed')).toBe('true');
+    await act(async () => button('#11').click());
+    expect(node.querySelector('.party-awards span')?.textContent).toContain('#11');
   } finally {
     await act(async () => root.unmount());
     node.remove();
     localStorage.removeItem('daylight.voter');
+    history.replaceState(null, '', original);
+    vi.unstubAllGlobals();
+  }
+});
+
+it('loads shared photos only after choosing an award and reuses them for the next vote', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = () => 'blob:photo';
+    static revokeObjectURL = revoke;
+  });
+  let sharing = true;
+  const requests = vi.fn(async (path: string) => {
+    if (path === '/api/photos/ballot') return Response.json([{ number: 8, id: 'eight' }]);
+    if (path === '/api/photos/shared/eight') return new Response('photo');
+    return Response.json({ theme: 'nye-2027', sharing });
+  });
+  vi.stubGlobal('fetch', requests);
+  const node = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(node);
+  const original = location.href;
+  const click = (label: string) => act(async () => {
+    Array.from(node.querySelectorAll('button')).find(b => b.textContent?.trim() === label)!.click();
+  });
+  try {
+    history.replaceState(null, '', '/?view=upload#party-example');
+    await act(async () => root.render(<UploadPage />));
+    expect(node.textContent).toContain('Watch live');
+    expect(node.textContent).toContain('Album');
+    await click('Vote for photos');
+    expect(requests).toHaveBeenCalledTimes(2);
+    await click('Funniest');
+    expect(node.querySelector('.party-ballot img')?.getAttribute('src')).toBe('blob:photo');
+    await click('Awards');
+    await click('Best pose');
+    expect(requests).toHaveBeenCalledTimes(3);
+    await click('Awards');
+    sharing = false;
+    await click('Back');
+    expect(node.textContent).not.toContain('Watch live');
+    expect(revoke).toHaveBeenCalledWith('blob:photo');
+  } finally {
+    await act(async () => root.unmount());
+    node.remove();
     history.replaceState(null, '', original);
     vi.unstubAllGlobals();
   }

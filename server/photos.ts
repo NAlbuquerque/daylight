@@ -45,7 +45,7 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
       if (id === 'destination' && request.method === 'POST') {
         if (!sameDaylightOrigin(request)) return response.writeHead(403).end();
         if (!guest && token !== uploadKey) return response.writeHead(401).end();
-        const destination = guest ? { theme: party.currentTheme() } : { theme: null };
+        const destination = guest ? { theme: party.currentTheme(), sharing: !!party.shared(token) } : { theme: null };
         return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(destination));
       }
       if (request.method === 'POST' && (id === 'shared' || id.startsWith('shared/'))) {

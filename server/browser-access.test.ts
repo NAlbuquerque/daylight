@@ -100,6 +100,7 @@ it('keeps kiosk, admin, active participant and shared reader permissions separat
     const owner = await (await api('photos', 'GET', host)).json() as PhotoLibrary;
     const link = owner.albums![0].shareKey!;
     expect((await shared(link, '/' + photo.id)).status).toBe(200);
+    expect(await (await api('photos/destination', 'POST', guest)).json()).toEqual({ theme: 'nye-2027', sharing: true });
     const options = await ballot();
     expect(await options.json()).toEqual([{ number: 1, id: photo.id }]);
     const poll = () => api('photos/ballot', 'POST', { ...guest, 'X-Ballot-Revision': options.headers.get('x-ballot-revision')! });

@@ -162,43 +162,61 @@
   --surface: #20190f;
   --surface-muted: #15100c;
   --line: #ebc57a75;
-  --type-control: 17px;
-  --touch-target: 52px;
+  --text-muted: #d5c7af;
+  --line-subtle: #ebc57a38;
+  --type-control: calc(17px * var(--text-size-preference));
+  --touch-target: 48px;
   isolation: isolate;
   position: relative;
-  padding: max(32px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
-  font-size: 16px;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  font-size: calc(16px * var(--text-size-preference));
   line-height: 1.45;
 }
-.party-upload .party-sky, .party-upload .party-confetti { position: fixed; overflow: hidden; }
-.party-upload .party-sky { opacity: .22; }
-.party-upload > div:not(.party-confetti) { width: min(100%, 380px); min-width: 0; }
+.party-upload .party-sky { position: fixed; opacity: .22; }
+.party-upload > div { width: min(100%, 420px); min-width: 0; }
 .party-upload header span { font-size: 12px; }
-.party-upload header h1 { margin: 6px 0 18px; font-size: clamp(44px, 16vw, 72px); }
-.party-upload .photo-upload { max-width: none; }
-.party-upload .photo-upload p { margin: 0; text-wrap: balance; }
-.party-upload .photo-upload small, .party-upload form small { color: #e2d4bc; }
-.party-upload .ui-button { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; }
-.party-upload .ui-button[data-variant="primary"] { background: linear-gradient(110deg, #d6a452, #ffedbd, #ebbd67); }
-.party-upload label, .party-upload form { display: grid; gap: 10px; }
-.party-upload label { text-align: left; font-size: 15px; margin-top: 6px; }
-.party-upload .ui-field { width: 100%; }
-.party-upload .ui-field::placeholder { color: #cfbfa4; }
-.party-upload [role="status"] { color: var(--gold); font-weight: bold; }
-.party-upload details { margin-top: 24px; border-block: 1px solid var(--line); }
-.party-upload summary { color: var(--gold); cursor: pointer; padding: 16px 0; font-weight: 700; }
-.party-recent h2 { font: italic 26px Georgia, serif; margin: 10px 0 16px; }
-.party-recent > div { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
-.party-recent img {
-  width: 29%;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  background: #fff9eb;
-  padding: 5px 5px 14px;
-  box-shadow: 0 4px 10px #0008;
-  transform: rotate(-4deg);
+.party-upload header h1 { margin: 8px 0 32px; font-size: clamp(44px, 16vw, 76px); }
+.party-upload:has(.party-ballot, .guest-actions) {
+  align-items: start;
+  padding-top: max(24px, env(safe-area-inset-top), (100dvh - 760px) / 2);
 }
-.party-recent img:nth-child(even) { transform: rotate(4deg); }
+.party-upload:not(:has(.party-home)) header span { display: none; }
+.party-upload:not(:has(.party-home)) header h1 { margin: 0 0 8px; font-size: 36px; }
+.photo-upload-page.party-upload .photo-upload { max-width: none; grid-template-columns: minmax(0, 1fr); }
+.party-upload p { margin: 0; text-wrap: balance; }
+.party-upload .ui-button { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 650; }
+.party-upload .ui-button[data-variant="primary"] { background: linear-gradient(110deg, #d6a452, #ffedbd, #ebbd67); }
+.party-upload .ui-field { width: 100%; padding-inline: 14px; }
+.party-upload .ui-field::placeholder { color: var(--text-muted); }
+.party-upload [role="status"] { color: var(--gold); font-weight: 600; }
+.party-upload .party-home > .ui-button { min-height: 64px; font-size: 1.2em; }
+.party-links { display: flex; flex-wrap: wrap; justify-content: space-evenly; }
+.party-upload .party-links .ui-button { font-size: 1em; padding-inline: 8px; min-height: 48px; }
+.party-upload .home-screen-prompt {
+  margin-top: 4px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+.party-upload .home-screen-prompt :is(summary, .ui-button) { color: var(--text-muted); font-size: .9em; }
+.party-preview, .party-recent {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  justify-content: safe center;
+}
+.party-preview > *, .party-recent > * {
+  flex: none;
+  width: 30%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.party-preview > :only-child { width: auto; height: auto; aspect-ratio: auto; max-width: 100%; max-height: 28dvh; object-fit: contain; }
+.party-recent > * { width: calc((100% - 40px) / 6); border-radius: 8px; }
+.party-review small { text-wrap: balance; }
 
 .party-wall footer .party-results-toggle { background: var(--gold); color: #170f0d; }
 .party-wall footer { flex-wrap: wrap; }
