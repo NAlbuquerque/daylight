@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 const endpoint = '/api/home-assistant';
 
 export function useFrontDoor(active: boolean, mockDeliveryAt?: number) {
+  const [configFailed, setConfigFailed] = useState(false);
   const [config, setConfig] = useState<{ enabled: boolean; doorbell: boolean }>();
   const [status, setStatus] = useState<DoorStatus>(() => ({
     sensors: {},
@@ -21,12 +22,18 @@ export function useFrontDoor(active: boolean, mockDeliveryAt?: number) {
         const response = await fetch(endpoint + '?camera-config', {
           headers: { 'X-Daylight-Home': '1' }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
         });
-        if (response.status === 403) return;
+        if (response.status === 403) {
+          if (!controller.signal.aborted) setConfigFailed(true);
+          return;
+        }
         if (!response.ok) throw new Error();
         const settings = await response.json();
         if (!controller.signal.aborted) setConfig(settings);
       } catch {
-        if (!controller.signal.aborted) retry = window.setTimeout(load, 10_000);
+        if (!controller.signal.aborted) {
+          setConfigFailed(true);
+          retry = window.setTimeout(load, 10_000);
+        }
       }
     }
     void load();
@@ -61,5 +68,6 @@ export function useFrontDoor(active: boolean, mockDeliveryAt?: number) {
       setStatus(current => current.delivery?.at === at ? { ...current, delivery: null } : current);
     } catch { setError(at); }
   };
-  return { view, status, collect, failed: !!at && error === at, open: config?.enabled || (!active && mockDeliveryAt) ? open : undefined, close: () => setView(undefined) };
+  const configStatus = config ? 'ready' : configFailed ? 'offline' : 'loading';
+  return { configStatus, view, status, collect, failed: !!at && error === at, open: config?.enabled || (!active && mockDeliveryAt) ? open : undefined, close: () => setView(undefined) };
 }

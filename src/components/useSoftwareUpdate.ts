@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AdminControls } from './useAdminAccess';
 
-type UpdateInfo = {
+export type UpdateInfo = {
   current?: string;
   latest?: string;
   available?: boolean;

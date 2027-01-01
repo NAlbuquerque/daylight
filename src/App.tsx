@@ -1,3 +1,4 @@
+import { WallStartup } from './components/WallStartup';
 import { PartyWall } from './modules/photos/PartyWall';
 import { WallNotifications } from './components/WallNotifications';
 import { Photos } from './modules/photos/Photos';
@@ -58,7 +59,7 @@ async function saveLayout(change: LayoutChange) {
   return { ok: response.ok, status: response.status, latest, error: result.error };
 }
 
-export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; mockDeliveryAt?: number } = {}) {
+export function App({ mockWall = false, mockDeliveryAt, startup }: { startup?: HTMLElement; mockWall?: boolean; mockDeliveryAt?: number } = {}) {
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const [saverDialog, setSaverDialog] = useState<HTMLDialogElement | null>(null);
   const [wallOverlays, setWallOverlays] = useState<HTMLDivElement | null>(null);
@@ -105,18 +106,22 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
   const [arrangeHoldMs, setArrangeHoldMs] = useState(defaultArrangeHoldMs);
   const [phoneAddresses, setPhoneAddresses] = useState<string[]>();
   const uiConfigLoaded = useRef(false);
+  const [uiConfig, setUiConfig] = useState('loading');
+  const [layoutFailed, setLayoutFailed] = useState(false);
   useEffect(() => {
     if (!settingsOpen && uiConfigLoaded.current) return;
     const controller = new AbortController();
     void fetch('/api/ui-config', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) })
       .then(async (response) => response.ok ? await response.json() as { arrangeHoldMs?: unknown; phoneConsole?: string[] } : undefined)
       .then((config) => {
-        if (!config || controller.signal.aborted) return;
+        if (controller.signal.aborted) return;
+        if (!config) return setUiConfig('offline');
         uiConfigLoaded.current = true;
+        setUiConfig('ready');
         setArrangeHoldMs(readArrangeHoldMs(config.arrangeHoldMs));
         setPhoneAddresses(config.phoneConsole);
       })
-      .catch(() => {});
+      .catch(() => { if (!controller.signal.aborted) setUiConfig('offline'); });
     return () => controller.abort();
   }, [settingsOpen]);
 
@@ -229,7 +234,10 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
           && current.requiresPin === latest.requiresPin ? current : latest);
         setConnected(true);
       } catch {
-        if (!controller.signal.aborted) setConnected(false);
+        if (!controller.signal.aborted) {
+          setConnected(false);
+          setLayoutFailed(true);
+        }
       } finally {
         if (!controller.signal.aborted) timer = setTimeout(poll, 1000);
       }
@@ -432,7 +440,22 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
     setWallApp('photos');
   }
 
+  const launch = startup && <WallStartup host={startup} services={{
+    Dashboard: saved ? 'ready' : layoutFailed ? 'offline' : 'loading',
+    Settings: uiConfig,
+    Camera: frontDoor.configStatus,
+    Weather: wallVisible && weather.status,
+    Home: homeVisible && (homeSnapshot?.status ?? 'loading'),
+    Sonos: sonosEnabled && notificationsVisible ? player.state?.status ?? 'loading' : sonosConfig,
+    Calendar: calendarActive && calendarSnapshot.data.status,
+    Countdown: calendarActive && dashboardActive && showCountdown && countdown.data.status,
+    Photos: (!!party || photosActive || showPhotos || (dashboardActive && !!wallpaper))
+      && (photos.error ? 'offline' : photos.library ? 'ready' : 'loading'),
+    Meals: showMeals && (meals ? 'ready' : 'loading'),
+  }} />;
+
   if (party) return <>
+    {launch}
     <AdminUnlockDialog prompt={prompt} touch />
     <PartyWall previewTheme={party === true ? undefined : party} firstPhoto={firstPartyPhoto} library={photos.library} addresses={phoneAddresses} error={photos.error}
       timeZone={applied.regionalPreferences.timeZone} pending={photos.pending}
@@ -460,6 +483,7 @@ export function App({ mockWall = false, mockDeliveryAt }: { mockWall?: boolean; 
 
   return (
     <>
+      {launch}
       {!mockWall && <WallVideo blocked={settingsOpen || !!frontDoor.view} onOpen={idle.dismiss} />}
       {frontDoor.view && <FrontDoor mock={mockWall} ringing={frontDoor.view.ringing} onClose={frontDoor.close}>
         {frontDoor.status.delivery && <DeliveryPanel delivery={frontDoor.status.delivery} preferences={applied.regionalPreferences}

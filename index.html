@@ -10,6 +10,7 @@
     <style>
       .daylight-start {
         position: fixed;
+        z-index: 10000;
         inset: 0;
         display: grid;
         place-content: center;
@@ -21,14 +22,31 @@
         letter-spacing: -0.05em;
       }
       .daylight-start img { width: 2.5em; height: 2.5em; }
+      .daylight-start small {
+        font: 500 clamp(18px, 2.2vmin, 26px)/1.5 system-ui, sans-serif;
+        height: 5.05em;
+        width: 94vw;
+        letter-spacing: normal;
+        text-align: center;
+        color: #dce3fa;
+      }
+      .daylight-start progress {
+        display: block;
+        width: 14em;
+        height: 0.4em;
+        margin: 1em auto 0.65em;
+        accent-color: #ffb800;
+        font: inherit;
+      }
     </style>
     <title>Daylight</title>
   </head>
   <body>
     <div id="root">
       <div class="daylight-start" role="status">
-        <img src="/assets/horizon.svg" alt="" />
+        <img src="/assets/horizon.svg#launch" alt="" />
         Daylight
+        <small id="startup">Starting…</small>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

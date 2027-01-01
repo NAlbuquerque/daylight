@@ -467,3 +467,19 @@
 .agenda-school [data-day="A Day"] { --school-color: var(--pink); }
 .agenda-school [data-day="No School"] { --school-color: var(--orange); }
 .agenda-school strong { font-size: var(--type-list); }
+
+.startup-notice {
+  position: fixed;
+  z-index: 9999;
+  bottom: 10vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  padding: 0.75em 1.25em;
+  border-radius: 1em;
+  background: var(--text);
+  color: var(--surface);
+  font-size: var(--type-body);
+  pointer-events: none;
+}

@@ -1,3 +1,4 @@
+import { version } from '../package.json';
 import { isPhoneLink } from './domain/phoneViews';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -70,8 +71,14 @@ if (!local && !isPhoneLink(query)) {
     },
   );
 } else {
+  // Keep the original logo mounted while React builds the wall underneath it.
+  const startup = document.getElementById('startup')!;
+  container.before(startup.parentElement!);
+  container.inert = true;
+  startup.textContent = 'Version ' + version + ' · Starting…';
   void import('./App').then(({ App }) => {
-    root.render(<StrictMode><App /></StrictMode>);
+    startup.replaceChildren();
+    root.render(<StrictMode><App startup={startup} /></StrictMode>);
   }).catch((error) => {
     if (!recovery) throw error;
     recovery('startup', error);

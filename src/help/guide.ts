@@ -11,6 +11,11 @@ export const guideTopics: readonly GuideTopic[] = [
     summary: 'Open Settings → App Tray and choose Top or Bottom. Pull the handle inward or tap it to open the tray. Swipe it back toward the edge or tap the canvas to hide it.\nTap Apps for wall apps. Tap Games for Daylight games, Batocera, or PS5 Remote Play.',
   },
   {
+    id: 'wall-startup',
+    title: 'Start Daylight',
+    summary: 'The startup screen shows the installed version, available updates, and which services are loading. After 10 seconds the wall opens with the data it has and lists any services still loading or unavailable.',
+  },
+  {
     id: 'wall-notifications',
     title: 'Dismiss wall notifications',
     summary: 'Calendar reminders appear in the upper right across wall apps. Daylight checks selected calendars for the first display or sound alert on each event today and over the next seven days. By default, all-day reminders stay through the last day and timed reminders stay until the event ends.\nFor recycling or other recurring tasks, choose Keep alerts until dismissed in the phone console under Settings → Integrations → iCloud Calendar. Choose Marked #sticky and put #sticky on its own line in the event notes, or choose All alerts. Set an alert in Apple Calendar. Tap View all to see more reminders. Tap Dismiss to clear just that occurrence, even after the event ends.\nWith travel estimates enabled, Time to leave appears at the departure time shown on the Calendar tile. Swipe an ordinary notification left or right, or tap × to dismiss it. Dismissed reminders stay hidden on this wall after a reload.\nWhen Sonos changes tracks, the title and available cover art appear for six seconds by default unless the Sonos app is visible.\nIn Settings → Screen saver → Wall notifications, turn on Show notifications over the screen saver to see alerts without waking the wall. Open Settings → Notifications to choose how long Sonos and delivery alerts stay on the wall. These durations do not affect calendar or departure reminders.',
