@@ -21,7 +21,22 @@
         font: 750 clamp(36px, 8vmin, 88px)/1.1 Inter, system-ui, sans-serif;
         letter-spacing: -0.05em;
       }
-      .daylight-start img { width: 2.5em; height: 2.5em; }
+      .daylight-start svg { display: block; width: 2.5em; height: 2.5em; }
+      @media (prefers-reduced-motion: no-preference) {
+        /* Hold the first frame until the splash is mounted beside the wall. */
+        #daylight-landscape > * {
+          transform: translateY(var(--rise, 48px));
+          animation: daylight-rise 560ms cubic-bezier(.22,.7,.25,1) both paused;
+        }
+        #daylight-landscape > circle { --rise: 24px; }
+        #daylight-landscape > .back { animation-delay: 230ms; }
+        #daylight-landscape > .front { animation-delay: 460ms; }
+        body > .daylight-start #daylight-landscape > * { animation-play-state: running; }
+        @keyframes daylight-rise {
+          from { opacity: 0.65; transform: translateY(var(--rise, 48px)); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      }
       .daylight-start small {
         font: 500 clamp(18px, 2.2vmin, 26px)/1.5 system-ui, sans-serif;
         height: 5.05em;
@@ -44,7 +59,7 @@
   <body>
     <div id="root">
       <div class="daylight-start" role="status">
-        <img src="/assets/horizon.svg#launch" alt="" />
+        <div aria-hidden="true"><!-- startup-logo --></div>
         Daylight
         <small id="startup">Starting…</small>
       </div>

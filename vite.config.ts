@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { blockPrivateRequest } from './server/browser-access.ts';
 import { guestWifiEndpoint } from './src/domain/guestWifi.ts';
 import { whiteboardEndpoint } from './src/domain/whiteboard.ts';
@@ -20,6 +21,13 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
+      {
+        name: 'daylight-startup-logo',
+        transformIndexHtml(html) {
+          const logo = readFileSync(new URL('./public/assets/horizon.svg', import.meta.url), 'utf8');
+          return html.replace('<!-- startup-logo -->', logo);
+        },
+      },
       {
         name: 'home-calendar-layout',
         configureServer(server) {

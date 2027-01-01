@@ -105,6 +105,7 @@ try {
   const worker = await fetch(base + '/console-worker.js');
   assert.equal(worker.headers.get('content-type'), 'text/javascript');
   assert.equal(worker.headers.get('cache-control'), 'no-store');
+  assert.match(html, /<svg[^>]*>[\s\S]*?id="daylight-landscape"/, 'Wall splash should include the inline logo');
   const asset = /src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1];
   assert.ok(asset, 'Wall view should reference a packaged script');
   const script = await fetch(`${base}${asset}`, { signal: AbortSignal.timeout(5000) });
