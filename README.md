@@ -2,7 +2,9 @@
 
 Local-first family hub for a portrait Raspberry Pi touchscreen.
 
-See the [Daylight design guide](DESIGN.md) for typography, layout, and interaction patterns.
+- [Hardware and parts list](docs/hardware.md) covers the Pi, display, mount, cabling and sensor wiring.
+- [System architecture and feature matrix](docs/system.md) maps each feature to its hardware, software and services.
+- [Daylight design guide](DESIGN.md) covers typography, layout and interaction patterns.
 
 On the wall, tap **Dashboard**, **Letter Board**, **Weather**, or **Calendar** in the App Tray. Tap the App Canvas or swipe the App Tray toward its edge to hide it. It also hides after 10 seconds of inactivity. Swipe up from the bottom edge or tap the pull tab to reopen it. Open **Settings** to choose **Light** or **Dark** and adjust **Text size** and **App transition** under **Appearance**. Find **Help** in the Settings header, credits and the installed version in **About**, and updates in **Settings → Software update**. Press and hold a Dashboard module to arrange the cards. Drag an icon from the **Module Tray** to place it. Tap **Done** to exit without edits. After making changes, use **Apply** or **Discard** in the Module Tray.
 
