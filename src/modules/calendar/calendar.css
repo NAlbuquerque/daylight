@@ -4,6 +4,8 @@
   overflow: clip;
 }
 
+[data-clock="bottom"] .wall-app-page[data-app="calendar"] { --wall-page-end: 0px; }
+
 :is([data-active-app="calendar"], .calendar-app) {
   --calendar-paper: color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
   --wall-edge-background: var(--calendar-paper);
