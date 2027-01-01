@@ -6,7 +6,7 @@ import {
   maxScreenSaverPhotos, missingBoardPreset, screenSaverEndpoint, screenSaverPhotoSizesEndpoint,
 } from '../src/domain/screenSaver.ts';
 import type { DashboardConfiguration, LayoutSnapshot } from '../src/domain/dashboard.ts';
-import { jpegAspectRatio } from './photo-orientation.ts';
+import { jpegAspectRatio } from '../src/domain/photo-orientation.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
 
 const maxUploadBytes = maxScreenSaverPhotos * maxScreenSaverPhotoBytes + 64 * 1024;

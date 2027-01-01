@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { PartyWall } from './PartyWall';
 import { AlbumPhoto } from './AlbumPhoto';
+import { ContactSheets } from './ContactSheets';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Pause, Play, X } from 'lucide-react';
 import { photosEndpoint, type PartyAlbumSummary, type PartyPhoto, type PartyThemeId } from '../../domain/photos';
@@ -180,6 +181,7 @@ function AlbumContent({ album, livePhotos, refresh, shareOrigin }: {
     {refresh && <>
       <div className="album-actions">
         {album.count > 0 && <a href={endpoint + '.zip'} download><Download size={18} /> Download ZIP</a>}
+        {!!entries?.length && album.count > 0 && <ContactSheets key={album.removedCount} album={album} photos={entries} />}
         <Button disabled={busy} onClick={() => void toggleSharing()}>{album.shareKey ? 'Stop sharing' : 'Share with guests'}</Button>
         {album.deleteRevision && !album.live && <DeleteAlbum album={album} refresh={refresh} />}
       </div>

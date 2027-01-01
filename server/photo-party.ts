@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { Zip, ZipPassThrough } from 'fflate';
-import { awards, defaultPartyTheme, isPartyTheme, type PartyThemeId, type PartyAlbumSummary, type PartyPhoto } from '../src/domain/photos.ts';
+import { awards, defaultPartyTheme, guestbookEntry, isPartyTheme, partyPhotoName, type PartyThemeId, type PartyAlbumSummary, type PartyPhoto } from '../src/domain/photos.ts';
 
 export function openParty(db: DatabaseSync) {
   db.exec(`
@@ -81,7 +81,7 @@ export function openParty(db: DatabaseSync) {
     WHERE album = ? GROUP BY category, entry ORDER BY votes DESC, entry`);
   const image = db.prepare('SELECT jpeg FROM photos WHERE id = ? AND removed = 0');
   const shared = db.prepare('SELECT album, theme, started, live FROM party_albums WHERE share_key = ? OR (album = ? AND share_key IS NOT NULL)');
-  const sharedPhoto = db.prepare(`SELECT jpeg FROM party_entries JOIN photos USING(id)
+  const albumPhoto = db.prepare(`SELECT jpeg FROM party_entries JOIN photos USING(id)
     WHERE album = ? AND id = ? AND removed = 0`);
   const saved = db.prepare('SELECT * FROM party_albums WHERE live = 1').get();
   let active = Number(saved?.album ?? 0);
@@ -131,12 +131,12 @@ export function openParty(db: DatabaseSync) {
     for (const photo of photos) {
       const jpeg = image.get(photo.id)?.jpeg;
       if (!(jpeg instanceof Uint8Array)) continue;
-      const name = String(photo.number).padStart(3, '0') + '.jpg';
+      const name = partyPhotoName(photo);
       const file = new ZipPassThrough(name);
       zip.add(file);
       file.push(jpeg, true);
       yield* chunks.splice(0);
-      notes.push([name, ...photo.awards, photo.message].filter(Boolean).join(' · '));
+      notes.push(guestbookEntry(photo));
     }
     const text = new ZipPassThrough('Guestbook.txt');
     zip.add(text);
@@ -212,7 +212,7 @@ export function openParty(db: DatabaseSync) {
       const row = shared.get(token, token === key ? active : 0);
       if (row && isPartyTheme(row.theme)) return { id: Number(row.album), theme: row.theme, started: Number(row.started), live: !!row.live };
     },
-    sharedPhoto: (album: number, id: string) => sharedPhoto.get(album, id)?.jpeg,
+    albumPhoto: (album: number, id: string) => albumPhoto.get(album, id)?.jpeg,
     snapshots, album, albums,
   };
 }

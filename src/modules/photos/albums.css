@@ -117,3 +117,25 @@ dialog.guest-live[open] {
   border-radius: 50%;
   padding: 2px;
 }
+
+.contact-sheets {
+  width: min(94vw, 32rem);
+  max-height: 94dvh;
+  padding: 16px;
+  box-sizing: border-box;
+  font-size: var(--type-control);
+}
+.contact-sheets header, .party-albums .contact-sheets label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+}
+.contact-sheets header, .contact-sheets label:first-of-type { justify-content: space-between; }
+.contact-sheets h2 { margin: 0; font-size: var(--type-section-title); }
+.party-albums .contact-sheets .ui-select { width: auto; margin: 0; }
+.party-albums .contact-sheets input[type="checkbox"] { width: 20px; }
+.sheet-preview { display: grid; place-items: center; height: min(45dvh, 34rem); margin-top: 12px; }
+.sheet-preview img { width: 100%; height: 100%; object-fit: contain; min-height: 0; min-width: 0; }
+.contact-sheets small { color: var(--text-muted); margin-top: 8px; }
+.contact-sheets .album-actions:last-child { margin-bottom: 0; }

@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { defaultPartyTheme, isPartyTheme, photoBytes, photosEndpoint, type PhotoLibrary } from '../src/domain/photos.ts';
 import { onThisDevice, sameDaylightOrigin } from './device-access.ts';
-import { jpegAspectRatio } from './photo-orientation.ts';
+import { jpegAspectRatio } from '../src/domain/photo-orientation.ts';
 
 export function handlesPhotos(path?: string) {
   return path === photosEndpoint || path?.startsWith(photosEndpoint + '/');
@@ -60,7 +60,7 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
           const photos = party.snapshots(shared.id).map(({ id, number, awards }) => ({ id, number, awards }));
           return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ theme: shared.theme, live: shared.live, started: shared.started, timeZone: zone, photos }));
         }
-        const jpeg = party.sharedPhoto(shared.id, id.slice('shared/'.length));
+        const jpeg = party.albumPhoto(shared.id, id.slice('shared/'.length));
         if (!(jpeg instanceof Uint8Array)) return response.writeHead(404).end();
         return response.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).end(jpeg);
       }
@@ -103,7 +103,9 @@ export function openPhotos(database: DatabaseSync, unlocked: (request: IncomingM
           stream.on('error', () => response.destroy()).pipe(response);
           return;
         }
-        const jpeg = read.get(id)?.jpeg;
+        // Contact sheets must exclude photos removed since the album was opened.
+        const item = /^albums\/(\d+)\/([^/]+)$/.exec(id);
+        const jpeg = item ? party.albumPhoto(Number(item[1]), item[2]) : read.get(id)?.jpeg;
         if (!(jpeg instanceof Uint8Array)) return response.writeHead(404).end();
         return response.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }).end(jpeg);
       }

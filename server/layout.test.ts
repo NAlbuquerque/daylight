@@ -663,6 +663,8 @@ it('keeps separate albums and limits guest sharing to the chosen party until rev
       photos: [{ id: first.id, number: 1, awards: [] }],
     });
     expect((await shared(link, '/' + first.id)).status).toBe(200);
+    expect((await request(endpoint + '/' + first.id, 'GET', host)).status).toBe(200);
+    expect((await request(endpoint + '/' + first.id, 'GET', { ...phone, 'X-Album-Key': link })).status).toBe(401);
     expect((await request('/vote', 'POST', {
       ...phone, 'X-Upload-Key': key, 'X-Voter': 'c'.repeat(32), 'X-Entry': '1', 'X-Award': 'Best props',
     })).status).toBe(204);
@@ -677,6 +679,7 @@ it('keeps separate albums and limits guest sharing to the chosen party until rev
     expect(second.number).toBe(1);
     expect((await shared(newKey)).status).toBe(403);
     expect((await shared(link, '/' + second.id)).status).toBe(404);
+    expect((await request(endpoint + '/' + second.id)).status).toBe(404);
     expect((await library()).albums).toMatchObject([{ live: true, count: 1 }, { live: false, count: 1 }]);
     await client.close();
     client = await startTestServer(directory);
@@ -685,6 +688,7 @@ it('keeps separate albums and limits guest sharing to the chosen party until rev
     expect((await shared(link)).status).toBe(200);
     await request('/' + first.id, 'DELETE');
     expect((await shared(link, '/' + first.id)).status).toBe(404);
+    expect((await request(endpoint + '/' + first.id)).status).toBe(404);
     await request('/' + first.id, 'PUT');
     expect((await request(endpoint + '/sharing', 'DELETE', await unlock())).status).toBe(204);
     expect((await shared(link)).status).toBe(403);

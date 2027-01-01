@@ -44,3 +44,11 @@ export interface PartyPhoto {
   awards: string[];
   votes?: Partial<Record<typeof awards[number], number>>;
 }
+
+export function partyPhotoName(photo: PartyPhoto) {
+  return String(photo.number).padStart(3, '0') + '.jpg';
+}
+
+export function guestbookEntry(photo: PartyPhoto) {
+  return [partyPhotoName(photo), ...photo.awards, photo.message].filter(Boolean).join(' · ');
+}
