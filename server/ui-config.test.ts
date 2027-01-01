@@ -23,21 +23,26 @@ it('shows current IPv4 addresses on the wall and requires LAN sessions for setup
     async function getConfig(headers?: Record<string, string>) {
       const response = await fetch(url, { headers });
       expect(response.ok).toBe(true);
-      return await response.json() as { arrangeHoldMs: number; setup?: { label: string; value: string }[]; phoneConsole?: string[] };
+      return await response.json() as { arrangeHoldMs: number; setup?: { label: string; value: string }[]; phoneConsole?: string[]; partyOrigins?: string[] };
     }
     expect((await getConfig()).setup).toContainEqual({ label: 'LAN IPv4 address', value: address });
+    expect((await getConfig()).partyOrigins).toEqual(['http://192.168.7.50:4190']);
     address = '192.168.7.51';
     expect((await getConfig()).setup).toContainEqual({ label: 'LAN IPv4 address', value: address });
     expect((await getConfig()).phoneConsole).toEqual(['http://daylight.local:4190/?view=manage']);
+    expect((await getConfig()).partyOrigins).toEqual(['http://192.168.7.51:4190']);
     const network = await getConfig({ 'X-Forwarded-For': '192.168.7.10' });
     expect(network.phoneConsole).toBeUndefined();
+    expect(network.partyOrigins).toBeUndefined();
     expect(network.setup).toBeUndefined();
     expect(network).not.toHaveProperty('music');
     const wall = await getConfig();
     expect(wall).toMatchObject({ music: { available: { gemini: true }, defaults: { gemini: false } } });
     expect(JSON.stringify(wall)).not.toContain('secret-key');
     expect(network.arrangeHoldMs).toEqual(expect.any(Number));
-    const networkRows = (await getConfig({ 'X-Forwarded-For': '192.168.7.10', Cookie: 'admin=test' })).setup;
+    const admin = await getConfig({ 'X-Forwarded-For': '192.168.7.10', Cookie: 'admin=test' });
+    expect(admin.partyOrigins).toBeUndefined();
+    const networkRows = admin.setup;
     expect(networkRows).toContainEqual({ label: 'Gemini', value: 'Configured' });
     expect(networkRows).toContainEqual({ label: 'Gemini liner notes', value: 'Not configured' });
     expect(JSON.stringify(networkRows)).not.toContain('secret-key');
@@ -56,7 +61,9 @@ it('uses the configured HTTPS origin for the phone QR code with a loopback serve
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('Expected a TCP address');
     const response = await fetch(`http://127.0.0.1:${address.port}/api/ui-config`);
-    expect(await response.json()).toMatchObject({ phoneConsole: ['https://daylight.example.test/?view=manage'] });
+    const config = await response.json();
+    expect(config).toMatchObject({ phoneConsole: ['https://daylight.example.test/?view=manage'] });
+    expect(config).not.toHaveProperty('partyOrigins');
     expect(() => openUiConfigRoute({ ...env, HOMECALENDAR_CONSOLE_ORIGIN: 'http://example.test' })).toThrow('HTTPS');
   } finally {
     server.close();

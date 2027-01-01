@@ -8,6 +8,41 @@ vi.mock('../../lib/preparePhoto', () => ({
   acceptedPhotos: 'image/jpeg', preparePhoto: async (file: File) => file,
 }));
 
+it('opens the guest album and fetches its photos without newer Safari abort helpers', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('AbortSignal', class {});
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = () => 'blob:guest-photo';
+    static revokeObjectURL = vi.fn();
+  });
+  const requests = vi.fn(async (path: string) => {
+    if (path === '/api/photos/destination') return Response.json({ theme: 'nye-2027', sharing: true });
+    if (path === '/api/photos/shared') return Response.json({
+      theme: 'nye-2027', live: true, photos: [{ number: 1, id: 'one', awards: [] }],
+    });
+    return new Response('photo');
+  });
+  vi.stubGlobal('fetch', requests);
+  const original = location.href;
+  const node = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(node);
+  try {
+    history.replaceState(null, '', '/?view=upload&party=1#party-example');
+    await act(async () => root.render(<UploadPage />));
+    expect(node.textContent).toContain('NYE 2027');
+    await act(async () => Array.from(node.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Album')!.click());
+    expect(node.querySelector('img[alt="Photo #1"]')?.getAttribute('src')).toBe('blob:guest-photo');
+    expect(requests).toHaveBeenLastCalledWith('/api/photos/shared/one', expect.objectContaining({
+      method: 'POST', headers: { 'X-Album-Key': 'party-example' },
+    }));
+  } finally {
+    await act(async () => root.unmount());
+    node.remove();
+    history.replaceState(null, '', original);
+    vi.unstubAllGlobals();
+  }
+});
+
 it('rechecks a reused tab, drops previous selections and shares only after confirmation', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const revoke = vi.fn();

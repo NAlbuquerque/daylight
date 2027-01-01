@@ -38,6 +38,7 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
       { label: 'MusicBrainz', value: status(env.HOMECALENDAR_SONOS_IP?.trim() && musicEnabled(music, 'musicBrainz')) },
     ];
     let phoneConsole: string[] | undefined;
+    let partyOrigins: string[] | undefined;
     const local = onThisDevice(request);
     if (local) {
       const addresses = Object.values(readInterfaces()).flatMap((entries) =>
@@ -46,12 +47,21 @@ export function openUiConfigRoute(env: Record<string, string | undefined>, readI
       const uniqueAddresses = [...new Set(addresses)];
       rows.unshift({ label: 'LAN IPv4 address', value: uniqueAddresses.join(', ') || 'No IPv4 network connection' });
       const host = env.HOMECALENDAR_HOST || '127.0.0.1';
-      const reachable = origin?.startsWith('https:') ||
-        uniqueAddresses.some(address => host === '0.0.0.0' || host === '::' || host === address);
+      const bound = uniqueAddresses.filter(address => host === '0.0.0.0' || host === '::' || host === address);
+      const reachable = origin?.startsWith('https:') || bound.length > 0;
       phoneConsole = origin && reachable && /^\d{6,}$/.test(env.HOMECALENDAR_PIN?.trim() ?? '')
         ? [origin + '/?view=manage'] : [];
+      // Only offer a direct party QR for private LAN listeners. Never bypass a configured HTTPS proxy.
+      if (phoneConsole.length && origin?.startsWith('http:')) {
+        partyOrigins = bound.filter(address => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address))
+          .map(address => {
+            const url = new URL(origin);
+            url.hostname = address;
+            return url.origin;
+          });
+      }
     }
-    const body = JSON.stringify({ arrangeHoldMs, ...((local || unlocked(request)) && { setup: rows, music }), phoneConsole });
+    const body = JSON.stringify({ arrangeHoldMs, ...((local || unlocked(request)) && { setup: rows, music }), phoneConsole, partyOrigins });
     response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(body);
   };
 }

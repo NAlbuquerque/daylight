@@ -8,6 +8,7 @@ import { WallPageActivity } from '../../lib/wallPageActivity';
 import { PhotosCard, type PhotosCardData } from './PhotosCard';
 import { usePhotos } from './usePhotos';
 import { PartyWall } from './PartyWall';
+import { PhoneConsoleAccess } from '../../components/PhoneConsoleAccess';
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -112,6 +113,32 @@ it('starts on the latest party shot without confetti and keeps the selected shot
     library={{ photos: [], removed: [], removedRevision: '', uploadKey: '', party: { ...live, key: '' } }} />));
   expect(host.querySelector('.party-prints figure:last-of-type img')?.getAttribute('src')).toBe('/api/photos/1');
   expect(host.querySelector('.party-confetti')).toBeNull();
+});
+
+it('offers an on-demand direct party QR only on HTTP and keeps the same guest key', async () => {
+  const origin = 'http://192.168.1.50:4173';
+  const request = vi.fn(async () => Response.json({ partyOrigins: [origin] }));
+  vi.stubGlobal('fetch', request);
+  const key = 'party-example';
+  const wall = (address: string) => <PartyWall timeZone="UTC" onEnd={() => {}} addresses={[address + '/?view=manage']}
+    library={{ photos: [], removed: [], removedRevision: '', uploadKey: 'regular', party: { ...party(), key } }} />;
+  act(() => root.render(wall('https://daylight.example.test')));
+  expect(host.textContent).not.toContain('Try another code');
+  act(() => root.render(wall('http://daylight.local:4173')));
+  expect(request).not.toHaveBeenCalled();
+  HTMLDialogElement.prototype.showModal = vi.fn();
+  try {
+    await act(async () => host.querySelector<HTMLButtonElement>('.party-code-actions button')!.click());
+    expect(request).toHaveBeenCalledWith('/api/ui-config', expect.anything());
+    const backup = document.querySelector('.party-backup svg path')?.getAttribute('d');
+    expect(backup).toBeTruthy();
+    expect(backup).not.toBe(host.querySelector('.party-scan svg path')?.getAttribute('d'));
+    act(() => root.render(<PhoneConsoleAccess addresses={[origin]} view="upload" uploadKey={key} />));
+    expect(backup).toBe(host.querySelector('svg path')?.getAttribute('d'));
+    expect(document.querySelector('.party-backup')).toBeNull();
+  } finally {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+  }
 });
 
 it('only offers the two Photos sizes and sends changes through the layout draft', () => {

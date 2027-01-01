@@ -138,7 +138,7 @@
   align-items: center;
   gap: 12px 18px;
 }
-.phone-console-access svg { width: clamp(136px, 18vi, 192px); height: auto; border-radius: 8px; }
+.phone-console-access > svg { width: clamp(136px, 18vi, 192px); height: auto; border-radius: 8px; }
 .phone-console-access > div { flex: 1 1 180px; min-width: 0; display: grid; justify-items: start; gap: 8px; overflow-wrap: anywhere; }
 
 .orientation-control { display: grid; gap: 10px; width: 100%; min-width: 0; }

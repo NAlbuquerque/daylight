@@ -176,6 +176,19 @@ Set `HOMECALENDAR_HOST=0.0.0.0` and `HOMECALENDAR_PIN=` followed by a dedicated 
 
 The phone console prompts for the edit PIN when the browser has no unlocked session. Use the lock button in the console header to lock it again.
 
+### HTTPS for phones and guests
+
+Use a reverse proxy on the Pi to serve the console, video remote, uploads, Party Mode, shared albums and their APIs over HTTPS. Keep the wall and backend on `http://127.0.0.1:4173`. The proxy does not change YouTube Cast discovery, the receiver on port 4174 or connections to other devices. Limit HTTPS access to trusted LANs. Never forward Daylight ports from the internet.
+
+**For guests**, use a hostname under a domain you control, such as `daylight.example.com`. Point it at the Pi’s reserved LAN address in your local DNS and verify it resolves on the guest Wi-Fi. Use a publicly trusted certificate with automated [DNS-01 validation](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge) so the Pi needs no inbound internet access. With Caddy, use the [DNS provider module](https://caddyserver.com/docs/automatic-https#dns-challenge) for your DNS host and a narrowly scoped credential. Public certificate issuance can disclose the hostname. A public CA cannot issue for `.local`.
+
+**For devices you administer**, the [example Caddyfile](Caddyfile.example) uses [Caddy’s internal CA](https://caddyserver.com/docs/automatic-https#local-https) with a self-signed root. Each client must trust that root. Keep the private keys on the Pi. Transfer only the public `root.crt` over a trusted channel and verify its fingerprint before installation. For a manually installed iPhone profile, follow [Apple’s certificate trust instructions](https://support.apple.com/en-us/102390). Avoid asking party guests to install a root certificate.
+
+1. Install [Caddy as a service](https://caddyserver.com/docs/install#debian-ubuntu-raspbian) on the Pi. Adapt the example in `/etc/caddy/Caddyfile` with the Pi’s reserved LAN address and chosen hostname. For public certificates replace `tls internal` with the provider’s DNS challenge configuration. Keep the original Host and Caddy’s default forwarding headers. Avoid logging guest URLs or headers.
+2. Run `sudo caddy validate --config /etc/caddy/Caddyfile` and `sudo systemctl reload caddy`. For internal TLS, the standard Caddy system service stores the public root at `/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt`.
+3. Keep the edit PIN set. In `/etc/daylight/daylight.env`, set `HOMECALENDAR_HOST=127.0.0.1` and `HOMECALENDAR_CONSOLE_ORIGIN=https://daylight.local`, substituting the exact HTTPS origin you configured. The origin setting controls links only. Run `sudo systemctl restart daylight` before starting a party. Restarting invalidates existing upload codes.
+4. Reload the wall. From the guest Wi-Fi, check that the HTTPS address opens without a warning and shows **Scan the QR code**. Scan a fresh party code and confirm it opens the correct party. HTTPS setups never offer an HTTP fallback code.
+
 ## Cast from the YouTube app (experimental)
 
 Open **Settings → Video** on the Pi wall, enable **Allow YouTube casting**, choose a device name and apply with your edit PIN. Wait for the connection, then close Settings. On a phone on the same Wi-Fi, open YouTube, tap Cast and select **Daylight** (or your chosen name). Playback continues if your phone loses its connection. Tap Disconnect in YouTube to return to the dashboard. Turn the switch off and apply to stop advertising the receiver.

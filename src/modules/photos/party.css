@@ -101,6 +101,13 @@
 .party-scan .phone-console-access { display: block; padding: 0; margin: 0; }
 .party-scan .phone-console-access > div { display: none; }
 .party-scan .phone-console-access svg { display: block; width: 8.5em; }
+.party-code-actions { display: flex; flex-wrap: wrap; column-gap: .5em; }
+.party-backup:modal::backdrop { background: #0c0a0b; }
+.party-backup .phone-console-access { display: grid; justify-items: center; }
+.party-backup .phone-console-access > div { justify-items: center; }
+.party-backup .phone-console-access p { display: none; }
+.party-backup .phone-console-access > svg { width: min(100%, 43dvh); }
+.party-backup .ui-field { font-size: .9em; min-height: 56px; }
 .party-wall footer { width: 100%; display: flex; justify-content: space-between; align-items: center; color: var(--gold); font-size: .78em; }
 .party-wall footer .ui-button { color: inherit; font-size: inherit; min-height: max(56px, 3em); }
 .party-wall:is([data-phase="countdown"], [data-phase="toast"]) header { margin: auto; font-size: 1.55em; }

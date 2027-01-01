@@ -1,0 +1,14 @@
+# Standalone Caddy on the Pi for devices you administer. See raspberry-pi.md.
+{
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+# Replace both the hostname and the reserved LAN address for your Pi.
+daylight.local {
+	bind 192.168.1.50
+	tls internal
+	reverse_proxy 127.0.0.1:4173 {
+		header_up -Forwarded
+	}
+}

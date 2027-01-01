@@ -8,6 +8,7 @@ import { SharedAlbum } from './PartyAlbums';
 import { Ballot, type Picks } from './Ballot';
 import { Fireworks } from './PartyDecor';
 import { partyThemes } from './party';
+import { photoRequest } from './photoRequest';
 import './photos.css';
 import './party.css';
 
@@ -56,9 +57,10 @@ function usePhotoUpload(destination?: Destination) {
         continue;
       }
       if (batch.signal.aborted) return;
+      const request = photoRequest(60000, batch.signal);
       try {
         const response = await fetch(photosEndpoint, {
-          method: 'POST', body, signal: AbortSignal.any([batch.signal, AbortSignal.timeout(60000)]),
+          method: 'POST', body, signal: request.signal,
           headers: {
             ...(uploadKey && { 'X-Upload-Key': uploadKey }),
             ...(party && { 'X-Message': encodeURIComponent(note) }),
@@ -80,6 +82,8 @@ function usePhotoUpload(destination?: Destination) {
         }
       } catch {
         message = 'Check the connection and try the missing photos again.';
+      } finally {
+        request.dispose();
       }
     }
     setSelected([]);
@@ -217,10 +221,11 @@ function UploadDestination({ token }: { token: string }) {
     async function verify() {
       const invalid = 'This link is missing or expired. Scan the current code on the wall.';
       if (!token) return setError(invalid);
+      const request = photoRequest(5000, controller.signal);
       try {
         const response = await fetch(photosEndpoint + '/destination', {
           method: 'POST', headers: { 'X-Upload-Key': token },
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+          signal: request.signal,
         });
         if (controller.signal.aborted) return;
         if (response.status === 401) {
@@ -235,6 +240,8 @@ function UploadDestination({ token }: { token: string }) {
         setDestination({ token, theme, sharing: sharing === true });
       } catch {
         if (!controller.signal.aborted) setError('Couldn’t confirm the destination. Check your Wi-Fi and try again.');
+      } finally {
+        request.dispose();
       }
     }
     void verify();

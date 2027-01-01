@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ChevronRight, ImagePlus } from 'lucide-react';
 import { awards, photosEndpoint, type BallotEntry } from '../../domain/photos';
 import { Button } from '../../ui/Controls';
 import { AlbumPhoto } from './AlbumPhoto';
+import { photoRequest } from './photoRequest';
 
 const pageSize = 9;
 
@@ -37,10 +38,11 @@ export function Ballot({ token, picks, onVote, onBack, onUpload }: {
     let timer: number;
     let revision: string | null = null;
     async function load() {
+      const request = photoRequest(6000, controller.signal);
       try {
         const response = await fetch(photosEndpoint + '/ballot', {
           method: 'POST', headers: { 'X-Upload-Key': token, ...(revision && { 'X-Ballot-Revision': revision }) },
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
+          signal: request.signal,
         });
         if (controller.signal.aborted) return;
         if (response.status === 401) {
@@ -61,6 +63,8 @@ export function Ballot({ token, picks, onVote, onBack, onUpload }: {
         setChoices(undefined);
         revision = null;
         setError('Couldn’t load the ballot. Retrying…');
+      } finally {
+        request.dispose();
       }
       timer = window.setTimeout(load, 5000);
     }
@@ -71,12 +75,13 @@ export function Ballot({ token, picks, onVote, onBack, onUpload }: {
   async function vote(award: Award, number: number) {
     setStatus('Saving vote…');
     setBusy(true);
+    const request = photoRequest(5000);
     try {
       const voter = localStorage.getItem('daylight.voter') ??
         Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
       localStorage.setItem('daylight.voter', voter);
       const response = await fetch(photosEndpoint + '/vote', {
-        method: 'POST', signal: AbortSignal.timeout(5000),
+        method: 'POST', signal: request.signal,
         headers: { 'X-Upload-Key': token, 'X-Voter': voter, 'X-Award': award, 'X-Entry': String(number) },
       });
       if (!response.ok) {
@@ -89,6 +94,7 @@ export function Ballot({ token, picks, onVote, onBack, onUpload }: {
     } catch {
       setStatus('Couldn’t vote. Try again.');
     } finally {
+      request.dispose();
       setBusy(false);
     }
   }

@@ -162,7 +162,7 @@ In **Settings → Guest Wi-Fi**, unlock Daylight, enter the WPA personal network
 
 The QR image contains the password. Protect the Pi database, backups and saved copies. Enter the password on the wall or use trusted HTTPS to prevent exposing it over plain HTTP. **Forget network** removes the saved code from Daylight. Change the router password to invalidate copies already shared.
 
-For encrypted phone access, run an HTTPS reverse proxy on the Pi with a certificate trusted by the phone. Bind Daylight to `127.0.0.1` and forward the entire site to `http://127.0.0.1:4173`. Preserve the original Host header including any port, and set X-Forwarded-For to the client address. Keep the edit PIN configured. Set `HOMECALENDAR_CONSOLE_ORIGIN=https://daylight.example.test` to your proxy’s HTTPS origin and restart once to update the wall QR code. The origin setting advertises the URL. The proxy provides TLS. The default LAN URL uses HTTP. All phone QR codes use the Pi’s local hostname and configured port, such as `daylight.local:4173`. The HTTPS override takes precedence. Check that phones on your Wi-Fi can resolve the local name.
+For encrypted phone access, run an HTTPS reverse proxy on the Pi with a certificate trusted by the phone. Bind Daylight to `127.0.0.1` and forward the entire site to `http://127.0.0.1:4173`. Preserve the original Host header including any port, and set X-Forwarded-For to the client address. Keep the edit PIN configured. Set `HOMECALENDAR_CONSOLE_ORIGIN=https://daylight.example.test` to your proxy’s HTTPS origin and restart once to update the wall QR code. The origin setting advertises the URL. The proxy provides TLS. The default LAN URL uses HTTP. By default, phone QR codes use the Pi’s local hostname and configured port, such as `daylight.local:4173`. The [HTTPS setup](deploy/raspberry-pi.md#https-for-phones-and-guests) takes precedence. Check that phones on your Wi-Fi can resolve the local name.
 
 ### Install Daylight on a phone
 
@@ -179,6 +179,8 @@ The browser converts images up to 30 MB each to JPEG at up to 2560 pixels on the
 ### Party Mode
 
 On the Pi wall, open **Apps → Photos → Party Mode**, select **NYE 2027** under **Theme**, then tap **Start party**. Choose **Preview party** to try the countdown with sample photos on any wall. Starting a live party requires the phone console’s LAN or HTTPS address and an edit PIN. Check the Pi clock, Daylight time zone, display power schedule and free disk space before guests arrive. Try scanning the code from the party Wi-Fi. Guest networks with client isolation may block the Pi.
+
+If a phone can’t find the server, tap **Try another code** on the live party wall and scan the new QR. If several addresses appear, try the one on the phone’s network. This code uses the Pi’s current private IPv4 address and the same party invitation. It closes after a minute. It helps with `.local` name lookup failures. It still requires LAN access and HTTP. HTTPS setups use only the configured hostname.
 
 Guests on the same Wi-Fi scan the live party code. Check for **NYE 2027**. If the heading says **Photos**, the code is for the regular library. Anyone with the party link on the network can vote and post directly to the wall. The link grants no access to the regular photo library.
 

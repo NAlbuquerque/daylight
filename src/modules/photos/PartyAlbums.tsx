@@ -8,6 +8,7 @@ import { Button, Input, Select } from '../../ui/Controls';
 import { EditPinField } from '../../components/EditPinField';
 import { DialogPanel } from '../../ui/Panel';
 import { partyThemes } from './party';
+import { photoRequest } from './photoRequest';
 import { usePhotos } from './usePhotos';
 import './albums.css';
 
@@ -253,10 +254,11 @@ export function SharedAlbum({ token, initialView = 'live', onBack }: {
     let timer: number;
     let tag: string | null = null;
     async function load() {
+      const request = photoRequest(8000, controller.signal);
       try {
         const response = await fetch(photosEndpoint + '/shared', {
           method: 'POST', headers: { 'X-Album-Key': token, ...(tag && { 'X-Album-Revision': tag }) },
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+          signal: request.signal,
         });
         if (controller.signal.aborted) return;
         if (response.status === 403) {
@@ -275,6 +277,8 @@ export function SharedAlbum({ token, initialView = 'live', onBack }: {
         setData(undefined);
         tag = null;
         setStatus('Can’t reach the album. Retrying…');
+      } finally {
+        request.dispose();
       }
       timer = window.setTimeout(load, view === 'live' && tag ? 2000 : 10000);
     }

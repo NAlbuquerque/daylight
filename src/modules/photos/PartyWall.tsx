@@ -1,6 +1,7 @@
 import { usePartyUpload } from './usePartyUpload';
 import { PartyStandings } from './PartyStandings';
 import { WifiCodeButton } from '../../components/GuestWifi';
+import { PartyBackupCode } from './PartyBackupCode';
 import { AlbumPhoto } from './AlbumPhoto';
 import { Fireworks, Confetti } from './PartyDecor';
 import coast from '../../assets/screen-saver/coast.jpg';
@@ -121,7 +122,11 @@ export function PartyWall({ guest, previewTheme, firstPhoto, library, timeZone, 
             <PhoneConsoleAccess addresses={addresses.slice(0, 1)} view="upload" uploadKey={'key' in party ? party.key : undefined} />
             <div><strong>Join the photo wall</strong>
               <p>Connect to the same Wi-Fi.<br />Scan to share and vote.</p>
-              {!!library?.party?.wifiRevision && <WifiCodeButton key={library.party.wifiRevision} wall />}
+              <div className="party-code-actions">
+                {!!library?.party?.wifiRevision && <WifiCodeButton key={library.party.wifiRevision} wall />}
+                {addresses[0].startsWith('http:') && library?.party?.key &&
+                  <PartyBackupCode key={library.party.key} token={library.party.key} />}
+              </div>
             </div>
           </> : <strong>Waiting for Wi-Fi…</strong>}
         </section>}
